@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://iegy.github.io/modocs/sitemap.xml

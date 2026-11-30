@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MoDocs — Open. Edit. Create.</title>
+<meta name="description" content="MoDocs: free, open-source, offline-first document workspace for Android and Windows. Pre-alpha, no downloads yet.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="icon" href="assets/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="assets/icon-180.png"><link rel="stylesheet" href="style.css">
+<meta property="og:title" content="MoDocs"><meta property="og:description" content="Open. Edit. Create.">
+<meta property="og:image" content="https://iegy.github.io/modocs/assets/social-preview.png"><meta property="og:url" content="https://iegy.github.io/modocs/">
+</head>
+<body>
+<header><img src="assets/modocs-logo.svg" alt="MoDocs"><button id="lang" type="button" aria-label="Switch language">العربية</button></header>
+<main>
+<h1 data-en="Open. Edit. Create." data-ar="افتح. عدّل. أنشئ.">Open. Edit. Create.</h1>
+<p data-en="A free, open-source, offline-first document workspace for Android and Windows. No ads, no account, no telemetry by default."
+   data-ar="مساحة عمل مستندات مجانية ومفتوحة المصدر وتعمل دون اتصال لأندرويد وويندوز، بلا إعلانات ولا حساب ولا تتبّع افتراضي.">A free, open-source, offline-first document workspace for Android and Windows. No ads, no account, no telemetry by default.</p>
+<section class="card status" aria-labelledby="st"><h2 id="st" data-en="Project status: pre-alpha" data-ar="حالة المشروع: pre-alpha">Project status: pre-alpha</h2>
+<p data-en="There are no downloads yet. The office editing engine has not been proven on either platform, so nothing here is claimed to work. Progress is tracked openly in the repository."
+   data-ar="لا توجد تنزيلات بعد. لم يُثبَت محرك التحرير على أي من المنصتين، لذلك لا ندّعي أن شيئًا يعمل. التقدّم معلن في المستودع.">There are no downloads yet. The office editing engine has not been proven on either platform, so nothing here is claimed to work. Progress is tracked openly in the repository.</p></section>
+<section class="card"><h2 data-en="Planned" data-ar="المخطط">Planned</h2>
+<ul><li data-en="DOCX, XLSX, PPTX, ODF editing (via an open-source engine)" data-ar="تحرير DOCX وXLSX وPPTX وODF (عبر محرك مفتوح المصدر)">DOCX, XLSX, PPTX, ODF editing (via an open-source engine)</li>
+<li data-en="PDF tools, scanner with offline Arabic/English OCR" data-ar="أدوات PDF وماسح ضوئي مع OCR عربي/إنجليزي دون اتصال">PDF tools, scanner with offline Arabic/English OCR</li>
+<li data-en="Arabic/RTL first-class support" data-ar="دعم كامل للعربية واتجاه RTL">Arabic/RTL first-class support</li></ul></section>
+<section class="card"><h2 data-en="Downloads" data-ar="التنزيلات">Downloads</h2>
+<p data-en="None available yet. The Microsoft Store listing is in draft and not published." data-ar="غير متاحة بعد. صفحة المتجر مسودة وغير منشورة.">None available yet. The Microsoft Store listing is in draft and not published.</p></section>
+<section class="card"><h2 data-en="Links" data-ar="روابط">Links</h2>
+<p><a href="https://github.com/iegy/modocs">GitHub</a> · <a href="https://github.com/iegy/modocs/issues">Issues</a> · <a href="mailto:info@iegy.net">info@iegy.net</a> · <a href="https://github.com/iegy/modocs/blob/main/LICENSE">MPL-2.0</a></p></section>
+</main>
+<footer><small>© MoDocs — Mohammed Hussein | iegy.net · <a href="https://github.com/iegy/modocs/blob/main/docs/PRIVACY.md">Privacy</a> · no trackers</small></footer>
+<script>
+var b=document.getElementById('lang'),h=document.documentElement,ar=false;
+try{ar=localStorage.getItem('lang')==='ar'}catch(e){}
+function apply(){h.lang=ar?'ar':'en';h.dir=ar?'rtl':'ltr';b.textContent=ar?'English':'العربية';
+document.querySelectorAll('[data-en]').forEach(function(e){e.textContent=ar?e.dataset.ar:e.dataset.en});}
+b.onclick=function(){ar=!ar;try{localStorage.setItem('lang',ar?'ar':'en')}catch(e){}apply()};apply();
+</script>
+</body></html>
