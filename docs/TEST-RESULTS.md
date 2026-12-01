@@ -41,3 +41,6 @@ test-signed copy (throwaway cert, Subject = registered Publisher) installed with
 equals `iegy.netMOHAMMEDHUSSEIN.MoDocs_g4tsa1896qc42`; launched via `shell:AppsFolder`; the packaged process wrote its marker in the
 per-user package data location; uninstall succeeded. App Certification Kit (`appcert.exe`) is present on the runner but **WACK has not been run yet**.
 Not proven: any document engine inside MSIX, file associations, Arabic/RTL, printing, upgrade-without-data-loss.
+
+WACK on the probe package (run for commit 4682bca): overall **WARNING** (probe app is a stub; individual warnings not yet triaged — see `ci-results`).
+WACK must be re-run and every warning/failure resolved on the real product package before any Store submission.

@@ -18,9 +18,10 @@ jobs:
         run: |
           set -o pipefail
           {
-            git clone --filter=blob:none --no-checkout https://gerrit.collaboraoffice.com/online up
-            cd up
-            git checkout d99c9ebd557bebc1055c48d4955073bcfda87e67 2>&1 | tail -2
+            git init up && cd up
+            git remote add origin https://gerrit.collaboraoffice.com/online
+            git fetch --depth 1 origin d99c9ebd557bebc1055c48d4955073bcfda87e67 2>&1 | tail -2
+            git checkout FETCH_HEAD 2>&1 | tail -2
             git rev-parse HEAD
             echo "== top level"; ls
             echo "== CI-ish files mentioning android"; git grep -il android -- ':!engine/*' ':!browser/*' ':!android/*' | grep -iE "ci|jenkins|workflow|\.yml|\.yaml|Makefile|\.sh|\.md" | head -40
@@ -31,7 +32,7 @@ jobs:
             echo "== README.cross"; sed -n 1,200p engine/README.cross 2>&1
             echo "== who builds concat-deps / unoidl-write / svidl"; git grep -nE "concat-deps|unoidl-write|svidl" -- engine/solenv engine/Makefile.in engine/Makefile.gbuild engine/RepositoryExternal.mk engine/Repository.mk engine/configure.ac 2>/dev/null | head -30
             echo "== cross-toolset / for_build refs"; git grep -nE "cross-toolset|CROSS_COMPILING|_FOR_BUILD" -- engine/Makefile.in engine/configure.ac engine/solenv/gbuild/gbuild.mk 2>/dev/null | head -40
-            echo "== branches/tags"; git branch -r | head -20; git ls-remote --heads origin 'distro/collabora/co-26*' 'distro/collabora/co-25.04.8' | head
+            echo "== branches/tags"; git ls-remote --heads origin 'distro/collabora/co-26*' 'distro/collabora/co-25.04.8' | head
           } 2>&1 | tee ../inspect.log
       - name: Publish
         if: always()
