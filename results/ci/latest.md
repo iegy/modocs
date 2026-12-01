@@ -1,10 +1,10 @@
 # ci
 
 - status: **success**
-- commit: a48546731df0ce403690c57a5584d5fdabd47292
-- run: https://github.com/iegy/modocs/actions/runs/46560224298
-- finished (UTC): 2026-12-01T02:20:18Z
-- runner: Linux/X64, 4 cpu, 15 GB RAM, free disk: 87G
+- commit: 4682bca9281b4e6d41f908cbda6165f94c7be91d
+- run: https://github.com/iegy/modocs/actions/runs/46560462564
+- finished (UTC): 2026-12-01T02:22:16Z
+- runner: Linux/X64, 4 cpu, 15 GB RAM, free disk: 91G
 
 ## log (last 400 lines)
 ```
@@ -16,12 +16,12 @@ test_pfn_derivation_matches_partner_center (test_store_identity.T.test_pfn_deriv
 test_version_last_component (test_store_identity.T.test_version_last_component) ... ok
 
 ----------------------------------------------------------------------
-Ran 6 tests in 0.009s
+Ran 6 tests in 0.036s
 
 OK
 Preconfiguring packages ...
 Selecting previously unselected package poppler-data.
-(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 214389 files and directories currently installed.)
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 214066 files and directories currently installed.)
 Preparing to unpack .../00-poppler-data_0.4.12-1build1_all.deb ...
 Unpacking poppler-data (0.4.12-1build1) ...
 Selecting previously unselected package fonts-droid-fallback.
