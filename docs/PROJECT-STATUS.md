@@ -8,7 +8,8 @@ Legend: ✅ verified · 🟡 written, unverified · ❌ not started
 | Brand assets (owner-supplied SVG/ICO) + derived Android/Store/web assets | ✅ | `brand/`, `tools/gen_brand_assets.sh` |
 | Store identity config + validator | ✅ | `packaging/store-identity.json`; validator derives PFN `g4tsa1896qc42` = expected (see tests) |
 | Engine ADR | 🟡 | research only, PoC pending (docs/adr/0001) |
-| CI workflows (tests, Pages, Android feasibility) | 🟡 | written; results are published to branch `ci-results` for reading; not yet seen |
+| CI tests workflow | ✅ | run 46542298394 on commit 1c19499: 6 tests OK, brand assets regenerate OK (branch `ci-results`) |
+| Pages + Android feasibility workflows | 🟡 | written; not yet run |
 | Website | 🟡 | static bilingual page in `website/`; Pages must be enabled by owner |
 | Android feasibility build (Collabora engine) | ❌ | needs NDK 27+, Linux; cannot run in the 2-core authoring sandbox |
 | Windows feasibility build / MSIX | ❌ | |

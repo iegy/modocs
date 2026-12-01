@@ -2,6 +2,8 @@ name: Android engine feasibility
 # Manual, heavy. Measures whether the Collabora engine can be configured/built for arm64 on a free runner.
 # Result (status, time, disk, log tail) is committed to the ci-results branch.
 on:
+  push:
+    branches: ["feasibility/**"]   # lets the author trigger it with a plain git push
   workflow_dispatch:
     inputs:
       stage:
@@ -43,7 +45,7 @@ jobs:
           {
             git init collabora-office && cd collabora-office
             git remote add origin https://gerrit.collaboraoffice.com/online
-            git fetch --depth 1 origin "${{ inputs.online_rev }}"
+            git fetch --depth 1 origin "${{ inputs.online_rev || 'd99c9ebd557bebc1055c48d4955073bcfda87e67' }}"
             git checkout FETCH_HEAD
             git rev-parse HEAD
             du -sh .
@@ -73,5 +75,5 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           df -h / | tee -a feasibility.log
-          echo "stage=${{ inputs.stage }} rev=${{ inputs.online_rev }}" >> feasibility.log
-          bash tools/publish_results.sh "android-feasibility-${{ inputs.stage }}" "${{ job.status }}" feasibility.log
+          echo "stage=${{ (inputs.stage || 'configure') }} rev=${{ inputs.online_rev || 'd99c9ebd557bebc1055c48d4955073bcfda87e67' }}" >> feasibility.log
+          bash tools/publish_results.sh "android-feasibility-${{ (inputs.stage || 'configure') }}" "${{ job.status }}" feasibility.log
