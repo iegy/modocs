@@ -3,23 +3,33 @@ on:
   push:
     branches: [main]
   pull_request:
-permissions:
-  contents: read
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write   # only to publish results to the ci-results branch (not for PRs from forks)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Store identity tests
-        run: python -I -m unittest discover -s tests -v
-      - name: Check brand assets regenerate
+      - name: Tests and asset generation
+        id: run
         run: |
-          sudo apt-get update && sudo apt-get install -y librsvg2-bin imagemagick
-          bash tools/gen_brand_assets.sh
+          set -o pipefail
+          {
+            python -I -m unittest discover -s tests -v
+            sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin imagemagick
+            bash tools/gen_brand_assets.sh && echo "brand assets regenerated OK"
+          } 2>&1 | tee ci.log
+      - name: Publish result
+        if: always() && github.event_name == 'push'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/publish_results.sh ci "${{ steps.run.outcome }}" ci.log

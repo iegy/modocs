@@ -9,3 +9,8 @@ Next actions, in order:
 
 Secrets needed from the owner (never commit): Android release keystore (via Actions secrets). Windows Authenticode is optional.
 Partner Center submission is performed by the owner.
+
+## Reading CI results without the Actions API
+Workflows publish their status and log tail to the `ci-results` branch (`results/<name>/latest.md`) via
+`tools/publish_results.sh`. Read with: `git fetch origin ci-results && git show origin/ci-results:results/ci/latest.md`.
+The heavy engine experiment is `.github/workflows/android-feasibility.yml` (manual: stage `configure` first, then `build`).
