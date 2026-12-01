@@ -30,6 +30,19 @@ jobs:
           dotnet publish src/windows/pipeline-probe -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o build/probe 2>&1 | Tee-Object -Append msix.log
           & ./tools/build_msix.ps1 -AppDir build/probe -Out dist -Test 2>&1 | Tee-Object -Append msix.log
           if ($LASTEXITCODE -ne 0 -or -not $?) { exit 1 }
+      - name: Windows App Certification Kit (probe package)
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $w = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          & $w reset 2>&1 | Tee-Object -Append msix.log
+          & $w test -appxpackagepath "dist\MoDocs-Windows-TESTSIGNED.msix" -reportoutputpath "dist\wack.xml" 2>&1 | Tee-Object -Append msix.log
+          if (Test-Path dist\wack.xml) {
+            [xml]$r = Get-Content dist\wack.xml
+            "WACK overall: $($r.REPORT.OVERALL_RESULT)" | Tee-Object -Append msix.log
+            $r.REPORT.REQUIREMENTS.REQUIREMENT | Where-Object { $_.RESULT -ne 'PASS' } | ForEach-Object { "WACK $($_.RESULT): $($_.TITLE)" } | Tee-Object -Append msix.log
+          } else { "WACK produced no report" | Tee-Object -Append msix.log }
       - name: WACK availability
         if: always()
         shell: pwsh
