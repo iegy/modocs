@@ -9,7 +9,9 @@ Legend: ✅ verified · 🟡 written, unverified · ❌ not started
 | Store identity config + validator | ✅ | `packaging/store-identity.json`; validator derives PFN `g4tsa1896qc42` = expected (see tests) |
 | Engine ADR | 🟡 | research only, PoC pending (docs/adr/0001) |
 | CI tests workflow | ✅ | run 46542298394 on commit 1c19499: 6 tests OK, brand assets regenerate OK (branch `ci-results`) |
-| Pages + Android feasibility workflows | 🟡 | written; not yet run |
+| Android engine **configure** (arm64, NDK 29, pinned online@d99c9eb) on free runner | ✅ | run 46542730031: configure succeeded, 92 GB disk free after. **Full `make` not yet run** |
+| Android engine full build | 🟡 | branch `feasibility/android-build` triggers it (timeout 320 min); outcome unknown |
+| Pages workflow | 🟡 | written; not yet run, Pages must be enabled by owner |
 | Website | 🟡 | static bilingual page in `website/`; Pages must be enabled by owner |
 | Android feasibility build (Collabora engine) | ❌ | needs NDK 27+, Linux; cannot run in the 2-core authoring sandbox |
 | Windows feasibility build / MSIX | ❌ | |

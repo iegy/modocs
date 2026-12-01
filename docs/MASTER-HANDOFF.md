@@ -1,7 +1,7 @@
 # Handoff
 
 Next actions, in order:
-1. Enable GitHub Pages (Settings → Pages → Source: GitHub Actions), then run the "Website" workflow.
+1. Enable GitHub Pages (Settings → Pages → Source: GitHub Actions), then re-run the "Website" workflow or push a change under website/.
 2. Run the feasibility build: Android engine per ADR 0001 on an `ubuntu-latest` runner; record time/disk.
 3. Pin chosen upstream revisions + hashes in `third_party/PINS.md`.
 4. Build the DOCX/XLSX/PPTX PoC on both targets; record results in docs/TEST-RESULTS.md.

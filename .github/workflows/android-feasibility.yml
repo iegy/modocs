@@ -24,6 +24,11 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Resolve stage
+        run: |
+          S='${{ inputs.stage }}'
+          if [ -z "$S" ]; then case "$GITHUB_REF_NAME" in *build*) S=build;; *) S=configure;; esac; fi
+          echo "STAGE=$S" >> "$GITHUB_ENV"
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/node_modules /opt/hostedtoolcache/CodeQL
@@ -67,16 +72,16 @@ jobs:
             ./autogen.sh
           } 2>&1 | tee -a ../../feasibility.log
       - name: Build engine
-        if: inputs.stage == 'build'
+        if: env.STAGE == 'build'
         working-directory: collabora-office/engine
         run: |
           set -o pipefail
-          { time make -j"$(nproc)" ; } 2>&1 | tee -a ../../feasibility.log
+          { time timeout 320m make -j"$(nproc)" ; } 2>&1 | tee -a ../../feasibility.log
       - name: Publish result
         if: always()
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           df -h / | tee -a feasibility.log
-          echo "stage=${{ (inputs.stage || 'configure') }} rev=${{ inputs.online_rev || 'd99c9ebd557bebc1055c48d4955073bcfda87e67' }}" >> feasibility.log
-          bash tools/publish_results.sh "android-feasibility-${{ (inputs.stage || 'configure') }}" "${{ job.status }}" feasibility.log
+          echo "stage=${STAGE} rev=${{ inputs.online_rev || 'd99c9ebd557bebc1055c48d4955073bcfda87e67' }}" >> feasibility.log
+          bash tools/publish_results.sh "android-feasibility-${STAGE}" "${{ job.status }}" feasibility.log
