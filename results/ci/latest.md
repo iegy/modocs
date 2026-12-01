@@ -1,9 +1,9 @@
 # ci
 
 - status: **success**
-- commit: b51718e97f4bbd5fbb6137392f9b10fe7fb98e73
-- run: https://github.com/iegy/modocs/actions/runs/46542552267
-- finished (UTC): 2026-12-01T00:07:46Z
+- commit: cfbb4de4ee32fe3eb92953f850a8704026d24dfc
+- run: https://github.com/iegy/modocs/actions/runs/46542726503
+- finished (UTC): 2026-12-01T00:09:02Z
 - runner: Linux/X64, 4 cpu, 15 GB RAM, free disk: 87G
 
 ## log (last 400 lines)
@@ -16,7 +16,7 @@ test_pfn_derivation_matches_partner_center (test_store_identity.T.test_pfn_deriv
 test_version_last_component (test_store_identity.T.test_version_last_component) ... ok
 
 ----------------------------------------------------------------------
-Ran 6 tests in 0.002s
+Ran 6 tests in 0.009s
 
 OK
 Preconfiguring packages ...
