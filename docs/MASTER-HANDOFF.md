@@ -14,3 +14,14 @@ Partner Center submission is performed by the owner.
 Workflows publish their status and log tail to the `ci-results` branch (`results/<name>/latest.md`) via
 `tools/publish_results.sh`. Read with: `git fetch origin ci-results && git show origin/ci-results:results/ci/latest.md`.
 The heavy engine experiment is `.github/workflows/android-feasibility.yml` (manual: stage `configure` first, then `build`).
+
+## Paused 2026-12-01 (owner request) — resume here
+State: see docs/PROJECT-STATUS.md and docs/TEST-RESULTS.md (all results are from real CI runs; branch `ci-results`).
+Verified: CI tests, Android engine *configure*, Windows MSIX packaging pipeline with the registered identity (probe app only; WACK = WARNING, untriaged).
+Failed: Android engine full build x3 (missing host tools `concat-deps`/`unoidl-write`/`svidl`), root cause unknown.
+Next when resuming:
+1. Read the last `upstream-inspect` result (branch `ci-results`, `results/upstream-inspect/latest.md`) for the upstream Android CI recipe, then run ONE targeted diagnostic that proves the cause before any new full build.
+2. Evaluate legally redistributable prebuilt engine artifacts (check licences/trademark terms) as an alternative to building from source.
+3. In parallel: Windows engine feasibility inside MSIX, document tools, application UI. Android must not block Windows.
+4. Triage the WACK warnings; enable/confirm GitHub Pages deployment of `website/`.
+Manual workflows are triggered by pushing to branches `feasibility/*` or `inspect/*` (no Actions API needed).
