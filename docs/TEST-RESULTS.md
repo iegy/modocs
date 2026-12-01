@@ -16,3 +16,8 @@ workflow's own NDK install step (SIGPIPE under pipefail), fixed in cfbb4de.
 FAILED after 12m38s: host tool `svidl` not found while generating `svx/sdi/svxslots` (make error 127), preceded by
 "Circular ... zxcvbn-c ... dependency dropped". Suspected parallel-build ordering race in the cross-compile
 (unconfirmed). Retry strategy: fall back to `-j2` then `-j1` (make resumes). See branch `ci-results`.
+
+## Android engine full build, attempt 2 (run 46548234493, commit d10d1e5, -j4 → -j2 → -j1)
+FAILED after 12m00s with the same class of error: build-host executables `concat-deps` / `unoidl-write` not found under
+`workdir/LinkTarget/Executable`. Same failure at -j4/-j2/-j1, so likely deterministic (cross-build host tools not produced
+before use), not a race. Next: a cheap `diagnose` stage (no make) to inspect the cross-build setup.

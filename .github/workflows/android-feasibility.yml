@@ -27,7 +27,7 @@ jobs:
       - name: Resolve stage
         run: |
           S='${{ inputs.stage }}'
-          if [ -z "$S" ]; then case "$GITHUB_REF_NAME" in *build*) S=build;; *) S=configure;; esac; fi
+          if [ -z "$S" ]; then case "$GITHUB_REF_NAME" in *diagnose*) S=diagnose;; *build*) S=build;; *) S=configure;; esac; fi
           echo "STAGE=$S" >> "$GITHUB_ENV"
       - name: Free disk space
         run: |
@@ -70,6 +70,17 @@ jobs:
           IN
             sed -i 's/^ *//' autogen.input
             ./autogen.sh
+          } 2>&1 | tee -a ../../feasibility.log
+      - name: Diagnose cross-build setup
+        if: env.STAGE == 'diagnose'
+        working-directory: collabora-office/engine
+        run: |
+          {
+            echo "== CROSS_COMPILING / build platform vars"; grep -E "^(CROSS_COMPILING|BUILD_PLATFORM|HOST_PLATFORM|INSTDIR_FOR_BUILD|WORKDIR_FOR_BUILD|BUILDDIR_FOR_BUILD)=" config_host.mk || true
+            echo "== Makefile targets mentioning tools/cross"; grep -nE "^[a-zA-Z_.-]*(tools|cross|toolset)[a-zA-Z_.-]*:" Makefile Makefile.in 2>/dev/null | head -30
+            echo "== make help"; make help 2>&1 | head -60
+            echo "== workdir layout"; ls workdir* 2>&1 | head; ls -d */ | head -5
+            echo "== README mentions"; grep -rniE "build-tools|cross-toolset|for_build" README* distro-configs/CPAndroidAarch64.conf 2>/dev/null | head -20
           } 2>&1 | tee -a ../../feasibility.log
       - name: Build engine
         if: env.STAGE == 'build'
