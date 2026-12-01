@@ -21,3 +21,7 @@ FAILED after 12m38s: host tool `svidl` not found while generating `svx/sdi/svxsl
 FAILED after 12m00s with the same class of error: build-host executables `concat-deps` / `unoidl-write` not found under
 `workdir/LinkTarget/Executable`. Same failure at -j4/-j2/-j1, so likely deterministic (cross-build host tools not produced
 before use), not a race. Next: a cheap `diagnose` stage (no make) to inspect the cross-build setup.
+
+## Android engine diagnose (run 46553187535, commit 6482471)
+Success (no make). Finding: engine `Makefile` defines target `cross-toolset` (`bootstrap fetch install-gdb-printers`), consistent with
+the missing build-host tools. Attempt 3 runs `make cross-toolset` before `make`.
