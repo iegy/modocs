@@ -1,0 +1,44 @@
+name: Windows MSIX pipeline
+# Proves MSIX packaging with the registered Store identity. Currently packages a PIPELINE PROBE, not the MoDocs product.
+on:
+  push:
+    branches: [main]
+    paths: ["packaging/**", "tools/build_msix.ps1", "tools/validate_store_identity.py", "src/windows/**", ".github/workflows/windows-msix.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: msix-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  msix:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Build probe app, package, test-sign, install, launch, uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $tfm = "net" + (dotnet --version).Split('.')[0] + ".0"
+          "dotnet $(dotnet --version) tfm=$tfm" | Tee-Object msix.log
+          dotnet publish src/windows/pipeline-probe -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:TargetFramework=$tfm -o build/probe 2>&1 | Tee-Object -Append msix.log
+          & ./tools/build_msix.ps1 -AppDir build/probe -Out dist -Test 2>&1 | Tee-Object -Append msix.log
+          if ($LASTEXITCODE -ne 0 -or -not $?) { exit 1 }
+      - name: WACK availability
+        if: always()
+        shell: pwsh
+        run: |
+          $w = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10" -Recurse -Filter appcert.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          "appcert.exe: $($w.FullName)" | Tee-Object -Append msix.log
+      - name: Publish result
+        if: always() && github.event_name == 'push'
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/publish_results.sh windows-msix-probe "${{ job.status }}" msix.log
