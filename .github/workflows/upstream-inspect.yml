@@ -33,7 +33,7 @@ jobs:
             echo "== who builds concat-deps / unoidl-write / svidl"; git grep -nE "concat-deps|unoidl-write|svidl" -- engine/solenv engine/Makefile.in engine/Makefile.gbuild engine/RepositoryExternal.mk engine/Repository.mk engine/configure.ac 2>/dev/null | head -30
             echo "== cross-toolset / for_build refs"; git grep -nE "cross-toolset|CROSS_COMPILING|_FOR_BUILD" -- engine/Makefile.in engine/configure.ac engine/solenv/gbuild/gbuild.mk 2>/dev/null | head -40
             echo "== branches/tags"; git ls-remote --heads origin 'distro/collabora/co-26*' 'distro/collabora/co-25.04.8' | head
-          } 2>&1 | tee ../inspect.log
+          } 2>&1 | tee inspect.log
       - name: Publish
         if: always()
         env:
