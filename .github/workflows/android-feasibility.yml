@@ -76,7 +76,7 @@ jobs:
         working-directory: collabora-office/engine
         run: |
           set -o pipefail
-          { time timeout 320m make -j"$(nproc)" ; } 2>&1 | tee -a ../../feasibility.log
+          { time timeout 320m bash -c 'make -j"$(nproc)" || make -j2 || make -j1' ; } 2>&1 | tee -a ../../feasibility.log
       - name: Publish result
         if: always()
         env:
