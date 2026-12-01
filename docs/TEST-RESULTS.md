@@ -33,3 +33,11 @@ written in the public build page does not work on a stock `ubuntu-latest` runner
 Next (not done): read the monorepo's own CI/build scripts for its Android job (the upstream recipe may differ from the community page),
 try a stable branch (`distro/collabora/co-26.04`) instead of `main`, or use the project's published prebuilt Android artifacts
 if their licence allows redistribution.
+
+## Windows MSIX pipeline probe (run 46559994857, commit bbe9df4, windows-latest, SDK 10.0.26100, .NET 11.0.100)
+Package contents: a **pipeline probe** (`src/windows/pipeline-probe`), NOT the MoDocs product. Verified in CI:
+manifest identity matches the registered Partner Center values (before and after packing); `makeappx pack` succeeded;
+test-signed copy (throwaway cert, Subject = registered Publisher) installed with `Add-AppxPackage`; installed Package Family Name
+equals `iegy.netMOHAMMEDHUSSEIN.MoDocs_g4tsa1896qc42`; launched via `shell:AppsFolder`; the packaged process wrote its marker in the
+per-user package data location; uninstall succeeded. App Certification Kit (`appcert.exe`) is present on the runner but **WACK has not been run yet**.
+Not proven: any document engine inside MSIX, file associations, Arabic/RTL, printing, upgrade-without-data-loss.
