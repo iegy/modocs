@@ -25,3 +25,11 @@ before use), not a race. Next: a cheap `diagnose` stage (no make) to inspect the
 ## Android engine diagnose (run 46553187535, commit 6482471)
 Success (no make). Finding: engine `Makefile` defines target `cross-toolset` (`bootstrap fetch install-gdb-printers`), consistent with
 the missing build-host tools. Attempt 3 runs `make cross-toolset` before `make`.
+
+## Android engine full build, attempt 3 (run 46554375155, commit c6690c2, `make cross-toolset && make`)
+FAILED after 12m11s, identical error: `concat-deps` / `unoidl-write` not found under `workdir/LinkTarget/Executable`.
+Running `cross-toolset` first did not change the outcome. Three attempts, three identical failures at ~12 min: the recipe as
+written in the public build page does not work on a stock `ubuntu-latest` runner at this revision. Root cause unknown.
+Next (not done): read the monorepo's own CI/build scripts for its Android job (the upstream recipe may differ from the community page),
+try a stable branch (`distro/collabora/co-26.04`) instead of `main`, or use the project's published prebuilt Android artifacts
+if their licence allows redistribution.
