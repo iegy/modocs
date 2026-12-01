@@ -37,7 +37,7 @@ jobs:
         run: |
           $w = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
           & $w reset 2>&1 | Tee-Object -Append msix.log
-          & $w test -appxpackagepath "dist\MoDocs-Windows-TESTSIGNED.msix" -reportoutputpath "dist\wack.xml" 2>&1 | Tee-Object -Append msix.log
+          & $w test -appxpackagepath "$PWD\dist\MoDocs-Windows-TESTSIGNED.msix" -reportoutputpath "$PWD\dist\wack.xml" 2>&1 | Tee-Object -Append msix.log
           if (Test-Path dist\wack.xml) {
             [xml]$r = Get-Content dist\wack.xml
             "WACK overall: $($r.REPORT.OVERALL_RESULT)" | Tee-Object -Append msix.log
