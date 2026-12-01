@@ -2,6 +2,7 @@
   <!-- PIPELINE PROBE ONLY: not the MoDocs product. Used to prove MSIX packaging/identity/install/launch/uninstall. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <TargetFramework>net$([System.Version]::Parse($(BundledNETCoreAppPackageVersion)).Major).0</TargetFramework>
     <AssemblyName>MoDocs</AssemblyName>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

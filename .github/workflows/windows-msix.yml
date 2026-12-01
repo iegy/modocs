@@ -27,7 +27,7 @@ jobs:
           $ErrorActionPreference = "Continue"
           $tfm = "net" + (dotnet --version).Split('.')[0] + ".0"
           "dotnet $(dotnet --version) tfm=$tfm" | Tee-Object msix.log
-          dotnet publish src/windows/pipeline-probe -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:TargetFramework=$tfm -o build/probe 2>&1 | Tee-Object -Append msix.log
+          dotnet publish src/windows/pipeline-probe -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o build/probe 2>&1 | Tee-Object -Append msix.log
           & ./tools/build_msix.ps1 -AppDir build/probe -Out dist -Test 2>&1 | Tee-Object -Append msix.log
           if ($LASTEXITCODE -ne 0 -or -not $?) { exit 1 }
       - name: WACK availability
