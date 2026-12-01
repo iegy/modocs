@@ -80,6 +80,12 @@ jobs:
             echo "== Makefile targets mentioning tools/cross"; grep -nE "^[a-zA-Z_.-]*(tools|cross|toolset)[a-zA-Z_.-]*:" Makefile Makefile.in 2>/dev/null | head -30
             echo "== make help"; make help 2>&1 | head -60
             echo "== workdir layout"; ls workdir* 2>&1 | head; ls -d */ | head -5
+            echo "== config vars (all config*.mk)"; grep -nE "^(export )?(CROSS_COMPILING|BUILD_PLATFORM|HOST_PLATFORM|OS|CPUNAME|WORKDIR|INSTDIR|WORKDIR_FOR_BUILD|INSTDIR_FOR_BUILD|BUILDDIR_FOR_BUILD|SRCDIR|gb_Executable_.*BUILD)=" config_host.mk config_build.mk 2>/dev/null | head -40; ls config_*.mk 2>&1
+            echo "== who defines concat-deps"; grep -rn "concat-deps" solenv/*.mk solenv/gbuild/*.mk Makefile.gbuild 2>/dev/null | head -15
+            echo "== README.cross (first 120 lines)"; sed -n 1,120p README.cross 2>&1
+            echo "== try cross-toolset (time-boxed 40m)"
+            ( time timeout 40m make -j"$(nproc)" cross-toolset ) 2>&1 | tail -60
+            echo "== binaries produced"; find . -type f \( -name concat-deps -o -name unoidl-write -o -name svidl \) 2>/dev/null | head; ls workdir* 2>&1 | head -20
             echo "== README mentions"; grep -rniE "build-tools|cross-toolset|for_build" README* distro-configs/CPAndroidAarch64.conf 2>/dev/null | head -20
           } 2>&1 | tee -a ../../feasibility.log
       - name: Build engine
