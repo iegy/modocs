@@ -1,0 +1,40 @@
+name: Upstream inspect
+# Cheap, read-only inspection of the pinned Collabora monorepo (CI recipes, Android cross-build config). No compilation.
+on:
+  push:
+    branches: ["inspect/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Blobless clone of pinned revision
+        run: |
+          set -o pipefail
+          {
+            git clone --filter=blob:none --no-checkout https://gerrit.collaboraoffice.com/online up
+            cd up
+            git checkout d99c9ebd557bebc1055c48d4955073bcfda87e67 2>&1 | tail -2
+            git rev-parse HEAD
+            echo "== top level"; ls
+            echo "== CI-ish files mentioning android"; git grep -il android -- ':!engine/*' ':!browser/*' ':!android/*' | grep -iE "ci|jenkins|workflow|\.yml|\.yaml|Makefile|\.sh|\.md" | head -40
+            echo "== .github"; ls .github .github/workflows 2>&1 | head -40
+            echo "== android dir"; ls android android/app 2>&1 | head -40
+            echo "== android README/docs"; for f in android/README* android/README.md; do [ -f "$f" ] && { echo "--- $f"; sed -n 1,80p "$f"; }; done
+            echo "== distro configs"; ls engine/distro-configs | grep -i android; echo; cat engine/distro-configs/CPAndroidAarch64.conf 2>&1
+            echo "== README.cross"; sed -n 1,200p engine/README.cross 2>&1
+            echo "== who builds concat-deps / unoidl-write / svidl"; git grep -nE "concat-deps|unoidl-write|svidl" -- engine/solenv engine/Makefile.in engine/Makefile.gbuild engine/RepositoryExternal.mk engine/Repository.mk engine/configure.ac 2>/dev/null | head -30
+            echo "== cross-toolset / for_build refs"; git grep -nE "cross-toolset|CROSS_COMPILING|_FOR_BUILD" -- engine/Makefile.in engine/configure.ac engine/solenv/gbuild/gbuild.mk 2>/dev/null | head -40
+            echo "== branches/tags"; git branch -r | head -20; git ls-remote --heads origin 'distro/collabora/co-26*' 'distro/collabora/co-25.04.8' | head
+          } 2>&1 | tee ../inspect.log
+      - name: Publish
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/publish_results.sh upstream-inspect "${{ job.status }}" inspect.log
