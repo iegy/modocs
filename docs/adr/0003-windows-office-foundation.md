@@ -1,6 +1,6 @@
 # R04 · App-local office engine for Windows
 
-**Decision proposed for owner review.** Ship one Windows x64 application layout containing the MoDocs shell, its controller and the verified LibreOffice 26.8.3 runtime. EXE installation and portable ZIP will carry the same files. Build-time downloads belong to packaging. Opening and editing documents uses local binaries, a private profile and a local UNO named pipe. Preserve the R02 edits and independent OOXML checks as regression gates. [R02 provenance and evidence](../relay/R02-WINDOWS-ENGINE.md)
+**Decision accepted for R04 integration following owner review request.** Ship one Windows x64 application layout containing the MoDocs shell, its controller and the verified LibreOffice 26.8.3 runtime. EXE installation and portable ZIP will carry the same files. Build-time downloads belong to packaging. Opening and editing documents uses local binaries, a private profile and a local UNO named pipe. Preserve the R02 edits and independent OOXML checks as regression gates. [R02 provenance and evidence](../relay/R02-WINDOWS-ENGINE.md)
 
 ## Shell, session and operation boundaries
 
