@@ -8,9 +8,12 @@
       "deps": [],
       "work": "Verify develop checkout, GitHub write or PR delivery, inspect existing code, run existing unit tests; preserve baseline and report real results. Confirm automation and CI trigger behavior.",
       "acceptance": "A verified remote commit/merged PR containing baseline inventory and test evidence.",
-      "status": "in_progress",
+      "status": "done",
       "evidence": [
-        "docs/relay/R00-BASELINE.md records the develop SHA, six passing unit tests, workflow triggers and archived platform runs."
+        "Remote baseline inventory and test report: https://github.com/iegy/modocs/blob/87fc3608f3243febae2d5a3d98800db482767bee/docs/relay/R00-BASELINE.md",
+        "python3 tools/relay.py validate: 20 tasks. python3 -I -m unittest discover -s tests -v: 6 passed. Two disposable negative checks stopped CI before package installation.",
+        "PR CI on baseline commit 87fc360: graph valid, six tests passed, brand assets regenerated. https://github.com/iegy/modocs/actions/runs/47033522140",
+        "Owner merge into develop is pending: https://github.com/iegy/modocs/pull/6. Start R01 after merge verification per HANDOFF.md."
       ],
       "blocker": null
     },
