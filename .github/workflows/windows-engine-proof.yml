@@ -13,6 +13,8 @@ on:
     paths:
       - '.github/workflows/windows-engine-proof.yml'
       - 'src/windows/engine-probe/**'
+      - 'src/foundation/**'
+      - 'src/windows/office/**'
       - 'tests/fixtures/windows-engine/**'
       - 'tools/build_msix.ps1'
   workflow_dispatch:
@@ -40,7 +42,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install independent verifier dependency
-        run: python -m pip install Pillow==13.0.0
+        run: python -m pip install Pillow==13.0.0 pypdf==6.12.2
       - name: Exercise offline LibreOffice and requested MSIX comparisons
         shell: pwsh
         env:
@@ -55,6 +57,8 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: r02-windows-evidence
-          path: ${{ runner.temp }}/r02-evidence/
+          path: |
+            ${{ runner.temp }}/r02-evidence/
+            !${{ runner.temp }}/r02-evidence/**/profile-modocs_r02_*/**
           retention-days: 14
           if-no-files-found: warn

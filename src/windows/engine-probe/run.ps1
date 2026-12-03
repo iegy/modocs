@@ -104,6 +104,7 @@ try {
         URE_BOOTSTRAP = "vnd.sun.star.pathname:$(Join-Path $program 'fundamental.ini')"
         PYTHONDONTWRITEBYTECODE = '1'
     }
+    $hostPython = (Get-Command python.exe).Source
     $previousEnvironment = @{}
     try {
         foreach ($setting in $pythonEnvironment.GetEnumerator()) {
@@ -114,6 +115,9 @@ try {
         Invoke-WithNetworkBlock -SourceRoot $runtime -RuleRoot $runtime -Action {
             & $python "$PSScriptRoot/roundtrip.py" network $address blocked
             & $python "$PSScriptRoot/roundtrip.py" roundtrip $program $fixtures $outputs --version $version
+            if (-not $TestMsix) {
+                & $hostPython -I "$repo/src/windows/office/smoke.py" $program "$Evidence/r04"
+            }
             & $python "$PSScriptRoot/roundtrip.py" network $address blocked
         }
     }
