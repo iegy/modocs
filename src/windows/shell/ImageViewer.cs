@@ -16,7 +16,8 @@ internal sealed class ImageViewer : Panel
     readonly List<RotateFlipType> history = new List<RotateFlipType>();
     int position, saved;
     internal int Revision { get; private set; }
-    ToolStripItem indicator;
+    readonly ToolStripItem indicator, imageState;
+    readonly DocumentCanvas canvas;
     internal Bitmap CloneImage() { return (Bitmap)bitmap.Clone(); }
     internal bool Dirty { get { return saved != position; } }
     readonly PictureBox picture;
@@ -56,11 +57,10 @@ internal sealed class ImageViewer : Panel
     {
         bitmap = image; rtl = arabic; tab = ownerTab; refresh = update;
         Dock = DockStyle.Fill;
-        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
         picture = new PictureBox { SizeMode = PictureBoxSizeMode.StretchImage, Image = image, Size = image.Size };
-        scroll.Controls.Add(picture);
+        canvas = new DocumentCanvas(picture);
         var bar = new ToolStrip { Dock = DockStyle.Top, TabStop = true };
-        bar.Items.Add(new ToolStripLabel(image.Width + " × " + image.Height));
+        imageState = bar.Items.Add("");
         var minus = bar.Items.Add(arabic ? "تصغير" : "Zoom out");
         var plus = bar.Items.Add(arabic ? "تكبير" : "Zoom in");
         var size = bar.Items.Add("100%");
@@ -68,6 +68,9 @@ internal sealed class ImageViewer : Panel
         plus.Click += delegate { SetZoom(Math.Min(400, zoom * 2), size); };
         size.Click += delegate { SetZoom(100, size); };
         indicator = size;
+        bar.Items.Add(arabic ? "ملاءمة للنافذة" : "Fit to window").Click += delegate { canvas.SetView(DocumentCanvas.Fit.Page, 1); };
+        bar.Items.Add(arabic ? "الحجم الفعلي" : "Actual size").Click += delegate { SetZoom(100, size); };
+        canvas.Scaled += delegate { zoom = Math.Max(1,canvas.Percent); indicator.Text = zoom + "%"; };
         bar.Items.Add(arabic ? "تدوير" : "Rotate 90°").Click += async delegate { await Edit(RotateFlipType.Rotate90FlipNone, 1); };
         bar.Items.Add(arabic ? "انعكاس" : "Flip horizontally").Click += async delegate { await Edit(RotateFlipType.RotateNoneFlipX, 1); };
         bar.Items.Add(arabic ? "تراجع" : "Undo").Click += async delegate {
@@ -79,8 +82,9 @@ internal sealed class ImageViewer : Panel
             if (position < history.Count) await Edit(history[position], 0);
         };
         bar.Items.Add(arabic ? "حفظ صورة باسم…" : "Save image as…").Click += async delegate { await SaveImage(); };
-        Controls.Add(scroll);
+        Controls.Add(canvas);
         Controls.Add(bar);
+        UpdateState();
     }
 
     async Task Edit(RotateFlipType transform, int direction) {
@@ -99,7 +103,7 @@ internal sealed class ImageViewer : Panel
             position += direction < 0 ? -1 : 1;
             Revision++;
             tab.Dirty = Dirty;
-            SetZoom(zoom, indicator);
+            canvas.Arrange(); UpdateState();
         } catch (Exception) { MessageBox.Show(this, rtl ? "تعذر تعديل الصورة." : "Could not edit this image."); }
         finally { tab.Busy = false; Enabled = true; refresh(); }
     }
@@ -146,14 +150,16 @@ internal sealed class ImageViewer : Panel
                     tab.FilePath = path;
                     tab.Title = Path.GetFileName(path);
                     tab.Extension = Path.GetExtension(path).ToLowerInvariant();
+                    UpdateState();
                 }
             } finally { tab.Busy = false; Enabled = true; refresh(); }
     }
 
     void SetZoom(int value, ToolStripItem indicator) {
-        zoom = value;
-        picture.Size = new Size(Math.Max(1, bitmap.Width * zoom / 100), Math.Max(1, bitmap.Height * zoom / 100));
-        indicator.Text = zoom + "%";
+        canvas.SetView(DocumentCanvas.Fit.Zoom, value / 100f);
+    }
+    void UpdateState() {
+        imageState.Text = bitmap.Width + " × " + bitmap.Height + "  " + (Dirty ? (rtl ? "تعديلات غير محفوظة" : "Unsaved edits") : (rtl ? "محفوظ" : "Saved"));
     }
 
     protected override void Dispose(bool disposing) {

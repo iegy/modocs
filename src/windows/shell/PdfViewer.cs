@@ -8,6 +8,7 @@ internal sealed class PdfViewer : Panel
 {
     readonly EditorBridge worker = new EditorBridge("pdf_view.py");
     readonly PictureBox picture = new PictureBox { SizeMode = PictureBoxSizeMode.AutoSize };
+    readonly DocumentCanvas canvas;
     readonly RichTextBox text = new RichTextBox { Dock = DockStyle.Bottom, Height = 90, ReadOnly = true, DetectUrls = false, Visible = false };
     readonly ToolStrip bar = new ToolStrip { Dock = DockStyle.Top, TabStop = true };
     readonly ToolStripTextBox query = new ToolStripTextBox();
@@ -20,13 +21,15 @@ internal sealed class PdfViewer : Panel
     internal PdfViewer(string file, bool rtl) {
         path = file; arabic = rtl;
         Dock = DockStyle.Fill;
-        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
-        scroll.Controls.Add(picture);
-        Controls.Add(scroll); Controls.Add(text); Controls.Add(bar);
+        canvas = new DocumentCanvas(picture);
+        canvas.Scaled += UpdatePageIndicator;
+        Controls.Add(canvas); Controls.Add(text); Controls.Add(bar);
         bar.Items.Add(rtl ? "السابق" : "Previous").Click += async delegate { if (page > 0) await Change(page - 1, zoom); };
         bar.Items.Add(rtl ? "التالي" : "Next").Click += async delegate { if (page + 1 < pages) await Change(page + 1, zoom); };
         bar.Items.Add("−").Click += async delegate { await Change(page, zoom == 200 ? 150 : Math.Max(50, zoom - 25)); };
         bar.Items.Add("+").Click += async delegate { await Change(page, zoom >= 150 ? 200 : zoom + 25); };
+        bar.Items.Add(rtl ? "ملاءمة للعرض" : "Fit width").Click += delegate { canvas.SetView(DocumentCanvas.Fit.Width, 1); };
+        bar.Items.Add(rtl ? "ملاءمة للصفحة" : "Fit page").Click += delegate { canvas.SetView(DocumentCanvas.Fit.Page, 1); };
         text.AccessibleName = rtl ? "نص الصفحة" : "Page text";
         bar.Items.Add(text.AccessibleName).Click += delegate { text.Visible = !text.Visible; if (text.Visible) text.Focus(); };
         query.MaxLength = 256; query.AccessibleName = rtl ? "بحث في الملف" : "Find in PDF"; bar.Items.Add(query);
@@ -70,7 +73,7 @@ internal sealed class PdfViewer : Panel
 
     async Task Change(int index, int percent) {
         if (searching) return;
-        try { await Render(index, percent); }
+        try { if (percent != zoom) canvas.SetView(DocumentCanvas.Fit.Zoom, 1); await Render(index, percent); }
         catch (Exception) { if (!IsDisposed) state.Text = arabic ? "تعذر عرض الصفحة" : "Could not display page"; }
     }
 
@@ -89,10 +92,12 @@ internal sealed class PdfViewer : Panel
             if (previous != null) previous.Dispose();
             page = index; zoom = percent; pages = Convert.ToInt32(reply["pages"]);
             text.Text = (string)reply["text"];
-            state.Text = (page + 1) + " / " + pages + "   " + zoom + "%";
+            canvas.Arrange();
         }
         finally { rendering = false; if (!IsDisposed) bar.Enabled = true; }
     }
+
+    void UpdatePageIndicator() { state.Text = (page + 1) + " / " + pages + "   " + (int)Math.Round(zoom * canvas.Percent / 100.0) + "%"; }
 
     internal void CancelLoading() { worker.CancelLoading(); }
     internal Task Stop() { stopping = true; bar.Enabled = false; return Task.Run((Action)worker.Dispose); }
