@@ -502,6 +502,7 @@ internal sealed partial class Shell
         if(CanUseWriterTools(Current)) {
             items.Add(new KeyValuePair<string,string>("writerTable",L("Insert table…")));
             items.Add(new KeyValuePair<string,string>("writerComment",L("Add comment…")));
+            if(WriterPackageFormat(Current)) items.Add(new KeyValuePair<string,string>("writerPicture",L("Insert picture…")));
         }
         if(star.Available) items.Add(new KeyValuePair<string,string>("star",star.Text));
         if(tabs.Pages.Count>0) items.Add(new KeyValuePair<string,string>("findTab",TabLabel("findTab")));

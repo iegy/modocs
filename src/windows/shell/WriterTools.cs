@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -14,7 +17,7 @@ internal sealed partial class Shell
 
     static bool WriterDocument(DocumentTab tab) { return tab!=null && WriterFormat(tab.Extension); }
 
-    static bool SupportsWriterTracking(DocumentTab tab) {
+    static bool WriterPackageFormat(DocumentTab tab) {
         return tab!=null && (tab.Extension==".odt" || tab.Extension==".docx");
     }
 
@@ -35,6 +38,11 @@ internal sealed partial class Shell
             table.Click+=async delegate {await Command("writerTable");};
             comment.Click+=async delegate {await Command("writerComment");};
             writerInsert.DropDownItems.AddRange(new ToolStripItem[]{table,comment});
+            if(WriterPackageFormat(Current)) {
+                var picture=new ToolStripMenuItem(L("Insert picture…")) {Name="writerPicture"};
+                picture.Click+=async delegate {await Command("writerPicture");};
+                writerInsert.DropDownItems.Insert(1,picture);
+            }
         };
         writerPage.DropDownOpening+=delegate {
             while(writerPage.DropDownItems.Count>0) writerPage.DropDownItems[0].Dispose();
@@ -45,6 +53,9 @@ internal sealed partial class Shell
                 item.Click+=async delegate {await SetWriterPage(Current,mode,item.Text);};
                 writerPage.DropDownItems.Add(item);
             }
+            var margins=new ToolStripMenuItem(L("Margins…"));
+            margins.Click+=async delegate {await EditWriterMargins(Current);};
+            writerPage.DropDownItems.Add(margins);
         };
     }
 
@@ -57,8 +68,8 @@ internal sealed partial class Shell
         writerPage.DropDown.RightToLeft=writerInsert.DropDown.RightToLeft;
         var tracking=buttons["writerTrack"];
         tracking.Text=tracking.AccessibleName=L("Track changes");
-        tracking.Visible=!showHome && SupportsWriterTracking(tab);
-        tracking.Enabled=SupportsWriterTracking(tab) && CanUseWriterTools(tab);
+        tracking.Visible=!showHome && WriterPackageFormat(tab);
+        tracking.Enabled=WriterPackageFormat(tab) && CanUseWriterTools(tab);
         tracking.Checked=tab!=null && tab.TrackingChanges;
         tracking.ToolTipText=tracking.Text+" (Ctrl+Shift+E)";
     }
@@ -66,12 +77,60 @@ internal sealed partial class Shell
     async Task SetWriterPage(DocumentTab tab,string mode,string label) {
         if(!CanUseWriterTools(tab)) return;
         LastError=null;
-        await RunWriterInsert(tab,new {cmd="writer_page",tab=tab.Id,mode,undo_label=label});
+        await ExecuteWriterCommand(tab,new {cmd="writer_page",tab=tab.Id,mode,undo_label=label});
         await FocusTab(tab);
     }
 
+    async Task EditWriterMargins(DocumentTab tab) {
+        if(!CanUseWriterTools(tab)) return;
+        LastError=null;
+        tab.Busy=true;
+        RefreshUI();
+        Dictionary<string,object> page;
+        try {page=await tab.Editor.Call(new {cmd="writer_page",tab=tab.Id,mode="measure"});}
+        catch(Exception ex) {Error(ex);return;}
+        finally {tab.Busy=false;RefreshUI();ShowLastError();}
+        decimal width=Convert.ToInt32(page["width"])/100m;
+        decimal height=Convert.ToInt32(page["height"])/100m;
+        using(var dialog=Dialog(L("Margins…"))) {
+            dialog.Height=380;
+            var left=MarginField(L("Left margin (mm)"),page["left"],width);
+            var right=MarginField(L("Right margin (mm)"),page["right"],width);
+            var top=MarginField(L("Top margin (mm)"),page["top"],height);
+            var bottom=MarginField(L("Bottom margin (mm)"),page["bottom"],height);
+            var fields=new List<Control>();
+            foreach(var field in new[]{left,right,top,bottom}) {
+                fields.Add(new Label {Text=field.AccessibleName,AutoSize=true});
+                fields.Add(field);
+            }
+            var apply=HomeButton(L("Apply"),false);
+            var feedback=new Label {AutoSize=true};
+            fields.Add(feedback);
+            Action update=delegate {
+                apply.Enabled=Math.Min(Math.Min(left.Value,right.Value),Math.Min(top.Value,bottom.Value))>=0 &&
+                    left.Value+right.Value<width && top.Value+bottom.Value<height;
+                feedback.Text=apply.Enabled ? "" : L("Margins must leave room for text.");
+            };
+            foreach(var field in new[]{left,right,top,bottom}) field.ValueChanged+=delegate {update();};
+            update();
+            SetWriterPrompt(dialog,apply,fields.ToArray());
+            if(dialog.ShowDialog(this)==DialogResult.OK) {
+                await ExecuteWriterCommand(tab,new {cmd="writer_page",tab=tab.Id,mode="margins",style=page["style"],
+                    left=(int)(left.Value*100),right=(int)(right.Value*100),top=(int)(top.Value*100),
+                    bottom=(int)(bottom.Value*100),undo_label=L("Margins…")});
+            }
+        }
+        await FocusTab(tab);
+    }
+
+    static NumericUpDown MarginField(string label,object raw,decimal extent) {
+        decimal value=Convert.ToInt32(raw)/100m;
+        return new NumericUpDown {AccessibleName=label,DecimalPlaces=2,Increment=0.5m,
+            Minimum=Math.Min(0m,value),Maximum=Math.Max(extent,value),Value=value};
+    }
+
     async Task TrackWriterChanges(DocumentTab tab) {
-        if(!SupportsWriterTracking(tab) || !CanUseWriterTools(tab)) return;
+        if(!WriterPackageFormat(tab) || !CanUseWriterTools(tab)) return;
         tab.Busy=true;
         RefreshUI();
         try {
@@ -79,6 +138,39 @@ internal sealed partial class Shell
             tab.TrackingChanges=(bool)result["enabled"];
         } catch(Exception ex) {Error(ex);}
         finally {tab.Busy=false;RefreshUI();ShowLastError();}
+        await FocusTab(tab);
+    }
+
+    async Task InsertWriterPicture(DocumentTab tab) {
+        if(!WriterPackageFormat(tab) || !CanUseWriterTools(tab)) return;
+        string original;
+        using(var picker=new OpenFileDialog {Title=L("Insert picture…"),Filter=L("PNG and JPEG images")+"|*.png;*.jpg;*.jpeg"}) {
+            if(picker.ShowDialog(this)!=DialogResult.OK) return;
+            original=picker.FileName;
+        }
+        string folder=null;
+        tab.Busy=true;
+        tab.Surface.Enabled=false;
+        RefreshUI();
+        try {
+            folder=EditorBridge.PrivateFolder("modocs-writer-picture-");
+            string normalized=Path.Combine(folder,"picture.png");
+            await Task.Run(delegate {
+                using(var bitmap=ImageViewer.LoadBitmap(original,lowMemory)) bitmap.Save(normalized,ImageFormat.Png);
+            });
+            await tab.Editor.Call(new {cmd="writer_picture",tab=tab.Id,path=normalized,undo_label=L("Insert picture…")});
+        } catch(Exception ex) {Error(ex);}
+        finally {
+            if(folder!=null) {
+                try {Directory.Delete(folder,true);}
+                catch(IOException ex) {RecordError(ex);}
+                catch(UnauthorizedAccessException ex) {RecordError(ex);}
+            }
+            tab.Surface.Enabled=true;
+            tab.Busy=false;
+            RefreshUI();
+            ShowLastError();
+        }
         await FocusTab(tab);
     }
 
@@ -93,7 +185,7 @@ internal sealed partial class Shell
             SetWriterPrompt(dialog,insert,new Control[]{new Label {Text=rows.AccessibleName,AutoSize=true},rows,
                 new Label {Text=columns.AccessibleName,AutoSize=true},columns});
             if(dialog.ShowDialog(this)==DialogResult.OK)
-                await RunWriterInsert(tab,new {cmd="writer_insert",tab=tab.Id,kind="table",rows=(int)rows.Value,
+                await ExecuteWriterCommand(tab,new {cmd="writer_insert",tab=tab.Id,kind="table",rows=(int)rows.Value,
                     columns=(int)columns.Value,undo_label=L("Insert table…")});
         }
         await FocusTab(tab);
@@ -111,7 +203,7 @@ internal sealed partial class Shell
             field.TextChanged+=delegate {add.Enabled=!String.IsNullOrWhiteSpace(field.Text);};
             SetWriterPrompt(dialog,add,new Control[]{new Label {Text=field.AccessibleName,AutoSize=true},field});
             if(dialog.ShowDialog(this)==DialogResult.OK)
-                await RunWriterInsert(tab,new {cmd="writer_insert",tab=tab.Id,kind="comment",value=field.Text,
+                await ExecuteWriterCommand(tab,new {cmd="writer_insert",tab=tab.Id,kind="comment",value=field.Text,
                     undo_label=L("Add comment…")});
         }
         await FocusTab(tab);
@@ -133,7 +225,7 @@ internal sealed partial class Shell
         Colorize(dialog);
     }
 
-    async Task RunWriterInsert(DocumentTab tab,object request) {
+    async Task ExecuteWriterCommand(DocumentTab tab,object request) {
         if(!CanUseWriterTools(tab)) return;
         tab.Busy=true;
         RefreshUI();

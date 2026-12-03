@@ -652,6 +652,7 @@ internal sealed partial class Shell : Form
             case "writerSearch": await FindAndReplace(tab); break;
             case "writerTable": await InsertWriterTable(tab); break;
             case "writerComment": await AddWriterComment(tab); break;
+            case "writerPicture": await InsertWriterPicture(tab); break;
             case "writerTrack": await TrackWriterChanges(tab); break;
             case "arabic":
                 if (arabicMenu.Available && arabicMenu.Enabled) {
@@ -695,7 +696,7 @@ internal sealed partial class Shell : Form
                 case Keys.S: action="saveAs";break;
                 case Keys.A: action="findTab";break;
                 case Keys.T: action="reopenTab";break;
-                case Keys.E: if(SupportsWriterTracking(Current) && CanUseWriterTools(Current)) action="writerTrack";break;
+                case Keys.E: if(WriterPackageFormat(Current) && CanUseWriterTools(Current)) action="writerTrack";break;
                 case Keys.Tab: action="previous";break;
             }
             if(action!=null) {

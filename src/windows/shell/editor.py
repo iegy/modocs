@@ -21,12 +21,12 @@ from com.sun.star.util import XModifyListener
 from editor_trace import ENABLED, trace
 from arabic_tools import edit as edit_arabic
 from office_profile import prepare_profile
-from session_files import FORMATS, VIEW_ONLY, save_copy, snapshot, update_owned_copy
+from session_files import FORMATS, VIEW_ONLY, local_path, save_copy, snapshot, update_owned_copy
 from worker import contain_process_tree
 
 PRINT_LOCK = threading.Lock()
 WRITER_FORMATS = {".docx", ".odt", ".rtf", ".doc"}
-WRITER_TRACK_FORMATS = {".docx", ".odt"}
+WRITER_PACKAGE_FORMATS = {".docx", ".odt"}
 
 
 def send(**fields):
@@ -86,14 +86,42 @@ def writer_insert(doc, request):
         content.Content = text
     else:
         raise ValueError("Unknown Writer insertion")
+    return insert_writer_content(doc, content, request["undo_label"])
+
+
+def insert_writer_content(doc, content, undo_label):
     anchor = doc.CurrentController.getViewCursor().getEnd()
     undo = doc.getUndoManager()
-    undo.enterUndoContext(request["undo_label"])
+    undo.enterUndoContext(undo_label)
     try:
         anchor.getText().insertTextContent(anchor, content, False)
     finally:
         undo.leaveUndoContext()
     return {}
+
+
+def writer_picture(doc, request, provider):
+    path = local_path(request["path"])
+    if path.suffix != ".png":
+        raise ValueError("Expected a staged Writer image")
+    graphic = provider.queryGraphic((prop("URL", path.as_uri()),))
+    if graphic is None:
+        raise ValueError("Could not decode the staged Writer image")
+    pixels = graphic.SizePixel
+    if pixels.Width <= 0 or pixels.Height <= 0:
+        raise ValueError("Writer image has no raster dimensions")
+    style = writer_page_style(doc)
+    max_width = style.Width - style.LeftMargin - style.RightMargin
+    max_height = style.Height - style.TopMargin - style.BottomMargin
+    if max_width <= 0 or max_height <= 0:
+        raise ValueError("Writer page has no picture area")
+    scale = min(2540.0 / 96, max_width / pixels.Width, max_height / pixels.Height)
+    picture = doc.createInstance("com.sun.star.text.TextGraphicObject")
+    picture.AnchorType = uno.Enum("com.sun.star.text.TextContentAnchorType", "AS_CHARACTER")
+    picture.Graphic = graphic
+    picture.Width = max(1, round(pixels.Width * scale))
+    picture.Height = max(1, round(pixels.Height * scale))
+    return insert_writer_content(doc, picture, request["undo_label"])
 
 
 def writer_track(doc, enabled):
@@ -103,10 +131,18 @@ def writer_track(doc, enabled):
     return {"enabled": bool(doc.RecordChanges)}
 
 
+def writer_page_style(doc):
+    name = doc.CurrentController.getViewCursor().PageStyleName
+    return doc.getStyleFamilies().getByName("PageStyles").getByName(name)
+
+
 def writer_page(doc, request):
     mode = request["mode"]
     cursor = doc.CurrentController.getViewCursor()
-    style = doc.getStyleFamilies().getByName("PageStyles").getByName(cursor.PageStyleName)
+    style = writer_page_style(doc)
+    if mode == "measure":
+        return {"style": cursor.PageStyleName, "width": style.Width, "height": style.Height,
+                "left": style.LeftMargin, "right": style.RightMargin, "top": style.TopMargin, "bottom": style.BottomMargin}
     undo = doc.getUndoManager()
     undo.enterUndoContext(request["undo_label"])
     try:
@@ -120,6 +156,12 @@ def writer_page(doc, request):
         elif mode == "footer":
             style.FooterIsOn = True
             cursor.gotoRange(style.FooterText.getEnd(), False)
+        elif mode == "margins":
+            left, right, top, bottom = (request[name] for name in ("left", "right", "top", "bottom"))
+            if (request["style"] != cursor.PageStyleName or min(left, right, top, bottom) < 0
+                    or left + right >= style.Width or top + bottom >= style.Height):
+                raise ValueError("Writer margins exceed the current page style")
+            style.setPropertyValues(("LeftMargin", "RightMargin", "TopMargin", "BottomMargin"), (left, right, top, bottom))
         else:
             raise ValueError("Unknown Writer page action")
     finally:
@@ -144,7 +186,7 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
             uno.getConstantByName("com.sun.star.awt.Key." + key): command
             for key, command in [("S", "saveAs"), ("TAB", "previous"), ("A", "findTab"), ("T", "reopenTab")]
         }
-        if extension in WRITER_TRACK_FORMATS:
+        if extension in WRITER_PACKAGE_FORMATS:
             self.shift_shortcuts[uno.getConstantByName("com.sun.star.awt.Key.E")] = "writerTrack"
         self.view_shortcuts = {
             uno.getConstantByName("com.sun.star.awt.Key.F11"): "fullScreen",
@@ -297,7 +339,7 @@ class Editor:
             doc.addModifyListener(events)
             doc.CurrentController.addKeyHandler(events)
             self.tabs[tab] = (doc, frame, events, ext, folder, hwnd)
-            return {"hwnd": hwnd, "tracking_changes": ext in WRITER_TRACK_FORMATS and bool(doc.RecordChanges),
+            return {"hwnd": hwnd, "tracking_changes": ext in WRITER_PACKAGE_FORMATS and bool(doc.RecordChanges),
                     "snapshot_ms": snapshot_ms, "model_ms": int((time.monotonic() - load_start) * 1000),
                     "uno_connect_ms": self.connection_ms, "import_ms": IMPORT_MS}
         except Exception:
@@ -357,9 +399,13 @@ class Editor:
             self.toolkit.waitUntilAllIdlesDispatched()
             return {"writer_search": writer_search, "writer_insert": writer_insert, "writer_page": writer_page}[cmd](doc, req)
         elif cmd == "writer_track":
-            if ext not in WRITER_TRACK_FORMATS:
+            if ext not in WRITER_PACKAGE_FORMATS:
                 raise ValueError("Expected a Writer format with tracked changes")
             return writer_track(doc, bool(req["enabled"]))
+        elif cmd == "writer_picture":
+            if ext not in WRITER_PACKAGE_FORMATS:
+                raise ValueError("Expected a Writer format with embedded picture support")
+            return writer_picture(doc, req, self.service("com.sun.star.graphic.GraphicProvider"))
         elif cmd == "dirty":
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
