@@ -423,6 +423,12 @@ internal static class WorkspaceSmoke
         }
     }
 
+    static ProcessStartInfo StalledPrinter(string path, bool preview) {
+        return new ProcessStartInfo(Application.ExecutablePath, "stalled-printer") {
+            UseShellExecute = false, RedirectStandardInput = true
+        };
+    }
+
     static async Task CheckPrintLifecycle(Shell shell, string evidence, string fixtures) {
         string source = Path.Combine(fixtures, "calc.xlsx");
         Require(await shell.OpenDocument(source), "Open XLSX for printing");
@@ -441,23 +447,18 @@ internal static class WorkspaceSmoke
                 await printing;
             }
         }
-        if (PrinterSettings.InstalledPrinters.Cast<string>().Contains("Microsoft Print to PDF")) {
-            string snapshot = Path.Combine(evidence,"calc-print-source.pdf");
-            Require(await shell.ExportDocument(tab,snapshot), "Capture live Calc print contents");
-            using (var document = new PdfPrintDocument(snapshot,"MoDocs synthetic")) {
-                document.PrintController = new StandardPrintController();
-                document.PrinterSettings.PrinterName = "Microsoft Print to PDF";
-                document.PrinterSettings.PrintToFile = true;
-                document.PrinterSettings.PrintFileName = Path.Combine(evidence,"calc-print-output.pdf");
-                await Task.Run((Action)document.Print);
-            }
-        }
         var realLauncher = shell.PrintLauncher;
         var normalDeadline = shell.PrintDeadline;
         try {
-            shell.PrintLauncher = (path, preview) => new ProcessStartInfo(Application.ExecutablePath, "stalled-printer") {
-                UseShellExecute = false, RedirectStandardInput = true
-            };
+            if (PrinterSettings.InstalledPrinters.Cast<string>().Contains("Microsoft Print to PDF")) {
+                shell.PrintLauncher = (path, preview) => new ProcessStartInfo(Application.ExecutablePath, "virtual-printer \"" + path + "\"") {
+                    WorkingDirectory = evidence, UseShellExecute = false, RedirectStandardInput = true
+                };
+                await shell.PrintTab(tab,false);
+                Require(File.Exists(Path.Combine(evidence,"calc-print-output.pdf")) &&
+                    shell.DiagnosticReport.Contains("print completed"), "Live Calc snapshot printed by supervised child");
+            }
+            shell.PrintLauncher = StalledPrinter;
             shell.PrintDeadline = TimeSpan.FromMilliseconds(600);
             await shell.PrintTab(tab,false);
             Require(shell.LastError == "PrintTimeout" && !tab.Busy && tab.PrintProcess == null, "Stalled driver deadline");
@@ -562,6 +563,17 @@ internal static class WorkspaceSmoke
     {
         if (args.Length == 1 && args[0] == "stalled-printer") { System.Threading.Thread.Sleep(System.Threading.Timeout.Infinite); return 1; }
         if (args.Length == 1 && args[0] == "no-printer") return 3;
+        if (args.Length == 2 && args[0] == "virtual-printer") {
+            File.Copy(args[1], "calc-print-source.pdf");
+            using (var document = new PdfPrintDocument(args[1], "MoDocs synthetic")) {
+                document.PrintController = new StandardPrintController();
+                document.PrinterSettings.PrinterName = "Microsoft Print to PDF";
+                document.PrinterSettings.PrintToFile = true;
+                document.PrinterSettings.PrintFileName = Path.GetFullPath("calc-print-output.pdf");
+                document.Print();
+            }
+            return 0;
+        }
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         if (args[0] == "abnormal-exit") {
@@ -575,6 +587,9 @@ internal static class WorkspaceSmoke
         }
         var activated = new List<Uri>();
         var shell = new Shell(uri => activated.Add(uri));
+        Process exitPrinter = null;
+        Task exitPrint = null;
+        var shutdown = new Stopwatch();
         shell.Shown += async delegate {
             try {
                 if (args[0] == "mixed") {
@@ -587,6 +602,13 @@ internal static class WorkspaceSmoke
                     status.Items.OfType<ToolStripButton>().Single(item => item.AccessibleRole == AccessibleRole.Link && item.Text == credit).PerformClick();
                     Require(activated.Count == 2 && activated.All(uri => uri.AbsoluteUri == "https://iegy.net/"), "Default-browser handoff destination");
                     await Mixed(shell, args[1], args[2]);
+                    Require(await shell.OpenDocument(Path.Combine(args[2], "calc.xlsx")), "Open XLSX for shutdown");
+                    var tab = shell.Current;
+                    shell.PrintLauncher = StalledPrinter;
+                    exitPrint = shell.PrintTab(tab,false);
+                    await Wait(() => tab.PrintProcess != null, "Start blocked XLSX print before exit",45000);
+                    exitPrinter = Process.GetProcessById(tab.PrintProcess.Id);
+                    shutdown.Start();
                 }
                 else if (args[0] == "template-close" || args[0] == "immediate-close") {
                     await SetOptions(shell, true, true, true, false);
@@ -609,6 +631,13 @@ internal static class WorkspaceSmoke
             }
         };
         Application.Run(shell);
+        if (exitPrinter != null) {
+            using (exitPrinter) {
+                Require(exitPrint.Status == TaskStatus.RanToCompletion && exitPrinter.HasExited &&
+                    shutdown.Elapsed < TimeSpan.FromSeconds(10), "Clean shutdown during stalled XLSX print");
+                Console.WriteLine("PASS shutdown during XLSX print in {0} ms", shutdown.ElapsedMilliseconds);
+            }
+        }
         return 0;
     }
 }

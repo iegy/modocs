@@ -8,13 +8,18 @@ from PIL import Image, ImageChops, ImageFilter
 
 
 def raster(path, out):
+    # Both synthetic sources have one page. -singlefile alone would silently
+    # accept duplicates, or extra blank pages after the first printed page.
+    metadata = subprocess.check_output(["pdfinfo", str(path)], text=True)
+    if not any(line.split() == ["Pages:", "1"] for line in metadata.splitlines()):
+        raise ValueError(f"Expected one fixture page in {path.name}")
     subprocess.run(["pdftoppm", "-singlefile", "-r", "96",
                     "-png", str(path), str(out)], check=True)
     with Image.open(out.with_suffix(".png")) as image:
         return image.convert("L")
 
 
-def verify(source, printed, temp):
+def verify(source, printed, temp, spreadsheet=False):
     reference = raster(source, temp / "source")
     actual = raster(printed, temp / "printed")
     # A virtual printer can select the nearest supported sheet. Compare the
@@ -38,7 +43,10 @@ def verify(source, printed, temp):
             matched = ImageChops.multiply(ink,near).histogram()[255]
             count = ink.histogram()[255]
             print(printed.parent.name, printed.name, src.size, actual.size, region, matched, count, flush=True)
-            if count <= 100 or matched < .9 * count:
+            # The numeric Calc row contains only three short cell values. It can
+            # have fewer than 100 dark pixels even in an identical source render.
+            minimum = 1 if spreadsheet else 101
+            if count < minimum or matched < .9 * count:
                 raise ValueError("Print glyph coverage")
 
 
@@ -47,4 +55,4 @@ if __name__ == "__main__":
         for package in ["mixed-installed", "mixed-portable"]:
             root = Path(sys.argv[2]) / package
             verify(Path(sys.argv[1]), root / "virtual-print.pdf", Path(folder))
-            verify(root / "calc-print-source.pdf", root / "calc-print-output.pdf", Path(folder))
+            verify(root / "calc-print-source.pdf", root / "calc-print-output.pdf", Path(folder), spreadsheet=True)
