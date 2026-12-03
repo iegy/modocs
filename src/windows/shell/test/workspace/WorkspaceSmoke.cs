@@ -37,16 +37,26 @@ internal static class WorkspaceSmoke
     static async Task CloseTemplate(Shell shell, DocumentTab tab, string stage)
     {
         var child = tab.Child;
+        uint enginePid;
+        GetWindowThreadProcessId(child, out enginePid);
         if (Environment.GetEnvironmentVariable("MODOCS_GUI_DIAGNOSTICS") == null) {
             // Keep this path as immediate as the original regression, without an extra UNO query.
             bool wasBusy = tab.Busy;
-            bool closedImmediately = await shell.CloseDocument(tab);
-            Require(closedImmediately && tab.IsDisposed && shell.Current == null && !Shell.IsChild(shell.Handle, child),
-                stage + " tab=" + tab.Id + " busyBefore=" + wasBusy + " error=" + shell.LastError);
+            using (var engine = Process.GetProcessById((int)enginePid)) {
+                // Retain the process handle through close to observe its real exit status on failure.
+                var processHandle = engine.Handle;
+                bool closedImmediately = await shell.CloseDocument(tab);
+                if (!closedImmediately) {
+                    bool exited = engine.WaitForExit(2000);
+                    Console.Error.WriteLine("{0}: engine={1} pid={2} exited={3} exitCode={4} nativeChild={5}",
+                        stage, "UNO", enginePid, exited, exited ? engine.ExitCode.ToString("X8") : "running",
+                        Shell.IsChild(shell.Handle, child));
+                }
+                Require(closedImmediately && tab.IsDisposed && shell.Current == null && !Shell.IsChild(shell.Handle, child),
+                    stage + " tab=" + tab.Id + " busyBefore=" + wasBusy + " error=" + shell.LastError);
+            }
             return;
         }
-        uint enginePid;
-        GetWindowThreadProcessId(tab.Child, out enginePid);
         Console.WriteLine("{0}: tab={1} busy={2} dirty={3} selected={4} embedded={5} enginePID={6} foreground={7}",
             stage, tab.Id, tab.Busy, tab.Dirty, shell.Current == tab,
             Shell.IsChild(tab.Surface.Handle, tab.Child), enginePid, GetForegroundWindow());
