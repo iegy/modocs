@@ -50,6 +50,7 @@ internal sealed class EditorBridge : IDisposable
     public bool IsDisconnected { get { lock (replies) return disconnected; } }
 
     static readonly Lazy<bool> integrity = new Lazy<bool>(VerifyControllers);
+    internal static void CheckIntegrity() { if (!integrity.Value) throw new IOException("ControllerIntegrity"); }
     static bool VerifyControllers() {
         string root = AppDomain.CurrentDomain.BaseDirectory;
         foreach (string line in File.ReadLines(Path.Combine(root, "controller.sha256"))) {
@@ -64,7 +65,7 @@ internal sealed class EditorBridge : IDisposable
 
     void Start()
     {
-        if (!integrity.Value) throw new IOException("ControllerIntegrity");
+        CheckIntegrity();
         string program = Path.Combine(root, "runtime", "program");
         string[] homes = Directory.GetDirectories(program, "python-core-*");
         if (homes.Length != 1) throw new IOException("Runtime");

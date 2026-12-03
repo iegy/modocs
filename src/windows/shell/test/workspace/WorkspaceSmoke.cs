@@ -298,8 +298,7 @@ internal static class WorkspaceSmoke
         }
         Capture(shell,evidence,"bilingual-pdf");
         // Exercise the same print pages as the preview dialog without sending a physical print.
-        using (var renderer = new EditorBridge("pdf_view.py"))
-        using (var print = Shell.CreatePrintDocument(renderer, viewer.Snapshot, "MoDocs synthetic")) {
+        using (var print = new PdfPrintDocument(viewer.Snapshot, "MoDocs synthetic")) {
             if (print.PrinterSettings.IsValid) {
                 var controller = new PreviewPrintController();
                 print.PrintController = controller;

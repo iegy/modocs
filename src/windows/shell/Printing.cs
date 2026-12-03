@@ -9,23 +9,6 @@ using System.Windows.Forms;
 
 internal sealed partial class Shell
 {
-    internal static PrintDocument CreatePrintDocument(EditorBridge renderer, string path, string title) {
-        var document = new PrintDocument();
-        document.DocumentName = title;
-        int page = 0;
-        document.BeginPrint += delegate { page = 0; };
-        document.PrintPage += delegate(object sender, PrintPageEventArgs e) {
-            var result = renderer.Call(new { path, page, zoom = 150 }).GetAwaiter().GetResult();
-            using (var bitmap = new Bitmap(Path.Combine(renderer.Session, "page.bmp"))) {
-                var bounds = e.MarginBounds;
-                float scale = Math.Min((float)bounds.Width / bitmap.Width, (float)bounds.Height / bitmap.Height);
-                e.Graphics.DrawImage(bitmap, bounds.Left, bounds.Top, bitmap.Width * scale, bitmap.Height * scale);
-            }
-            e.HasMorePages = ++page < Convert.ToInt32(result["pages"]);
-        };
-        return document;
-    }
-
     // Only the helper enters a printer driver's message loop. Its stdin closes
     // if the shell dies, including while the driver is blocked on its STA.
     internal static int RunPrinter(string path, bool preview) {
@@ -34,8 +17,7 @@ internal sealed partial class Shell
         }) { IsBackground = true };
         parent.Start();
         try {
-            using (var renderer = new EditorBridge("pdf_view.py"))
-            using (var document = CreatePrintDocument(renderer, path, "MoDocs")) {
+            using (var document = new PdfPrintDocument(path, "MoDocs")) {
                 if (preview) {
                     using (var dialog = new PrintPreviewDialog { Document = document, Width = 900, Height = 700 }) dialog.ShowDialog();
                 } else {
