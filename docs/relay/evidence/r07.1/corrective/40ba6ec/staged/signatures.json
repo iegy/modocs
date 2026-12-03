@@ -1,0 +1,17 @@
+[
+  {
+    "File": "MoDocs-setup-x64.exe",
+    "Status": 2,
+    "Signer": null
+  },
+  {
+    "File": "MoDocs.exe",
+    "Status": 2,
+    "Signer": null
+  },
+  {
+    "File": "pdfium.dll",
+    "Status": 2,
+    "Signer": null
+  }
+]
