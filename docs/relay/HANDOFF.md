@@ -23,3 +23,5 @@ During lifecycle review, cancelling a waiting export in a full queue left its sl
 PR #13 adds a lazy interactive controller, native child-HWND verification, per-tab frames and protected save-copy. Windows build and keyboard-driven GUI smoke are pending. https://github.com/iegy/modocs/pull/13
 
 The shell, pinned runtime assembly, per-user EXE/portable packaging and keyboard-driven GUI test are implemented. The Windows job will check Win32 ancestry, resize, tab retention and a bilingual save/reopen. Await actual results; Windows client coverage remains open.
+
+The first build stopped at C# source resolution (CS1504) before GUI execution. Normalized native compiler and packaging paths for the next Windows job. https://github.com/iegy/modocs/actions/runs/47059703435
