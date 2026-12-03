@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.Drawing.Printing;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -19,6 +20,10 @@ internal sealed class PdfPrintDocument : PrintDocument {
     [DllImport("pdfium.dll")] static extern IntPtr FPDF_LoadPage(IntPtr doc, int index);
     [DllImport("pdfium.dll")] static extern void FPDF_ClosePage(IntPtr page);
     [DllImport("pdfium.dll")] static extern int FPDF_RenderPage(IntPtr dc, IntPtr page, int x, int y, int w, int h, int rotation, int flags);
+    [DllImport("pdfium.dll")] static extern IntPtr FPDFBitmap_CreateEx(int width,int height,int format,IntPtr buffer,int stride);
+    [DllImport("pdfium.dll")] static extern void FPDFBitmap_FillRect(IntPtr bitmap,int left,int top,int width,int height,uint color);
+    [DllImport("pdfium.dll")] static extern void FPDFBitmap_Destroy(IntPtr bitmap);
+    [DllImport("pdfium.dll")] static extern void FPDF_RenderPageBitmap(IntPtr bitmap,IntPtr page,int x,int y,int width,int height,int rotation,int flags);
     static readonly Lazy<bool> initialized = new Lazy<bool>(delegate {
         EditorBridge.CheckIntegrity();
         string dll = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "controller", "pypdfium2_raw", "pdfium.dll");
@@ -29,7 +34,6 @@ internal sealed class PdfPrintDocument : PrintDocument {
     IntPtr pdf;
     readonly int pages;
     internal int PageCount { get { return pages; } }
-    internal int PreviewPage { get; set; }
     int index;
     SizeF source;
 
@@ -41,10 +45,38 @@ internal sealed class PdfPrintDocument : PrintDocument {
         pages = FPDF_GetPageCount(pdf);
         if (pages < 1) { Dispose(); throw new IOException("PrintPages"); }
     }
-    protected override void OnBeginPrint(PrintEventArgs e) {
-        index = PrintController.IsPreview ? PreviewPage : 0;
-        base.OnBeginPrint(e);
+    internal Bitmap RenderPreview(int pageIndex) {
+        const int maxEdge=1536, bgrx=3;
+        double width,height;
+        if(FPDF_GetPageSizeByIndex(pdf,pageIndex,out width,out height)==0 ||
+            !(width>0 && height>0) || width>14400 || height>14400)
+            throw new IOException("PrintPageSize");
+        double scale=Math.Min(2, maxEdge/Math.Max(width,height));
+        int pixelsWide=Math.Max(1,(int)Math.Round(width*scale));
+        int pixelsHigh=Math.Max(1,(int)Math.Round(height*scale));
+        var image=new Bitmap(pixelsWide,pixelsHigh,PixelFormat.Format32bppRgb);
+        try {
+            var bits=image.LockBits(new Rectangle(0,0,pixelsWide,pixelsHigh),ImageLockMode.WriteOnly,PixelFormat.Format32bppRgb);
+            try {
+                IntPtr bitmap=FPDFBitmap_CreateEx(pixelsWide,pixelsHigh,bgrx,bits.Scan0,bits.Stride);
+                if(bitmap==IntPtr.Zero) throw new IOException("PrintRender");
+                try {
+                    IntPtr page=FPDF_LoadPage(pdf,pageIndex);
+                    if(page==IntPtr.Zero) throw new IOException("PrintPage");
+                    try {
+                        FPDFBitmap_FillRect(bitmap,0,0,pixelsWide,pixelsHigh,0xffffffff);
+                        FPDF_RenderPageBitmap(bitmap,page,0,0,pixelsWide,pixelsHigh,0,0x800 | 1);
+                    } finally {FPDF_ClosePage(page);}
+                } finally {FPDFBitmap_Destroy(bitmap);}
+            } finally {image.UnlockBits(bits);}
+            return image;
+        } catch {
+            image.Dispose();
+            throw;
+        }
     }
+
+    protected override void OnBeginPrint(PrintEventArgs e) { index = 0; base.OnBeginPrint(e); }
     protected override void OnQueryPageSettings(QueryPageSettingsEventArgs e) {
         double width, height;
         if (FPDF_GetPageSizeByIndex(pdf,index,out width,out height) == 0 || !(width > 0 && height > 0) || width > 14400 || height > 14400)
@@ -76,9 +108,7 @@ internal sealed class PdfPrintDocument : PrintDocument {
                     throw new IOException("PrintRender");
             } finally { e.Graphics.ReleaseHdc(dc); }
         } finally { FPDF_ClosePage(page); }
-        // WinForms caches each page emitted by a preview job. Each navigation
-        // renders only its selected page. Real printing still emits every page.
-        e.HasMorePages = !preview && ++index < pages;
+        e.HasMorePages = ++index < pages;
         base.OnPrintPage(e);
     }
     protected override void Dispose(bool disposing) {

@@ -167,6 +167,7 @@ internal static class WorkspaceText
         { "Previous", "السابق" },
         { "Print preview…", "معاينة الطباعة…" },
         { "Print preview", "معاينة الطباعة" },
+        { "Could not render the preview page.", "تعذّر عرض صفحة المعاينة." },
         { "Previous page", "الصفحة السابقة" },
         { "Next page", "الصفحة التالية" },
         { "Page {0} of {1}", "الصفحة {0} من {1}" },

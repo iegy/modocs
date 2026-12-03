@@ -55,7 +55,7 @@ def count_preview_changes(first, second):
     if first.size != second.size:
         raise ValueError("Preview window geometry changed while paging")
     width, height = first.size
-    content = (width // 12, height // 6, width * 11 // 12, height * 9 // 10)
+    content = (width // 12, height // 9, width * 11 // 12, height * 9 // 10)
     difference = ImageChops.difference(first.crop(content), second.crop(content))
     return sum(difference.histogram()[80:])
 

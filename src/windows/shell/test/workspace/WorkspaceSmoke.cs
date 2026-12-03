@@ -757,7 +757,7 @@ internal static class WorkspaceSmoke
         await Wait(()=>!tab.Busy && shell.LastError==null,"Apply native revision review from the Writer menu");
     }
 
-    static async Task CheckWriterPrint(Shell shell,string evidence) {
+    static async Task CheckWriterPrint(Shell shell,string evidence,string fixtures) {
         Require(PrinterSettings.InstalledPrinters.Cast<string>().Contains("Microsoft Print to PDF"),
             "The Writer virtual-print gate requires Microsoft Print to PDF");
         var tab=await CreateWriter(shell,"odt","مستند نصي مفتوح (.odt)");
@@ -772,16 +772,17 @@ internal static class WorkspaceSmoke
             Require(File.Exists(Path.Combine(evidence,"writer-print-output.pdf")) && shell.DiagnosticReport.Contains("print completed"),
                 "Writer printed the live snapshot through the Windows virtual driver");
         } finally {shell.PrintLauncher=original;}
-        await shell.FocusTab(tab);
-        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Writer has focus before the preview page break");
-        Key(Keys.Enter,true);
-        await TypeWriter(shell,tab,"Mo Writer second preview page\r\nصفحة المعاينة الثانية");
+        Require(tab.Dirty && await shell.SaveDocument(tab,Path.Combine(evidence,"writer-printed.odt")),
+            "Printing preserves the unsaved Writer changes and the original save path");
+        await CloseTemplate(shell,tab,"Close the one-page preview and print fixture");
+
+        string source=Path.GetFullPath(Path.Combine(fixtures,"..","windows-writer","preview-two-pages.odt"));
+        Require(await shell.OpenDocument(source),"Open the verified two-page Writer fixture "+shell.LastError);
+        tab=shell.Current;
         string pages=Path.Combine(evidence,"writer-two-preview-pages.pdf");
         Require(await shell.ExportDocument(tab,pages),"Publish the two-page Writer preview source");
         await CheckWriterPreview(shell,tab,evidence,true);
-        Require(tab.Dirty && await shell.SaveDocument(tab,Path.Combine(evidence,"writer-printed.odt")),
-            "Printing preserves the unsaved Writer changes and the original save path");
-        await CloseTemplate(shell,tab,"Close the preview and print fixture");
+        await CloseTemplate(shell,tab,"Close the two-page preview fixture");
         Console.WriteLine("PASS localized Writer preview and Windows virtual print");
     }
 
@@ -1344,7 +1345,7 @@ internal static class WorkspaceSmoke
                     await SetOptions(shell,false,true,false,false);
                     if(args[0]=="writer-odt") await CheckOdt(shell,args[1]);
                     else if(args[0]=="writer-image") await CheckWriterImage(shell,args[1]);
-                    else if(args[0]=="writer-print") await CheckWriterPrint(shell,args[1]);
+                    else if(args[0]=="writer-print") await CheckWriterPrint(shell,args[1],args[2]);
                     else if(args[0]=="writer-rtf") await CheckRtf(shell,args[1]);
                     else if(args[0]=="writer-doc") await CheckDoc(shell,args[1]);
                     else if(args[0]=="writer-templates") await CheckWriterTemplates(shell,args[1],args[2]);

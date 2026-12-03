@@ -55,8 +55,9 @@ internal sealed partial class Shell
         using(var window=new Form {Name="MoDocsPrintPreview",Text=label("Print preview"),StartPosition=FormStartPosition.CenterScreen,
             Width=900,Height=700,RightToLeft=direction,RightToLeftLayout=rtl,BackColor=canvas,ForeColor=ink,KeyPreview=true,
             AutoScaleMode=AutoScaleMode.Dpi,AutoScaleDimensions=new SizeF(96,96)}) {
-            var preview=new PrintPreviewControl {Document=document,Dock=DockStyle.Fill,BackColor=canvas,AutoZoom=true,
-                RightToLeft=RightToLeft.No,AccessibleName=label("Print preview")};
+            var picture=new PictureBox {AccessibleName=label("Print preview"),BackColor=Color.White};
+            var preview=new DocumentCanvas(picture) {BackColor=canvas,RightToLeft=RightToLeft.No};
+            preview.SetView(DocumentCanvas.Fit.Page,1);
             var renderer=new WorkspaceStripRenderer();
             renderer.SetColors(card,ink,highContrast ? SystemColors.Highlight : palette.AccentText(card),
                 highContrast ? SystemColors.HighlightText : card);
@@ -66,29 +67,50 @@ internal sealed partial class Shell
             var next=WorkspaceText.AddCommand(bar,"Next page");
             var page=new ToolStripLabel();
             bar.Items.Add(page);
-            WorkspaceText.AddCommand(bar,"Zoom out").Click+=delegate {preview.Zoom=Math.Max(.2,preview.Zoom-.25);};
-            WorkspaceText.AddCommand(bar,"Zoom in").Click+=delegate {preview.Zoom=Math.Min(2,preview.Zoom+.25);};
-            WorkspaceText.AddCommand(bar,"Fit to window").Click+=delegate {preview.AutoZoom=true;};
+            var zoomOut=WorkspaceText.AddCommand(bar,"Zoom out");
+            var zoomIn=WorkspaceText.AddCommand(bar,"Zoom in");
+            var fit=WorkspaceText.AddCommand(bar,"Fit to window");
+            zoomOut.Click+=delegate {preview.SetView(DocumentCanvas.Fit.Zoom,Math.Max(.2f,preview.Percent/100f-.25f));};
+            zoomIn.Click+=delegate {preview.SetView(DocumentCanvas.Fit.Zoom,Math.Min(2,preview.Percent/100f+.25f));};
+            fit.Click+=delegate {preview.SetView(DocumentCanvas.Fit.Page,1);};
             var print=WorkspaceText.AddCommand(bar,"Print…");
             var close=WorkspaceText.AddCommand(bar,"Close");
             WorkspaceText.SetLanguage(bar,rtl);
             var feedback=new ToolStripStatusLabel();
             var status=new StatusStrip {BackColor=card,ForeColor=ink,RightToLeft=direction};
             status.Items.Add(feedback);
+            int current=0;
+            bool rendering=false, closeAfterRender=false;
             Action update=delegate {
-                previous.Enabled=document.PreviewPage>0;
-                next.Enabled=document.PreviewPage+1<document.PageCount;
-                page.Text=page.AccessibleName=String.Format(label("Page {0} of {1}"),document.PreviewPage+1,document.PageCount);
+                previous.Enabled=!rendering && current>0;
+                next.Enabled=!rendering && current+1<document.PageCount;
+                print.Enabled=!rendering;
+                zoomIn.Enabled=zoomOut.Enabled=fit.Enabled=!rendering && picture.Image!=null;
+                page.Text=page.AccessibleName=String.Format(label("Page {0} of {1}"),current+1,document.PageCount);
             };
-            Action<int> turn=offset=> {
-                int target=document.PreviewPage+offset;
-                if(target<0 || target>=document.PageCount) return;
-                document.PreviewPage=target;
-                preview.InvalidatePreview();
+            Func<int,Task> show=async target=> {
+                if(rendering || target<0 || target>=document.PageCount) return;
+                rendering=true;
+                feedback.Text=label("Working…");
                 update();
+                try {
+                    var rendered=await Task.Run(()=>document.RenderPreview(target));
+                    var previousPage=picture.Image;
+                    picture.Image=rendered;
+                    if(previousPage!=null) previousPage.Dispose();
+                    current=target;
+                    preview.Arrange();
+                    feedback.Text="";
+                } catch(Exception) {
+                    feedback.Text=label("Could not render the preview page.");
+                } finally {
+                    rendering=false;
+                    update();
+                    if(closeAfterRender) window.Close();
+                }
             };
-            previous.Click+=delegate {turn(-1);};
-            next.Click+=delegate {turn(1);};
+            previous.Click+=async delegate {await show(current-1);};
+            next.Click+=async delegate {await show(current+1);};
             print.Click+=delegate {
                 feedback.Text="";
                 try {
@@ -96,12 +118,15 @@ internal sealed partial class Shell
                 } catch(Exception) {feedback.Text=label("Could not print this document.");}
             };
             close.Click+=delegate {window.Close();};
-            window.KeyDown+=delegate(object sender,KeyEventArgs e) {
+            window.KeyDown+=async delegate(object sender,KeyEventArgs e) {
                 if(e.KeyCode==Keys.Escape) {window.Close();e.Handled=true;}
                 else if(e.KeyCode==Keys.PageUp || e.KeyCode==Keys.PageDown) {
-                    turn(e.KeyCode==Keys.PageUp ? -1 : 1);
                     e.Handled=true;
+                    await show(current+(e.KeyCode==Keys.PageUp ? -1 : 1));
                 }
+            };
+            window.FormClosing+=delegate(object sender,FormClosingEventArgs e) {
+                if(rendering) {e.Cancel=true;closeAfterRender=true;}
             };
             window.Controls.Add(preview);
             window.Controls.Add(status);
@@ -110,8 +135,10 @@ internal sealed partial class Shell
                 var area=Screen.FromControl(window).WorkingArea;
                 window.Size=new Size(Math.Min(window.Width,area.Width),Math.Min(window.Height,area.Height));
             };
+            window.Shown+=async delegate {await show(0);};
             update();
             window.ShowDialog();
+            if(picture.Image!=null) picture.Image.Dispose();
         }
     }
 

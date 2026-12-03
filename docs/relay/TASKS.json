@@ -312,7 +312,8 @@
         "f500ee0 Setup and Portable passed advanced Arabic ODT and independent Writer virtual printing. Setup showed a real rendered preview. Image picker and visible Portable preview remain open. The next harness uses real filename typing, a pointer click and a rendered-paper condition.",
         "e832f5c first staged attempt retained the keyboard burst but did not show the Ctrl+S save dialog. Preserved screenshot and logs and reran failed jobs on the same SHA. Image and multi-page preview verification remains pending.",
         "e832f5c same-SHA attempt two passed the staged GUI, including the unmodified Ctrl+S assertion. Independently verified exact Arabic/English and the full burst in the saved OOXML. The packaged cases followed.",
-        "Windows e832f5c passed the real image picker and independent embedded PNG inspection on Setup and Portable. One-page preview and virtual output were generated. The Portable two-page preview stayed blank, and independent inspection exposed the Setup fixture as one page. Retain the multi-page gate."
+        "Windows e832f5c passed the real image picker and independent embedded PNG inspection on Setup and Portable. One-page preview and virtual output were generated. The Portable two-page preview stayed blank, and independent inspection exposed the Setup fixture as one page. Retain the multi-page gate.",
+        "Replaced the intermittently blank print preview with bounded PDFium bitmap rendering off the isolated helper UI thread. Printing keeps its full vector path. Pinned a real two-page ODT fixture and independently verified both source pages. Windows visual navigation remains pending."
       ],
       "blocker": null
     },
