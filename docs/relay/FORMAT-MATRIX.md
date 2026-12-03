@@ -17,3 +17,5 @@ This matrix distinguishes the shell from engine-only round trips. “Pending” 
 | DOCM, XLSM, PPTM | Refused by shell; macro and embedded active content blocked during OOXML preflight | Pending preservation review; never silently strip macros | Pending | Pending |
 
 R18 verifies associations, offline packaging and fidelity. Default applications must remain under Windows user control. R16 evaluates optional Jisr interoperability using the public contract and reviewed licenses. [R02 engine evidence](R02-WINDOWS-ENGINE.md) · [R05 packaged GUI](https://github.com/iegy/modocs/actions/runs/47066008555/job/144113154020)
+
+R07 verified all nine Mo Arabic marks in a saved and reopened DOCX, selection-only removal in DOCX and UTF-8 TXT, and undo/redo in saved DOCX copies on Server x64. Native cell, slide and PDF text contexts still need their own evidence. [Interactive checks and independent output inspection](R07-ARABIC-CLOSE.md)
