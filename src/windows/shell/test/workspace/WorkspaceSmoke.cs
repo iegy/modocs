@@ -179,6 +179,11 @@ internal static class WorkspaceSmoke
         Require(WorkspaceSettings.Read("Theme", "") == "dark", "Cancelled theme kept saved preference");
     }
 
+    static bool ShowsFile(Button button, string path)
+    {
+        return button.Visible && button.Text == Path.GetFileName(path) + "     " + Path.GetDirectoryName(path);
+    }
+
     static async Task Exercise(Shell shell, string evidence)
     {
         // The package job uses a disposable runner profile. Check all four combinations.
@@ -206,7 +211,7 @@ internal static class WorkspaceSmoke
         await Template(shell, "Title slide", slide);
         Require(Part(slide, "ppt/slides/slide1.xml").Descendants().Any(x => x.Name.LocalName == "t" && x.Value == "Presentation title"), "Saved slide title");
 
-        var recent = Children(shell).OfType<Button>().Single(b => b.Visible && b.Text.StartsWith("minutes.docx"));
+        var recent = Children(shell).OfType<Button>().Single(b => ShowsFile(b, notes));
         recent.PerformClick();
         await Wait(() => shell.Current != null && shell.Current.FilePath == notes && !shell.Current.Busy, "Open recent");
         var handle = shell.Current.Child;
@@ -214,7 +219,7 @@ internal static class WorkspaceSmoke
         await SetOptions(shell, true, true, false, true);
         Require(shell.Current.Child == handle && Shell.IsChild(shell.Handle, handle), "Editor survived theme and RTL change");
         Require(WorkspaceSettings.Paths("Recent").Length == 0, "Clear history");
-        await shell.CloseDocument(shell.Current);
+        Require(await shell.CloseDocument(shell.Current), "Close favorite after changing settings " + shell.LastError);
         Require(await shell.OpenDocument(sheet), "Open with disabled history");
         Require(await shell.CloseDocument(shell.Current), "Close with disabled history");
         Require(WorkspaceSettings.Paths("Recent").Length == 0, "Disabled history stayed empty");
@@ -224,12 +229,13 @@ internal static class WorkspaceSmoke
     static async Task Restart(Shell shell, string evidence)
     {
         CheckHome(shell, true, true);
-        var button = Children(shell).OfType<Button>().Single(b => b.Visible && b.Text.StartsWith("minutes.docx"));
+        string notes = Path.Combine(evidence, "minutes.docx");
+        var button = Children(shell).OfType<Button>().Single(b => ShowsFile(b, notes));
         button.PerformClick();
         await Wait(() => shell.Current != null && !shell.Current.Busy && shell.Current.FilePath == Path.Combine(evidence,"minutes.docx"), "Reopen persisted favorite");
         Item(shell, "إزالة من المفضلة").PerformClick();
         Require(await shell.CloseDocument(shell.Current), "Close favorite");
-        Require(!Children(shell).OfType<Button>().Any(b => b.Visible && b.Text.StartsWith("minutes.docx")), "Removed favorite while history disabled");
+        Require(!Children(shell).OfType<Button>().Any(b => ShowsFile(b, notes)), "Removed favorite while history disabled");
         Console.WriteLine("PASS fresh process restored theme, language, history policy and favorite.");
     }
 
@@ -242,7 +248,12 @@ internal static class WorkspaceSmoke
             try {
                 if (args[0] == "template-close") {
                     await SetOptions(shell, true, true, true, false);
-                    await Template(shell, "محضر اجتماع", Path.Combine(args[1], "minutes.docx"));
+                    var path = Path.Combine(args[1], "minutes.docx");
+                    await Template(shell, "محضر اجتماع", path);
+                    for (int i = 0; i < 12; i++) {
+                        Require(await shell.OpenDocument(path), "Reopen saved meeting template " + shell.LastError);
+                        await CloseTemplate(shell, shell.Current, "Immediate close " + (i + 1));
+                    }
                 } else if (args[0] == "workspace") await Exercise(shell, args[1]);
                 else if (args[0] == "restart") await Restart(shell, args[1]);
                 else throw new ArgumentException("Unknown workspace scenario");
