@@ -25,6 +25,7 @@ from session_files import FORMATS, VIEW_ONLY, save_copy, snapshot, update_owned_
 from worker import contain_process_tree
 
 PRINT_LOCK = threading.Lock()
+WRITER_FORMATS = {".docx", ".odt", ".rtf"}
 
 
 def send(**fields):
@@ -38,8 +39,37 @@ def prop(name, value):
     return item
 
 
+def writer_search(doc, request):
+    query, replacement = request["query"], request.get("replacement")
+    if not 0 < len(query) <= 512 or replacement is not None and len(replacement) > 1024:
+        raise ValueError("Writer search input exceeds limits")
+    controller = doc.CurrentController
+    cursor = controller.getViewCursor()
+    match_case = request["match_case"]
+    if replacement is not None:
+        selection = cursor.String
+        if (selection if match_case else selection.casefold()) != (query if match_case else query.casefold()):
+            return {"state": "changed"}
+        undo = doc.getUndoManager()
+        undo.enterUndoContext(request["undo_label"])
+        try:
+            cursor.String = replacement
+            cursor.collapseToEnd()
+        finally:
+            undo.leaveUndoContext()
+        return {"state": "replaced"}
+    descriptor = doc.createSearchDescriptor()
+    descriptor.SearchString = query
+    descriptor.SearchCaseSensitive = match_case
+    descriptor.SearchRegularExpression = False
+    match = doc.findNext(cursor.getEnd(), descriptor)
+    if match is None:
+        match = doc.findFirst(descriptor)
+    return {"state": "found" if match is not None and controller.select(match) else "missing"}
+
+
 class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
-    def __init__(self, tab):
+    def __init__(self, tab, extension):
         self.tab = tab
         self.generation = 0
         self.saved = 0
@@ -49,6 +79,8 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
             for key, command in [("O", "open"), ("N", "new"), ("S", "save"),
                                  ("W", "close"), ("P", "print"), ("TAB", "next"), ("K", "search")]
         }
+        if extension in WRITER_FORMATS:
+            self.shortcuts[uno.getConstantByName("com.sun.star.awt.Key.H")] = "writerSearch"
         self.shift_shortcuts = {
             uno.getConstantByName("com.sun.star.awt.Key." + key): command
             for key, command in [("S", "saveAs"), ("TAB", "previous"), ("A", "findTab"), ("T", "reopenTab")]
@@ -198,7 +230,7 @@ class Editor:
                     page.add(shape)
                     shape.String = "عنوان العرض" if arabic else "Presentation title"
                     shape.CharHeight = 32
-            events = TabEvents(tab)
+            events = TabEvents(tab, ext)
             doc.addModifyListener(events)
             doc.CurrentController.addKeyHandler(events)
             self.tabs[tab] = (doc, frame, events, ext, folder, hwnd)
@@ -254,6 +286,10 @@ class Editor:
             result = edit_arabic(doc, events, req)
             trace("arabic-" + req["action"], tab=tab, state=result["state"])
             return result
+        elif cmd == "writer_search":
+            if ext not in WRITER_FORMATS:
+                raise ValueError("Expected an editable Writer format")
+            return writer_search(doc, req)
         elif cmd == "dirty":
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()

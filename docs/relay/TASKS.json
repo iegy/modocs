@@ -282,7 +282,8 @@
       "evidence": [
         "Started from the owner-approved R07.2 merge 12927e8. First R08 increment adds ODT to the embedded Writer, protected save and recovery paths, bilingual creation, live PDF export and bounded preflight. Windows and fidelity evidence are pending.",
         "Eleven focused file-safety tests and two localization checks pass locally. Added the Windows Server installed and portable Writer case for Arabic RTL creation, keyboard input, save/reopen, dirty recovery, live PDF and exact source preservation. Windows results are pending. https://github.com/iegy/modocs/pull/17",
-        "WIP: added native Rich Text Format open/create/save/recovery/live PDF, bounded RTF preflight and an independent Windows RichEdit round-trip assertion. Improved ODT preflight for real LibreOffice packages with empty default accelerator XML. Thirteen file-safety tests and two localization tests passed locally. The original ODT Windows run is still in progress. https://github.com/iegy/modocs/actions/runs/47210706592"
+        "WIP: added native Rich Text Format open/create/save/recovery/live PDF, bounded RTF preflight and an independent Windows RichEdit round-trip assertion. Improved ODT preflight for real LibreOffice packages with empty default accelerator XML. Thirteen file-safety tests and two localization tests passed locally. The original ODT Windows run is still in progress. https://github.com/iegy/modocs/actions/runs/47210706592",
+        "WIP: the translated Writer-only Find and Replace dialog is available from the ribbon, command search and Ctrl+H. It searches the native model, wraps at the end and replaces only an exact live selection in one undo context. The ODT scenario checks a missing query and a real Arabic replacement. Local compilation of Python and the catalog test passed; Windows runtime is pending."
       ],
       "blocker": null
     },

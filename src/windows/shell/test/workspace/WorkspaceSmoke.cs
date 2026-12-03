@@ -656,6 +656,29 @@ internal static class WorkspaceSmoke
         await Wait(()=>tab.Dirty,"Keyboard paste reached the native Writer model");
     }
 
+    static async Task ReplaceWriterText(Shell shell,DocumentTab tab,string source,string replacement) {
+        await shell.FocusTab(tab);
+        Key(Keys.H,true);
+        await Wait(()=>Application.OpenForms["WriterSearch"]!=null,"Ctrl+H opens the Writer search dialog");
+        var dialog=Application.OpenForms["WriterSearch"];
+        Require(dialog.Text=="بحث واستبدال…" && dialog.RightToLeft==RightToLeft.Yes,"Localized RTL Writer search");
+        var replace=(Button)dialog.Controls.Find("replace",true).Single();
+        var find=(Button)dialog.Controls.Find("find",true).Single();
+        var feedback=(Label)dialog.Controls.Find("feedback",true).Single();
+        var query=(TextBox)dialog.Controls.Find("query",true).Single();
+        query.Text="عبارة غير موجودة";
+        find.PerformClick();
+        await Wait(()=>feedback.Text=="لم يُعثر على النص."&&!replace.Enabled,"Missing text leaves replacement disabled");
+        query.Text=source;
+        ((TextBox)dialog.Controls.Find("replacement",true).Single()).Text=replacement;
+        find.PerformClick();
+        await Wait(()=>feedback.Text=="تم تحديد النص المطابق."&&replace.Enabled,"Find selects a live Writer match");
+        replace.PerformClick();
+        await Wait(()=>feedback.Text=="تم استبدال النص المحدد."&&!replace.Enabled,"Replace the live selection once");
+        ((Button)dialog.Controls.Find("close",true).Single()).PerformClick();
+        await Wait(()=>Application.OpenForms["WriterSearch"]==null,"Close Writer search");
+    }
+
     static async Task CheckOdt(Shell shell, string evidence) {
         var tab=await CreateWriter(shell,"odt","مستند نصي مفتوح (.odt)");
         await PasteWriter(shell,tab,"Mo Writer 2026\r\nمُستند عربي مع التشكيل");
@@ -673,6 +696,8 @@ internal static class WorkspaceSmoke
         Require(!tab.ReadOnly && Shell.IsChild(tab.Surface.Handle,tab.Child),"Reopened ODT remains editable in Writer");
         const string second="مراجعة ثانية";
         await PasteWriter(shell,tab,second,true);
+        const string edited="مراجعة نهائية";
+        await ReplaceWriterText(shell,tab,second,edited);
         await shell.CheckpointEdits();
         string recovery=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "MoDocs","Recovery",tab.RecoveryId+".odt.recovery");
@@ -683,7 +708,7 @@ internal static class WorkspaceSmoke
         string copy=Path.Combine(evidence,"writer-edited.odt");
         Require(await shell.SaveDocument(tab,copy),"Save reopened ODT to a new file " + shell.LastError);
         paragraphs=Part(copy,"content.xml").Descendants(text+"p").Select(p=>p.Value).ToArray();
-        Require(paragraphs.Contains("مُستند عربي مع التشكيل") && paragraphs.Contains(second) &&
+        Require(paragraphs.Contains("مُستند عربي مع التشكيل") && paragraphs.Contains(edited) && !paragraphs.Contains(second) &&
             before.SequenceEqual(File.ReadAllBytes(source)),"Edited ODT copy preserves both Arabic paragraphs and the original bytes");
         await CloseTemplate(shell,tab,"Close edited ODT");
         Console.WriteLine("PASS Arabic Writer ODT creation, keyboard edit, reopen, protected recovery, export and package inspection");

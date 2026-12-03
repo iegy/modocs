@@ -144,7 +144,7 @@ internal sealed partial class Shell : Form
         StartPosition = FormStartPosition.CenterScreen;
         AllowDrop = true;
         Icon = Icon.ExtractAssociatedIcon(typeof(Shell).Assembly.Location);
-        foreach (string id in new[] { "new", "open", "save", "saveAs", "copy", "print", "preview", "close", "export", "convert", "language" })
+        foreach (string id in new[] { "new", "open", "save", "saveAs", "copy", "writerSearch", "print", "preview", "close", "export", "convert", "language" })
         {
             string action = id;
             var button = new ToolStripButton { DisplayStyle = ToolStripItemDisplayStyle.Text, Margin = new Padding(4, 1, 4, 1) };
@@ -261,6 +261,9 @@ internal sealed partial class Shell : Form
         buttons["open"].Text = L("Open…");
         buttons["save"].Text = L("Save");
         buttons["saveAs"].Text = L("Save as…");
+        buttons["writerSearch"].Text = L("Find and replace…");
+        buttons["writerSearch"].ToolTipText = buttons["writerSearch"].Text + " (Ctrl+H)";
+        buttons["writerSearch"].Enabled = CanUseWriterTools(Current);
         buttons["print"].Text = L("Print…");
         buttons["preview"].Text = L("Print preview…");
         buttons["copy"].Text = L("Save a copy…");
@@ -646,6 +649,7 @@ internal sealed partial class Shell : Form
                 }
                 break;
             case "close": await CloseDocument(tab); break;
+            case "writerSearch": await FindAndReplace(tab); break;
             case "arabic":
                 if (arabicMenu.Available && arabicMenu.Enabled) {
                     tools.Focus();
@@ -674,6 +678,10 @@ internal sealed partial class Shell : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if(keyData==(Keys.Control | Keys.H) && CanUseWriterTools(Current)) {
+            BeginInvoke((Action)(async delegate {await Command("writerSearch");}));
+            return true;
+        }
         if(keyData==(Keys.Control | Keys.Alt | Keys.Shift | Keys.F11) || keyData==(Keys.Control | Keys.Alt | Keys.Shift | Keys.F12)) {
             WorkspaceViewCommand((keyData & Keys.KeyCode)==Keys.F11 ? "fullScreen" : "distractionFree");
             return true;

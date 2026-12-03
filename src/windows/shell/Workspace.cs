@@ -190,7 +190,7 @@ internal sealed partial class Shell
     void RefreshGlyphs()
     {
         var ink = AccentInk(Card);
-        var icons = new Dictionary<string,string> {{"new","\uE710"},{"open","\uE8E5"},{"save","\uE74E"},
+        var icons = new Dictionary<string,string> {{"new","\uE710"},{"open","\uE8E5"},{"save","\uE74E"},{"writerSearch","\uE721"},
             {"close","\uE711"},{"export","\uE72D"},{"language","\uE774"}};
         foreach (var pair in icons) SetGlyph(buttons[pair.Key],pair.Value,ink);
         SetGlyph(star,"\uE734",ink);
@@ -264,6 +264,7 @@ internal sealed partial class Shell
         section.ForeColor=AccentInk(Card);
         tools.AccessibleName=L("Contextual ribbon");
         foreach (string id in new[]{"save","saveAs","copy","print","preview","close","export"}) buttons[id].Visible=!showHome;
+        buttons["writerSearch"].Visible=!showHome && WriterDocument(tab);
         arabicMenu.Visible=!showHome && tab!=null && !tab.ReadOnly;
         arabicMenu.Enabled=tab!=null && !tab.Busy && tab.Editor != null && !tab.Editor.IsDisconnected;
         arabicMenu.AccessibleName=L("Mo Arabic text tools");
