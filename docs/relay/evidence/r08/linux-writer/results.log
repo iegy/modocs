@@ -11,3 +11,4 @@ PASS independent ODF inspection of real tracked text, header and footer
 PASS native Writer embedded the exact PNG bytes and saved after the staging image was removed
 Embedded PNG SHA-256 d4d0ef3e3184542e6e881dfd435f38d7467096610ade0ba45585b1303c7b6ddb
 PASS native margins reject unprintable dimensions and the saved values reflect Writer unit rounding
+PASS native Writer heading style and an updated Arabic table of contents inspected in saved ODF XML

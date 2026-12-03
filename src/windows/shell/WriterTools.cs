@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -10,6 +11,7 @@ internal sealed partial class Shell
 {
     readonly ToolStripDropDownButton writerInsert=new ToolStripDropDownButton();
     readonly ToolStripDropDownButton writerPage=new ToolStripDropDownButton();
+    readonly ToolStripDropDownButton writerStyles=new ToolStripDropDownButton();
 
     static bool WriterFormat(string extension) {
         return extension==".docx" || extension==".odt" || extension==".rtf" || extension==".doc";
@@ -29,8 +31,10 @@ internal sealed partial class Shell
     void InitWriterTools() {
         tools.Items.Insert(tools.Items.IndexOf(buttons["writerSearch"]),writerInsert);
         tools.Items.Insert(tools.Items.IndexOf(buttons["writerSearch"]),writerPage);
+        tools.Items.Insert(tools.Items.IndexOf(buttons["writerSearch"]),writerStyles);
         writerInsert.DropDown.Renderer=workspaceRenderer;
         writerPage.DropDown.Renderer=workspaceRenderer;
+        writerStyles.DropDown.Renderer=workspaceRenderer;
         writerInsert.DropDownOpening+=delegate {
             while(writerInsert.DropDownItems.Count>0) writerInsert.DropDownItems[0].Dispose();
             var table=new ToolStripMenuItem(L("Insert table…")) {Name="writerTable"};
@@ -42,6 +46,18 @@ internal sealed partial class Shell
                 var picture=new ToolStripMenuItem(L("Insert picture…")) {Name="writerPicture"};
                 picture.Click+=async delegate {await Command("writerPicture");};
                 writerInsert.DropDownItems.Insert(1,picture);
+                var contents=new ToolStripMenuItem(L("Insert table of contents")) {Name="writerContents"};
+                contents.Click+=async delegate {await InsertWriterContents(Current);};
+                writerInsert.DropDownItems.Add(contents);
+                var update=new ToolStripMenuItem(L("Update tables of contents"));
+                update.Click+=async delegate {
+                    var tab=Current;
+                    if(!WriterPackageFormat(tab) || !CanUseWriterTools(tab)) return;
+                    LastError=null;
+                    await ExecuteWriterCommand(tab,new {cmd="writer_contents_update",tab=tab.Id});
+                    await FocusTab(tab);
+                };
+                writerInsert.DropDownItems.Add(update);
             }
         };
         writerPage.DropDownOpening+=delegate {
@@ -57,21 +73,78 @@ internal sealed partial class Shell
             margins.Click+=async delegate {await EditWriterMargins(Current);};
             writerPage.DropDownItems.Add(margins);
         };
+        writerStyles.DropDownOpening+=delegate {
+            while(writerStyles.DropDownItems.Count>0) writerStyles.DropDownItems[0].Dispose();
+            foreach(var entry in new[] {new[]{"body","Body text"},new[]{"title","Title"},
+                new[]{"h1","Heading 1"},new[]{"h2","Heading 2"},new[]{"h3","Heading 3"}}) {
+                string style=entry[0];
+                var item=new ToolStripMenuItem(L(entry[1])) {Name=style};
+                item.Click+=async delegate {
+                    var tab=Current;
+                    if(!CanUseWriterTools(tab)) return;
+                    LastError=null;
+                    await ExecuteWriterCommand(tab,new {cmd="writer_style",tab=tab.Id,style,undo_label=item.Text});
+                    await FocusTab(tab);
+                };
+                writerStyles.DropDownItems.Add(item);
+            }
+        };
     }
 
     void RefreshWriterTools(DocumentTab tab,bool showHome) {
-        writerPage.Visible=writerInsert.Visible=buttons["writerSearch"].Visible=!showHome && WriterDocument(tab);
-        writerPage.Enabled=writerInsert.Enabled=buttons["writerSearch"].Enabled=CanUseWriterTools(tab);
+        writerStyles.Visible=writerPage.Visible=writerInsert.Visible=buttons["writerSearch"].Visible=!showHome && WriterDocument(tab);
+        writerStyles.Enabled=writerPage.Enabled=writerInsert.Enabled=buttons["writerSearch"].Enabled=CanUseWriterTools(tab);
         writerInsert.Text=writerInsert.AccessibleName=L("Insert");
         writerInsert.DropDown.RightToLeft=arabic ? RightToLeft.Yes : RightToLeft.No;
         writerPage.Text=writerPage.AccessibleName=L("Page layout");
-        writerPage.DropDown.RightToLeft=writerInsert.DropDown.RightToLeft;
+        writerStyles.Text=writerStyles.AccessibleName=L("Paragraph styles");
+        writerStyles.DropDown.RightToLeft=writerPage.DropDown.RightToLeft=writerInsert.DropDown.RightToLeft;
         var tracking=buttons["writerTrack"];
         tracking.Text=tracking.AccessibleName=L("Track changes");
         tracking.Visible=!showHome && WriterPackageFormat(tab);
         tracking.Enabled=WriterPackageFormat(tab) && CanUseWriterTools(tab);
         tracking.Checked=tab!=null && tab.TrackingChanges;
         tracking.ToolTipText=tracking.Text+" (Ctrl+Shift+E)";
+    }
+
+    async Task InsertWriterContents(DocumentTab tab) {
+        if(!WriterPackageFormat(tab) || !CanUseWriterTools(tab)) return;
+        LastError=null;
+        await ExecuteWriterCommand(tab,new {cmd="writer_insert",tab=tab.Id,kind="contents",
+            title=L("Table of contents"),undo_label=L("Insert table of contents")});
+        await FocusTab(tab);
+    }
+
+    async Task CheckWriterWord(DocumentTab tab) {
+        if(!CanUseWriterTools(tab)) return;
+        tab.Busy=true;
+        RefreshUI();
+        Dictionary<string,object> result;
+        try {result=await tab.Editor.Call(new {cmd="writer_spell",tab=tab.Id});}
+        catch(Exception ex) {Error(ex);return;}
+        finally {tab.Busy=false;RefreshUI();ShowLastError();}
+        string state=(string)result["state"];
+        string feedback=null;
+        switch(state) {
+            case "empty": feedback=L("Place the caret in a word.");break;
+            case "dictionary": feedback=L("No spelling dictionary is available for this word.");break;
+            case "valid": feedback=L("The dictionary recognizes this word.");break;
+            case "missing": feedback=L("The dictionary has no suggestions.");break;
+            case "suggestions":
+                string word=(string)result["word"];
+                var options=((System.Collections.IEnumerable)result["suggestions"]).Cast<string>()
+                    .Distinct(StringComparer.Ordinal).Select(value=>new KeyValuePair<string,string>(value,value)).ToList();
+                string replacement=FindChoice(String.Format(L("Spelling suggestions for {0}"),word),L("Spelling suggestions"),options,"WriterSpell");
+                if(replacement!=null) {
+                    var applied=await ExecuteWriterCommand(tab,new {cmd="writer_search",tab=tab.Id,
+                        query=word,replacement,match_case=true,undo_label=L("Correct spelling")});
+                    if(applied!=null && (string)applied["state"]=="changed")
+                        feedback=L("Selection changed. Find the text again.");
+                }
+                break;
+        }
+        await FocusTab(tab);
+        if(feedback!=null) message.Text=feedback;
     }
 
     async Task SetWriterPage(DocumentTab tab,string mode,string label) {
@@ -195,7 +268,7 @@ internal sealed partial class Shell
         if(!CanUseWriterTools(tab)) return;
         using(var dialog=Dialog(L("Add comment…"))) {
             dialog.Name="WriterComment";
-            var field=new TextBox {Name="comment",Width=310,Height=78,Multiline=true,MaxLength=2048,
+            var field=new TextBox {Name="comment",Width=310,Height=78,Multiline=true,AcceptsReturn=true,MaxLength=2048,
                 AccessibleName=L("Comment text")};
             var add=HomeButton(L("Add comment…"),false);
             add.Name="confirm";
@@ -225,12 +298,12 @@ internal sealed partial class Shell
         Colorize(dialog);
     }
 
-    async Task ExecuteWriterCommand(DocumentTab tab,object request) {
-        if(!CanUseWriterTools(tab)) return;
+    async Task<Dictionary<string,object>> ExecuteWriterCommand(DocumentTab tab,object request) {
+        if(!CanUseWriterTools(tab)) return null;
         tab.Busy=true;
         RefreshUI();
-        try {await tab.Editor.Call(request);}
-        catch(Exception ex) {Error(ex);}
+        try {return await tab.Editor.Call(request);}
+        catch(Exception ex) {Error(ex);return null;}
         finally {tab.Busy=false;RefreshUI();ShowLastError();}
     }
 

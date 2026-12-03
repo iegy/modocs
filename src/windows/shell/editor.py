@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import unicodedata
 import uuid
 
 import uno
@@ -84,19 +85,35 @@ def writer_insert(doc, request):
         content = doc.createInstance("com.sun.star.text.TextField.Annotation")
         content.Author = "MoDocs"
         content.Content = text
+    elif kind == "contents":
+        content = doc.createInstance("com.sun.star.text.ContentIndex")
+        content.CreateFromOutline = True
+        content.Level = 3
+        content.Title = request["title"]
     else:
         raise ValueError("Unknown Writer insertion")
-    return insert_writer_content(doc, content, request["undo_label"])
+    return insert_writer_content(doc, content, request["undo_label"], kind == "contents")
 
 
-def insert_writer_content(doc, content, undo_label):
+def insert_writer_content(doc, content, undo_label, update_index=False):
     anchor = doc.CurrentController.getViewCursor().getEnd()
     undo = doc.getUndoManager()
     undo.enterUndoContext(undo_label)
     try:
         anchor.getText().insertTextContent(anchor, content, False)
+        if update_index:
+            content.update()
     finally:
         undo.leaveUndoContext()
+    return {}
+
+
+def writer_contents_update(doc):
+    indexes = doc.getDocumentIndexes()
+    for index in range(indexes.getCount()):
+        toc = indexes.getByIndex(index)
+        if toc.supportsService("com.sun.star.text.ContentIndex"):
+            toc.update()
     return {}
 
 
@@ -129,6 +146,51 @@ def writer_track(doc, enabled):
         doc.RecordChanges = enabled
         doc.setModified(True)
     return {"enabled": bool(doc.RecordChanges)}
+
+
+def writer_style(doc, request):
+    names = {"body": "Text body", "title": "Title", "h1": "Heading 1", "h2": "Heading 2", "h3": "Heading 3"}
+    style = names[request["style"]]
+    cursor = doc.CurrentController.getViewCursor()
+    if cursor.ParaStyleName != style:
+        undo = doc.getUndoManager()
+        undo.enterUndoContext(request["undo_label"])
+        try:
+            cursor.ParaStyleName = style
+        finally:
+            undo.leaveUndoContext()
+    return {}
+
+
+def writer_spell(doc, checker):
+    controller = doc.CurrentController
+    view = controller.getViewCursor()
+    word_range = view
+    if view.isCollapsed():
+        start = view.getStart()
+        word_range = start.getText().createTextCursorByRange(start)
+        if not word_range.isStartOfWord() and not word_range.gotoStartOfWord(False):
+            return {"state": "empty"}
+        if not word_range.gotoEndOfWord(True):
+            return {"state": "empty"}
+    word = word_range.String
+    if not word or len(word) > 64 or any(character.isspace() for character in word):
+        return {"state": "empty"}
+    arabic = any(unicodedata.bidirectional(character) == "AL" for character in word)
+    locale = view.CharLocaleComplex if arabic else view.CharLocale
+    preferred = "ar" if arabic else "en"
+    if not locale or locale.Language != preferred or not checker.hasLocale(locale):
+        locale = uno.createUnoStruct("com.sun.star.lang.Locale")
+        locale.Language, locale.Country = ("ar", "EG") if arabic else ("en", "US")
+    if not checker.hasLocale(locale):
+        return {"state": "dictionary"}
+    if checker.isValid(word, locale, ()):
+        return {"state": "valid"}
+    alternatives = checker.spell(word, locale, ())
+    suggestions = alternatives.getAlternatives()[:10] if alternatives else ()
+    if not suggestions or (word_range is not view and not controller.select(word_range)):
+        return {"state": "missing"}
+    return {"state": "suggestions", "word": word, "suggestions": suggestions}
 
 
 def writer_page_style(doc):
@@ -182,6 +244,7 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
         }
         if extension in WRITER_FORMATS:
             self.shortcuts[uno.getConstantByName("com.sun.star.awt.Key.H")] = "writerSearch"
+            self.shortcuts[uno.getConstantByName("com.sun.star.awt.Key.F7")] = "writerSpell"
         self.shift_shortcuts = {
             uno.getConstantByName("com.sun.star.awt.Key." + key): command
             for key, command in [("S", "saveAs"), ("TAB", "previous"), ("A", "findTab"), ("T", "reopenTab")]
@@ -392,12 +455,16 @@ class Editor:
             result = edit_arabic(doc, events, req)
             trace("arabic-" + req["action"], tab=tab, state=result["state"])
             return result
-        elif cmd in ("writer_search", "writer_insert", "writer_page"):
+        elif cmd in ("writer_search", "writer_insert", "writer_page", "writer_style"):
             if ext not in WRITER_FORMATS:
                 raise ValueError("Expected an editable Writer format")
+            if cmd == "writer_insert" and req["kind"] == "contents" and ext not in WRITER_PACKAGE_FORMATS:
+                raise ValueError("Expected a Writer format with table of contents support")
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
-            return {"writer_search": writer_search, "writer_insert": writer_insert, "writer_page": writer_page}[cmd](doc, req)
+            operations = {"writer_search": writer_search, "writer_insert": writer_insert,
+                          "writer_page": writer_page, "writer_style": writer_style}
+            return operations[cmd](doc, req)
         elif cmd == "writer_track":
             if ext not in WRITER_PACKAGE_FORMATS:
                 raise ValueError("Expected a Writer format with tracked changes")
@@ -406,6 +473,15 @@ class Editor:
             if ext not in WRITER_PACKAGE_FORMATS:
                 raise ValueError("Expected a Writer format with embedded picture support")
             return writer_picture(doc, req, self.service("com.sun.star.graphic.GraphicProvider"))
+        elif cmd == "writer_contents_update":
+            if ext not in WRITER_PACKAGE_FORMATS:
+                raise ValueError("Expected a Writer format with table of contents support")
+            return writer_contents_update(doc)
+        elif cmd == "writer_spell":
+            if ext not in WRITER_FORMATS:
+                raise ValueError("Expected an editable Writer format")
+            checker = self.service("com.sun.star.linguistic2.LinguServiceManager").getSpellChecker()
+            return {"state": "dictionary"} if checker is None else writer_spell(doc, checker)
         elif cmd == "dirty":
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()

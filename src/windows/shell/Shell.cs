@@ -654,6 +654,7 @@ internal sealed partial class Shell : Form
             case "writerComment": await AddWriterComment(tab); break;
             case "writerPicture": await InsertWriterPicture(tab); break;
             case "writerTrack": await TrackWriterChanges(tab); break;
+            case "writerSpell": await CheckWriterWord(tab); break;
             case "arabic":
                 if (arabicMenu.Available && arabicMenu.Enabled) {
                     tools.Focus();
@@ -684,6 +685,10 @@ internal sealed partial class Shell : Form
     {
         if(keyData==(Keys.Control | Keys.H) && CanUseWriterTools(Current)) {
             BeginInvoke((Action)(async delegate {await Command("writerSearch");}));
+            return true;
+        }
+        if(keyData==(Keys.Control | Keys.F7) && CanUseWriterTools(Current)) {
+            BeginInvoke((Action)(async delegate {await Command("writerSpell");}));
             return true;
         }
         if(keyData==(Keys.Control | Keys.Alt | Keys.Shift | Keys.F11) || keyData==(Keys.Control | Keys.Alt | Keys.Shift | Keys.F12)) {
