@@ -23,7 +23,7 @@ internal sealed class ImageViewer : Panel
     readonly PictureBox picture;
     int zoom = 100;
 
-    internal static Bitmap LoadBitmap(string path)
+    internal static Bitmap LoadBitmap(string path, bool lowMemory = false)
     {
         string full = Path.GetFullPath(path);
         var drive = new DriveInfo(Path.GetPathRoot(full));
@@ -41,6 +41,11 @@ internal sealed class ImageViewer : Panel
                 throw new IOException("UnsupportedImage");
             var first = frame.Frames[0];
             if ((long)first.PixelWidth * first.PixelHeight > 24000000) throw new IOException("ImageTooLarge");
+            if (lowMemory) {
+                var memory = OperationJournal.ReadMemory();
+                ulong workingBytes = (ulong)first.PixelWidth * (ulong)first.PixelHeight * 12;
+                if (memory != null && memory.Available < workingBytes + (96UL << 20)) throw new IOException("ImageMemoryPressure");
+            }
             var pixels = new System.Windows.Media.Imaging.FormatConvertedBitmap(first, System.Windows.Media.PixelFormats.Bgra32, null, 0);
             var bitmap = new Bitmap(first.PixelWidth, first.PixelHeight, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
             try {

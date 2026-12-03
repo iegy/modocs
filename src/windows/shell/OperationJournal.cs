@@ -24,6 +24,7 @@ internal sealed class OperationJournal : IDisposable {
     readonly string stem = Path.Combine(root, Guid.NewGuid().ToString("N"));
     readonly object gate = new object();
     FileStream marker;
+    StreamWriter writer;
     readonly System.Threading.Timer watchdog;
     long pending;
     int alerted;
@@ -73,10 +74,12 @@ internal sealed class OperationJournal : IDisposable {
         lock (gate) {
             try {
                 string log = stem + ".log";
-                if (File.Exists(log) && new FileInfo(log).Length >= 65536) {
+                if (writer != null && writer.BaseStream.Position >= 65536) {
+                    writer.Dispose(); writer = null;
                     File.Delete(log + ".old"); File.Move(log, log + ".old");
                 }
-                File.AppendAllText(log, DateTime.UtcNow.ToString("O") + " " + code + Environment.NewLine);
+                if (writer == null) writer = new StreamWriter(new FileStream(log,FileMode.Append,FileAccess.Write,FileShare.ReadWrite)) { AutoFlush = true };
+                writer.WriteLine(DateTime.UtcNow.ToString("O") + " " + code);
             } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
     }
@@ -104,6 +107,7 @@ internal sealed class OperationJournal : IDisposable {
     }
     public void Dispose() {
         stopped = true; watchdog.Dispose(); Write("session clean-exit");
+        lock (gate) { if (writer != null) { writer.Dispose(); writer = null; } }
         if (marker != null) { marker.Dispose(); try { File.Delete(stem + ".active"); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
     }
 }

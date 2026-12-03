@@ -287,6 +287,19 @@ internal sealed partial class Shell : Form
         string ext = path == null ? ((template == "budget" || template == "sheet") ? ".xlsx" : (template == "slides" || template == "presentation") ? ".pptx" : template == "text" ? ".txt" : ".docx") : Path.GetExtension(path).ToLowerInvariant();
         if (!new[] { ".docx", ".xlsx", ".pptx", ".txt", ".pdf", ".png", ".jpg", ".jpeg" }.Contains(ext))
         { message.Text = L("Unsupported file type.", "نوع ملف غير مدعوم."); return false; }
+        if (lowMemory) {
+            var memory = OperationJournal.ReadMemory();
+            if (memory != null && memory.Available < (192UL << 20)) {
+                await TrimIdle(true);
+                memory = OperationJournal.ReadMemory();
+                if (memory != null && memory.Available < (192UL << 20)) {
+                    journal.Write("open memory-pressure");
+                    message.Text = L("Memory is low. Save and close a document or free memory before opening another.",
+                        "الذاكرة المتاحة منخفضة. احفظ مستندًا وأغلقه أو حرّر ذاكرة قبل فتح مستند آخر.");
+                    return false;
+                }
+            }
+        }
         bool image = ext == ".png" || ext == ".jpg" || ext == ".jpeg";
 
         var tab = new DocumentTab { Id = ++sequence, Busy = true, Opening = true, Extension = ext, FilePath = path,
@@ -313,7 +326,7 @@ internal sealed partial class Shell : Form
                 return true;
             }
             if (image) {
-                var bitmap = await Task.Run(() => ImageViewer.LoadBitmap(path));
+                var bitmap = await Task.Run(() => ImageViewer.LoadBitmap(path, lowMemory));
                 if (tab.CancelOpen) { bitmap.Dispose(); throw new OperationCanceledException(); }
                 loading.Dispose();
                 tab.ImageView = new ImageViewer(bitmap, arabic, tab, RefreshUI);
