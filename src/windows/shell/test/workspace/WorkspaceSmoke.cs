@@ -30,6 +30,32 @@ internal static class WorkspaceSmoke
         if (control) keybd_event((byte)Keys.ControlKey, 0, 2, UIntPtr.Zero);
     }
 
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr owner);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+
+    static async Task CloseTemplate(Shell shell, DocumentTab tab, string stage)
+    {
+        uint enginePid;
+        GetWindowThreadProcessId(tab.Child, out enginePid);
+        Console.WriteLine("{0}: tab={1} busy={2} dirty={3} selected={4} embedded={5} enginePID={6} foreground={7}",
+            stage, tab.Id, tab.Busy, tab.Dirty, shell.Current == tab,
+            Shell.IsChild(tab.Surface.Handle, tab.Child), enginePid, GetForegroundWindow());
+        using (var timer = new Timer { Interval = 100 }) {
+            timer.Tick += delegate {
+                var popup = GetLastActivePopup(shell.Handle);
+                if (popup != shell.Handle && popup != IntPtr.Zero) {
+                    timer.Stop();
+                    Console.WriteLine("{0}: popup={1} foreground={2}", stage, popup, GetForegroundWindow());
+                }
+            };
+            timer.Start();
+            bool closed = await shell.CloseDocument(tab);
+            Console.WriteLine("{0}: closed={1} error={2}", stage, closed, shell.LastError ?? "(none)");
+            Require(closed && tab.IsDisposed && shell.Current == null, stage + " " + shell.LastError);
+        }
+    }
+
     static IEnumerable<Control> Children(Control parent)
     {
         return parent.Controls.Cast<Control>().SelectMany(c => new[] { c }.Concat(Children(c)));
@@ -105,9 +131,11 @@ internal static class WorkspaceSmoke
         var tab = shell.Current;
         Require(Shell.IsChild(tab.Surface.Handle, tab.Child), "Embedded template");
         Require(await shell.SaveDocument(tab, path), "Save template " + shell.LastError);
-        Require(await shell.CloseDocument(tab), "Close saved template");
+        await CloseTemplate(shell, tab, "Close saved template");
         Require(await shell.OpenDocument(path), "Reopen template");
-        Require(await shell.CloseDocument(shell.Current), "Close reopened template");
+        var reopened = shell.Current;
+        Require(reopened != null && reopened.Id != tab.Id && reopened.FilePath == path, "Reopened file in a new tab");
+        await CloseTemplate(shell, reopened, "Close reopened template");
         Console.WriteLine("Created, saved and reopened " + Path.GetFileName(path));
     }
 
@@ -212,7 +240,12 @@ internal static class WorkspaceSmoke
         var shell = new Shell();
         shell.Shown += async delegate {
             try {
-                if (args[0] == "workspace") await Exercise(shell, args[1]); else await Restart(shell, args[1]);
+                if (args[0] == "template-close") {
+                    await SetOptions(shell, true, true, true, false);
+                    await Template(shell, "محضر اجتماع", Path.Combine(args[1], "minutes.docx"));
+                } else if (args[0] == "workspace") await Exercise(shell, args[1]);
+                else if (args[0] == "restart") await Restart(shell, args[1]);
+                else throw new ArgumentException("Unknown workspace scenario");
                 shell.Close();
             } catch (Exception ex) {
                 Console.Error.WriteLine(ex);
