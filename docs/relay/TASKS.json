@@ -184,7 +184,8 @@
         "b960fa9 built both packages and passed independent Poppler/OOXML inspection on GitHub. Next candidate extends offline acceptance, image recovery and multipage search. https://github.com/iegy/modocs/actions/runs/47122359262",
         "Diagnosed b960fa9 harness failures: noncanonical bilingual fixture path and CS1504 from mixed compiler path separators. Corrected both without changing input policy or assertions.",
         "Windows compiled the app, then caught CS0136 in the new print-preview test. Corrected the shadowed local before retry. https://github.com/iegy/modocs/actions/runs/47123534304",
-        "Added explicit vetoed-frame recovery choice, current-user scratch ACLs and Windows save-conflict/backup assertions. R08 remains blocked pending owner approval."
+        "Added explicit vetoed-frame recovery choice, current-user scratch ACLs and Windows save-conflict/backup assertions. R08 remains blocked pending owner approval.",
+        "c20ba8a passed staged R05/R07, independent export/recovery and Portable performance sampling. Candidate records the pre-publication digest for subsequent Save conflict detection. 22 local tests passed. https://github.com/iegy/modocs/actions/runs/47123824076"
       ],
       "blocker": null
     },

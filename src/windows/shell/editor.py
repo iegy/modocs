@@ -18,7 +18,7 @@ from com.sun.star.util import XModifyListener
 
 from editor_trace import ENABLED, trace
 from arabic_tools import edit as edit_arabic
-from session_files import FORMATS, VIEW_ONLY, digest_file, save_copy, snapshot, update_owned_copy
+from session_files import FORMATS, VIEW_ONLY, save_copy, snapshot, update_owned_copy
 from worker import contain_process_tree
 
 PRINT_LOCK = threading.Lock()
@@ -258,13 +258,13 @@ class Editor:
             if cmd == "update":
                 if not events.published or target != events.published[0]:
                     raise ValueError("Choose a new destination")
-                update_owned_copy(target, ext, events.published[1], write)
+                digest = update_owned_copy(target, ext, events.published[1], write)
             else:
-                save_copy(target, ext, write)
+                digest = save_copy(target, ext, write, track_digest=cmd == "save")
             if cmd == "save_copy":
                 preserve_dirty_state(was_dirty)
                 return {}
-            events.published = (target, digest_file(target))
+            events.published = (target, digest)
             model("after-store")
             # Both SaveDocument and the dirty-close path disable this tab's
             # native input until publication completes. storeToURL can emit

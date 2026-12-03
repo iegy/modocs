@@ -1,9 +1,12 @@
 """File safety boundaries used by the interactive Windows shell."""
 from pathlib import Path
+import hashlib
+import os
 import shutil
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src/windows/shell"), str(ROOT / "src/foundation")]
@@ -38,6 +41,22 @@ class ShellFilesTest(unittest.TestCase):
             save_copy(target, ".docx", write)
         self.assertEqual(target.read_bytes(), b"winner")
         self.assertFalse(list(self.directory.glob(".modocs-save-*")))
+
+    def test_ownership_digest_survives_immediate_external_replacement(self):
+        target = self.directory / "published.txt"
+        operation = "rename" if os.name == "nt" else "link"
+        publish = getattr(os, operation)
+
+        def publish_then_replace(staged, destination):
+            publish(staged, destination)
+            external = self.directory / "external.txt"
+            external.write_bytes(b"external")
+            os.replace(external, destination)
+
+        with patch("session_files.os." + operation, side_effect=publish_then_replace):
+            digest = save_copy(target, ".txt", lambda path: path.write_bytes(b"ours"), track_digest=True)
+        self.assertEqual(digest, hashlib.sha256(b"ours").hexdigest())
+        self.assertEqual(target.read_bytes(), b"external")
 
     def test_empty_utf8_document_round_trip(self):
         source = self.directory / "empty.txt"

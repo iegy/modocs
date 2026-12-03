@@ -105,3 +105,5 @@ b960fa9 package and independent export checks passed. Packaged mixed testing sto
 e17a1fc compiled the shell, but the Windows fixture harness failed CS0136 because its preview bitmap reused the name of the PDF PictureBox variable. Renamed the local in the test. The earlier frame assertions and print checks remain enabled.
 
 The hardened candidate prompts before terminating only a refusing tab's own controller, retains its recovery data, and creates print/controller scratch with explicit current-user ACLs. Mixed acceptance also checks safe repeat-save backups and modified destination conflicts. Verify the new Windows candidate before recommending it to the owner.
+
+Resumed PR #15 at verified ba331207 against a46bd422. c20ba8a passed staged GUI, independent export/recovery and ten interleaved Portable samples per version. Medians and artifact links are in R07.1-STABILIZATION.md. Fixed a separate save-conflict race in recording ownership of the destination. All 22 local regressions passed. Check packaged Windows jobs for this implementation before counting the two 100-cycle gates. Owner Windows 10/11, physical print and visual review remain open.

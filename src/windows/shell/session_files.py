@@ -52,7 +52,7 @@ def snapshot(source, session):
     return target
 
 
-def save_copy(destination, extension, write_document):
+def save_copy(destination, extension, write_document, *, track_digest=False):
     destination = local_path(destination)
     if extension not in FORMATS.keys() | {".pdf"} or destination.suffix.lower() != extension or os.path.lexists(destination):
         raise ValueError("Choose a new name with the same format")
@@ -74,10 +74,14 @@ def save_copy(destination, extension, write_document):
             check_package(output)
         with output.open("rb+") as stream:
             os.fsync(stream.fileno())
+        # Remember only bytes produced by this tab. Another writer can replace
+        # the destination as soon as the atomic publication returns.
+        digest = digest_file(output) if track_digest else None
         if os.name == "nt":
             os.rename(output, destination)
         else:
             os.link(output, destination)
+        return digest
     finally:
         shutil.rmtree(stage)
 
@@ -113,7 +117,7 @@ def update_owned_copy(destination, extension, expected_digest, write_document):
         raise FileExistsError("Destination changed")
     with tempfile.TemporaryDirectory(prefix=".modocs-update-", dir=path.parent) as work:
         staged = Path(work) / ("document" + extension)
-        save_copy(staged, extension, write_document)
+        digest = save_copy(staged, extension, write_document, track_digest=True)
         backup = path.with_name(path.stem + ".previous-" + uuid.uuid4().hex + extension)
         replace = ctypes.WinDLL("kernel32", use_last_error=True).ReplaceFileW
         replace.argtypes = (ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_wchar_p,
@@ -122,4 +126,4 @@ def update_owned_copy(destination, extension, expected_digest, write_document):
             raise ctypes.WinError(ctypes.get_last_error())
         if digest_file(backup) != expected_digest:
             raise ConcurrentSaveError("Changed destination retained in previous-version backup")
-        return backup
+        return digest
