@@ -137,3 +137,5 @@ Both packaged mixed suites now open XLSX, cancel two real Windows print dialogs 
 PDF pages and images now center within scrollable viewports. PDF adds fit-width and fit-page controls, and images add fit-to-window, actual size, dimensions and visible saved/unsaved state. Scaling changes the viewport only; native pixels, edit history and publication are preserved.
 
 PDFium now builds glyph hit boxes on first selection/search, mapped back to the logical Unicode string. Dragging highlights actual glyphs on the rendered page; Copy and Ctrl+C publish the selected text. Search highlights its on-page result. The accessible text pane remains optional. The embedded-font fixture yielded the exact logical English/Arabic sequence and per-glyph coordinates on Linux.
+
+The acceptance workflow renders the virtual printer output from both packages with Poppler at matched physical DPI. It compares ink dimensions and bidirectional glyph-region coverage for the bilingual embedded-font PDF and live Calc snapshot. Blank pages or changed printable geometry fail the gate.

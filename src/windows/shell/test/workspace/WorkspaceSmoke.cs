@@ -423,6 +423,17 @@ internal static class WorkspaceSmoke
                 await printing;
             }
         }
+        if (PrinterSettings.InstalledPrinters.Cast<string>().Contains("Microsoft Print to PDF")) {
+            string snapshot = Path.Combine(evidence,"calc-print-source.pdf");
+            Require(await shell.ExportDocument(tab,snapshot), "Capture live Calc print contents");
+            using (var document = new PdfPrintDocument(snapshot,"MoDocs synthetic")) {
+                document.PrintController = new StandardPrintController();
+                document.PrinterSettings.PrinterName = "Microsoft Print to PDF";
+                document.PrinterSettings.PrintToFile = true;
+                document.PrinterSettings.PrintFileName = Path.Combine(evidence,"calc-print-output.pdf");
+                await Task.Run((Action)document.Print);
+            }
+        }
         var realLauncher = shell.PrintLauncher;
         var normalDeadline = shell.PrintDeadline;
         try {

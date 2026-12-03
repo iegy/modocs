@@ -255,3 +255,19 @@ jobs:
               body = ET.fromstring(package.read("word/document.xml"))
               assert "Mixed سًٌٍَُِّْٰ" in "".join(body.itertext()), "DPAPI checkpoint lost marks"
           PY
+  inspect-printed-pages:
+    needs: packaged-server-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: R05-GUI-packaged-Server-x64
+          path: gui
+      - name: Independently compare virtual PDF and live spreadsheet print output
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y poppler-utils python3-pil
+          /usr/bin/python3 src/windows/shell/test/inspect_print.py tests/fixtures/pdf/bilingual.pdf gui
