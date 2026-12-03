@@ -41,7 +41,7 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
         self.shortcuts = {
             uno.getConstantByName("com.sun.star.awt.Key." + key): command
             for key, command in [("O", "open"), ("N", "new"), ("S", "save"),
-                                 ("W", "close"), ("TAB", "next")]
+                                 ("W", "close"), ("TAB", "next"), ("K", "search")]
         }
 
     def modified(self, event):
@@ -111,6 +111,14 @@ class Editor:
             if req.get("path"):
                 copy = snapshot(req["path"], folder)
                 url, ext = copy.as_uri(), copy.suffix
+            else:
+                template = req.get("template", "blank")
+                if template == "budget":
+                    url, ext = "private:factory/scalc", ".xlsx"
+                elif template == "slides":
+                    url, ext = "private:factory/simpress", ".pptx"
+                elif template not in ("blank", "minutes"):
+                    raise ValueError("Unknown template")
             parent = int(req["host"])
             system = uno.getConstantByName("com.sun.star.lang.SystemDependent.SYSTEM_WIN32")
             peer = uno.invoke(self.toolkit, "createSystemChild",
@@ -135,6 +143,27 @@ class Editor:
                 raise RuntimeError("embed")
             frame.LayoutManager.hideElement("private:resource/menubar/menubar")
             frame.LayoutManager.hideElement("private:resource/toolbar/standardbar")
+            if not req.get("path"):
+                arabic = req.get("arabic", False)
+                if template == "minutes":
+                    doc.Text.String = ("محضر اجتماع\n\nجدول الأعمال\n\nالقرارات\n\nالإجراءات التالية" if arabic
+                                       else "Meeting notes\n\nAgenda\n\nDecisions\n\nNext actions")
+                elif template == "budget":
+                    sheet = doc.Sheets.getByIndex(0)
+                    sheet.getCellRangeByName("A1:B1").setDataArray((("البند", "المبلغ") if arabic else ("Item", "Amount"),))
+                    sheet.getCellRangeByName("A12").String = "المجموع" if arabic else "Total"
+                    sheet.getCellRangeByName("B12").Formula = "=SUM(B2:B11)"
+                elif template == "slides":
+                    page = doc.DrawPages.getByIndex(0)
+                    shape = doc.createInstance("com.sun.star.drawing.TextShape")
+                    position = uno.createUnoStruct("com.sun.star.awt.Point")
+                    position.X, position.Y = 2000, 2000
+                    size = uno.createUnoStruct("com.sun.star.awt.Size")
+                    size.Width, size.Height = 19000, 3500
+                    shape.Size, shape.Position = size, position
+                    page.add(shape)
+                    shape.String = "عنوان العرض" if arabic else "Presentation title"
+                    shape.CharHeight = 32
             events = TabEvents(tab)
             doc.addModifyListener(events)
             doc.CurrentController.addKeyHandler(events)

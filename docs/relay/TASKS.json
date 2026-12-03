@@ -143,7 +143,8 @@
       "acceptance": "Real Windows screenshots and interaction tests; Arabic RTL, English and accessibility verified. Independently inspect saved and reopened mixed-script text and record eligible contexts in FORMAT-MATRIX.md.",
       "status": "in_progress",
       "evidence": [
-        "R07 started from approved develop 9937e5d on feature/r07-workspace. Issue #5 scope is recorded in the master plan, acceptance gates and operation matrix. Next implement and exercise the Windows shell and Mo Arabic on the real embedded editor. Native R23 and release gates remain open."
+        "R07 started from approved develop 9937e5d on feature/r07-workspace. Issue #5 scope is recorded in the master plan, acceptance gates and operation matrix. Next implement and exercise the Windows shell and Mo Arabic on the real embedded editor. Native R23 and release gates remain open.",
+        "PR #14 implements the branded home, contextual file commands, command finder (Ctrl+K), local recents/favorites, settings and three editable UNO starter templates. The interactive engine still starts on document open. Python compilation and all 19 regressions passed locally. Windows build, screenshots, RTL and Mo Arabic interaction are the next checks. https://github.com/iegy/modocs/pull/14"
       ],
       "blocker": null
     },
