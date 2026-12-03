@@ -144,6 +144,8 @@ class Editor:
                     ext = ".txt"
                 elif template == "odt":
                     ext = ".odt"
+                elif template == "rtf":
+                    ext = ".rtf"
                 elif template not in ("blank", "minutes"):
                     raise ValueError("Unknown template")
             snapshot_ms = int((time.monotonic() - opened) * 1000)
@@ -164,7 +166,7 @@ class Editor:
                        prop("PickListEntry", False), prop("Silent", True), prop("ReadOnly", ext in VIEW_ONLY))
             if ext == ".txt" and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]), prop("FilterOptions", "UTF8"),)
-            elif ext == ".odt" and req.get("path"):
+            elif ext in (".odt", ".rtf") and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]),)
             load_start = time.monotonic()
             doc = frame.loadComponentFromURL(url, "_self", 0, options)
@@ -269,7 +271,8 @@ class Editor:
             save_copy(str(target), ext, lambda staged: doc.storeToURL(staged.as_uri(), options))
             return {"changed": True, "generation": generation}
         elif cmd == "export_pdf":
-            filters = {".docx": "writer_pdf_Export", ".odt": "writer_pdf_Export", ".txt": "writer_pdf_Export",
+            filters = {".docx": "writer_pdf_Export", ".odt": "writer_pdf_Export",
+                       ".rtf": "writer_pdf_Export", ".txt": "writer_pdf_Export",
                        ".xlsx": "calc_pdf_Export", ".pptx": "impress_pdf_Export"}
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()

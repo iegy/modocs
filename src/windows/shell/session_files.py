@@ -9,7 +9,8 @@ import tempfile
 from office_input import check_package
 
 FORMATS = {".docx": "Office Open XML Text", ".xlsx": "Calc MS Excel 2007 XML",
-           ".pptx": "Impress MS PowerPoint 2007 XML", ".txt": "Text (encoded)", ".odt": "writer8"}
+           ".pptx": "Impress MS PowerPoint 2007 XML", ".txt": "Text (encoded)",
+           ".odt": "writer8", ".rtf": "Rich Text Format"}
 VIEW_ONLY = {".pdf", ".png", ".jpg", ".jpeg"}
 MAX_BYTES = 100 * 1024**2
 
@@ -43,8 +44,8 @@ def snapshot(source, session):
             if dst.tell() + len(chunk) > MAX_BYTES:
                 raise ValueError("Input exceeds size budget")
             dst.write(chunk)
-    if target.suffix in (".docx", ".xlsx", ".pptx", ".odt"):
-        validate_editable_package(target)
+    if target.suffix in FORMATS and target.suffix != ".txt":
+        validate_editable(target)
     elif target.suffix == ".txt":
         with target.open(encoding="utf-8-sig") as text:
             while text.read(65536):
@@ -52,10 +53,13 @@ def snapshot(source, session):
     return target
 
 
-def validate_editable_package(path):
+def validate_editable(path):
     if path.suffix == ".odt":
         from writer_input import check_odt
         check_odt(path)
+    elif path.suffix == ".rtf":
+        from writer_input import check_rtf
+        check_rtf(path)
     else:
         check_package(path)
 
@@ -79,7 +83,7 @@ def save_copy(destination, extension, write_document, *, track_digest=False):
                 if not pdf.read().rstrip().endswith(b"%%EOF"):
                     raise ValueError("Incomplete PDF output")
         elif extension != ".txt":
-            validate_editable_package(output)
+            validate_editable(output)
         with output.open("rb+") as stream:
             os.fsync(stream.fileno())
         # Remember only bytes produced by this tab. Another writer can replace

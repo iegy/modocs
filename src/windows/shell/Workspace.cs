@@ -350,6 +350,7 @@ internal sealed partial class Shell
             case "presentation": case "slides": return ".pptx";
             case "text": return ".txt";
             case "odt": return ".odt";
+            case "rtf": return ".rtf";
             default: return ".docx";
         }
     }
@@ -357,6 +358,7 @@ internal sealed partial class Shell
     string TemplateLabel(string key) {
         switch(key) {
             case "odt": return L("OpenDocument Text (.odt)");
+            case "rtf": return L("Rich Text Format (.rtf)");
             case "sheet": return L("Spreadsheet (.xlsx)");
             case "presentation": return L("Presentation (.pptx)");
             case "text": return L("Plain text (.txt)");

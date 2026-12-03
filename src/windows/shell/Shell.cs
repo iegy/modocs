@@ -296,7 +296,7 @@ internal sealed partial class Shell : Form
         if (closing) return false;
         if (tabs.Pages.Count >= 5) { message.Text = L("Close a tab to open another."); return false; }
         string ext = path == null ? NewDocumentExtension(template) : Path.GetExtension(path).ToLowerInvariant();
-        if (!new[] { ".docx", ".odt", ".xlsx", ".pptx", ".txt", ".pdf", ".png", ".jpg", ".jpeg" }.Contains(ext))
+        if (!new[] { ".docx", ".odt", ".rtf", ".xlsx", ".pptx", ".txt", ".pdf", ".png", ".jpg", ".jpeg" }.Contains(ext))
         { message.Text = L("Unsupported file type."); return false; }
         if (lowMemory) {
             var memory = OperationJournal.ReadMemory();
@@ -615,7 +615,7 @@ internal sealed partial class Shell : Form
                     box.AutoSize=true;box.AutoSizeMode=AutoSizeMode.GrowAndShrink;
                     var choices = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(12) };
                     box.Controls.Add(choices);
-                    foreach (string type in new[] { "blank", "odt", "sheet", "presentation", "text", "minutes", "budget", "slides" }) {
+                    foreach (string type in new[] { "blank", "odt", "rtf", "sheet", "presentation", "text", "minutes", "budget", "slides" }) {
                         var choice = HomeButton(TemplateLabel(type),false);
                         choice.Name=type;choice.DialogResult=DialogResult.OK;
                         string selected = type;
@@ -629,7 +629,7 @@ internal sealed partial class Shell : Form
                 break;
             case "open":
                 using (var dialog = new OpenFileDialog { Multiselect = true,
-                    Filter = L("Supported files") + "|*.docx;*.odt;*.xlsx;*.pptx;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
+                    Filter = L("Supported files") + "|*.docx;*.odt;*.rtf;*.xlsx;*.pptx;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
                     if (dialog.ShowDialog(this) == DialogResult.OK)
                         foreach (string file in dialog.FileNames) await OpenDocument(file);
                 break;

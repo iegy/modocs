@@ -107,6 +107,7 @@ internal static class WorkspaceText
         { "Place the caret in editable text.", "ضع المؤشر داخل نص قابل للتحرير." },
         { "Plain text (.txt)", "ملف نصي (.txt)" },
         { "OpenDocument Text (.odt)", "مستند نصي مفتوح (.odt)" },
+        { "Rich Text Format (.rtf)", "تنسيق نص منسّق (.rtf)" },
         { "Presentation (.pptx)", "عرض تقديمي (.pptx)" },
         { "Previous", "السابق" },
         { "Print preview…", "معاينة الطباعة…" },

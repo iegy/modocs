@@ -118,6 +118,29 @@ class ShellFilesTest(unittest.TestCase):
                 with self.assertRaises(expected):
                     snapshot(source, Path(folder))
 
+    def test_rtf_snapshot_and_save_preserve_unicode_and_escaped_text(self):
+        source = self.directory / "أصل.rtf"
+        data = rb"{\rtf1\ansi\uc1 Mo Writer \{text\} \\field \u1605?\u1585?\u1581?\u1576?\u1575?}"
+        source.write_bytes(data)
+        working = snapshot(source, self.session)
+        copy = self.directory / "نسخة.rtf"
+        save_copy(copy, ".rtf", lambda staged: shutil.copyfile(working, staged))
+        self.assertEqual(copy.read_bytes(), data)
+        self.assertEqual(source.read_bytes(), data)
+
+    def test_rtf_rejects_active_controls_and_incomplete_output(self):
+        output = self.directory / "copy.rtf"
+        for data, expected in (
+            (rb"{\rtf1\ansi{\object\objdata 00}}", ActiveContentError),
+            (rb"{\rtf1{\field{\*\fldinst INCLUDETEXT external.doc}}}", ActiveContentError),
+            (rb"{\rtf1\bin3 abc}", ActiveContentError),
+            (rb"{\rtf1 missing closer", ValueError),
+            (rb"{\rtf1} extra", ValueError),
+        ):
+            with self.subTest(data=data), self.assertRaises(expected):
+                save_copy(output, ".rtf", lambda staged: staged.write_bytes(data))
+            self.assertFalse(output.exists())
+
     def test_active_content_declaration_is_refused_without_modifying_source(self):
         source = self.directory / "declared.docx"
         with ZipFile(source, "w") as package:
