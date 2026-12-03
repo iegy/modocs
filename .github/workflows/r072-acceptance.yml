@@ -15,7 +15,8 @@ jobs:
   inputs:
     runs-on: ubuntu-latest
     outputs:
-      reuse: ${{ steps.inputs.outputs.reuse }}
+      package_run: ${{ steps.inputs.outputs.package_run }}
+      artifact_id: ${{ steps.inputs.outputs.artifact_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -25,22 +26,43 @@ jobs:
         id: inputs
         shell: bash
         env:
-          SOURCE: 3d24f41d5d0c97a9278286ed4a81a11ea59d795e
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SOURCE_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
         run: |
-          git merge-base --is-ancestor "$SOURCE" HEAD
-          if ! git diff --quiet "$SOURCE" HEAD -- . ':!docs/relay/**' ':!src/windows/r072-acceptance/**' \
-            ':!src/windows/shell/test/workspace/WorkspaceSmoke.cs' ':!.github/workflows/r072-acceptance.yml' \
-            ':!.github/workflows/windows-shell.yml'; then
-            echo "Changed application inputs require the new package from the Windows shell workflow." >> "$GITHUB_STEP_SUMMARY"
-            echo "reuse=false" >> "$GITHUB_OUTPUT"
+          wf=.github/workflows/windows-shell.yml
+          api="repos/$GITHUB_REPOSITORY/actions"
+          if [[ -n "$BEFORE" ]] && git cat-file -e "$BEFORE^{commit}" && \
+              git diff --quiet "$BEFORE" "$HEAD_SHA" -- src/windows/r072-acceptance; then
+            echo "No targeted desktop checks changed in this increment." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          git show "$SOURCE:.github/workflows/windows-shell.yml" | yq -o=json -I=0 '.jobs.package' > "$RUNNER_TEMP/original-package-job.json"
-          yq -o=json -I=0 '.jobs.package' .github/workflows/windows-shell.yml | diff - "$RUNNER_TEMP/original-package-job.json"
-          echo "reuse=true" >> "$GITHUB_OUTPUT"
+          recipe=$(yq -o=json -I=0 '.jobs.package' "$wf")
+          artifacts=$(gh api -X GET "$api/artifacts" -f name=MoDocs-R05-x64 -f per_page=100)
+          while read -r artifact run sha; do
+            git merge-base --is-ancestor "$BASE_SHA" "$sha" 2>/dev/null || continue
+            git merge-base --is-ancestor "$sha" "$HEAD_SHA" || continue
+            git diff --quiet "$sha" HEAD -- . ':!docs/relay/**' ':!src/windows/r072-acceptance/**' \
+              ':!src/windows/shell/test/workspace/**' ':!.github/workflows/r072-acceptance.yml' ":!$wf" || continue
+            prior_recipe=$(git show "$sha:$wf" | yq -o=json -I=0 '.jobs.package')
+            [[ "$recipe" == "$prior_recipe" ]] || continue
+            metadata=$(gh api "$api/runs/$run")
+            jq -e --arg base "$BASE_SHA" --argjson pr "$PR_NUMBER" \
+              '.event == "pull_request" and .path == ".github/workflows/windows-shell.yml" and any(.pull_requests[]?; .number == $pr and .base.sha == $base)' \
+              <<< "$metadata" >/dev/null || continue
+            gh api "$api/runs/$run/jobs" --jq '.jobs[] | select(.name=="package") | .conclusion' | grep -Fxq success || continue
+            echo "package_run=$run" >> "$GITHUB_OUTPUT"
+            echo "artifact_id=$artifact" >> "$GITHUB_OUTPUT"
+            echo "Reusing the exact application inputs and package recipe from $sha, run $run." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          done < <(jq -r --argjson repo "$SOURCE_REPO_ID" '.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == $repo) | [.id,.workflow_run.id,.workflow_run.head_sha] | @tsv' <<< "$artifacts")
+          echo "No matching package exists yet. The Windows shell workflow owns the build and desktop checks for changed application inputs." >> "$GITHUB_STEP_SUMMARY"
   desktop:
     needs: inputs
-    if: needs.inputs.outputs.reuse == 'true'
+    if: needs.inputs.outputs.package_run != ''
     runs-on: windows-2025
     timeout-minutes: 20
     steps:
@@ -49,9 +71,9 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          artifact-ids: 15763183560
+          artifact-ids: ${{ needs.inputs.outputs.artifact_id }}
           github-token: ${{ github.token }}
-          run-id: 47182854967
+          run-id: ${{ needs.inputs.outputs.package_run }}
           path: ${{ runner.temp }}/r072/packages
       - name: Test the verified packages on an isolated input desktop
         run: ./src/windows/r072-acceptance/run.ps1 -ServerSmoke -Work "$env:RUNNER_TEMP/r072"
