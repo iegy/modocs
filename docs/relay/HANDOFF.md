@@ -236,3 +236,6 @@ The theme-only af9ccfb build passed all Windows Shell jobs. Its standalone packa
 ## Owner-approved Mo Archive extension
 
 Mo Archive is the seventh dedicated editor, assigned to R15 and integrated into the R22 Mo Toolbox scenario. Its formats, mutations, encryption, progress, atomic publication, protections and bilingual/themed acceptance are recorded in the authoritative relay files. The per-format matrix labels the scope pending. R07.2 continues on PR #16. The current combined Windows validation stays attached to the code revision.
+
+
+The combined 5d0d6d9 Windows package build validated and recorded both bundled Arabic UI resource hashes. Staged GUI passed 64 immediate and 12 traced reopen/close cycles plus native Arabic edit/recovery checks. The subsequent source checkpoint keeps tab-drag identity inside the workspace and uses a Windows pointer drag regression in place of a direct reorder method call. The new drag handling needs its own package validation. [Staged Windows evidence](https://github.com/iegy/modocs/actions/runs/47179494701/job/144515512406) · [Archived resource hashes and tests](evidence/r07.2/5d0d6d9/staged-checks.log)

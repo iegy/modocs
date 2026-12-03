@@ -23,6 +23,10 @@ internal static class WorkspaceSmoke
 
     [DllImport("user32.dll")]
     static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll")]
+    static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")]
+    static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
 
     // Queue hardware-style keys and let the normal UI loop open/close modal
     // dialogs. SendWait on this STA can wait inside the modal it just opened.
@@ -359,14 +363,16 @@ internal static class WorkspaceSmoke
         IntPtr slideHandle=presentation.Child;
         TabMenu(shell,"pinTab");
         Require(host.IsPinned(presentation) && host.Pages[0]==presentation && shell.Current==presentation,"Pin keeps the same active editor and moves only the header");
-        host.MovePage(writer,2);
-        Require(host.Pages[2]==writer && writer.Child==handle && presentation.Child==slideHandle,"Reorder leaves native children attached");
-        TabMenu(shell,"vertical");
         var strip=Children(host).OfType<ToolStrip>().Single(item=>item.AccessibleRole==AccessibleRole.PageTabList);
+        await DragTab(strip,writer,calc);
+        await Wait(()=>host.Pages[2]==writer,"Drag places Writer after Calc");
+        Require(writer.Child==handle && presentation.Child==slideHandle,"Reorder leaves native children attached");
+        TabMenu(shell,"vertical");
         Require(strip.Dock==DockStyle.Left && Shell.IsChild(host.Handle,slideHandle),"Vertical tab strip keeps editor ancestry");
         Capture(shell,evidence,"vertical-tabs");
         TabMenu(shell,"horizontal");
         Require(strip.Dock==DockStyle.Top && WorkspaceSettings.Read("TabLayout","")=="horizontal","Return to horizontal tabs");
+        host.SelectPage(presentation);
         TabMenu(shell,"unpinTab");
         Require(!host.IsPinned(presentation),"Unpin from the tab menu");
         shell.BeginInvoke((Action)delegate { TabMenu(shell,"findTab"); });
@@ -384,6 +390,23 @@ internal static class WorkspaceSmoke
         Require(shell.Current.FilePath==sheet,"Reopen resolved the last closed Calc path");
         Require(await shell.CloseDocument(shell.Current) && shell.Current==writer && writer.Child==handle,"Close reopened tab without replacing Writer");
         Console.WriteLine("PASS pin, reorder, vertical layout, tab search, close others and reopen.");
+    }
+
+    static async Task DragTab(ToolStrip strip,DocumentTab from,DocumentTab after)
+    {
+        var source=strip.Items.Cast<ToolStripItem>().Single(item=>item.Text==from.Text).Bounds;
+        var target=strip.Items.Cast<ToolStripItem>().Single(item=>item.Text==after.Text).Bounds;
+        var start=strip.PointToScreen(new Point(source.Left+source.Width/4,source.Top+source.Height/2));
+        var end=strip.PointToScreen(new Point(target.Right-3,target.Top+target.Height/2));
+        Require(SetCursorPos(start.X,start.Y),"Move pointer to Writer tab");
+        mouse_event(0x0002,0,0,0,UIntPtr.Zero);
+        try {
+            await Task.Delay(80);
+            Require(SetCursorPos(start.X+SystemInformation.DragSize.Width+4,start.Y),"Cross tab drag threshold");
+            await Task.Delay(120);
+            Require(SetCursorPos(end.X,end.Y),"Move pointer past Calc tab midpoint");
+            await Task.Delay(120);
+        } finally { mouse_event(0x0004,0,0,0,UIntPtr.Zero); }
     }
 
     static void CheckWorkspaceView(Shell shell,DocumentTab document,string evidence)

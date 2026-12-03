@@ -13,7 +13,7 @@ internal sealed class DocumentHost : Panel
         AccessibleRole=AccessibleRole.PageTabList,TabStop=true,AllowDrop=true,CanOverflow=true };
     readonly Dictionary<DocumentTab,ToolStripButton> labels = new Dictionary<DocumentTab,ToolStripButton>();
     readonly HashSet<DocumentTab> pinned = new HashSet<DocumentTab>();
-    DocumentTab dragTab;
+    DocumentTab dragTab, draggingPage;
     Point dragOrigin;
     internal event EventHandler SelectionChanged;
     internal event Action<DocumentTab,Point> TabMenuRequested;
@@ -51,7 +51,10 @@ internal sealed class DocumentHost : Panel
             var threshold=new Rectangle(dragOrigin.X-size.Width/2,dragOrigin.Y-size.Height/2,size.Width,size.Height);
             if(threshold.Contains(Cursor.Position)) return;
             dragTab=null;
-            nav.DoDragDrop(new DataObject(typeof(DocumentTab).FullName,page),DragDropEffects.Move);
+            // Keep internal drag identity in the owning host. Native drag data never carries document paths or objects.
+            draggingPage=page;
+            try { nav.DoDragDrop(String.Empty,DragDropEffects.Move); }
+            finally { draggingPage=null; }
         };
         labels.Add(page,button);nav.Items.Add(button);
         SelectPage(page);
@@ -86,13 +89,13 @@ internal sealed class DocumentHost : Panel
     }
 
     void CheckDrop(object sender,DragEventArgs e) {
-        var page=e.Data.GetData(typeof(DocumentTab)) as DocumentTab;
+        var page=draggingPage;
         e.Effect=page!=null && labels.ContainsKey(page) ? DragDropEffects.Move :
             e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
     }
 
     void DropTab(object sender,DragEventArgs e) {
-        var page=e.Data.GetData(typeof(DocumentTab)) as DocumentTab;
+        var page=draggingPage;
         if (page==null || !labels.ContainsKey(page)) {
             var files=e.Data.GetData(DataFormats.FileDrop) as string[];
             if(files!=null && FilesDropped!=null) FilesDropped(files);
@@ -104,8 +107,9 @@ internal sealed class DocumentHost : Panel
             if(pair.Value!=target || IsPinned(page)!=IsPinned(pair.Key)) continue;
             bool before=nav.Dock==DockStyle.Top ? point.X<target.Bounds.Left+target.Width/2 : point.Y<target.Bounds.Top+target.Height/2;
             if(nav.Dock==DockStyle.Top && nav.RightToLeft==RightToLeft.Yes) before=!before;
-            int source=Pages.IndexOf(page),destination=Pages.IndexOf(pair.Key);
-            MovePage(page,destination+(before ? 0 : 1)-(source<destination+(before ? 0 : 1) ? 1 : 0));
+            int placement=Pages.IndexOf(pair.Key)+(before ? 0 : 1);
+            if(Pages.IndexOf(page)<placement) placement--;
+            MovePage(page,placement);
             break;
         }
     }
@@ -118,7 +122,7 @@ internal sealed class DocumentHost : Panel
         else { pinned.Add(page);MovePage(page,pinned.Count-1); }
     }
 
-    internal void MovePage(DocumentTab page,int destination) {
+    void MovePage(DocumentTab page,int destination) {
         int index=Pages.IndexOf(page);
         if (index<0 || destination<0 || destination>=Pages.Count || destination==index ||
             IsPinned(page)!=(destination<pinned.Count)) return;
