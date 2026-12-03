@@ -86,20 +86,56 @@ internal sealed class TemplateButton : Button
 // button or the active document tab, including keyboard selection.
 internal sealed class WorkspaceStripRenderer : ToolStripSystemRenderer
 {
+    Color menuSurface=SystemColors.Menu, menuInk=SystemColors.MenuText;
+    Color selectedSurface=SystemColors.Highlight, selectedInk=SystemColors.HighlightText;
+
+    internal void SetColors(Color surface,Color ink,Color selection,Color selectionInk)
+    {
+        menuSurface=surface;
+        menuInk=ink;
+        selectedSurface=selection;
+        selectedInk=selectionInk;
+    }
+
     static bool Highlighted(ToolStripItem item)
     {
         var button = item as ToolStripButton;
-        return button != null && button.Enabled && (button.Selected || button.Pressed || button.Checked);
+        return item.Enabled && (item.Selected || item.Pressed || (button!=null && button.Checked));
     }
     protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e)
     {
         if (Highlighted(e.Item))
-            e.Graphics.FillRectangle(SystemBrushes.Highlight, new Rectangle(Point.Empty, e.Item.Size));
+            PaintHighlight(e);
         else base.OnRenderButtonBackground(e);
+    }
+    protected override void OnRenderDropDownButtonBackground(ToolStripItemRenderEventArgs e)
+    {
+        if(Highlighted(e.Item)) PaintHighlight(e);
+        else base.OnRenderDropDownButtonBackground(e);
+    }
+    protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+    {
+        if(Highlighted(e.Item)) PaintHighlight(e);
+        else if(!(e.ToolStrip is ToolStripDropDown)) base.OnRenderMenuItemBackground(e);
+    }
+    protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+    {
+        if(e.ToolStrip is ToolStripDropDown) {
+            using(var brush=new SolidBrush(menuSurface)) e.Graphics.FillRectangle(brush,e.AffectedBounds);
+        } else base.OnRenderToolStripBackground(e);
+    }
+    protected override void OnRenderImageMargin(ToolStripRenderEventArgs e)
+    {
+        using(var brush=new SolidBrush(menuSurface)) e.Graphics.FillRectangle(brush,e.AffectedBounds);
+    }
+    void PaintHighlight(ToolStripItemRenderEventArgs e)
+    {
+        using(var brush=new SolidBrush(selectedSurface)) e.Graphics.FillRectangle(brush,new Rectangle(Point.Empty,e.Item.Size));
     }
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
-        if (Highlighted(e.Item)) e.TextColor = SystemColors.HighlightText;
+        if (Highlighted(e.Item)) e.TextColor = selectedInk;
+        else if(e.Item.Enabled && e.ToolStrip is ToolStripDropDown) e.TextColor=menuInk;
         base.OnRenderItemText(e);
     }
 }
@@ -112,6 +148,7 @@ internal sealed partial class Shell
     readonly ToolStripLabel section = new ToolStripLabel();
     readonly ToolStripButton homeLink = new ToolStripButton(), findLink = new ToolStripButton(), settingsLink = new ToolStripButton();
     readonly ToolStripButton star = new ToolStripButton();
+    readonly WorkspaceStripRenderer workspaceRenderer = new WorkspaceStripRenderer();
     bool dark, highContrast, homeSelected, homeDirty = true;
     WorkspaceTheme theme;
     string appearance;
@@ -132,7 +169,9 @@ internal sealed partial class Shell
         wordmark.Image = Icon.ToBitmap(); wordmark.Margin = new Padding(5,0,18,0);
         section.Margin = new Padding(6,0,12,0);
         header.Items.AddRange(new ToolStripItem[] { wordmark, homeLink, findLink, settingsLink });
-        header.Renderer = tools.Renderer = new WorkspaceStripRenderer();
+        header.Renderer = tools.Renderer = status.Renderer = workspaceRenderer;
+        tabs.SetStripRenderer(workspaceRenderer);
+        tabContext.Renderer=workspaceRenderer;
         tools.Items.Insert(0,section);
         tools.Items.Insert(tools.Items.IndexOf(buttons["language"]),star);
         Bind(homeLink,"home"); Bind(findLink,"search"); Bind(settingsLink,"settings"); Bind(star,"star");
@@ -142,6 +181,7 @@ internal sealed partial class Shell
         SystemEvents.UserPreferenceChanged += SystemAppearanceChanged;
         Disposed += delegate { SystemEvents.UserPreferenceChanged -= SystemAppearanceChanged; };
         InitArabic();
+        arabicMenu.DropDown.Renderer=tabsLink.DropDown.Renderer=viewLink.DropDown.Renderer=workspaceRenderer;
         header.TabStop = tools.TabStop = true;
         header.AccessibleRole = tools.AccessibleRole = AccessibleRole.ToolBar;
         home.AccessibleRole = AccessibleRole.Pane;
@@ -202,10 +242,13 @@ internal sealed partial class Shell
         bool showHome = tabs.Pages.Count == 0 || homeSelected;
         home.Visible = showHome; tabs.Visible = !showHome;
         var dir = arabic ? RightToLeft.Yes : RightToLeft.No;
+        workspaceRenderer.SetColors(Card,Ink,highContrast ? SystemColors.Highlight : AccentInk(Card),
+            highContrast ? SystemColors.HighlightText : Card);
         header.RightToLeft = home.RightToLeft = dir;
         header.BackColor=highContrast ? SystemColors.Window : theme.Primary; header.ForeColor=HeaderInk;
         home.BackColor=BackColor=Canvas; tools.BackColor=status.BackColor=Card;
         tools.ForeColor=status.ForeColor=Ink;
+        if(tools.OverflowButton.HasDropDownItems) tools.OverflowButton.DropDown.Renderer=workspaceRenderer;
         tabs.BackColor=Canvas;
         foreach (var page in tabs.Pages) page.BackColor=page.Surface.BackColor=Canvas;
         tabs.UpdateHeaders(dir,Card,Ink,L("Open documents"),verticalTabs,TabLabel("pinned"));

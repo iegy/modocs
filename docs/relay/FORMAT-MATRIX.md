@@ -5,9 +5,10 @@ This matrix distinguishes the shell from engine-only round trips. “Pending” 
 | Formats | Open in shell | Create / edit / save copy | PDF conversion | Print / preview |
 |---|---|---|---|---|
 | DOCX | Server GUI verified | Blank Writer, bilingual edit and create-only save/reopen verified | Verified | Pending |
-| XLSX, PPTX | Server GUI verified | Editable engine sessions; fixture edits/save verified in R02, per-format GUI fidelity pending | Verified | Pending |
+| XLSX | Server GUI verified | Editable engine sessions; fixture edits/save verified in R02, per-format GUI fidelity pending | Verified | Live XLSX virtual print and native dialog cancellation verified on Server. Physical printer acceptance pending |
+| PPTX | Server GUI verified | Editable engine sessions; fixture edits/save verified in R02, per-format GUI fidelity pending | Verified | Pending |
 | UTF-8 TXT | Server GUI verified | Edit/save-copy verified | Pending | Pending |
-| PDF | Dedicated PDFium viewer, bilingual fixture raster and logical text verified on Server | Read-only. PDF editing is R12 | — | Bilingual print-preview raster verified on Server |
+| PDF | Dedicated PDFium viewer, bilingual fixture raster and direct logical text copy verified on Server | Read-only. PDF editing is R12 | — | Bilingual virtual output independently checked on Server. Physical printer acceptance pending |
 | PNG | WIC viewer verified on Server | Rotate, flip, undo/redo, PNG and white-background JPEG copy verified | — | Pending |
 | JPG, JPEG | WIC viewer verified in 100-cycle packaged tests | JPEG encoding independently decoded after editing a PNG. JPEG-source edit fidelity remains open | — | Pending |
 | DOC, ODT, RTF, DOTX, OTT | Pending R08 | Pending | Pending | Pending |
