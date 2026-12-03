@@ -74,12 +74,13 @@ try {
     if ($soffice.Count -ne 1) { throw "Expected one app-local soffice.exe, found $($soffice.Count)" }
     $program = $soffice[0].Directory.FullName
     $runtime = $soffice[0].Directory.Parent.FullName
-    $python = Join-Path $program 'python.exe'
-    if (-not (Test-Path $python -PathType Leaf)) {
-        $python = (Get-ChildItem $program -Filter python.exe -File -Recurse |
-            Select-Object -First 1).FullName
-    }
-    if (-not $python) { throw 'No bundled LibreOffice Python executable was extracted' }
+    $interpreters = @(Get-ChildItem $program -Filter python.exe -File -Recurse | Where-Object {
+        $_.Directory.Name -eq 'bin' -and $_.Directory.Parent.Name -like 'python-core-*'
+    })
+    if ($interpreters.Count -ne 1) { throw "Expected one bundled interpreter, found $($interpreters.Count)" }
+    $python = $interpreters[0].FullName
+    $pythonHome = $interpreters[0].Directory.Parent.FullName
+    Write-Host "Using the bundled interpreter $([IO.Path]::GetRelativePath($runtime, $python)) directly"
     $licenses = @(Get-ChildItem $runtime -Filter 'license*' -File -Recurse |
         Where-Object Name -in @('LICENSE.html', 'LICENSE', 'LICENSE.txt'))
     if (-not $licenses) { throw 'Could not find license notices in the extracted artifact' }
@@ -94,11 +95,20 @@ try {
         Select-Object -First 1).IPAddress
     if (-not $address) { throw 'Could not resolve the TCP egress control address' }
 
-    $previousPath = $env:PATH
-    $previousPythonPath = $env:PYTHONPATH
-    $env:PATH = "$program;$previousPath"
-    $env:PYTHONPATH = $program
+    $pythonEnvironment = @{
+        PATH = "$program;$env:PATH"
+        PYTHONPATH = $program
+        PYTHONHOME = $pythonHome
+        UNO_PATH = $program
+        URE_BOOTSTRAP = "vnd.sun.star.pathname:$(Join-Path $program 'fundamental.ini')"
+        PYTHONDONTWRITEBYTECODE = '1'
+    }
+    $previousEnvironment = @{}
     try {
+        foreach ($setting in $pythonEnvironment.GetEnumerator()) {
+            $previousEnvironment[$setting.Key] = [Environment]::GetEnvironmentVariable($setting.Key)
+            [Environment]::SetEnvironmentVariable($setting.Key, $setting.Value)
+        }
         & $python "$PSScriptRoot/roundtrip.py" network $address allowed
         Invoke-WithNetworkBlock -SourceRoot $runtime -RuleRoot $runtime -Action {
             & $python "$PSScriptRoot/roundtrip.py" network $address blocked
@@ -107,8 +117,9 @@ try {
         }
     }
     finally {
-        $env:PATH = $previousPath
-        $env:PYTHONPATH = $previousPythonPath
+        foreach ($setting in $previousEnvironment.GetEnumerator()) {
+            [Environment]::SetEnvironmentVariable($setting.Key, $setting.Value)
+        }
     }
     python "$PSScriptRoot/verify.py" $fixtures $manifest --outputs $outputs
 
@@ -122,6 +133,8 @@ try {
         --self-contained -p:PublishSingleFile=true -o $appDir
     New-Item -ItemType Directory -Path $proof | Out-Null
     Copy-Item -LiteralPath $runtime -Destination "$appDir/runtime" -Recurse
+    $administrativeMsi = Join-Path "$appDir/runtime" $name
+    if (Test-Path $administrativeMsi) { Remove-Item -LiteralPath $administrativeMsi }
     Copy-Item -LiteralPath $fixtures -Destination "$proof/fixtures" -Recurse
     Copy-Item "$PSScriptRoot/roundtrip.py" $proof
     @([IO.Path]::GetRelativePath($runtime, $python), $address, $version) |

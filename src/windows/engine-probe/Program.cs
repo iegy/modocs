@@ -44,9 +44,13 @@ try
         };
         start.Environment["PATH"] = program + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
         start.Environment["PYTHONPATH"] = program;
+        start.Environment["PYTHONHOME"] = Path.GetDirectoryName(Path.GetDirectoryName(python))!;
+        start.Environment["UNO_PATH"] = program;
+        start.Environment["URE_BOOTSTRAP"] = "vnd.sun.star.pathname:" + Path.Combine(program, "fundamental.ini");
         start.Environment["PYTHONDONTWRITEBYTECODE"] = "1";
         start.ArgumentList.Add(Path.Combine(proof, "roundtrip.py"));
         foreach (var arg in args) start.ArgumentList.Add(arg);
+        File.AppendAllText(log, $"Starting {args[0]} through {settings[0]}{Environment.NewLine}");
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start Python");
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
@@ -57,7 +61,9 @@ try
         catch (TimeoutException)
         {
             process.Kill(entireProcessTree: true);
-            throw;
+            await process.WaitForExitAsync();
+            File.AppendAllText(log, await stdout + await stderr);
+            throw new TimeoutException($"{args[0]} did not exit within 60 seconds.");
         }
         File.AppendAllText(log, await stdout + await stderr);
         if (process.ExitCode != 0)

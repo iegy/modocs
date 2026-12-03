@@ -26,7 +26,9 @@ python "$root/tools/validate_store_identity.py" "$stage/AppxManifest.xml"; if ($
 $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64" -Directory -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
 if (-not $sdk) { $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Directory | Where-Object { Test-Path "$($_.FullName)\x64\makeappx.exe" } | Sort-Object Name | Select-Object -Last 1; $bin = "$($sdk.FullName)\x64" } else { $bin = $sdk.FullName }
 $msix = Join-Path $Out "MoDocs-Windows.msix"; Remove-Item $msix -ErrorAction SilentlyContinue
-& "$bin\makeappx.exe" pack /d $stage /p $msix /o; if ($LASTEXITCODE) { throw "makeappx failed" }
+& "$bin\makeappx.exe" pack /d $stage /p $msix /o |
+  Where-Object { $_.Trim() -and $_ -notlike 'Processing * as a payload file.*' }
+if ($LASTEXITCODE) { throw "makeappx failed" }
 python "$root/tools/validate_store_identity.py" $msix; if ($LASTEXITCODE) { throw "packaged identity validation failed" }
 # .msixupload = zip containing the .msix (unsigned is fine for Store; Microsoft signs after certification)
 $up = Join-Path $Out "MoDocs-Windows.msixupload"; Remove-Item $up -ErrorAction SilentlyContinue

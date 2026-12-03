@@ -8,8 +8,6 @@ import subprocess
 import time
 import uuid
 
-import uno
-
 
 DOC_TEXT = "Edited offline on Windows"
 DOC_ARABIC = "تم تعديل هذا المستند دون إنترنت"
@@ -227,6 +225,8 @@ def main():
     if args.command == "network":
         check_network(args.address, args.expected)
     else:
+        global uno
+        import uno
         run(args)
 
 

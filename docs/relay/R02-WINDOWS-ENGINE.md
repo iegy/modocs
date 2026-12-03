@@ -20,10 +20,25 @@ The control connected to a public TCP address before isolation. Windows then rep
 | XLSX | Changed a formula to `=A2*B2`, calculated 42, applied bold and a background color. | Verified formula XML, cached value, input cells and label, and the font and fill selected by the cell style. |
 | PPTX | Edited slide text and added an image. | Verified slide count, edited text and exact pixel data for the original and inserted images. |
 
-All five input digests remained identical. The output hashes are in the run log and the test files are in the `r02-windows-evidence` artifact. The verifier also rejected the original fixture set when passed in as the supposed edited output. [Verifier](../../src/windows/engine-probe/verify.py) · [Artifacts](https://github.com/iegy/modocs/actions/runs/47037407532#artifacts)
+All five input digests remained identical. The output hashes are in the run log and the test files are in the `r02-windows-evidence` artifact. The downloaded artifact matched GitHub's SHA-256. Re-running the verifier locally produced the same output digests. The original fixtures and disposable copies with modified DOCX table text, XLSX formula or PPTX slide text were rejected. The downloaded files also opened with python-docx, openpyxl and python-pptx, which confirmed the requested edits and preserved content. [Verifier](../../src/windows/engine-probe/verify.py) · [Artifacts](https://github.com/iegy/modocs/actions/runs/47037407532#artifacts)
 
 ## Package and platform evidence
 
-The MSIX follow-up stages the same engine under the existing MoDocs Store identity, uses the existing test-signing and installation harness, and exercises an activated package entry point with Windows package identity. The package opens the same fixtures with outbound rules applied to the installed paths. The job checks the saved XML independently before uninstall. Executed MSIX evidence is pending.
+The MSIX follow-up stages the same engine under the existing MoDocs Store identity, uses the existing test-signing and installation harness, and exercises an activated package entry point with Windows package identity. The package opens the same fixtures with outbound rules applied to the installed paths. The job checks the saved XML independently before uninstall. In the first MSIX run, MakeAppx, test signing, installation and package activation succeeded. The packaged LibreOffice Python launcher then timed out during the first network control, before any packaged edits. The upstream launcher starts another process and waits for it. The next run tests the actual bundled interpreter directly with explicit Python and UNO settings and separates the socket control from UNO initialization. [First package log](https://github.com/iegy/modocs/actions/runs/47037903818/job/144018637275) · [Upstream launcher source](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/pyuno/zipcore/python.cxx)
 
 The Foundation lists Windows 10 and 11 for this release. This verification uses Windows Server CI with Win32 headless integration. Windows 10 and 11 client UI, visual fidelity beyond the checked document structures and pixels, and production Store certification need separate evidence. [Upstream system requirements](https://www.libreoffice.org/get-help/system-requirements/)
+
+## Reproduction
+
+The workflow runs on pull requests to `develop` that touch the Windows proof. It installs the pinned verifier dependency, downloads and checks the pinned MSI, then runs this command on the standard Windows x64 image with an elevated PowerShell session. Use fresh working and evidence directories. The package check also uses .NET and the Windows SDK tools on that runner.
+
+```powershell
+python -m pip install Pillow==13.0.0
+./src/windows/engine-probe/run.ps1 -Work "$env:RUNNER_TEMP/r02-engine" -Evidence "$env:RUNNER_TEMP/r02-evidence"
+```
+
+To inspect downloaded artifacts on a separate machine, run the verifier with the checked-in fixtures and the archived input manifest.
+
+```bash
+python src/windows/engine-probe/verify.py tests/fixtures/windows-engine evidence/input-sha256.json --outputs evidence/documents
+```
