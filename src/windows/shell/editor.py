@@ -16,6 +16,7 @@ from com.sun.star.connection import NoConnectException
 from com.sun.star.lang import DisposedException
 from com.sun.star.util import XModifyListener
 
+from editor_trace import ENABLED, trace
 from arabic_tools import edit as edit_arabic
 from session_files import FORMATS, VIEW_ONLY, save_copy, snapshot
 from worker import contain_process_tree
@@ -96,6 +97,7 @@ class Editor:
                     raise RuntimeError("startup")
                 time.sleep(0.1)
         self.desktop = self.service("com.sun.star.frame.Desktop")
+        trace("engine-connected", launcher_pid=self.office.pid)
         self.toolkit = self.service("com.sun.star.awt.Toolkit")
 
     def service(self, name):
@@ -183,6 +185,10 @@ class Editor:
         if cmd == "open":
             return self.open(req)
         doc, frame, events, ext, folder = self.tabs[tab]
+        def model(stage):
+            if ENABLED:
+                trace(stage, tab=tab, generation=events.generation, saved=events.saved,
+                      modified=bool(doc.isModified()))
         if cmd == "focus":
             frame.activate()
             frame.getComponentWindow().setFocus()
@@ -191,10 +197,13 @@ class Editor:
                 raise ValueError("Read-only")
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
-            return edit_arabic(doc, events, req)
+            result = edit_arabic(doc, events, req)
+            trace("arabic-" + req["action"], tab=tab, state=result["state"])
+            return result
         elif cmd == "dirty":
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
+            model("dirty-query")
             return {"dirty": events.generation != events.saved or doc.isModified()}
         elif cmd == "save":
             # Let native keystrokes already delivered to the frame reach the model.
@@ -203,22 +212,28 @@ class Editor:
             options = (prop("FilterName", FORMATS[ext]), prop("Overwrite", False))
             if ext == ".txt":
                 options += (prop("FilterOptions", "UTF8"),)
+            model("before-store")
             save_copy(req["path"], ext, lambda target: doc.storeToURL(target.as_uri(), options))
+            model("after-store")
             # Both SaveDocument and the dirty-close path disable this tab's
             # native input until publication completes. storeToURL can emit
             # modify callbacks while serializing a previously untitled Writer
             # document. Drain these before setting the clean baseline.
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
+            model("store-idles-drained")
             doc.setModified(False)
             events.saved = events.generation
+            model("clean-baseline")
             send(event="clean", tab=tab)
         elif cmd == "close":
             if doc.isModified():
                 doc.setModified(False)
             doc.CurrentController.removeKeyHandler(events)
             doc.removeModifyListener(events)
+            trace("frame-close-enter", tab=tab)
             frame.close(True)
+            trace("frame-close-return", tab=tab)
             del self.tabs[tab]
             try:
                 shutil.rmtree(folder)

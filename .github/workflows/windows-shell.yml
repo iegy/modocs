@@ -21,6 +21,7 @@ jobs:
     outputs:
       build: ${{ steps.check.outputs.build }}
       package_run: ${{ steps.check.outputs.package_run }}
+      baseline: ${{ steps.check.outputs.baseline }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -51,6 +52,9 @@ jobs:
             fi
           fi
           artifacts=$(gh api -X GET "$api/artifacts" -f name=MoDocs-R05-x64 -f per_page=100)
+          if jq -e 'any(.artifacts[]; .id == 15698321223 and .expired == false)' <<< "$artifacts" >/dev/null; then
+            echo "baseline=true" >> "$GITHUB_OUTPUT"
+          fi
           recipe=$(yq -o=json -I=0 '.jobs.package' "$wf")
           while read -r run sha; do
             git merge-base --is-ancestor "$BASE_SHA" "$sha" 2>/dev/null || continue
@@ -75,12 +79,41 @@ jobs:
     if: needs.inputs.outputs.build == 'true'
     runs-on: windows-2025
     timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Build the app-local application
-        run: ./src/windows/shell/build.ps1 -Work "$env:RUNNER_TEMP/r05"
+      - name: Fetch accepted runtime for targeted shell checks
+        if: needs.inputs.outputs.baseline == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: 15698321223
+          run-id: 47062942677
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/baseline
+      - name: Compile shell and stage the verified runtime
+        run: |
+          $argsForBuild = @{ Work = "$env:RUNNER_TEMP/r05" }
+          if ('${{ needs.inputs.outputs.baseline }}' -eq 'true') {
+            $argsForBuild.VerifiedPortable = (Get-ChildItem "$env:RUNNER_TEMP/baseline" -Filter MoDocs-portable-x64.zip -Recurse -File).FullName
+            if (!$argsForBuild.VerifiedPortable) { throw 'Missing baseline archive' }
+          }
+          ./src/windows/shell/build.ps1 @argsForBuild
+      - name: Isolate native close, insertion, selection removal and undo
+        run: |
+          $failed = @()
+          foreach ($scenario in 'close', 'insert', 'clear', 'history') {
+            try {
+              ./src/windows/shell/test/run.ps1 -App "$env:RUNNER_TEMP/r05/MoDocs" -Evidence "$env:RUNNER_TEMP/r05/gui/$scenario" -Scenario $scenario
+            } catch {
+              Write-Output "$scenario failed. $_"
+              $failed += $scenario
+            }
+          }
+          if ($failed.Count) { throw "Isolated gates failed ($($failed -join ', '))" }
       - name: Exercise native editor and keyboard input
         run: ./src/windows/shell/test/run.ps1 -App "$env:RUNNER_TEMP/r05/MoDocs" -Evidence "$env:RUNNER_TEMP/r05/gui"
       - name: Package EXE and portable ZIP

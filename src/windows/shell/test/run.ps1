@@ -1,4 +1,5 @@
-param([Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Evidence)
+param([Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Evidence,
+      [ValidateSet("integrated","insert","close","clear","history")][string]$Scenario = "integrated")
 $ErrorActionPreference = 'Stop'
 $App = [IO.Path]::GetFullPath($App)
 $Evidence = [IO.Path]::GetFullPath($Evidence)
@@ -11,7 +12,9 @@ $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $test = Join-Path $App 'MoDocs.GuiSmoke.exe'
 & $csc /nologo /platform:x64 /codepage:65001 /target:exe "/out:$test" "/r:$App\MoDocs.exe" /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Xml.Linq.dll "$PSScriptRoot\GuiSmoke.cs"
 try {
-    $proc = Start-Process $test -ArgumentList "`"$repo\tests\fixtures\windows-engine`" `"$Evidence`"" -PassThru -NoNewWindow -RedirectStandardOutput "$Evidence\gui.log" -RedirectStandardError "$Evidence\error.log"
+    $priorTrace = $env:MODOCS_GUI_DIAGNOSTICS
+    $env:MODOCS_GUI_DIAGNOSTICS = $Evidence
+    $proc = Start-Process $test -ArgumentList "`"$repo\tests\fixtures\windows-engine`" `"$Evidence`" $Scenario" -PassThru -NoNewWindow -RedirectStandardOutput "$Evidence\gui.log" -RedirectStandardError "$Evidence\error.log"
     if (!$proc.WaitForExit(150000)) {
         try {
             Add-Type -AssemblyName System.Windows.Forms
@@ -43,4 +46,4 @@ public static class TimeoutWindow {
     }
     Get-Content "$Evidence\gui.log","$Evidence\error.log"
     if ($proc.ExitCode -ne 0) { throw "GUI smoke failed ($($proc.ExitCode))" }
-} finally { Remove-Item -LiteralPath $test }
+} finally { $env:MODOCS_GUI_DIAGNOSTICS = $priorTrace; Remove-Item -LiteralPath $test }
