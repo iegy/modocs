@@ -87,7 +87,9 @@
       "evidence": [
         "Approved Windows First base 2843276. Draft architecture and implementation review: https://github.com/iegy/modocs/pull/12",
         "Real app-local UNO smoke, offline round trips, cold cancellation, cleanup, PDF text and SHA-256 verification on 3cca7d6: https://github.com/iegy/modocs/actions/runs/47055819156/job/144078779621",
-        "14 unit tests passed. Architecture, redistribution plan, Jisr boundaries and measured evidence: docs/adr/0003-windows-office-foundation.md. Owner architecture review pending."
+        "14 unit tests passed. Architecture, redistribution plan, Jisr boundaries and measured evidence: docs/adr/0003-windows-office-foundation.md. Owner architecture review pending.",
+        "GitHub verified both jobs at a2bb7bf: https://github.com/iegy/modocs/actions/runs/47056360224/job/144080609217 and https://github.com/iegy/modocs/actions/runs/47056360299/job/144080609385",
+        "Queue lifecycle follow-up: cancelling a waiting export immediately frees a slot while the worker is busy. New regression failed before the change and passed afterwards. All 15 repository tests passed locally on Python 3.12; see tests/test_office_queue.py."
       ],
       "blocker": null
     },

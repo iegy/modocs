@@ -53,6 +53,22 @@ class OfficeQueueTest(unittest.IsolatedAsyncioTestCase):
                 await job.result()
         self.assertEqual(list(self.dir.iterdir()), [])
 
+    async def test_cancelled_waiter_releases_capacity_while_worker_is_busy(self):
+        active = await self.active()
+        discarded = self.dir / "discarded.pdf"
+        queued = self.queue.export_pdf(self.source, discarded)
+        self.assertTrue(queued.cancel())
+        with self.assertRaises(asyncio.CancelledError):
+            await queued.result()
+
+        replacement = self.queue.export_pdf(self.source, self.dir / "replacement.pdf")
+        with self.assertRaises(asyncio.QueueFull):
+            self.queue.export_pdf(self.source, discarded)
+        self.adapter.release.set()
+        self.assertEqual(await active.result(), self.target)
+        self.assertEqual(await replacement.result(), replacement.destination)
+        self.assertFalse(discarded.exists())
+
     async def test_conflict_during_export_preserves_winner(self):
         job = await self.active()
         self.target.write_bytes(b"existing")

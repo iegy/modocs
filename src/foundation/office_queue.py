@@ -1,5 +1,7 @@
 """MoDocs v1 office operations. Own this queue on one asyncio event loop."""
 import asyncio
+from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 import stat
 
@@ -26,6 +28,7 @@ class Export:
     submitted: float = field(default_factory=time.monotonic)
     timings_ms: dict = field(default_factory=dict)
     _active: asyncio.Task | None = field(default=None, repr=False)
+    _remove_waiter: Callable[["Export"], None] | None = field(default=None, repr=False, compare=False)
 
     async def result(self):
         return await asyncio.shield(self._future)
@@ -37,6 +40,9 @@ class Export:
         if self._active:
             self._active.cancel()
         else:
+            if self._remove_waiter is not None:
+                self._remove_waiter(self)
+                self._remove_waiter = None
             self._future.cancel()
             self.state = "cancelled"
         return True
@@ -47,7 +53,9 @@ class OfficeQueue:
     def __init__(self, adapter, *, capacity=4, timeout=90):
         if capacity < 1 or timeout <= 0:
             raise ValueError("Expected positive queue capacity and timeout")
-        self._queue = asyncio.Queue(capacity)
+        self._capacity = capacity
+        self._pending = deque()
+        self._wake = asyncio.Event()
         self._adapter = adapter
         self._timeout = timeout
         self._consumer = None
@@ -62,20 +70,25 @@ class OfficeQueue:
             raise ValueError("Expected absolute local paths")
         if source.suffix.lower() not in (".docx", ".xlsx", ".pptx") or destination.suffix.lower() != ".pdf":
             raise ValueError("Unsupported office operation")
-        job = Export(source, destination, asyncio.get_running_loop().create_future())
-        self._queue.put_nowait(job)
+        if len(self._pending) >= self._capacity:
+            raise asyncio.QueueFull
+        job = Export(source, destination, asyncio.get_running_loop().create_future(),
+                     _remove_waiter=self._pending.remove)
+        self._pending.append(job)
+        self._wake.set()
         if self._consumer is None:
             self._consumer = asyncio.create_task(self._run())
         return job
 
     async def _run(self):
         try:
-            while True:
-                job = await self._queue.get()
-                if job is None:
-                    break
-                if job.state == "cancelled":
+            while not self._closed:
+                if not self._pending:
+                    self._wake.clear()
+                    await self._wake.wait()
                     continue
+                job = self._pending.popleft()
+                job._remove_waiter = None
                 self._current = job
                 started = time.monotonic()
                 job.timings_ms["queue"] = (started - job.submitted) * 1000
@@ -163,11 +176,10 @@ class OfficeQueue:
     async def close(self):
         if not self._closed:
             self._closed = True
-            while not self._queue.empty():
-                self._queue.get_nowait().cancel()
+            for job in tuple(self._pending):
+                job.cancel()
             if self._current:
                 self._current.cancel()
-            if self._consumer:
-                self._queue.put_nowait(None)
+            self._wake.set()
         if self._consumer:
             await asyncio.shield(self._consumer)
