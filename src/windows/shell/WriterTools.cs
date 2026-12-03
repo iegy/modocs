@@ -5,6 +5,8 @@ using System.Windows.Forms;
 
 internal sealed partial class Shell
 {
+    readonly ToolStripDropDownButton writerInsert=new ToolStripDropDownButton();
+
     static bool WriterFormat(string extension) {
         return extension==".docx" || extension==".odt" || extension==".rtf" || extension==".doc";
     }
@@ -14,6 +16,86 @@ internal sealed partial class Shell
     bool CanUseWriterTools(DocumentTab tab) {
         return !homeSelected && WriterDocument(tab) && !tab.ReadOnly && !tab.Busy &&
             tab.Editor!=null && !tab.Editor.IsDisconnected;
+    }
+
+    void InitWriterTools() {
+        tools.Items.Insert(tools.Items.IndexOf(buttons["writerSearch"]),writerInsert);
+        writerInsert.DropDown.Renderer=workspaceRenderer;
+        writerInsert.DropDownOpening+=delegate {
+            while(writerInsert.DropDownItems.Count>0) writerInsert.DropDownItems[0].Dispose();
+            var table=new ToolStripMenuItem(L("Insert table…")) {Name="writerTable"};
+            var comment=new ToolStripMenuItem(L("Add comment…")) {Name="writerComment"};
+            table.Click+=async delegate {await Command("writerTable");};
+            comment.Click+=async delegate {await Command("writerComment");};
+            writerInsert.DropDownItems.AddRange(new ToolStripItem[]{table,comment});
+        };
+    }
+
+    void RefreshWriterTools(DocumentTab tab,bool showHome) {
+        writerInsert.Visible=buttons["writerSearch"].Visible=!showHome && WriterDocument(tab);
+        writerInsert.Enabled=buttons["writerSearch"].Enabled=CanUseWriterTools(tab);
+        writerInsert.Text=writerInsert.AccessibleName=L("Insert");
+        writerInsert.DropDown.RightToLeft=arabic ? RightToLeft.Yes : RightToLeft.No;
+    }
+
+    async Task InsertWriterTable(DocumentTab tab) {
+        if(!CanUseWriterTools(tab)) return;
+        using(var dialog=Dialog(L("Insert table…"))) {
+            dialog.Name="WriterTable";
+            var rows=new NumericUpDown {Name="rows",Minimum=1,Maximum=100,Value=2,AccessibleName=L("Rows")};
+            var columns=new NumericUpDown {Name="columns",Minimum=1,Maximum=20,Value=2,AccessibleName=L("Columns")};
+            var insert=HomeButton(L("Insert"),false);
+            insert.Name="confirm";
+            SetWriterPrompt(dialog,insert,new Control[]{new Label {Text=rows.AccessibleName,AutoSize=true},rows,
+                new Label {Text=columns.AccessibleName,AutoSize=true},columns});
+            if(dialog.ShowDialog(this)==DialogResult.OK)
+                await RunWriterInsert(tab,new {cmd="writer_insert",tab=tab.Id,kind="table",rows=(int)rows.Value,
+                    columns=(int)columns.Value,undo_label=L("Insert table…")});
+        }
+        await FocusTab(tab);
+    }
+
+    async Task AddWriterComment(DocumentTab tab) {
+        if(!CanUseWriterTools(tab)) return;
+        using(var dialog=Dialog(L("Add comment…"))) {
+            dialog.Name="WriterComment";
+            var field=new TextBox {Name="comment",Width=310,Height=78,Multiline=true,MaxLength=2048,
+                AccessibleName=L("Comment text")};
+            var add=HomeButton(L("Add comment…"),false);
+            add.Name="confirm";
+            add.Enabled=false;
+            field.TextChanged+=delegate {add.Enabled=!String.IsNullOrWhiteSpace(field.Text);};
+            SetWriterPrompt(dialog,add,new Control[]{new Label {Text=field.AccessibleName,AutoSize=true},field});
+            if(dialog.ShowDialog(this)==DialogResult.OK)
+                await RunWriterInsert(tab,new {cmd="writer_insert",tab=tab.Id,kind="comment",value=field.Text,
+                    undo_label=L("Add comment…")});
+        }
+        await FocusTab(tab);
+    }
+
+    void SetWriterPrompt(Form dialog,Button confirm,Control[] fields) {
+        var layout=new FlowLayoutPanel {Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,
+            Padding=new Padding(14),WrapContents=false,AutoScroll=true};
+        layout.Controls.AddRange(fields);
+        var cancel=HomeButton(L("Cancel"),false);
+        cancel.DialogResult=DialogResult.Cancel;
+        confirm.DialogResult=DialogResult.OK;
+        var actions=new FlowLayoutPanel {AutoSize=true};
+        actions.Controls.AddRange(new Control[]{confirm,cancel});
+        layout.Controls.Add(actions);
+        dialog.Controls.Add(layout);
+        dialog.AcceptButton=confirm;
+        dialog.CancelButton=cancel;
+        Colorize(dialog);
+    }
+
+    async Task RunWriterInsert(DocumentTab tab,object request) {
+        if(!CanUseWriterTools(tab)) return;
+        tab.Busy=true;
+        RefreshUI();
+        try {await tab.Editor.Call(request);}
+        catch(Exception ex) {Error(ex);}
+        finally {tab.Busy=false;RefreshUI();ShowLastError();}
     }
 
     async Task FindAndReplace(DocumentTab tab) {

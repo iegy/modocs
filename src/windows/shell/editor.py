@@ -68,6 +68,33 @@ def writer_search(doc, request):
     return {"state": "found" if match is not None and controller.select(match) else "missing"}
 
 
+def writer_insert(doc, request):
+    kind = request["kind"]
+    if kind == "table":
+        rows, columns = request["rows"], request["columns"]
+        if not 1 <= rows <= 100 or not 1 <= columns <= 20:
+            raise ValueError("Writer table outside its size budget")
+        content = doc.createInstance("com.sun.star.text.TextTable")
+        content.initialize(rows, columns)
+    elif kind == "comment":
+        text = request["value"]
+        if not text.strip() or len(text) > 2048:
+            raise ValueError("Expected a bounded Writer comment")
+        content = doc.createInstance("com.sun.star.text.TextField.Annotation")
+        content.Author = "MoDocs"
+        content.Content = text
+    else:
+        raise ValueError("Unknown Writer insertion")
+    anchor = doc.CurrentController.getViewCursor().getEnd()
+    undo = doc.getUndoManager()
+    undo.enterUndoContext(request["undo_label"])
+    try:
+        anchor.getText().insertTextContent(anchor, content, False)
+    finally:
+        undo.leaveUndoContext()
+    return {}
+
+
 class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
     def __init__(self, tab, extension):
         self.tab = tab
@@ -288,10 +315,10 @@ class Editor:
             result = edit_arabic(doc, events, req)
             trace("arabic-" + req["action"], tab=tab, state=result["state"])
             return result
-        elif cmd == "writer_search":
+        elif cmd in ("writer_search", "writer_insert"):
             if ext not in WRITER_FORMATS:
                 raise ValueError("Expected an editable Writer format")
-            return writer_search(doc, req)
+            return writer_search(doc, req) if cmd == "writer_search" else writer_insert(doc, req)
         elif cmd == "dirty":
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()

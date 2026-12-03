@@ -679,13 +679,40 @@ internal static class WorkspaceSmoke
         await Wait(()=>Application.OpenForms["WriterSearch"]==null,"Close Writer search");
     }
 
+    static async Task InsertWriterContent(Shell shell,DocumentTab tab,string comment) {
+        shell.BeginInvoke((Action)(async delegate {await shell.Command("writerTable");}));
+        await Wait(()=>Application.OpenForms["WriterTable"]!=null,"Open Writer table dialog");
+        var table=Application.OpenForms["WriterTable"];
+        Require(table.Text=="إدراج جدول…" && table.RightToLeft==RightToLeft.Yes,"Arabic RTL table chooser");
+        ((NumericUpDown)table.Controls.Find("columns",true).Single()).Value=3;
+        ((Button)table.Controls.Find("confirm",true).Single()).PerformClick();
+        await Wait(()=>Application.OpenForms["WriterTable"]==null && !tab.Busy && shell.LastError==null,"Insert bounded Writer table");
+        shell.BeginInvoke((Action)(async delegate {await shell.Command("writerComment");}));
+        await Wait(()=>Application.OpenForms["WriterComment"]!=null,"Open Writer comment dialog");
+        var annotation=Application.OpenForms["WriterComment"];
+        Require(annotation.Text=="إضافة تعليق…" && annotation.RightToLeft==RightToLeft.Yes,"Arabic RTL comment chooser");
+        ((TextBox)annotation.Controls.Find("comment",true).Single()).Text=comment;
+        ((Button)annotation.Controls.Find("confirm",true).Single()).PerformClick();
+        await Wait(()=>Application.OpenForms["WriterComment"]==null && !tab.Busy && shell.LastError==null,"Insert Writer comment");
+    }
+
     static async Task CheckOdt(Shell shell, string evidence) {
         var tab=await CreateWriter(shell,"odt","مستند نصي مفتوح (.odt)");
         await PasteWriter(shell,tab,"Mo Writer 2026\r\nمُستند عربي مع التشكيل");
+        const string comment="تعليق على المحتوى";
+        await InsertWriterContent(shell,tab,comment);
         string source=Path.Combine(evidence,"writer-ar.odt");
         Require(await shell.SaveDocument(tab,source),"Publish Writer-generated ODT " + shell.LastError);
         XNamespace text="urn:oasis:names:tc:opendocument:xmlns:text:1.0";
-        var paragraphs=Part(source,"content.xml").Descendants(text+"p").Select(p=>p.Value).ToArray();
+        XNamespace table="urn:oasis:names:tc:opendocument:xmlns:table:1.0";
+        XNamespace office="urn:oasis:names:tc:opendocument:xmlns:office:1.0";
+        var sourceXml=Part(source,"content.xml");
+        var grid=sourceXml.Descendants(table+"table").Single();
+        Require(grid.Descendants(table+"table-row").Sum(row=>(int?)row.Attribute(table+"number-rows-repeated")??1)==2 &&
+            grid.Descendants(table+"table-column").Sum(column=>(int?)column.Attribute(table+"number-columns-repeated")??1)==3,
+            "Independent ODF inspection finds the 2 × 3 table");
+        Require(sourceXml.Descendants(office+"annotation").Any(item=>item.Value.Contains(comment)),"ODF preserves the Arabic comment");
+        var paragraphs=WriterParagraphs(sourceXml,text,office);
         Require(paragraphs.Contains("Mo Writer 2026") && paragraphs.Contains("مُستند عربي مع التشكيل"),
             "Independent ODF inspection preserves both logical paragraphs and Arabic marks");
         byte[] before=File.ReadAllBytes(source);
@@ -707,11 +734,17 @@ internal static class WorkspaceSmoke
         Require(await shell.ExportDocument(tab,pdf) && tab.Dirty,"Export live ODT to PDF and retain the dirty state");
         string copy=Path.Combine(evidence,"writer-edited.odt");
         Require(await shell.SaveDocument(tab,copy),"Save reopened ODT to a new file " + shell.LastError);
-        paragraphs=Part(copy,"content.xml").Descendants(text+"p").Select(p=>p.Value).ToArray();
+        paragraphs=WriterParagraphs(Part(copy,"content.xml"),text,office);
         Require(paragraphs.Contains("مُستند عربي مع التشكيل") && paragraphs.Contains(edited) && !paragraphs.Contains(second) &&
             before.SequenceEqual(File.ReadAllBytes(source)),"Edited ODT copy preserves both Arabic paragraphs and the original bytes");
         await CloseTemplate(shell,tab,"Close edited ODT");
         Console.WriteLine("PASS Arabic Writer ODT creation, keyboard edit, reopen, protected recovery, export and package inspection");
+    }
+
+    static string[] WriterParagraphs(XDocument document,XNamespace text,XNamespace office) {
+        var body=new XDocument(document);
+        body.Descendants(office+"annotation").Remove();
+        return body.Descendants(text+"p").Select(p=>p.Value).ToArray();
     }
 
     static async Task CheckRtf(Shell shell, string evidence) {

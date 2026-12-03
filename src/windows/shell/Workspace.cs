@@ -177,6 +177,7 @@ internal sealed partial class Shell
         Bind(homeLink,"home"); Bind(findLink,"search"); Bind(settingsLink,"settings"); Bind(star,"star");
         InitTabs();
         InitWorkspaceView();
+        InitWriterTools();
         RefreshGlyphs();
         SystemEvents.UserPreferenceChanged += SystemAppearanceChanged;
         Disposed += delegate { SystemEvents.UserPreferenceChanged -= SystemAppearanceChanged; };
@@ -264,7 +265,7 @@ internal sealed partial class Shell
         section.ForeColor=AccentInk(Card);
         tools.AccessibleName=L("Contextual ribbon");
         foreach (string id in new[]{"save","saveAs","copy","print","preview","close","export"}) buttons[id].Visible=!showHome;
-        buttons["writerSearch"].Visible=!showHome && WriterDocument(tab);
+        RefreshWriterTools(tab,showHome);
         arabicMenu.Visible=!showHome && tab!=null && !tab.ReadOnly;
         arabicMenu.Enabled=tab!=null && !tab.Busy && tab.Editor != null && !tab.Editor.IsDisconnected;
         arabicMenu.AccessibleName=L("Mo Arabic text tools");
@@ -498,6 +499,10 @@ internal sealed partial class Shell
         items.Add(new KeyValuePair<string,string>("settings",settingsLink.Text));
         items.Add(new KeyValuePair<string,string>("home",homeLink.Text));
         if(arabicMenu.Available && arabicMenu.Enabled) items.Add(new KeyValuePair<string,string>("arabic","Mo Arabic · "+L("Text tools")));
+        if(CanUseWriterTools(Current)) {
+            items.Add(new KeyValuePair<string,string>("writerTable",L("Insert table…")));
+            items.Add(new KeyValuePair<string,string>("writerComment",L("Add comment…")));
+        }
         if(star.Available) items.Add(new KeyValuePair<string,string>("star",star.Text));
         if(tabs.Pages.Count>0) items.Add(new KeyValuePair<string,string>("findTab",TabLabel("findTab")));
         if(recentlyClosed.Count>0) items.Add(new KeyValuePair<string,string>("reopenTab",TabLabel("reopenTab")));
