@@ -1,0 +1,10 @@
+System.InvalidOperationException: Compact workspace preserves a usable viewport with both panels requested: {Width=84, Height=288}
+   at HybridAcceptance.<CheckCompactWorkspace>d__4b.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at HybridAcceptance.<CheckHybridLayout>d__34.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at HybridAcceptance.<>c__DisplayClass7.<<Main>b__1>d__9.MoveNext()

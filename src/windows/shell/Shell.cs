@@ -93,13 +93,15 @@ internal sealed partial class Shell : Form
 
     async Task<string> LeaseSharedOffice(DocumentTab tab) {
         if (sharedOffice != null && sharedOffice.IsDisconnected) RetireSharedOffice(sharedOffice);
+        if (sharedOffice != null && sharedOffice.OfficeLocale != OfficeLocale && !tabs.Pages.Any(t => t.SharedHost == sharedOffice))
+            await TrimIdle(true);
         if (sharedOffice == null) {
-            sharedOffice = new EditorBridge("shared_office.py");
+            sharedOffice = new EditorBridge("shared_office.py",OfficeLocale);
             var host = sharedOffice;
             host.Lost += delegate {
                 if (!IsDisposed && IsHandleCreated) BeginInvoke((Action)delegate { RetireSharedOffice(host); });
             };
-            sharedStartup = sharedOffice.Call(new { cmd = "shared_start" });
+            sharedStartup = sharedOffice.Call(new { cmd = "shared_start", ui_language = sharedOffice.OfficeLocale });
             journal.Write("office shared-start");
         }
         tab.SharedHost = sharedOffice;
@@ -132,8 +134,10 @@ internal sealed partial class Shell : Form
             trimTimer.Start();
         }
         journal.Write(lowMemory ? "memory-mode low" : "memory-mode standard");
+        SuspendLayout();
         Text = "MoDocs";
         Font = new Font("Segoe UI", 10);
+        AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         MinimumSize = new Size(640, 420);
         Size = new Size(1040, 720);
@@ -187,19 +191,22 @@ internal sealed partial class Shell : Form
         recoveryTimer.Start();
         FormClosing += OnClosing;
         RefreshUI();
+        ResumeLayout(true);
     }
 
-    async Task<EditorBridge> AcquireEditor() {
+    string OfficeLocale { get { return arabic ? "ar" : "en-US"; } }
+
+    async Task<EditorBridge> AcquireEditor(string locale) {
         var bridge = idleEditor;
         idleEditor = null;
-        if (bridge != null && !bridge.IsDisconnected) return bridge;
+        if (bridge != null && !bridge.IsDisconnected && bridge.OfficeLocale == locale) return bridge;
         if (bridge != null) await Task.Run((Action)bridge.Dispose);
-        bridge = new EditorBridge("editor.py");
+        bridge = new EditorBridge("editor.py",locale);
         bridge.Lost += delegate {
             if (!IsDisposed && IsHandleCreated) BeginInvoke((Action)delegate {
                 if (closing || !tabs.Pages.Any(t => t.Editor == bridge)) return;
                 RefreshUI();
-                message.Text = L("Editor stopped. Other tabs remain available.", "توقف المحرر. يمكنك متابعة العمل في التبويبات الأخرى.");
+                message.Text = L("Editor stopped. Other tabs remain available.");
             });
         };
         bridge.Shortcut += (action, id) => {
@@ -243,29 +250,29 @@ internal sealed partial class Shell : Form
         }
     }
 
-    string L(string en, string ar) { return arabic ? ar : en; }
+    string L(string english) { return WorkspaceText.Get(english,arabic); }
     void RefreshUI()
     {
         tools.RightToLeft = arabic ? RightToLeft.Yes : RightToLeft.No;
         status.RightToLeft = tools.RightToLeft;
         buttons["new"].Enabled = true;
         buttons["open"].Enabled = true;
-        buttons["new"].Text = L("New", "جديد");
-        buttons["open"].Text = L("Open…", "فتح…");
-        buttons["save"].Text = L("Save", "حفظ");
-        buttons["saveAs"].Text = L("Save as…", "حفظ باسم…");
-        buttons["print"].Text = L("Print…", "طباعة…");
-        buttons["preview"].Text = L("Print preview…", "معاينة الطباعة…");
-        buttons["copy"].Text = L("Save a copy…", "حفظ نسخة…");
-        buttons["close"].Text = L("Close tab", "إغلاق التبويب");
-        buttons["export"].Text = L("Export document to PDF…", "تصدير المستند إلى PDF…");
-        buttons["convert"].Text = exportResult == null ? L("Convert external file…", "تحويل ملف خارجي…") : L("Cancel export", "إلغاء التصدير");
-        buttons["language"].Text = L("العربية", "English");
+        buttons["new"].Text = L("New");
+        buttons["open"].Text = L("Open…");
+        buttons["save"].Text = L("Save");
+        buttons["saveAs"].Text = L("Save as…");
+        buttons["print"].Text = L("Print…");
+        buttons["preview"].Text = L("Print preview…");
+        buttons["copy"].Text = L("Save a copy…");
+        buttons["close"].Text = L("Close tab");
+        buttons["export"].Text = L("Export document to PDF…");
+        buttons["convert"].Text = exportResult == null ? L("Convert external file…") : L("Cancel export");
+        buttons["language"].Text = L("العربية");
         var tab = Current;
         buttons["save"].Enabled = tab != null && !tab.Busy && !tab.ReadOnly && tab.Editor != null && !tab.Editor.IsDisconnected;
         buttons["print"].Enabled = buttons["preview"].Enabled = tab != null && !tab.Busy && (tab.PdfView != null || (tab.Editor != null && !tab.Editor.IsDisconnected));
         if (tab != null && tab.PrintCancel != null) {
-            buttons["print"].Text = L("Cancel print", "إلغاء الطباعة");
+            buttons["print"].Text = L("Cancel print");
             buttons["print"].Enabled = true;
             buttons["preview"].Enabled = false;
         }
@@ -274,10 +281,10 @@ internal sealed partial class Shell : Form
         buttons["export"].Enabled = buttons["save"].Enabled && tab.Editor != null && !homeSelected;
         buttons["close"].Enabled = tab != null && (!tab.Busy || tab.Opening);
         foreach (DocumentTab page in tabs.Pages)
-            page.Text = (page.Dirty ? "* " : "") + page.Title + (page.ReadOnly && page.ImageView == null ? L(" (view)", " (عرض)") : "");
+            page.Text = (page.Dirty ? "* " : "") + page.Title + (page.ReadOnly && page.ImageView == null ? L(" (view)") : "");
         Text = tab == null ? "MoDocs" : tab.Title + " — MoDocs";
         RefreshWorkspace();
-        message.Text = tab != null && tab.Busy ? L("Working…", "جارٍ العمل…") : "";
+        message.Text = tab != null && tab.Busy ? L("Working…") : "";
     }
 
     internal Task<bool> OpenDocument(string path, string template = "blank") {
@@ -287,10 +294,10 @@ internal sealed partial class Shell : Form
     async Task<bool> OpenDocumentCore(string path, string template)
     {
         if (closing) return false;
-        if (tabs.Pages.Count >= 5) { message.Text = L("Close a tab to open another.", "أغلق تبويبًا لفتح مستند آخر."); return false; }
+        if (tabs.Pages.Count >= 5) { message.Text = L("Close a tab to open another."); return false; }
         string ext = path == null ? ((template == "budget" || template == "sheet") ? ".xlsx" : (template == "slides" || template == "presentation") ? ".pptx" : template == "text" ? ".txt" : ".docx") : Path.GetExtension(path).ToLowerInvariant();
         if (!new[] { ".docx", ".xlsx", ".pptx", ".txt", ".pdf", ".png", ".jpg", ".jpeg" }.Contains(ext))
-        { message.Text = L("Unsupported file type.", "نوع ملف غير مدعوم."); return false; }
+        { message.Text = L("Unsupported file type."); return false; }
         if (lowMemory) {
             var memory = OperationJournal.ReadMemory();
             if (memory != null && memory.Available < (192UL << 20)) {
@@ -298,8 +305,7 @@ internal sealed partial class Shell : Form
                 memory = OperationJournal.ReadMemory();
                 if (memory != null && memory.Available < (192UL << 20)) {
                     journal.Write("open memory-pressure");
-                    message.Text = L("Memory is low. Save and close a document or free memory before opening another.",
-                        "الذاكرة المتاحة منخفضة. احفظ مستندًا وأغلقه أو حرّر ذاكرة قبل فتح مستند آخر.");
+                    message.Text = L("Memory is low. Save and close a document or free memory before opening another.");
                     return false;
                 }
             }
@@ -317,10 +323,11 @@ internal sealed partial class Shell : Form
         surface.Resize += delegate { Fit(tab); };
         try
         {
-            var loading = new Label { Text = L("Loading document…", "جارٍ تحميل المستند…"), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter };
+            var loading = new Label { Text = L("Loading document…"), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter };
             surface.Controls.Add(loading);
             if (ext == ".pdf") {
                 tab.PdfView = new PdfViewer(path, arabic);
+                Colorize(tab.PdfView);
                 await tab.PdfView.Render(0, 100);
                 if (tab.CancelOpen) throw new OperationCanceledException();
                 loading.Dispose();
@@ -334,6 +341,7 @@ internal sealed partial class Shell : Form
                 if (tab.CancelOpen) { bitmap.Dispose(); throw new OperationCanceledException(); }
                 loading.Dispose();
                 tab.ImageView = new ImageViewer(bitmap, arabic, tab, RefreshUI);
+                Colorize(tab.ImageView);
                 surface.Controls.Add(tab.ImageView);
                 tab.Child = tab.ImageView.Handle;
                 tab.Opening = false; tab.Busy = false;
@@ -345,9 +353,9 @@ internal sealed partial class Shell : Form
             string pipe = lowMemory ? await LeaseSharedOffice(tab) : null;
             leaseTime.Stop();
             if (tab.CancelOpen) throw new OperationCanceledException();
-            tab.Editor = await AcquireEditor();
+            tab.Editor = await AcquireEditor(lowMemory ? tab.SharedHost.OfficeLocale : OfficeLocale);
             if (tab.CancelOpen) throw new OperationCanceledException();
-            var result = await tab.Editor.Call(new { cmd = "open", tab = tab.Id, path, template, arabic, shared_pipe = pipe, host = parent.ToInt64(),
+            var result = await tab.Editor.Call(new { cmd = "open", tab = tab.Id, path, template, arabic, ui_language = tab.Editor.OfficeLocale, shared_pipe = pipe, host = parent.ToInt64(),
                                                    width = Math.Max(1, surface.Width), height = Math.Max(1, surface.Height) });
             if (tab.CancelOpen) throw new OperationCanceledException();
             bool freshController = Convert.ToInt32(result["import_ms"]) > 0 || Convert.ToInt32(result["uno_connect_ms"]) > 0;
@@ -369,7 +377,7 @@ internal sealed partial class Shell : Form
         catch (Exception ex) { if (!tab.CancelOpen) Error(ex); }
         if (tab.PdfView != null) { await tab.PdfView.Stop(); tab.PdfView.Dispose(); }
         await ReleaseEditor(tab, false);
-        RemoveTab(tab); ShowLastError(); return false;
+        RemoveTab(tab,false); ShowLastError(); return false;
     }
 
     static void Fit(DocumentTab tab)
@@ -418,13 +426,13 @@ internal sealed partial class Shell : Form
     string ChooseDestination(DocumentTab tab)
     {
         using (var dialog = new SaveFileDialog {
-            Title = L("Save a new copy", "حفظ نسخة جديدة"), Filter = "*" + tab.Extension + "|*" + tab.Extension,
-            DefaultExt = tab.Extension.Substring(1), FileName = Path.GetFileNameWithoutExtension(tab.Title) + L(" - copy", " - نسخة") + tab.Extension })
+            Title = L("Save a new copy"), Filter = "*" + tab.Extension + "|*" + tab.Extension,
+            DefaultExt = tab.Extension.Substring(1), FileName = Path.GetFileNameWithoutExtension(tab.Title) + L(" - copy") + tab.Extension })
         {
             dialog.FileOk += delegate(object sender, System.ComponentModel.CancelEventArgs e) {
                 if (File.Exists(dialog.FileName)) {
                     e.Cancel = true;
-                    MessageBox.Show(L("Choose an unused name to protect the existing file.", "اختر اسمًا جديدًا لحماية الملف الموجود."), "MoDocs");
+                    MessageBox.Show(L("Choose an unused name to protect the existing file."), "MoDocs");
                 }
             };
             return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
@@ -452,15 +460,14 @@ internal sealed partial class Shell : Form
         if (tab.PdfView != null) { tab.Busy = true; await tab.PdfView.Stop(); RemoveTab(tab); return true; }
         if (tab.ImageView != null) {
             if (tab.ImageView.Dirty) {
-                var choice = MessageBox.Show(this, L("Save the edited image before closing?", "حفظ تعديل الصورة قبل الإغلاق؟"),
+                var choice = MessageBox.Show(this, L("Save the edited image before closing?"),
                     tab.Title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button3);
                 if (choice == DialogResult.Cancel || (choice == DialogResult.Yes && !await tab.ImageView.SaveImage())) return false;
             }
             ClearRecovery(tab); RemoveTab(tab); return true;
         }
         if (tab.Editor.IsDisconnected) {
-            var discard = MessageBox.Show(this, L("The editor stopped. Close this tab? Unsaved edits may be lost.",
-                "توقف المحرر. هل تريد إغلاق التبويب؟ قد تفقد التعديلات غير المحفوظة."), tab.Title,
+            var discard = MessageBox.Show(this, L("The editor stopped. Close this tab? Unsaved edits may be lost."), tab.Title,
                 MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
             if (discard != DialogResult.Yes) return false;
             tab.Busy = true; await ReleaseEditor(tab, false);
@@ -477,13 +484,13 @@ internal sealed partial class Shell : Form
                 try { dirty = (bool)(await tab.Editor.Call(new { cmd = "dirty", tab = tab.Id }))["dirty"]; }
                 catch (IOException ex) {
                     if (!ex.Message.Contains("DisposedException@")) throw;
-                    var discard = MessageBox.Show(this, L("The editor lost this document. Close the tab and discard any unsaved changes?", "فقد المحرر اتصال المستند. هل تريد إغلاق التبويب وتجاهل أي تعديلات غير محفوظة؟"), tab.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                    var discard = MessageBox.Show(this, L("The editor lost this document. Close the tab and discard any unsaved changes?"), tab.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
                     if (discard != DialogResult.Yes) return false;
                 }
             }
             if (dirty)
             {
-                var choice = MessageBox.Show(this, L("Save a copy before closing?", "هل تريد حفظ نسخة قبل الإغلاق؟"),
+                var choice = MessageBox.Show(this, L("Save a copy before closing?"),
                     tab.Title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                 if (choice == DialogResult.Cancel) return false;
                 if (choice == DialogResult.Yes) {
@@ -497,8 +504,7 @@ internal sealed partial class Shell : Form
             catch (IOException ex) {
                 RecordError(ex);
                 var choice = MessageBox.Show(this,
-                    L("The document's frame could not close. Stop its isolated editor? Changes since the last recovery copy may be lost.",
-                      "تعذر إغلاق إطار المستند. هل تريد إنهاء محرره المعزول؟ قد تفقد التعديلات اللاحقة لآخر نسخة استرداد."),
+                    L("The document's frame could not close. Stop its isolated editor? Changes since the last recovery copy may be lost."),
                     tab.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
                 if (choice != DialogResult.Yes) return false;
                 force = true;
@@ -518,21 +524,30 @@ internal sealed partial class Shell : Form
         finally { if (!tab.IsDisposed) { tab.Busy = false; tab.Surface.Enabled = true; } RefreshUI(); ShowLastError(); }
     }
 
-    void RemoveTab(DocumentTab tab) { tab.Busy = false; tabs.Remove(tab); tab.Dispose(); RefreshUI(); }
+    void RemoveTab(DocumentTab tab,bool remember=true) {
+        if(remember && !tab.Opening) RememberClosed(tab.FilePath);
+        tab.Busy = false; tabs.Remove(tab); tab.Dispose(); RefreshUI();
+    }
     void Error(Exception ex) { RecordError(ex); LastError = ex.Message; ShowLastError(); }
     void ShowLastError() {
         if (LastError == null) return;
         if (LastError.StartsWith("ActiveContentError@"))
-            message.Text = L("This document contains encrypted or active content. Its original was preserved.", "يحتوي المستند على محتوى نشط أو مشفر. حُفظ الملف الأصلي دون تغيير.");
+            message.Text = L("This document contains encrypted or active content. Its original was preserved.");
         else if (LastError.StartsWith("ExternalLinkError@"))
-            message.Text = L("External document links are blocked in offline mode.", "الروابط الخارجية للمستند محظورة في وضع عدم الاتصال.");
+            message.Text = L("External document links are blocked in offline mode.");
         else if (LastError.StartsWith("ConcurrentSaveError@"))
-            message.Text = L("Another writer changed the destination. Its version is in the adjacent previous-version backup. Save As to continue.", "تغيّر الملف أثناء الحفظ. توجد النسخة الأخرى بجانبه في ملف الإصدار السابق. استخدم حفظ باسم للمتابعة.");
+            message.Text = L("Another writer changed the destination. Its version is in the adjacent previous-version backup. Save As to continue.");
         else if (LastError.StartsWith("FileExistsError@"))
-            message.Text = L("The destination exists or changed. Choose a new filename.", "الملف موجود أو تغيّر. اختر اسمًا جديدًا.");
+            message.Text = L("The destination exists or changed. Choose a new filename.");
         else if (LastError == "EngineTimeout")
-            message.Text = L("This document's engine timed out. Check Home for a recovery copy.", "انتهت مهلة محرك هذا المستند. تحقق من نسخ الاسترداد في الرئيسية.");
-        else message.Text = L("Operation failed", "تعذرت العملية") + " · " + LastError;
+            message.Text = L("This document's engine timed out. Check Home for a recovery copy.");
+        else if (LastError == "PrintTimeout")
+            message.Text = L("Printing timed out. Check the printer and try again.");
+        else if (LastError == "PrinterUnavailable")
+            message.Text = L("No printer is available. Check Windows printer settings.");
+        else if (LastError == "ImageMemoryPressure")
+            message.Text = L("Close another document or free memory before opening this image.");
+        else message.Text = L("Operation failed. Open About MoDocs to export diagnostics.");
     }
 
     internal Task<bool> ExportDocument(DocumentTab tab, string path) {
@@ -558,15 +573,15 @@ internal sealed partial class Shell : Form
         if (exportResult != null) return "busy";
         exportResult = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         RefreshUI();
-        exportStatus.Text = L("Exporting…", "جارٍ التصدير…");
+        exportStatus.Text = L("Exporting…");
         try {
             await exports.Call(new { cmd = "export", source, destination });
             string state = await exportResult.Task;
-            exportStatus.Text = state == "completed" ? L("PDF saved", "تم حفظ PDF") :
-                state == "cancelled" ? L("Export cancelled", "أُلغي التصدير") : L("Export failed", "تعذر التصدير");
+            exportStatus.Text = state == "completed" ? L("PDF saved") :
+                state == "cancelled" ? L("Export cancelled") : L("Export failed");
             return state;
         }
-        catch (Exception ex) { Error(ex); exportStatus.Text = L("Export failed", "تعذر التصدير"); return "failed"; }
+        catch (Exception ex) { Error(ex); exportStatus.Text = L("Export failed"); return "failed"; }
         finally { exportResult = null; RefreshUI(); }
     }
 
@@ -589,29 +604,32 @@ internal sealed partial class Shell : Form
                     try { await exports.Call(new { cmd = "cancel" }); } catch (Exception ex) { Error(ex); }
                     break;
                 }
-                using (var src = new OpenFileDialog { Title = L("Choose a saved Office file", "اختر ملف أوفيس محفوظًا"), Filter = "Office|*.docx;*.xlsx;*.pptx" })
-                using (var dst = new SaveFileDialog { Title = L("Choose a new PDF file", "اختر ملف PDF جديدًا"), Filter = "PDF|*.pdf", DefaultExt = "pdf" })
+                using (var src = new OpenFileDialog { Title = L("Choose a saved Office file"), Filter = L("Office documents")+"|*.docx;*.xlsx;*.pptx" })
+                using (var dst = new SaveFileDialog { Title = L("Choose a new PDF file"), Filter = "PDF|*.pdf", DefaultExt = "pdf" })
                     if (src.ShowDialog(this) == DialogResult.OK && dst.ShowDialog(this) == DialogResult.OK)
                         await ExportFile(src.FileName, dst.FileName);
                 break;
             case "new":
-                using (var box = new Form { Name = "NewDocument", Text = L("Create a document", "إنشاء مستند"), StartPosition = FormStartPosition.CenterParent, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, RightToLeft = arabic ? RightToLeft.Yes : RightToLeft.No, RightToLeftLayout = arabic }) {
+                using (var box = Dialog(L("Create a document"))) {
+                    box.Name="NewDocument";
+                    box.AutoSize=true;box.AutoSizeMode=AutoSizeMode.GrowAndShrink;
                     var choices = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(12) };
                     box.Controls.Add(choices);
                     foreach (string type in new[] { "blank", "sheet", "presentation", "text", "minutes", "budget", "slides" }) {
-                        var choice = new Button { Name = type, Text = TemplateLabel(type), AutoSize = true, DialogResult = DialogResult.OK };
+                        var choice = HomeButton(TemplateLabel(type),false);
+                        choice.Name=type;choice.DialogResult=DialogResult.OK;
                         string selected = type;
                         choice.Click += delegate { box.Tag = selected; };
                         choices.Controls.Add(choice);
                     }
-                    var cancel = new Button { Text = L("Cancel", "إلغاء"), DialogResult = DialogResult.Cancel };
+                    var cancel = HomeButton(L("Cancel"),false);cancel.DialogResult=DialogResult.Cancel;
                     choices.Controls.Add(cancel); box.CancelButton = cancel;
                     if (box.ShowDialog(this) == DialogResult.OK && box.Tag != null) await OpenDocument(null, (string)box.Tag);
                 }
                 break;
             case "open":
                 using (var dialog = new OpenFileDialog { Multiselect = true,
-                    Filter = L("Supported files", "الملفات المدعومة") + "|*.docx;*.xlsx;*.pptx;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
+                    Filter = L("Supported files") + "|*.docx;*.xlsx;*.pptx;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
                     if (dialog.ShowDialog(this) == DialogResult.OK)
                         foreach (string file in dialog.FileNames) await OpenDocument(file);
                 break;
@@ -624,7 +642,7 @@ internal sealed partial class Shell : Form
                     bool update = action == "save" && tab.HasSaveTarget;
                     string path = update ? tab.FilePath : ChooseDestination(tab);
                     if (path != null && await SaveDocument(tab, path, update ? "update" : action == "copy" ? "save_copy" : "save"))
-                        message.Text = update ? L("Saved. Previous version retained beside the file.", "تم الحفظ والاحتفاظ بالإصدار السابق بجانب الملف.") : L("File saved", "تم حفظ الملف");
+                        message.Text = update ? L("Saved. Previous version retained beside the file.") : L("File saved");
                 }
                 break;
             case "close": await CloseDocument(tab); break;
@@ -635,11 +653,13 @@ internal sealed partial class Shell : Form
                     arabicMenu.ShowDropDown();
                 }
                 break;
-            case "next":
+            case "next":case "previous":
                 homeSelected=false; RefreshUI();
-                if (tabs.Pages.Count > 1) tabs.SelectPage(tabs.Pages[(tabs.Pages.IndexOf(Current) + 1) % tabs.Pages.Count]);
+                if (tabs.Pages.Count > 1) tabs.SelectPage(tabs.Pages[(tabs.Pages.IndexOf(Current) + tabs.Pages.Count + (action=="next" ? 1 : -1)) % tabs.Pages.Count]);
                 break;
-            case "language": arabic = !arabic; WorkspaceSettings.Write("Language",arabic?"ar":"en"); NewHome(); break;
+            case "findTab":case "reopenTab": await TabCommand(action,tab);break;
+            case "fullScreen":case "distractionFree": WorkspaceViewCommand(action);break;
+            case "language": SetWorkspaceLanguage(!arabic); NewHome(); break;
             case "home": homeSelected = true; NewHome(); break;
             case "settings": Settings(); break;
             case "search": await FindTool(); break;
@@ -654,9 +674,22 @@ internal sealed partial class Shell : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        if (keyData == (Keys.Control | Keys.Shift | Keys.S)) {
-            BeginInvoke((Action)(async delegate { await Command("saveAs"); }));
+        if(keyData==(Keys.Control | Keys.Alt | Keys.Shift | Keys.F11) || keyData==(Keys.Control | Keys.Alt | Keys.Shift | Keys.F12)) {
+            WorkspaceViewCommand((keyData & Keys.KeyCode)==Keys.F11 ? "fullScreen" : "distractionFree");
             return true;
+        }
+        if ((keyData & Keys.Modifiers)==(Keys.Control | Keys.Shift)) {
+            string action=null;
+            switch(keyData & Keys.KeyCode) {
+                case Keys.S: action="saveAs";break;
+                case Keys.A: action="findTab";break;
+                case Keys.T: action="reopenTab";break;
+                case Keys.Tab: action="previous";break;
+            }
+            if(action!=null) {
+                BeginInvoke((Action)(async delegate { await Command(action); }));
+                return true;
+            }
         }
         var keys = new[] { Keys.N, Keys.O, Keys.S, Keys.W, Keys.Tab, Keys.K, Keys.P };
         int i = Array.IndexOf(keys, keyData & Keys.KeyCode);
@@ -675,6 +708,7 @@ internal sealed partial class Shell : Form
         closing = true;
         try
         {
+            var workspace=rememberWorkspace ? CaptureWorkspace() : null;
             foreach (DocumentTab tab in tabs.Pages.ToArray())
             {
                 if (tab.PrintCancel != null) tab.PrintCancel.Cancel();
@@ -691,6 +725,7 @@ internal sealed partial class Shell : Form
             await TrimIdle(true);
             await Task.Run((Action)exports.Dispose);
             recoveryTimer.Dispose();
+            if(workspace!=null) SaveWorkspace(workspace);
             journal.Dispose();
             finished = true;
             BeginInvoke((Action)Close);

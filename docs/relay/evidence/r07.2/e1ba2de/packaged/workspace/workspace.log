@@ -1,0 +1,31 @@
+Apply settings dark=False arabic=False
+Apply settings dark=True arabic=False
+Apply settings dark=False arabic=True
+Apply settings dark=True arabic=True
+Search for الرئيسية
+Open template محضر اجتماع
+Close saved template: tab=1 busy=False dirty=False selected=True embedded=True enginePID=8232 foreground=4195142
+Close saved template: closed=True error=(none)
+Close reopened template: tab=2 busy=False dirty=False selected=True embedded=True enginePID=8232 foreground=4195142
+Close reopened template: closed=True error=(none)
+Created, saved and reopened minutes.docx
+Search for Home
+Open template Expense sheet
+Close saved template: tab=3 busy=False dirty=False selected=True embedded=True enginePID=7532 foreground=4195142
+Close saved template: closed=True error=(none)
+Close reopened template: tab=4 busy=False dirty=False selected=True embedded=True enginePID=7532 foreground=4195142
+Close reopened template: closed=True error=(none)
+Created, saved and reopened budget.xlsx
+Open template Title slide
+Close saved template: tab=5 busy=False dirty=False selected=True embedded=True enginePID=7532 foreground=4195142
+Close saved template: closed=True error=(none)
+Close reopened template: tab=6 busy=False dirty=False selected=True embedded=True enginePID=7532 foreground=4195142
+Close reopened template: closed=True error=(none)
+Created, saved and reopened title.pptx
+PASS embedded Office interface locale en-US and line spacing tooltip metadata: Set Line Spacing
+Start hardware-style tab drag
+Released hardware-style tab drag
+PASS pin, reorder, vertical layout, tab search, close others and reopen.
+PASS embedded Office interface locale en-US and line spacing tooltip metadata: Set Line Spacing
+PASS embedded Office interface locale ar and line spacing tooltip metadata: اضبط تباعد الأسطر
+PASS themes, RTL, templates, search, recent files, favorite and settings.

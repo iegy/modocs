@@ -20,7 +20,8 @@ internal sealed class EditorBridge : IDisposable
     internal long IntegrityMilliseconds { get; private set; }
     internal long LaunchMilliseconds { get; private set; }
     readonly string controller;
-    public EditorBridge(string script) { controller = script; }
+    internal string OfficeLocale { get; private set; }
+    public EditorBridge(string script, string officeLocale = null) { controller = script; OfficeLocale = officeLocale; }
     string session;
     internal string Session { get { return session; } }
     readonly object replies = new object();

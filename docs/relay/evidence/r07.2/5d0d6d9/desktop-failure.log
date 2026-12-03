@@ -1,0 +1,5 @@
+2026-12-03T19:12:32.4944102Z {"stage": "dirty-query", "pid": 1928, "time": 1796325038.7177436, "tab": 7, "generation": 2, "saved": 0, "modified": false}
+2026-12-03T19:12:32.5058542Z PASS embedded Office interface locale en-US and line spacing tooltip metadata: Set Line Spacing
+2026-12-03T19:12:32.5061033Z PASS pin, reorder, vertical layout, tab search, close others and reopen.
+2026-12-03T19:12:32.5085252Z PASS embedded Office interface locale en-US and line spacing tooltip metadata: Set Line Spacing
+2026-12-03T19:12:45.8452950Z      | workspace timed out

@@ -7,12 +7,12 @@ internal sealed partial class Shell
 {
     internal readonly ToolStripDropDownButton arabicMenu = new ToolStripDropDownButton("Mo Arabic");
     static readonly string[][] ArabicGroups = {
-        new[]{"َ|Fatha|فتحة","ُ|Damma|ضمة","ِ|Kasra|كسرة","ْ|Sukun|سكون","ّ|Shadda|شدة",
-            "ً|Fathatan|تنوين فتح","ٌ|Dammatan|تنوين ضم","ٍ|Kasratan|تنوين كسر","ٰ|Dagger alif|ألف خنجرية"},
-        new[]{"أ|Alif with hamza above|ألف بهمزة فوق","إ|Alif with hamza below|ألف بهمزة تحت","آ|Alif madda|ألف ممدودة",
-            "ؤ|Waw with hamza|واو بهمزة","ئ|Ya with hamza|ياء بهمزة","ء|Hamza|همزة","ٱ|Alif wasla|ألف وصل","ى|Alif maqsura|ألف مقصورة","ة|Ta marbuta|تاء مربوطة"},
-        new[]{"،|Comma|فاصلة","؛|Semicolon|فاصلة منقوطة","؟|Question mark|علامة استفهام","«|Opening quotation|علامة اقتباس","»|Closing quotation|علامة اقتباس",
-            "٪|Percent|نسبة مئوية","٫|Decimal separator|فاصل عشري","٬|Thousands separator|فاصل الآلاف"}
+        new[]{"َ|Fatha","ُ|Damma","ِ|Kasra","ْ|Sukun","ّ|Shadda",
+            "ً|Fathatan","ٌ|Dammatan","ٍ|Kasratan","ٰ|Dagger alif"},
+        new[]{"أ|Alif with hamza above","إ|Alif with hamza below","آ|Alif madda",
+            "ؤ|Waw with hamza","ئ|Ya with hamza","ء|Hamza","ٱ|Alif wasla","ى|Alif maqsura","ة|Ta marbuta"},
+        new[]{"،|Comma","؛|Semicolon","؟|Question mark","«|Opening quotation","»|Closing quotation",
+            "٪|Percent","٫|Decimal separator","٬|Thousands separator"}
     };
     void InitArabic() {
         tools.Items.Insert(tools.Items.IndexOf(star),arabicMenu);
@@ -21,10 +21,10 @@ internal sealed partial class Shell
     void BuildArabicMenu() {
         while(arabicMenu.DropDownItems.Count>0) arabicMenu.DropDownItems[0].Dispose();
         for(int i=0;i<ArabicGroups.Length;i++) {
-            var group=new ToolStripMenuItem(new[]{L("Diacritics","التشكيل"),L("Letters","الحروف"),L("Punctuation","الترقيم")}[i]);
+            var group=new ToolStripMenuItem(new[]{L("Diacritics"),L("Letters"),L("Punctuation")}[i]);
             foreach(string entry in ArabicGroups[i]) {
                 string[] parts=entry.Split('|');string value=parts[0];
-                string name=L(parts[1],parts[2]);
+                string name=L(parts[1]);
                 var item=new ToolStripMenuItem((i==0?"◌":"")+value+"     "+name) {Name="insert-"+value,AccessibleName=name};
                 item.Click+=async delegate {await ArabicEdit("insert",value);};
                 group.DropDownItems.Add(item);
@@ -33,7 +33,7 @@ internal sealed partial class Shell
         }
         foreach(string action in new[]{"clear","undo","redo"}) {
             string id=action;
-            string label=id=="clear"?L("Remove selected diacritics…","إزالة تشكيل التحديد…"):id=="undo"?L("Undo","تراجع"):L("Redo","إعادة");
+            string label=id=="clear"?L("Remove selected diacritics…"):id=="undo"?L("Undo"):L("Redo");
             var item=new ToolStripMenuItem(label) {Name=id,AccessibleName=label};
             item.Click+=async delegate {await ArabicEdit(id,null);};
             arabicMenu.DropDownItems.Add(item);
@@ -52,17 +52,17 @@ internal sealed partial class Shell
         try {
             var result=await tab.Editor.Call(new {cmd="arabic",tab=tab.Id,action=action=="clear"?"preview":action,character});
             if(action=="clear" && (string)result["state"]=="ok") {
-                using(var preview=Dialog(L("Remove diacritics","إزالة التشكيل"))) {
+                using(var preview=Dialog(L("Remove diacritics"))) {
                     preview.Name="ArabicPreview";
                     var layout=new TableLayoutPanel {Dock=DockStyle.Fill,Padding=new Padding(14),ColumnCount=1,RowCount=3};
                     layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
                     layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                    var label=new Label {AutoSize=true,Text=String.Format(L("Remove {0} diacritics from the selection?","هل تريد إزالة {0} من علامات التشكيل من التحديد؟"),result["count"])};
+                    var label=new Label {AutoSize=true,Text=String.Format(L("Remove {0} diacritics from the selection?"),result["count"])};
                     var sample=new TextBox {ReadOnly=true,Multiline=true,Dock=DockStyle.Fill,Text=(string)result["sample"],
-                        AccessibleName=L("Selection after removal","التحديد بعد إزالة التشكيل")};
+                        AccessibleName=L("Selection after removal")};
                     var actions=new FlowLayoutPanel {AutoSize=true,Dock=DockStyle.Fill};
-                    var apply=HomeButton(L("Remove","إزالة"),false); apply.Name="confirm";apply.DialogResult=DialogResult.OK;
-                    var cancel=HomeButton(L("Cancel","إلغاء"),false);cancel.Name="cancel";cancel.DialogResult=DialogResult.Cancel;
+                    var apply=HomeButton(L("Remove"),false); apply.Name="confirm";apply.DialogResult=DialogResult.OK;
+                    var cancel=HomeButton(L("Cancel"),false);cancel.Name="cancel";cancel.DialogResult=DialogResult.Cancel;
                     actions.Controls.AddRange(new Control[]{cancel,apply});
                     layout.Controls.Add(label);layout.Controls.Add(sample);layout.Controls.Add(actions);preview.Controls.Add(layout);
                     preview.AcceptButton=preview.CancelButton=cancel;
@@ -72,10 +72,10 @@ internal sealed partial class Shell
             }
             switch((string)result["state"]) {
                 case "ok": return true;
-                case "empty": feedback=action=="clear"?L("Select text containing diacritics.","حدّد نصًا يحتوي على تشكيل."):L("No edit available.","لا يوجد تعديل متاح.");break;
-                case "limit": feedback=L("Select a shorter passage.","حدّد مقطعًا أقصر.");break;
-                case "changed": feedback=L("Selection changed. Select the passage again.","تغيّر التحديد. حدّد المقطع من جديد.");break;
-                default: feedback=L("Place the caret in editable text.","ضع المؤشر داخل نص قابل للتحرير.");break;
+                case "empty": feedback=action=="clear"?L("Select text containing diacritics."):L("No edit available.");break;
+                case "limit": feedback=L("Select a shorter passage.");break;
+                case "changed": feedback=L("Selection changed. Select the passage again.");break;
+                default: feedback=L("Place the caret in editable text.");break;
             }
             return false;
         } catch(Exception ex) {Error(ex);feedback=message.Text;return false;}

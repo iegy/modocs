@@ -1,0 +1,4 @@
+
+Unhandled Exception: System.InvalidOperationException: Arabic wizard mirrors navigation and keeps credit on the right
+   at HybridAcceptance.CheckLocalizedSetup(String evidence, String package)
+   at HybridAcceptance.Main(String[] args)

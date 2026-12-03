@@ -1,0 +1,21 @@
+System.InvalidOperationException: Native Writer accessible controls: Traceback (most recent call last):
+  File "D:\a\modocs\modocs\src\windows\r072-acceptance\native_toolbar.py", line 44, in <module>
+    locate(sys.argv[1], int(sys.argv[2]))
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\modocs\modocs\src\windows\r072-acceptance\native_toolbar.py", line 29, in locate
+    for node in access_tree(toolbar):
+                ~~~~~~~~~~~^^^^^^^^^
+  File "D:\a\modocs\modocs\src\windows\r072-acceptance\native_toolbar.py", line 9, in access_tree
+    context = window.getAccessibleContext()
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: getAccessibleContext
+
+   at HybridAcceptance.<NativeToolbar>d__74.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at HybridAcceptance.<CheckNativeHover>d__86.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at HybridAcceptance.<>c__DisplayClass7.<<Main>b__1>d__9.MoveNext()

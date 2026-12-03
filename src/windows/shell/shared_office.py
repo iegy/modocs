@@ -24,6 +24,7 @@ def main():
                     launcher = subprocess.Popen(
                         [str(program / "soffice.exe"), "-env:UserInstallation=" + profile.as_uri(),
                          "--nologo", "--nodefault", "--norestore", "--nofirststartwizard",
+                         "--language=" + request["ui_language"],
                          "--accept=" + address + ";StarOffice.ServiceManager"],
                         cwd=program, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 result = {"pipe": pipe}

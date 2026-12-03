@@ -1,0 +1,4 @@
+Desktop work area {X=0,Y=0,Width=1024,Height=720}; window DPI 96; minimum frame {Width=640, Height=420}
+PASS four palettes in both Arabic tab orientations on a live editor.
+Compact frame {Width=640, Height=420} preserves editor viewport {Width=254, Height=288}
+PASS Arabic horizontal/vertical tab geometry, menus, panels and compact workspace.

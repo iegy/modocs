@@ -23,20 +23,27 @@ internal static class WorkspaceSmoke
 
     [DllImport("user32.dll")]
     static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll")]
+    static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")]
+    static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
 
     // Queue hardware-style keys and let the normal UI loop open/close modal
     // dialogs. SendWait on this STA can wait inside the modal it just opened.
-    static void Key(Keys key, bool control = false)
+    static void Key(Keys key, bool control = false, bool shift = false)
     {
         if (control) keybd_event((byte)Keys.ControlKey, 0, 0, UIntPtr.Zero);
+        if (shift) keybd_event((byte)Keys.ShiftKey, 0, 0, UIntPtr.Zero);
         keybd_event((byte)key, 0, 0, UIntPtr.Zero);
         keybd_event((byte)key, 0, 2, UIntPtr.Zero);
+        if (shift) keybd_event((byte)Keys.ShiftKey, 0, 2, UIntPtr.Zero);
         if (control) keybd_event((byte)Keys.ControlKey, 0, 2, UIntPtr.Zero);
     }
 
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr owner);
+    [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr dialog,int id);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool GetExitCodeProcess(IntPtr process, out uint exitCode);
@@ -131,18 +138,28 @@ internal static class WorkspaceSmoke
         }
     }
 
-    static async Task SetOptions(Shell shell, bool dark, bool arabic, bool remember, bool clear)
+    static async Task<Form> OpenSettings(Shell shell)
     {
         shell.BeginInvoke((Action)delegate { Children(shell).OfType<ToolStrip>().SelectMany(strip => strip.Items.OfType<ToolStripButton>())
             .Single(item => item.Text == "Settings" || item.Text == "الإعدادات").PerformClick(); });
         await Wait(() => Application.OpenForms["WorkspaceSettings"] != null, "Open settings");
-        var dialog = Application.OpenForms["WorkspaceSettings"];
+        return Application.OpenForms["WorkspaceSettings"];
+    }
+
+    static ComboBox Choice(Form dialog,string name) { return (ComboBox)dialog.Controls.Find(name,true).Single(); }
+
+    static async Task SetOptions(Shell shell, bool dark, bool arabic, bool remember, bool clear, bool restore = false)
+    {
+        var dialog = await OpenSettings(shell);
         var boxes = Children(dialog).OfType<CheckBox>().ToArray();
         Require(boxes.Length == 4 && boxes.All(c => c.AccessibilityObject.Name.Length > 0), "Settings accessible names");
-        boxes.Single(c => c.Name == "theme").Checked = dark;
+        var appearance=Choice(dialog,"theme");
+        Require(appearance.AccessibilityObject.Name.Length > 0 && Choice(dialog,"themePalette").AccessibilityObject.Name.Length > 0,"Appearance accessible names");
+        appearance.SelectedIndex = dark ? 1 : 0;
         boxes.Single(c => c.Name == "language").Checked = arabic;
-        boxes.Single(c => c.Text.StartsWith("Remember") || c.Text.StartsWith("تذكر")).Checked = remember;
-        boxes.Single(c => c.Text.StartsWith("Clear") || c.Text.StartsWith("مسح")).Checked = clear;
+        boxes.Single(c => c.Name == "remember").Checked = remember;
+        boxes.Single(c => c.Name == "clearRecent").Checked = clear;
+        boxes.Single(c => c.Name == "saveTabs").Checked = restore;
         ((Button)dialog.Controls.Find("apply", true).Single()).PerformClick();
         await Wait(() => Application.OpenForms["WorkspaceSettings"] == null, "Apply settings");
     }
@@ -217,14 +234,54 @@ internal static class WorkspaceSmoke
         await Wait(() => Application.OpenForms["CommandSearch"] != null, "Open search for Escape");
         Key(Keys.Escape);
         await Wait(() => Application.OpenForms["CommandSearch"] == null, "Escape dismissed search");
-        shell.BeginInvoke((Action)delegate { Item(shell, "الإعدادات").PerformClick(); });
-        await Wait(() => Application.OpenForms["WorkspaceSettings"] != null, "Open settings for Escape");
-        var dialog = Application.OpenForms["WorkspaceSettings"];
-        ((CheckBox)dialog.Controls.Find("theme", true).Single()).Checked = false;
+        var dialog = await OpenSettings(shell);
+        Choice(dialog,"theme").SelectedIndex = 0;
+        Require(shell.BackColor.GetBrightness() >= 0.4, "Preview changed the active workspace before saving");
         Key(Keys.Escape);
         await Wait(() => Application.OpenForms["WorkspaceSettings"] == null, "Escape cancelled settings");
         CheckHome(shell, true, true);
         Require(WorkspaceSettings.Read("Theme", "") == "dark", "Cancelled theme kept saved preference");
+    }
+
+    static async Task CheckThemePalettes(Shell shell,string evidence)
+    {
+        var tab=shell.Current;
+        IntPtr handle=tab.Child;
+        var editor=tab.Editor;
+        var prior=shell.BackColor;
+        var dialog=await OpenSettings(shell);
+        var palette=Choice(dialog,"themePalette");
+        var appearance=Choice(dialog,"theme");
+        var workspaceColors=new HashSet<Color>();
+        for (int each=0;each<WorkspaceTheme.Choices.Length;each++) {
+            palette.SelectedIndex=each;
+            var selected=WorkspaceTheme.Choices[each];
+            for (int mode=0;mode<3;mode++) {
+                appearance.SelectedIndex=mode;
+                bool dim=mode==1 || (mode==2 && WorkspaceTheme.IsDark("auto"));
+                Require(shell.BackColor==selected.Canvas(dim),"Live theme canvas " + selected.Id);
+                Require(WorkspaceTheme.Contrast(selected.AccentText(selected.Card(dim)),selected.Card(dim))>=4.5,
+                    "Readable accent for " + selected.Id);
+                Require(shell.Current==tab && tab.Child==handle && tab.Editor==editor && Shell.IsChild(shell.Handle,handle),
+                    "Theme preview preserves the live editor");
+                if(mode==0) workspaceColors.Add(shell.BackColor);
+            }
+        }
+        Require(workspaceColors.Count==4,"Four distinct light workspaces");
+        ((Button)dialog.Controls.Find("resetTheme",true).Single()).PerformClick();
+        Require(palette.SelectedIndex==0 && appearance.SelectedIndex==2,"Appearance resets to Ocean Automatic");
+        Key(Keys.Escape);
+        await Wait(()=>Application.OpenForms["WorkspaceSettings"]==null,"Close preview without persisting");
+        Require(shell.BackColor==prior,"Preview cancellation restored workspace color");
+        dialog=await OpenSettings(shell);
+        Choice(dialog,"themePalette").SelectedIndex=2;
+        Choice(dialog,"theme").SelectedIndex=0;
+        ((Button)dialog.Controls.Find("apply",true).Single()).PerformClick();
+        await Wait(()=>Application.OpenForms["WorkspaceSettings"]==null,"Apply Violet");
+        Require(WorkspaceSettings.Read("ThemePalette","")=="violet" && shell.BackColor==WorkspaceTheme.Find("violet").LightWorkspace,
+            "Theme is stored and applied");
+        Capture(shell,evidence,"violet-live-editor");
+        Require(tab.Child==handle && tab.Editor==editor,"Apply preserves the editor");
     }
 
     static bool ShowsFile(Button button, string path)
@@ -263,21 +320,186 @@ internal static class WorkspaceSmoke
         recent.PerformClick();
         await Wait(() => shell.Current != null && shell.Current.FilePath == notes && !shell.Current.Busy, "Open recent");
         var handle = shell.Current.Child;
+        await CheckOfficeLocale(shell.Current,"en-US");
+        await CheckTabs(shell,sheet,slide,evidence);
+        await CheckThemePalettes(shell,evidence);
         Item(shell, "Favorite").PerformClick();
         await SetOptions(shell, true, true, false, true);
         Require(shell.Current.Child == handle && Shell.IsChild(shell.Handle, handle), "Editor survived theme and RTL change");
+        await CheckOfficeLocale(shell.Current,"en-US");
         Require(WorkspaceSettings.Paths("Recent").Length == 0, "Clear history");
-        Require(await shell.CloseDocument(shell.Current), "Close favorite after changing settings " + shell.LastError);
+        await CloseFavoritePreservingChanges(shell,evidence,notes);
         Require(await shell.OpenDocument(sheet), "Open with disabled history");
+        await CheckOfficeLocale(shell.Current,"ar");
         Require(await shell.CloseDocument(shell.Current), "Close with disabled history");
         Require(WorkspaceSettings.Paths("Recent").Length == 0, "Disabled history stayed empty");
+        await SetOptions(shell,true,true,false,false,true);
+        Require(await shell.OpenDocument(sheet),"Open session spreadsheet");
+        TabMenu(shell,"pinTab");
+        Require(await shell.OpenDocument(notes),"Open session Writer");
         Console.WriteLine("PASS themes, RTL, templates, search, recent files, favorite and settings.");
+    }
+
+    static async Task CloseFavoritePreservingChanges(Shell shell,string evidence,string original)
+    {
+        var tab=shell.Current;
+        var sourceBytes=File.ReadAllBytes(original);
+        var close=shell.CloseDocument(tab);
+        IntPtr dialog=IntPtr.Zero;
+        await Wait(()=>{
+            dialog=GetLastActivePopup(shell.Handle);
+            return close.IsCompleted || (dialog!=IntPtr.Zero && dialog!=shell.Handle && IsWindowVisible(dialog));
+        },"The Writer close completed or displayed a prompt");
+        if(!close.IsCompleted) {
+            Capture(shell,evidence,"writer-close-prompt");
+            Require(GetDlgItem(dialog,2)!=IntPtr.Zero && PostMessage(dialog,0x0111,new IntPtr(2),IntPtr.Zero),
+                "Cancel the Writer save prompt");
+            await Wait(()=>close.IsCompleted,"The Writer close prompt accepted Cancel");
+            Require(!await close && shell.Current==tab && Shell.IsChild(shell.Handle,tab.Child),"Cancel kept Writer attached");
+            string saved=Path.Combine(evidence,"appearance-save.docx");
+            Require(await shell.SaveDocument(tab,saved),"Save protected copy after changing workspace settings " + shell.LastError);
+            var source=Part(original,"word/document.xml");
+            var output=Part(saved,"word/document.xml");
+            foreach(string element in new[]{"t","pStyle","rPr"}) {
+                var before=source.Descendants().Where(value=>value.Name.LocalName==element).Select(value=>value.ToString(SaveOptions.DisableFormatting));
+                var after=output.Descendants().Where(value=>value.Name.LocalName==element).Select(value=>value.ToString(SaveOptions.DisableFormatting));
+                Require(before.SequenceEqual(after),"Saved copy preserves Writer content and styles after workspace changes: " + element);
+            }
+            close=shell.CloseDocument(tab);
+            await Wait(()=>close.IsCompleted,"Close Writer after saving the protected copy");
+        }
+        Require(await close && tab.IsDisposed,"Close favorite after changing settings " + shell.LastError);
+        Require(sourceBytes.SequenceEqual(File.ReadAllBytes(original)),"Workspace changes and the save prompt preserved the original");
+    }
+
+    static void TabMenu(Shell shell,string action)
+    {
+        var menu=Children(shell).OfType<ToolStrip>().SelectMany(strip=>strip.Items.OfType<ToolStripDropDownButton>())
+            .Single(button=>button.Text=="Tabs" || button.Text=="التبويبات");
+        menu.ShowDropDown();
+        var item=menu.DropDownItems.Find(action,false).Single();
+        Require(item.Enabled,"Available tab action " + action);
+        item.PerformClick();
+        menu.HideDropDown();
+    }
+
+    static async Task CheckTabs(Shell shell,string sheet,string slides,string evidence)
+    {
+        var host=Children(shell).OfType<DocumentHost>().Single();
+        var writer=shell.Current;
+        var handle=writer.Child;
+        await CheckWorkspaceView(shell,writer,evidence);
+        Require(await shell.OpenDocument(sheet),"Open Calc for tab operations");
+        var calc=shell.Current;
+        Require(await shell.OpenDocument(slides),"Open Impress for tab operations");
+        var presentation=shell.Current;
+        IntPtr slideHandle=presentation.Child;
+        TabMenu(shell,"pinTab");
+        Require(host.IsPinned(presentation) && host.Pages[0]==presentation && shell.Current==presentation,"Pin keeps the same active editor and moves only the header");
+        var strip=Children(host).OfType<ToolStrip>().Single(item=>item.AccessibleRole==AccessibleRole.PageTabList);
+        await DragTab(strip,writer,calc);
+        await Wait(()=>host.Pages[2]==writer,"Drag places Writer after Calc");
+        Require(writer.Child==handle && presentation.Child==slideHandle,"Reorder leaves native children attached");
+        TabMenu(shell,"vertical");
+        Require(strip.Dock==DockStyle.Left && Shell.IsChild(host.Handle,slideHandle),"Vertical tab strip keeps editor ancestry");
+        await Task.Delay(150);
+        Capture(shell,evidence,"vertical-tabs");
+        TabMenu(shell,"horizontal");
+        Require(strip.Dock==DockStyle.Top && WorkspaceSettings.Read("TabLayout","")=="horizontal","Return to horizontal tabs");
+        host.SelectPage(presentation);
+        TabMenu(shell,"unpinTab");
+        Require(!host.IsPinned(presentation),"Unpin from the tab menu");
+        shell.BeginInvoke((Action)delegate { TabMenu(shell,"findTab"); });
+        await Wait(()=>Application.OpenForms["TabSearch"]!=null,"Open tab search");
+        var search=Application.OpenForms["TabSearch"];
+        Children(search).OfType<TextBox>().Single().Text=Path.GetFileName(writer.FilePath);
+        Require(Children(search).OfType<ListBox>().Single().Items.Count==1,"Tab search filters open documents");
+        Key(Keys.Enter);
+        await Wait(()=>shell.Current==writer && Application.OpenForms["TabSearch"]==null,"Tab search selected Writer");
+        Require(writer.Child==handle,"Tab search did not replace Writer");
+        TabMenu(shell,"closeOthers");
+        await Wait(()=>host.Pages.Count==1 && calc.IsDisposed && presentation.IsDisposed,"Close others retained Writer");
+        Key(Keys.T,true,true);
+        await Wait(()=>host.Pages.Count==2 && !shell.Current.Busy,"Reopen the last closed file");
+        Require(shell.Current.FilePath==sheet,"Reopen resolved the last closed Calc path");
+        Require(await shell.CloseDocument(shell.Current) && shell.Current==writer && writer.Child==handle,"Close reopened tab without replacing Writer");
+        Console.WriteLine("PASS pin, reorder, vertical layout, tab search, close others and reopen.");
+    }
+
+    static Task DragTab(ToolStrip strip,DocumentTab from,DocumentTab after)
+    {
+        var source=strip.Items.Cast<ToolStripItem>().Single(item=>item.Text==from.Text).Bounds;
+        var target=strip.Items.Cast<ToolStripItem>().Single(item=>item.Text==after.Text).Bounds;
+        var start=strip.PointToScreen(new Point(source.Left+source.Width/4,source.Top+source.Height/2));
+        var end=strip.PointToScreen(new Point(target.Right-3,target.Top+target.Height/2));
+        Require(SetCursorPos(start.X,start.Y),"Move pointer to Writer tab");
+        int threshold=SystemInformation.DragSize.Width+4;
+        Console.WriteLine("Start hardware-style tab drag");
+        mouse_event(0x0002,0,0,0,UIntPtr.Zero);
+        // Windows enters its OLE drag loop on the UI thread. Release the pointer
+        // from a worker so release does not wait for the UI drag loop to finish.
+        return Task.Run(delegate {
+            try {
+                System.Threading.Thread.Sleep(80);
+                Require(SetCursorPos(start.X+threshold,start.Y),"Cross tab drag threshold");
+                System.Threading.Thread.Sleep(120);
+                Require(SetCursorPos(end.X,end.Y),"Move pointer past Calc tab midpoint");
+                System.Threading.Thread.Sleep(120);
+            } finally {
+                mouse_event(0x0004,0,0,0,UIntPtr.Zero);
+                Console.WriteLine("Released hardware-style tab drag");
+            }
+        });
+    }
+
+    static async Task CheckWorkspaceView(Shell shell,DocumentTab document,string evidence)
+    {
+        var view=Children(shell).OfType<ToolStrip>().SelectMany(strip=>strip.Items.OfType<ToolStripDropDownButton>())
+            .Single(item=>item.Text=="View");
+        Action<string> choose=delegate(string name) {
+            view.ShowDropDown();
+            view.DropDownItems.Find(name,false).Single().PerformClick();
+            view.HideDropDown();
+        };
+        var handle=document.Child;
+        var bounds=shell.Bounds;
+        var ribbon=Children(shell).OfType<ToolStrip>().Single(strip=>strip.AccessibleName=="Contextual ribbon");
+        choose("compactRibbon");
+        Require(Item(shell,"Open…").DisplayStyle==ToolStripItemDisplayStyle.Image,"Compact ribbon exposes icon command");
+        choose("compactRibbon");
+        Require(Item(shell,"Open…").DisplayStyle==ToolStripItemDisplayStyle.ImageAndText,"Expanded ribbon restores labels");
+        choose("navigationPanel");choose("propertiesPanel");
+        var list=Children(shell).OfType<ListBox>().Single(control=>control.AccessibleName=="Open document navigation");
+        var path=Children(shell).OfType<TextBox>().Single(control=>control.AccessibleName=="Document path");
+        Require(list.Visible && list.SelectedItem==document && path.Visible && path.Text==document.FilePath,"Live navigation and document properties");
+        await Task.Delay(150);
+        Capture(shell,evidence,"workspace-panels");
+        choose("navigationPanel");choose("propertiesPanel");
+        Require(!list.Visible && !path.Visible,"Panels collapse independently");
+        choose("fullScreen");
+        Require(shell.Bounds==Screen.FromHandle(shell.Handle).Bounds && document.Child==handle && Shell.IsChild(shell.Handle,handle),"Fullscreen preserves the editor");
+        choose("fullScreen");
+        Require(shell.Bounds==bounds && document.Child==handle,"Fullscreen restores window bounds");
+        choose("distractionFree");
+        Require(!ribbon.Visible && document.Child==handle && Shell.IsChild(shell.Handle,handle),"Distraction-free preserves the editor");
+        // Dispatch the same command bound to the shell and embedded-editor keyboard shortcuts.
+        shell.WorkspaceViewCommand("distractionFree");
+        Require(ribbon.Visible && document.Child==handle,"Leaving distraction-free restores controls");
     }
 
     static async Task Restart(Shell shell, string evidence)
     {
         CheckHome(shell, true, true);
+        Require(WorkspaceSettings.Read("ThemePalette", "") == "violet" && shell.BackColor == WorkspaceTheme.Find("violet").Canvas(true),
+            "Fresh process restored Violet and Dark");
         string notes = Path.Combine(evidence, "minutes.docx");
+        Require(shell.Current==null,"Workspace is restored only on request");
+        var host=Children(shell).OfType<DocumentHost>().Single();
+        TabMenu(shell,"restoreTabs");
+        await Wait(()=>host.Pages.Count==2 && host.Pages.All(page=>!page.Busy) && shell.Current.FilePath==notes,"Restore recent workspace on demand",45000);
+        Require(host.IsPinned(host.Pages[0]) && host.Pages[0].FilePath==Path.Combine(evidence,"budget.xlsx"),"Restore pin and tab order");
+        TabMenu(shell,"closeAll");
+        await Wait(()=>host.Pages.Count==0,"Close all restored tabs");
         var button = Children(shell).OfType<Button>().Single(b => ShowsFile(b, notes));
         button.PerformClick();
         await Wait(() => shell.Current != null && !shell.Current.Busy && shell.Current.FilePath == Path.Combine(evidence,"minutes.docx"), "Reopen persisted favorite");
@@ -285,6 +507,16 @@ internal static class WorkspaceSmoke
         Require(await shell.CloseDocument(shell.Current), "Close favorite");
         Require(!Children(shell).OfType<Button>().Any(b => ShowsFile(b, notes)), "Removed favorite while history disabled");
         Console.WriteLine("PASS fresh process restored theme, language, history policy and favorite.");
+    }
+
+    static async Task CheckOfficeLocale(DocumentTab tab,string expected)
+    {
+        var result=await tab.Editor.Call(new { cmd="ui_locale",tab=tab.Id });
+        string actual=(string)result["locale"];
+        Require(String.Equals(actual,expected,StringComparison.OrdinalIgnoreCase),"Native Office UI locale " + actual + " expected " + expected);
+        string tooltip=(string)result["line_spacing_tooltip"];
+        Require(tooltip==(expected=="ar" ? "اضبط تباعد الأسطر" : "Set Line Spacing"),"Localized native line spacing tooltip metadata: " + tooltip);
+        Console.WriteLine("PASS embedded Office interface locale " + actual + " and line spacing tooltip metadata: " + tooltip);
     }
 
     static int CheckGlyphs(Bitmap reference, Bitmap actual, Rectangle region) {

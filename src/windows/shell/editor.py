@@ -49,6 +49,14 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
             for key, command in [("O", "open"), ("N", "new"), ("S", "save"),
                                  ("W", "close"), ("P", "print"), ("TAB", "next"), ("K", "search")]
         }
+        self.shift_shortcuts = {
+            uno.getConstantByName("com.sun.star.awt.Key." + key): command
+            for key, command in [("S", "saveAs"), ("TAB", "previous"), ("A", "findTab"), ("T", "reopenTab")]
+        }
+        self.view_shortcuts = {
+            uno.getConstantByName("com.sun.star.awt.Key.F11"): "fullScreen",
+            uno.getConstantByName("com.sun.star.awt.Key.F12"): "distractionFree",
+        }
 
     def modified(self, event):
         was_clean = self.generation == self.saved
@@ -60,11 +68,12 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
         pass
 
     def command(self, event):
-        action = self.shortcuts.get(event.KeyCode)
-        if event.Modifiers == 3 and action == "save":
-            return "saveAs"
+        if event.Modifiers == 7:
+            return self.view_shortcuts.get(event.KeyCode)
+        if event.Modifiers == 3:
+            return self.shift_shortcuts.get(event.KeyCode)
         if event.Modifiers == 2:
-            return action
+            return self.shortcuts.get(event.KeyCode)
         return None
 
     def keyPressed(self, event):
@@ -79,7 +88,7 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
 
 
 class Editor:
-    def __init__(self, program, session, shared_pipe=None):
+    def __init__(self, program, session, shared_pipe=None, ui_language="en-US"):
         started = time.monotonic()
         self.session = session
         self.tabs = {}
@@ -90,7 +99,7 @@ class Editor:
             profile = prepare_profile(program, session)
             self.office = subprocess.Popen(
                 [str(program / "soffice.exe"), "-env:UserInstallation=" + profile.as_uri(),
-                 "--nologo", "--nodefault", "--norestore", "--nofirststartwizard",
+                 "--nologo", "--nodefault", "--norestore", "--nofirststartwizard", "--language=" + ui_language,
                  "--accept=" + address + ";StarOffice.ServiceManager"],
                 cwd=program, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL)
@@ -222,6 +231,15 @@ class Editor:
         if cmd == "focus":
             frame.activate()
             frame.getComponentWindow().setFocus()
+        elif cmd == "ui_locale":
+            provider = self.service("com.sun.star.configuration.ConfigurationProvider")
+            config = provider.createInstanceWithArguments("com.sun.star.configuration.ConfigurationAccess",
+                                                          (prop("nodepath", "/org.openoffice.Setup/L10N"),))
+            descriptions = self.service("com.sun.star.frame.UICommandDescription")
+            writer_commands = descriptions.getByName("com.sun.star.text.TextDocument")
+            spacing = writer_commands.getByName(".uno:LineSpacing")
+            tooltip = next(value.Value for value in spacing if value.Name == "TooltipLabel")
+            return {"locale": config.getPropertyValue("ooLocale"), "line_spacing_tooltip": tooltip}
         elif cmd == "arabic":
             if ext in VIEW_ONLY:
                 raise ValueError("Read-only")
@@ -352,7 +370,7 @@ def main():
         try:
             fresh = editor is None
             if fresh:
-                editor = Editor(program, session, req.get("shared_pipe"))
+                editor = Editor(program, session, req.get("shared_pipe"), req.get("ui_language", "en-US"))
             info = editor.dispatch(req)
             if req["cmd"] == "open" and not fresh:
                 info.update(uno_connect_ms=0, import_ms=0)

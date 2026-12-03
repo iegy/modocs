@@ -1,4 +1,4 @@
-[Setup]
+﻿[Setup]
 AppId=iegy.MoDocs.R05
 AppName=MoDocs
 AppVersion=0.7.1
@@ -12,19 +12,32 @@ OutputBaseFilename=MoDocs-setup-x64
 Compression=zip/1
 UninstallDisplayIcon={app}\MoDocs.exe
 DisableProgramGroupPage=yes
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "arabic"; MessagesFile: "compiler:Languages\Arabic.isl"
+
+[CustomMessages]
+english.AssociationTask=List MoDocs in Windows Default apps for supported documents
+arabic.AssociationTask=إظهار MoDocs ضمن التطبيقات الافتراضية في ويندوز للمستندات المدعومة
+english.WorkspaceDescription=MoDocs offline document workspace
+arabic.WorkspaceDescription=مساحة MoDocs للعمل على المستندات دون اتصال
+english.DocumentType=MoDocs Document
+arabic.DocumentType=مستند MoDocs
+
 [Files]
 Source: "{#AppDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 [Icons]
 Name: "{userprograms}\MoDocs"; Filename: "{app}\MoDocs.exe"
 
 [Tasks]
-Name: "associations"; Description: "List MoDocs in Windows Default apps for supported documents"; Flags: unchecked
+Name: "associations"; Description: "{cm:AssociationTask}"; Flags: unchecked
 
 [Registry]
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "MoDocs"; ValueData: "Software\iegy\MoDocs\Capabilities"; Tasks: associations; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "MoDocs"; Tasks: associations; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "MoDocs offline document workspace"; Tasks: associations
-Root: HKCU; Subkey: "Software\Classes\iegy.MoDocs.Document"; ValueType: string; ValueData: "MoDocs Document"; Tasks: associations; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:WorkspaceDescription}"; Tasks: associations
+Root: HKCU; Subkey: "Software\Classes\iegy.MoDocs.Document"; ValueType: string; ValueData: "{cm:DocumentType}"; Tasks: associations; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\iegy.MoDocs.Document\DefaultIcon"; ValueType: string; ValueData: """{app}\MoDocs.exe"",0"; Tasks: associations
 Root: HKCU; Subkey: "Software\Classes\iegy.MoDocs.Document\shell\open\command"; ValueType: string; ValueData: """{app}\MoDocs.exe"" ""%1"""; Tasks: associations
 Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities\FileAssociations"; ValueType: string; ValueName: ".docx"; ValueData: "iegy.MoDocs.Document"; Tasks: associations
@@ -51,6 +64,7 @@ begin
   PublisherButton := TNewButton.Create(WizardForm);
   PublisherButton.Parent := WizardForm;
   PublisherButton.Caption := 'Mohammed Hussein | iegy.net';
+  { The Arabic wizard already mirrors child coordinates and anchors. }
   PublisherButton.SetBounds(ScaleX(8), WizardForm.NextButton.Top, ScaleX(170), WizardForm.NextButton.Height);
   PublisherButton.Anchors := [akLeft, akBottom];
   PublisherButton.OnClick := @OpenPublisher;

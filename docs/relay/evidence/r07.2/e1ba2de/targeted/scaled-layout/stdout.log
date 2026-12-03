@@ -1,0 +1,3 @@
+Desktop work area {X=0,Y=0,Width=1024,Height=708}; window DPI 120; minimum frame {Width=796, Height=513}
+Compact frame {Width=796, Height=513} preserves editor viewport {Width=323, Height=354}
+PASS Arabic horizontal/vertical tab geometry, menus, panels and compact workspace.

@@ -1,0 +1,16 @@
+{
+  "mode": "constrained",
+  "os": "Microsoft Windows Server 2025 Datacenter",
+  "build": "26100",
+  "visibleKiB": 16771836,
+  "availableKiB": 13718452,
+  "applicationJobLimitMiB": 900,
+  "cpu": [
+    {
+      "Name": "INTEL(R) XEON(R) PLATINUM 8573C",
+      "NumberOfCores": 2,
+      "NumberOfLogicalProcessors": 4
+    }
+  ],
+  "exeSHA256": "5A77916E3843055134923D88D13B755F72FA1F3D61F028210D4A4E62D9F8F3E8"
+}

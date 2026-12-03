@@ -1,4 +1,4 @@
-MoDocs · Windows x64 · R07.1
+MoDocs · Windows x64 · R07.2 development build
 Mohammed Hussein | iegy.net
 
 English
@@ -44,3 +44,34 @@ Select the file types there. Portable installation does not register file types.
 تدرج لوحة Mo Arabic الحروف عند المؤشر. حدّد نصًا لمعاينة إزالة تشكيله وتأكيدها.
 يمكن التراجع والإعادة من سجل المستند. إذا اخترت تسجيل التطبيق أثناء التثبيت،
 يمكنك اختياره للصيغ المطلوبة من إعدادات Windows ضمن التطبيقات الافتراضية.
+
+Tabs and appearance · التبويبات والمظهر
+The Tabs menu switches between horizontal and vertical layouts, pins the current
+tab, closes other tabs, or restores the most recently closed file. Drag a tab to
+reorder it within its pinned or unpinned group. Ctrl+Shift+A searches open tabs.
+Ctrl+Shift+T reopens a closed file. Close commands keep the normal save prompts.
+To restore a workspace, enable Remember workspace paths in Settings. After a
+clean close, the Tabs menu can reopen its saved local paths, order and pins.
+Use Home > Recover a document for an available protected edit checkpoint.
+
+Settings previews Mo Ocean, Graphite, Violet and Amber in Light, Dark or Automatic.
+Apply saves the appearance. Cancel restores the previous appearance. The View
+menu controls the compact ribbon, navigation, properties and editing modes.
+Ctrl+Alt+Shift+F11 toggles full screen. Ctrl+Alt+Shift+F12 toggles distraction-free
+editing. After changing the interface language, close and reopen Office tabs
+to apply it to native controls. The document's language and formatting are retained.
+
+من قائمة «التبويبات»، بدّل بين الترتيب الأفقي والعمودي أو ثبّت التبويب الحالي
+أو أغلق التبويبات الأخرى أو أعد فتح آخر ملف مغلق. اسحب التبويب لترتيبه ضمن
+مجموعته. يبحث Ctrl+Shift+A في التبويبات المفتوحة، ويعيد Ctrl+Shift+T فتح ملف
+مغلق. تبقى مطالبات الحفظ المعتادة عند الإغلاق. لاستعادة مساحة العمل يدويًا،
+فعّل تذكّر مساراتها في الإعدادات. بعد إغلاق سليم، يمكن فتح المسارات المحلية
+المحفوظة من قائمة «التبويبات» مع ترتيبها وتثبيتها. لاستعادة نقطة حفظ محمية
+متاحة للتعديلات، استخدم «استرداد مستند» من الرئيسية.
+
+تتيح الإعدادات معاينة سمات مو أوشن ومو غرافيت ومو بنفسجي ومو كهرماني بالمظهر
+الفاتح أو الداكن أو التلقائي. يحفظ «تطبيق» المظهر، ويستعيد «إلغاء» المظهر
+السابق. تتحكم قائمة «عرض» في الشريط المضغوط ولوحتي التنقل والخصائص وأوضاع
+التحرير. يبدّل Ctrl+Alt+Shift+F11 ملء الشاشة، ويبدّل Ctrl+Alt+Shift+F12 التحرير
+بلا تشتيت. بعد تغيير لغة الواجهة، أغلق تبويبات أوفيس وأعد فتحها لتطبيق
+اللغة على أدوات المحرر الأصلية. يحتفظ المستند بلغته وتنسيقه.
