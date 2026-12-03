@@ -32,18 +32,21 @@ internal sealed partial class Shell
         } catch (Exception) { return 1; }
     }
 
-    static async Task RunPrintProcess(string path, bool preview, CancellationToken token) {
-        token.ThrowIfCancellationRequested();
-        var start = new ProcessStartInfo(typeof(Shell).Assembly.Location,
+    internal TimeSpan PrintDeadline = TimeSpan.FromMinutes(3);
+    internal Func<string,bool,ProcessStartInfo> PrintLauncher = (path,preview) =>
+        new ProcessStartInfo(typeof(Shell).Assembly.Location,
             (preview ? "--preview-snapshot" : "--print-snapshot") + " \"" + path + "\"") {
             UseShellExecute = false, RedirectStandardInput = true
         };
-        using (var child = new Process { StartInfo = start, EnableRaisingEvents = true })
+    async Task RunPrintProcess(DocumentTab tab, string path, bool preview, CancellationToken token) {
+        token.ThrowIfCancellationRequested();
+        using (var child = new Process { StartInfo = PrintLauncher(path,preview), EnableRaisingEvents = true })
         using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(token)) {
             var exited = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             child.Exited += delegate { exited.TrySetResult(true); };
             child.Start();
-            deadline.CancelAfter(TimeSpan.FromMinutes(3));
+            tab.PrintProcess = child;
+            deadline.CancelAfter(PrintDeadline);
             using (deadline.Token.Register(delegate { exited.TrySetResult(false); })) {
                 if (!await exited.Task) {
                     try { if (!child.HasExited) child.Kill(); } catch (InvalidOperationException) { }
@@ -86,11 +89,12 @@ internal sealed partial class Shell
                     RefreshUI();
                 }
                 journal.Write(operation + " snapshot-ready duration-ms=" + clock.ElapsedMilliseconds);
-                await RunPrintProcess(path, preview, cancel.Token);
+                await RunPrintProcess(tab, path, preview, cancel.Token);
                 outcome = "completed";
             } catch (OperationCanceledException) { outcome = "cancelled"; }
             catch (Exception ex) { Error(ex); }
             finally {
+                tab.PrintProcess = null;
                 tab.PrintCancel = null;
                 if (tab.Busy && folder == null) { tab.Busy = false; tab.Surface.Enabled = true; }
                 try { if (folder != null) Directory.Delete(folder, true); }

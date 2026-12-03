@@ -22,6 +22,7 @@ internal sealed class DocumentTab : Panel
     internal EditorBridge SharedHost;
     internal System.Threading.CancellationTokenSource PrintCancel;
     internal Task PrintFinished;
+    internal System.Diagnostics.Process PrintProcess;
     public PdfViewer PdfView;
     public ImageViewer ImageView;
     public bool ReadOnly, Dirty, Opening, CancelOpen, HasSaveTarget;
@@ -110,6 +111,7 @@ internal sealed partial class Shell : Form
     readonly Dictionary<string, ToolStripButton> buttons = new Dictionary<string, ToolStripButton>();
     bool arabic = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
     readonly OperationJournal journal;
+    internal string DiagnosticReport { get { return journal.Report(); } }
     bool closing, finished;
     int sequence;
     internal DocumentTab Current { get { return tabs.Selected; } }

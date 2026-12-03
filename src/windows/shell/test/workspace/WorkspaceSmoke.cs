@@ -307,6 +307,14 @@ internal static class WorkspaceSmoke
                 Require(output.Length == 1 && output[0].Image.Width > 0, "Print preview contains bilingual page");
                 using (var printedPage = output[0].Image)
                 using (var raster = new Bitmap(printedPage, new Size(612,792))) raster.Save(Path.Combine(evidence,"print-preview.png"));
+                if (PrinterSettings.InstalledPrinters.Cast<string>().Contains("Microsoft Print to PDF")) {
+                    print.PrintController = new StandardPrintController();
+                    print.PrinterSettings.PrinterName = "Microsoft Print to PDF";
+                    print.PrinterSettings.PrintToFile = true;
+                    print.PrinterSettings.PrintFileName = Path.Combine(evidence,"virtual-print.pdf");
+                    await Task.Run((Action)print.Print);
+                    Require(File.Exists(print.PrinterSettings.PrintFileName), "Virtual PDF printer produced output");
+                }
             } else Console.WriteLine("Physical/driver preview untested: no default printer on this Windows host");
         }
         Require(await shell.CloseDocument(shell.Current), "Close bilingual PDF");
@@ -397,8 +405,56 @@ internal static class WorkspaceSmoke
         }
     }
 
+    static async Task CheckPrintLifecycle(Shell shell, string evidence, string fixtures) {
+        string source = Path.Combine(fixtures, "calc.xlsx");
+        Require(await shell.OpenDocument(source), "Open XLSX for printing");
+        var tab = shell.Current;
+        if (new PrinterSettings().IsValid) {
+            for (int attempt = 0; attempt < 2; attempt++) {
+                var printing = shell.PrintTab(tab,false);
+                await Wait(() => {
+                    var helper = tab.PrintProcess;
+                    if (helper == null || helper.HasExited) return false;
+                    helper.Refresh();
+                    return helper.MainWindowHandle != IntPtr.Zero;
+                }, "Native print dialog opened for XLSX", 45000);
+                Require(!tab.Busy, "The dialog released the editing tab");
+                PostMessage(tab.PrintProcess.MainWindowHandle, 0x0010, IntPtr.Zero, IntPtr.Zero);
+                await printing;
+            }
+        }
+        var realLauncher = shell.PrintLauncher;
+        var normalDeadline = shell.PrintDeadline;
+        try {
+            shell.PrintLauncher = (path, preview) => new ProcessStartInfo(Application.ExecutablePath, "stalled-printer") {
+                UseShellExecute = false, RedirectStandardInput = true
+            };
+            shell.PrintDeadline = TimeSpan.FromMilliseconds(600);
+            await shell.PrintTab(tab,false);
+            Require(shell.LastError == "PrintTimeout" && !tab.Busy && tab.PrintProcess == null, "Stalled driver deadline");
+            shell.PrintDeadline = normalDeadline;
+            var stalled = shell.PrintTab(tab,true);
+            await Wait(() => tab.PrintProcess != null, "Start second print helper",45000);
+            Require(await shell.CloseDocument(tab), "Immediately close XLSX with blocked preview");
+            await stalled;
+            shell.PrintLauncher = (path, preview) => new ProcessStartInfo(Application.ExecutablePath, "no-printer") {
+                UseShellExecute = false, RedirectStandardInput = true
+            };
+            Require(await shell.OpenDocument(source), "Reopen after cancelled driver");
+            await shell.PrintTab(shell.Current,false);
+            Require(shell.LastError == "PrinterUnavailable", "Unavailable printer is reported");
+            Require(await shell.CloseDocument(shell.Current), "Close after unavailable printer");
+        } finally { shell.PrintLauncher = realLauncher; shell.PrintDeadline = normalDeadline; }
+        string report = shell.DiagnosticReport;
+        Require(report.Contains("print snapshot-ready") && report.Contains("print failure") &&
+            report.Contains("print-preview cancelled") && report.Contains("available-MiB=") && !report.Contains(source), "Persistent private print diagnostics");
+        File.WriteAllText(Path.Combine(evidence,"print-journal.txt"), report);
+        Console.WriteLine("PASS XLSX print cancellation, timeout, immediate close and unavailable printer");
+    }
+
     static async Task Mixed(Shell shell, string evidence, string fixtures)
     {
+        await CheckPrintLifecycle(shell,evidence,fixtures);
         await CheckNew(shell,evidence);
         await CheckImage(shell,evidence);
         await CheckBilingual(shell,evidence,fixtures);
@@ -464,6 +520,8 @@ internal static class WorkspaceSmoke
 
     [STAThread] static int Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "stalled-printer") { System.Threading.Thread.Sleep(System.Threading.Timeout.Infinite); return 1; }
+        if (args.Length == 1 && args[0] == "no-printer") return 3;
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         var activated = new List<Uri>();
