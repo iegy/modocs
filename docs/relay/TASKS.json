@@ -102,7 +102,7 @@
       ],
       "work": "Build Windows native shell with real file navigation, tabs, safe save, keyboard and drag/drop; integrate bundled app-local engine. Prove interactive editing, not merely headless or external-app launch. EXE and portable smoke package; no MSIX dependency. Mo Universal: one workspace with actual per-format editing/viewing tabs and protected originals; no external editor requirement.",
       "acceptance": "Runnable Windows EXE or portable smoke package, actual interactive GUI and round trips on Windows client; record any OS coverage gaps for R18.",
-      "status": "in_progress",
+      "status": "blocked",
       "evidence": [
         "Started from approved develop 5d4881b. Private editable snapshots and create-only save-copy publication are in src/windows/shell/session_files.py. Interactive and package checks pending.",
         "PR #13 adds a lazy interactive controller, native child-HWND verification, per-tab frames and protected save-copy. Windows build and keyboard-driven GUI smoke are pending. https://github.com/iegy/modocs/pull/13",
@@ -114,9 +114,10 @@
         "At 29beb05 Ctrl+Tab worked inside the editor. A direct test call to save from the shell overtook pending Windows keystrokes. The controller now dispatches pending native input before reading dirty state or saving. The regression sends an unpaced burst followed by Ctrl+S, supplies a Unicode path via the actual Windows dialog and checks the full marker in OOXML. https://github.com/iegy/modocs/actions/runs/47061344109",
         "At 02b7815 the server passed real Ctrl+S dialog, complete burst and bilingual OOXML, clean reopen, supported formats and independent export. Windows 11 Enterprise build 26200 ARM64 passed portable launch/close and installed Writer under 47 outbound rules. Ctrl+Tab failed with focus unverified in the background-launched client harness. The harness now hit-tests and clicks the visible editor, verifies foreground keyboard focus and still requires real Ctrl+Tab. https://github.com/iegy/modocs/actions/runs/47061870260",
         "The Windows 11 failure screenshot showed the hosted image's first-run device privacy page covering MoDocs. Pointer hit-testing correctly stopped input. The client harness now creates and displays a separate WinSta0 test desktop, restores the previous desktop and leaves OS privacy settings untouched. Reuse the verified 051bcf3 x64 package when only the client harness changes. https://github.com/iegy/modocs/actions/runs/47062942677/job/144104091485",
-        "Package producer 47062942677 passed the x64 Server GUI and published artifact 15698321223. Run 47064168863 was cancelled during download before isolated desktop execution. The packaged Server test reuses eligible producer artifacts. Native x64 client and Server smoke are distinguished in the harness. 19 local regressions passed. https://github.com/iegy/modocs/actions/runs/47062942677/job/144102736440"
+        "Package producer 47062942677 passed the x64 Server GUI and published artifact 15698321223. Run 47064168863 was cancelled during download before isolated desktop execution. The packaged Server test reuses eligible producer artifacts. Native x64 client and Server smoke are distinguished in the harness. 19 local regressions passed. https://github.com/iegy/modocs/actions/runs/47062942677/job/144102736440",
+        "d707456 reused artifact 15698321223 with the matching SHA-256; the package job was skipped. Windows Server 2025 x64 (26100) passed isolated desktop portable launch/close, installed GUI with 47 active outbound blocks, save/reopen, cancellation, uninstall and desktop restoration. Independently inspected the saved bilingual OOXML burst, UTF-8 and PDF text, and verified GUI archive SHA-256 997a1107de092c9e8114ce6651abf3d271328e2bffbb04e27268eb31a41f64a3. No native Windows client result yet. https://github.com/iegy/modocs/actions/runs/47066008555/job/144113154020"
       ],
-      "blocker": "Owner has no interactive Windows 10/11 x64 client available. Actual client GUI and round trip required before review/merge."
+      "blocker": "Awaiting a real interactive Windows 10 or 11 x64 workstation. Run docs/relay/R05-WINDOWS-CLIENT.md with producer artifact 15698321223 and inspect the resulting evidence before marking R05 done."
     },
     {
       "id": "R06",
