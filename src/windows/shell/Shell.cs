@@ -224,7 +224,10 @@ internal sealed partial class Shell : Form
         tab.Editor = null;
         lastOfficeClose = DateTime.UtcNow;
         if (bridge != null) {
-            if (reusable && !closing && idleEditor == null && !bridge.IsDisconnected) idleEditor = bridge;
+            // An open low-memory tab already keeps the shared engine warm. Retaining a
+            // second, idle Python controller adds private memory until the next open.
+            bool sharedEngineInUse = host != null && tabs.Pages.Any(t => t.SharedHost == host);
+            if (reusable && !closing && idleEditor == null && !bridge.IsDisconnected && !sharedEngineInUse) idleEditor = bridge;
             else await Task.Run((Action)bridge.Dispose);
         }
         if (!reusable && host != null && host == sharedOffice) {

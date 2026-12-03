@@ -20,6 +20,7 @@ from com.sun.star.util import XModifyListener
 
 from editor_trace import ENABLED, trace
 from arabic_tools import edit as edit_arabic
+from office_profile import prepare_profile
 from session_files import FORMATS, VIEW_ONLY, save_copy, snapshot, update_owned_copy
 from worker import contain_process_tree
 
@@ -84,13 +85,15 @@ class Editor:
         self.tabs = {}
         pipe = shared_pipe or "modocs_edit_" + uuid.uuid4().hex
         address = "pipe,name=" + pipe + ";urp"
-        profile = (session / "profile").as_uri()
-        self.office = None if shared_pipe else subprocess.Popen(
-            [str(program / "soffice.exe"), "-env:UserInstallation=" + profile,
-             "--nologo", "--nodefault", "--norestore", "--nofirststartwizard",
-             "--accept=" + address + ";StarOffice.ServiceManager"],
-            cwd=program, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL)
+        self.office = None
+        if not shared_pipe:
+            profile = prepare_profile(program, session)
+            self.office = subprocess.Popen(
+                [str(program / "soffice.exe"), "-env:UserInstallation=" + profile.as_uri(),
+                 "--nologo", "--nodefault", "--norestore", "--nofirststartwizard",
+                 "--accept=" + address + ";StarOffice.ServiceManager"],
+                cwd=program, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL)
         local = uno.getComponentContext()
         resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
         deadline = time.monotonic() + 35

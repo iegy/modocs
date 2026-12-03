@@ -10,15 +10,28 @@ $files = @(Get-ChildItem $controller -File -Filter '*.py')
 if (!$files.Count) { throw 'Missing project controllers' }
 $originalPath = $env:PATH
 $originalPythonHome = $env:PYTHONHOME
+$originalPythonPath = $env:PYTHONPATH
+$originalUnoPath = $env:UNO_PATH
+$originalUnoBootstrap = $env:URE_BOOTSTRAP
 try {
     $env:PATH = "$program;$originalPath"
     $env:PYTHONHOME = $core[0].FullName
+    $env:PYTHONPATH = "$program;$controller"
+    $env:UNO_PATH = $program
+    $env:URE_BOOTSTRAP = "vnd.sun.star.pathname:$(Join-Path $program 'fundamental.ini')"
+    & $python -B -s "$PSScriptRoot/stage_office_cache.py" $program (Join-Path $controller 'office-cache')
     foreach ($file in $files) {
         & $python -B -s -c 'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[1]+"c", dfile=sys.argv[2], doraise=True)' $file.FullName $file.Name
         if (!(Test-Path -LiteralPath ($file.FullName + 'c'))) { throw 'Missing compiled controller' }
         Remove-Item -LiteralPath $file.FullName
     }
-} finally { $env:PATH = $originalPath; $env:PYTHONHOME = $originalPythonHome }
+} finally {
+    $env:PATH = $originalPath
+    $env:PYTHONHOME = $originalPythonHome
+    $env:PYTHONPATH = $originalPythonPath
+    $env:UNO_PATH = $originalUnoPath
+    $env:URE_BOOTSTRAP = $originalUnoBootstrap
+}
 $sha = git -C $Repo rev-parse HEAD
 "MoDocs MPL-2.0 sources for this build: https://github.com/iegy/modocs/tree/$sha" |
     Set-Content -Encoding ascii (Join-Path $App 'SOURCE.txt')

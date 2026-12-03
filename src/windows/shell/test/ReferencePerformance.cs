@@ -59,7 +59,12 @@ internal static class ReferencePerformance {
                 await Open(shell,csv,"two_office_tabs",Path.Combine(fixture,"calc.xlsx"));
                 var second = shell.Current;
                 Require(first.SharedHost != null && first.SharedHost == second.SharedHost && first.Editor != second.Editor,"Independent controllers must lease one service");
-                Require(await shell.CloseDocument(second) && await shell.CloseDocument(first),"Close shared frames");
+                var secondController = second.Editor;
+                Require(await shell.CloseDocument(second), "Close shared Calc frame");
+                Require(secondController.IsDisconnected && !first.Editor.IsDisconnected,
+                    "Release the idle Calc controller while Writer retains the shared engine");
+                Performance.Sample(csv, "after_secondary_close", 0);
+                Require(await shell.CloseDocument(first), "Close shared Writer frame");
                 string pdf = Path.GetFullPath(Path.Combine(fixture,"..","pdf","bilingual.pdf"));
                 await Open(shell,csv,"small_pdf",pdf);
                 Require(await shell.CloseDocument(shell.Current),"Close PDF");

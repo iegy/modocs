@@ -507,6 +507,11 @@ internal static class WorkspaceSmoke
                 await shell.PrintTab(tab,false);
                 Require(File.Exists(Path.Combine(evidence,"calc-print-output.pdf")) &&
                     shell.DiagnosticReport.Contains("print completed"), "Live Calc snapshot printed by supervised child");
+                var close = shell.CloseDocument(tab);
+                await Wait(() => close.IsCompleted, "Immediate close after actual XLSX print", 10000);
+                Require(await close && tab.IsDisposed, "Close printed XLSX tab");
+                Require(await shell.OpenDocument(source), "Reopen printed XLSX for the timeout and cancellation tests");
+                tab = shell.Current;
             }
             shell.PrintLauncher = StalledPrinter;
             shell.PrintDeadline = TimeSpan.FromMilliseconds(600);
