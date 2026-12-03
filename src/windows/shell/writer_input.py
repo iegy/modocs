@@ -31,6 +31,10 @@ RTF_ACTIVE = {
 }
 
 
+class UnsupportedWriterContentError(ActiveContentError):
+    """The current Writer format cannot preserve the supplied content safely."""
+
+
 class OdtXml:
     """Validate in parser callbacks to avoid holding a second document model."""
 
@@ -57,7 +61,10 @@ class OdtXml:
         if tag == MANIFEST + "file-entry":
             path = attributes.get(MANIFEST + "full-path", "")
             if path == "/":
-                self.manifest_type = attributes.get(MANIFEST + "media-type")
+                media_type = attributes.get(MANIFEST + "media-type")
+                if not media_type or self.manifest_type:
+                    raise ValueError("Ambiguous ODF root media type")
+                self.manifest_type = media_type
             elif path not in self.members:
                 raise ValueError("ODF manifest refers to an absent package member")
             media_type = attributes.get(MANIFEST + "media-type", "")
@@ -102,10 +109,12 @@ def check_odt(path):
             if (entry.compress_type not in (ZIP_DEFLATED, ZIP_STORED) or S_ISLNK(entry.external_attr >> 16)
                     or any(ord(character) < 32 for character in entry.orig_filename)):
                 raise ValueError("Unsupported ODF archive member")
-            if (name.split("/", 1)[0] in {"basic", "scripts"} or name.startswith("meta-inf/") and "signatures" in name):
-                raise ActiveContentError("ODF script or signature cannot safely round-trip")
+            if name.split("/", 1)[0] in {"basic", "scripts"}:
+                raise ActiveContentError("ODF script cannot safely round-trip")
+            if name.startswith("meta-inf/") and "signatures" in name:
+                raise UnsupportedWriterContentError("ODF signature cannot survive editing")
             if name.endswith((".svg", ".svgz")):
-                raise ActiveContentError("ODF vector image requires dedicated validation")
+                raise UnsupportedWriterContentError("ODF vector image requires dedicated validation")
             if not name.endswith((".xml", ".rdf")):
                 continue
             # LibreOffice uses an empty file here for default accelerator settings.
@@ -168,7 +177,7 @@ def doc_table_descriptor(fib):
     if flags & (0x0003 | 0x0100 | 0x0800 | 0x8000):
         raise ActiveContentError("Word document template, encryption or write reservation")
     if flags & 0x0008:
-        raise ActiveContentError("Binary Word pictures require dedicated validation")
+        raise UnsupportedWriterContentError("Binary Word pictures require dedicated validation")
     words, = unpack_from("<H", fib, 32)
     long_words, = unpack_from("<H", fib, 62)
     pairs, = unpack_from("<H", fib, 152)
@@ -177,7 +186,7 @@ def doc_table_descriptor(fib):
     # The 97-format field entries are the prefix of all supported versions.
     field_and_shape_indices = (16, 17, 18, 19, 20, 40, 41, 45, 48, 54, 57, 59)
     if any(unpack_from("<I", fib, 154 + index * 8 + 4)[0] for index in field_and_shape_indices):
-        raise ActiveContentError("Word fields or linked objects require dedicated validation")
+        raise UnsupportedWriterContentError("Word fields or linked objects require dedicated validation")
     offset, length = unpack_from("<II", fib, 154 + 32 * 8)
     return "1Table" if flags & 0x0200 else "0Table", offset, length
 
@@ -220,8 +229,10 @@ def check_doc(path):
         names = {entry[0].casefold() for entry in entries if len(entry) == 1}
         if len(entries) != len(names) or not names <= allowed_streams:
             raise ActiveContentError("Unexpected Word storage or active streams")
-        if "worddocument" not in names or "data" in names and package.get_size("Data"):
-            raise ActiveContentError("Missing Word document or unverified binary data")
+        if "worddocument" not in names:
+            raise ValueError("Missing binary Word document stream")
+        if "data" in names and package.get_size("Data"):
+            raise UnsupportedWriterContentError("Unverified binary Word data")
         if "\x01ole" in names:
             if package.get_size("\x01Ole") != 20:
                 raise ActiveContentError("Unsupported Word OLE link metadata")

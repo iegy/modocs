@@ -538,6 +538,8 @@ internal sealed partial class Shell : Form
         if (LastError == null) return;
         if (LastError.StartsWith("ActiveContentError@"))
             message.Text = L("This document contains encrypted or active content. Its original was preserved.");
+        else if (LastError.StartsWith("UnsupportedWriterContentError@"))
+            message.Text = L("Mo Writer cannot safely save some content in this format. Its original was preserved.");
         else if (LastError.StartsWith("ExternalLinkError@"))
             message.Text = L("External document links are blocked in offline mode.");
         else if (LastError.StartsWith("ConcurrentSaveError@"))

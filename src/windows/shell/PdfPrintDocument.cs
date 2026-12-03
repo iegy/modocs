@@ -28,6 +28,7 @@ internal sealed class PdfPrintDocument : PrintDocument {
     });
     IntPtr pdf;
     readonly int pages;
+    internal int PageCount { get { return pages; } }
     int index;
     SizeF source;
 

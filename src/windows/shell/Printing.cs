@@ -26,18 +26,83 @@ internal sealed partial class Shell
         catch (System.ComponentModel.Win32Exception) { return 4; }
         try {
             using (var document = new PdfPrintDocument(path, "MoDocs")) {
-                if (preview) {
-                    using (var dialog = new PrintPreviewDialog { Document = document, Width = 900, Height = 700 }) dialog.ShowDialog();
-                } else {
-                    if (!document.PrinterSettings.IsValid) return 3;
-                    using (var dialog = new PrintDialog { Document = document, UseEXDialog = true }) {
-                        if (dialog.ShowDialog() != DialogResult.OK) return 2;
-                        document.Print();
-                    }
-                }
+                if (preview) ShowPrintPreview(document);
+                else return PrintSnapshot(document, null);
             }
             return 0;
         } catch (Exception) { return 1; }
+    }
+
+    static int PrintSnapshot(PdfPrintDocument document,IWin32Window owner) {
+        if(!document.PrinterSettings.IsValid) return 3;
+        using(var dialog=new PrintDialog {Document=document,UseEXDialog=true}) {
+            if(dialog.ShowDialog(owner)!=DialogResult.OK) return 2;
+            document.Print();
+            return 0;
+        }
+    }
+
+    static void ShowPrintPreview(PdfPrintDocument document) {
+        bool rtl=WorkspaceSettings.Read("Language","en")=="ar";
+        bool dim=WorkspaceTheme.IsDark(WorkspaceTheme.NormalizeMode(WorkspaceSettings.Read("Theme","auto")));
+        var palette=WorkspaceTheme.Find(WorkspaceSettings.Read("ThemePalette","ocean"));
+        bool highContrast=SystemInformation.HighContrast;
+        Color canvas=highContrast ? SystemColors.Window : palette.Canvas(dim);
+        Color card=highContrast ? SystemColors.Window : palette.Card(dim);
+        Color ink=highContrast ? SystemColors.WindowText : dim ? Color.White : Color.FromArgb(28,36,48);
+        Func<string,string> label=key=>WorkspaceText.Get(key,rtl);
+        var direction=rtl ? RightToLeft.Yes : RightToLeft.No;
+        using(var window=new Form {Name="MoDocsPrintPreview",Text=label("Print preview"),StartPosition=FormStartPosition.CenterScreen,
+            Width=900,Height=700,RightToLeft=direction,RightToLeftLayout=rtl,BackColor=canvas,ForeColor=ink,KeyPreview=true,
+            AutoScaleMode=AutoScaleMode.Dpi,AutoScaleDimensions=new SizeF(96,96)}) {
+            var preview=new PrintPreviewControl {Document=document,Dock=DockStyle.Fill,BackColor=canvas,AutoZoom=true,
+                RightToLeft=RightToLeft.No,AccessibleName=label("Print preview")};
+            var renderer=new WorkspaceStripRenderer();
+            renderer.SetColors(card,ink,highContrast ? SystemColors.Highlight : palette.AccentText(card),
+                highContrast ? SystemColors.HighlightText : card);
+            var bar=new ToolStrip {Dock=DockStyle.Top,TabStop=true,GripStyle=ToolStripGripStyle.Hidden,
+                BackColor=card,ForeColor=ink,RightToLeft=direction,Renderer=renderer};
+            var previous=WorkspaceText.AddCommand(bar,"Previous page");
+            var next=WorkspaceText.AddCommand(bar,"Next page");
+            var page=new ToolStripLabel();
+            bar.Items.Add(page);
+            WorkspaceText.AddCommand(bar,"Zoom out").Click+=delegate {preview.Zoom=Math.Max(.2,preview.Zoom-.25);};
+            WorkspaceText.AddCommand(bar,"Zoom in").Click+=delegate {preview.Zoom=Math.Min(2,preview.Zoom+.25);};
+            WorkspaceText.AddCommand(bar,"Fit to window").Click+=delegate {preview.AutoZoom=true;};
+            var print=WorkspaceText.AddCommand(bar,"Print…");
+            var close=WorkspaceText.AddCommand(bar,"Close");
+            WorkspaceText.SetLanguage(bar,rtl);
+            var feedback=new ToolStripStatusLabel();
+            var status=new StatusStrip {BackColor=card,ForeColor=ink,RightToLeft=direction};
+            status.Items.Add(feedback);
+            Action update=delegate {
+                previous.Enabled=preview.StartPage>0;
+                next.Enabled=preview.StartPage+1<document.PageCount;
+                page.Text=page.AccessibleName=String.Format(label("Page {0} of {1}"),preview.StartPage+1,document.PageCount);
+            };
+            previous.Click+=delegate {if(preview.StartPage>0) preview.StartPage--;};
+            next.Click+=delegate {if(preview.StartPage+1<document.PageCount) preview.StartPage++;};
+            preview.StartPageChanged+=delegate {update();};
+            print.Click+=delegate {
+                feedback.Text="";
+                try {
+                    if(PrintSnapshot(document,window)==3) feedback.Text=label("No printer is available. Check Windows printer settings.");
+                } catch(Exception) {feedback.Text=label("Could not print this document.");}
+            };
+            close.Click+=delegate {window.Close();};
+            window.KeyDown+=delegate(object sender,KeyEventArgs e) {
+                if(e.KeyCode==Keys.Escape) {window.Close();e.Handled=true;}
+            };
+            window.Controls.Add(preview);
+            window.Controls.Add(status);
+            window.Controls.Add(bar);
+            window.Load+=delegate {
+                var area=Screen.FromControl(window).WorkingArea;
+                window.Size=new Size(Math.Min(window.Width,area.Width),Math.Min(window.Height,area.Height));
+            };
+            update();
+            window.ShowDialog();
+        }
     }
 
     internal TimeSpan PrintDeadline = TimeSpan.FromMinutes(3);

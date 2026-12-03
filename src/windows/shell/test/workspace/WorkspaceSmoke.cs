@@ -54,8 +54,9 @@ internal static class WorkspaceSmoke
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindow callback, IntPtr context);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window, System.Text.StringBuilder buffer, int capacity);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr window, System.Text.StringBuilder buffer, int capacity);
 
-    static IntPtr VisibleHelperWindow(Process helper, string className) {
+    static IntPtr VisibleHelperWindow(Process helper, string className,string caption=null) {
         if (helper == null || helper.HasExited) return IntPtr.Zero;
         IntPtr dialog = IntPtr.Zero;
         uint processId = (uint)helper.Id;
@@ -66,6 +67,11 @@ internal static class WorkspaceSmoke
             var name = new System.Text.StringBuilder(128);
             GetClassName(window,name,name.Capacity);
             if (className != null && name.ToString() != className) return true;
+            if (caption != null) {
+                var title=new System.Text.StringBuilder(128);
+                GetWindowText(window,title,title.Capacity);
+                if(title.ToString()!=caption) return true;
+            }
             dialog = window;
             return false;
         },IntPtr.Zero);
@@ -736,10 +742,10 @@ internal static class WorkspaceSmoke
         var preview=shell.PrintTab(tab,true);
         IntPtr window=IntPtr.Zero;
         await Wait(()=>{
-            window=VisibleHelperWindow(tab.PrintProcess,null);
+            window=VisibleHelperWindow(tab.PrintProcess,null,"معاينة الطباعة");
             return window!=IntPtr.Zero || preview.IsCompleted;
         },"Show actual Writer print preview",45000);
-        Require(window!=IntPtr.Zero,"Writer print preview is visible");
+        Require(window!=IntPtr.Zero,"The actual Writer print preview displays the Arabic title");
         await Task.Delay(250);
         Capture(shell,evidence,"writer-print-preview");
         Require(PostMessage(window,0x0010,IntPtr.Zero,IntPtr.Zero),"Close the real print preview");
