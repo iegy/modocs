@@ -1,6 +1,12 @@
-param([Parameter(Mandatory)][string]$Work)
+param([Parameter(Mandatory)][string]$Work, [switch]$OnTestDesktop)
 $ErrorActionPreference = 'Stop'
 $Work = [IO.Path]::GetFullPath($Work)
+if (!$OnTestDesktop) {
+    Add-Type -Path "$PSScriptRoot\ClientDesktop.cs"
+    $status = [ClientDesktop]::Run((Get-Process -Id $PID).Path, $PSCommandPath, $Work)
+    if ($status -ne 0) { throw "Windows client smoke failed ($status); see the GUI artifact" }
+    return
+}
 $packages = Join-Path $Work 'packages'
 $app = Join-Path $Work 'installed'
 $evidence = Join-Path $Work 'gui'
