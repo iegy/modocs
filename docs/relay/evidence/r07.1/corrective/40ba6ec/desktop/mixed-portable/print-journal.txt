@@ -1,0 +1,53 @@
+version=0.7.1 os-build=26100 cpu=AMD EPYC 9V74 80-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12480 shell-private-MiB=39
+--- session ---
+2026-12-03T17:54:44.5296785Z previous-session abnormal-exit
+2026-12-03T17:54:44.5342240Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 9V74 80-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12560 shell-private-MiB=26
+2026-12-03T17:54:44.5342240Z memory-mode standard
+2026-12-03T17:54:44.6918654Z open start
+2026-12-03T17:54:48.7642729Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,34,3,190,3011,4,698
+2026-12-03T17:54:48.8032541Z open completed duration-ms=4110
+2026-12-03T17:54:49.7230091Z print start
+2026-12-03T17:54:50.2555603Z print snapshot-ready duration-ms=532
+2026-12-03T17:54:50.6684139Z print cancelled duration-ms=946
+2026-12-03T17:54:50.7037556Z print start
+2026-12-03T17:54:50.7463263Z print snapshot-ready duration-ms=41
+2026-12-03T17:54:51.0490889Z print cancelled duration-ms=343
+2026-12-03T17:54:51.0845315Z print start
+2026-12-03T17:54:51.1282817Z print snapshot-ready duration-ms=42
+2026-12-03T17:54:52.3586433Z print completed duration-ms=1272
+2026-12-03T17:54:52.3619113Z close start
+2026-12-03T17:54:52.4238399Z close completed duration-ms=63
+2026-12-03T17:54:52.4271722Z open start
+2026-12-03T17:54:52.6063369Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,161
+2026-12-03T17:54:52.6150157Z open completed duration-ms=187
+2026-12-03T17:54:52.6150157Z print start
+2026-12-03T17:54:52.7933933Z print snapshot-ready duration-ms=179
+2026-12-03T17:54:53.4014854Z error PrintTimeout
+2026-12-03T17:54:53.4014854Z print failure duration-ms=787
+2026-12-03T17:54:53.4034971Z print-preview start
+2026-12-03T17:54:53.4430397Z print-preview snapshot-ready duration-ms=39
+2026-12-03T17:54:53.4450603Z close start
+2026-12-03T17:54:53.4470821Z print-preview cancelled duration-ms=44
+2026-12-03T17:54:53.5044135Z close completed duration-ms=60
+2026-12-03T17:54:53.5044135Z open start
+2026-12-03T17:54:53.6710750Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,149
+2026-12-03T17:54:53.6788633Z open completed duration-ms=174
+2026-12-03T17:54:53.6788633Z print start
+2026-12-03T17:54:53.8729649Z print snapshot-ready duration-ms=194
+2026-12-03T17:54:53.9047493Z error PrinterUnavailable
+2026-12-03T17:54:53.9052374Z print failure duration-ms=226
+2026-12-03T17:54:53.9052374Z close start
+2026-12-03T17:54:53.9543253Z close completed duration-ms=47
+2026-12-03T17:55:05.5913649Z ui unresponsive
+2026-12-03T17:55:08.4585654Z ui responsive
+--- session ---
+2026-12-03T17:54:44.4252900Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 9V74 80-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12558 shell-private-MiB=25
+2026-12-03T17:54:44.4265379Z memory-mode standard
+--- session ---
+2026-12-03T17:54:34.5908276Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 9V74 80-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12324 shell-private-MiB=25
+2026-12-03T17:54:34.5908276Z memory-mode standard
+2026-12-03T17:54:34.9152548Z open start
+2026-12-03T17:54:40.4224552Z close start
+2026-12-03T17:54:42.6004015Z open declined-or-failed duration-ms=7684
+2026-12-03T17:54:42.6014101Z close completed duration-ms=2178
+2026-12-03T17:54:42.6039393Z session clean-exit

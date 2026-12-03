@@ -2,10 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Printing;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml.Linq;
@@ -30,9 +34,34 @@ internal static class WorkspaceSmoke
         if (control) keybd_event((byte)Keys.ControlKey, 0, 2, UIntPtr.Zero);
     }
 
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr owner);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool GetExitCodeProcess(IntPtr process, out uint exitCode);
+
+    delegate bool EnumWindow(IntPtr window, IntPtr context);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindow callback, IntPtr context);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window, System.Text.StringBuilder buffer, int capacity);
+
+    static IntPtr VisibleHelperWindow(Process helper, string className) {
+        if (helper == null || helper.HasExited) return IntPtr.Zero;
+        IntPtr dialog = IntPtr.Zero;
+        uint processId = (uint)helper.Id;
+        EnumWindows(delegate(IntPtr window, IntPtr context) {
+            uint pid;
+            GetWindowThreadProcessId(window, out pid);
+            if (pid != processId || !IsWindowVisible(window)) return true;
+            var name = new System.Text.StringBuilder(128);
+            GetClassName(window,name,name.Capacity);
+            if (className != null && name.ToString() != className) return true;
+            dialog = window;
+            return false;
+        },IntPtr.Zero);
+        return dialog;
+    }
 
     static async Task CloseTemplate(Shell shell, DocumentTab tab, string stage)
     {
@@ -258,14 +287,392 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS fresh process restored theme, language, history policy and favorite.");
     }
 
+    static int CheckGlyphs(Bitmap reference, Bitmap actual, Rectangle region) {
+        int pixels = 0, matched = 0;
+        for (int y = region.Top; y < region.Bottom; y++) {
+            for (int x = region.Left; x < region.Right; x++) {
+                if (reference.GetPixel(x,y).R >= 150) continue;
+                pixels++;
+                bool hit = false;
+                for (int dy = -1; dy <= 1 && !hit; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                        if (actual.GetPixel(x + dx,y + dy).R < 200) { hit = true; break; }
+                if (hit) matched++;
+            }
+        }
+        Require(pixels > 100 && matched >= 0.9 * pixels, "Glyph reference mismatch: " + matched + "/" + pixels);
+        return matched;
+    }
+
+    static async Task CheckBilingual(Shell shell, string evidence, string fixtures) {
+        string folder = Path.GetFullPath(Path.Combine(fixtures, "..", "pdf"));
+        Require(await shell.OpenDocument(Path.Combine(folder, "bilingual.pdf")), "Open embedded-font bilingual PDF " + shell.LastError);
+        var viewer = shell.Current.PdfView;
+        var text = Children(viewer).OfType<RichTextBox>().Single();
+        Require(text.Text.Contains("مرحبا بالعالم") && text.Text.Contains("MoDocs PDF"), "Logical bilingual page text");
+        var image = Children(viewer).OfType<PictureBox>().Single();
+        using (var actual = new Bitmap(image.Image))
+        using (var reference = new Bitmap(Path.Combine(folder, "reference.png"))) {
+            Require(actual.Size == reference.Size, "Independent page size");
+            foreach (Rectangle region in new[] {new Rectangle(10,10,220,65),new Rectangle(390,50,160,60)}) {
+                Console.WriteLine("Poppler to PDFium glyph coverage: " + CheckGlyphs(reference,actual,region));
+                Console.WriteLine("PDFium to Poppler glyph coverage: " + CheckGlyphs(actual,reference,region));
+            }
+            actual.Save(Path.Combine(evidence, "bilingual-render.png"));
+        }
+        var canvas = (DocumentCanvas)image.Parent;
+        var fit = Children(viewer).OfType<ToolStrip>().Single().Items.Cast<ToolStripItem>()
+            .Single(item => item.Text == "Fit page" || item.Text == "ملاءمة للصفحة");
+        fit.PerformClick();
+        Require(Math.Abs(image.Left*2+image.Width-canvas.ClientSize.Width) < 4 &&
+            Math.Abs(image.Top*2+image.Height-canvas.ClientSize.Height) < 4, "PDF centered in fit-page mode");
+        // Centers of the first and last logical glyphs in this RTL fixture at 96 DPI.
+        int startX = 528 * image.Width / 560, endX = 436 * image.Width / 560;
+        int startY = 78 * image.Height / 240, endY = 81 * image.Height / 240;
+        PostMessage(image.Handle,0x0201,new IntPtr(1),new IntPtr(startX | (startY << 16)));
+        PostMessage(image.Handle,0x0200,new IntPtr(1),new IntPtr(endX | (endY << 16)));
+        PostMessage(image.Handle,0x0202,IntPtr.Zero,new IntPtr(endX | (endY << 16)));
+        await Wait(() => viewer.SelectedText == "مرحبا بالعالم", "Direct RTL page selection");
+        Key(Keys.C,true);
+        await Wait(() => Clipboard.GetText() == "مرحبا بالعالم", "Ctrl+C copies logical page selection");
+        Children(viewer).OfType<ToolStrip>().Single().Items.Cast<ToolStripItem>()
+            .Single(item => item.Text == "Copy" || item.Text == "نسخ").PerformClick();
+        Require(Clipboard.GetText() == viewer.SelectedText, "Visible copy action");
+        Capture(shell,evidence,"bilingual-pdf");
+        // Exercise the same print pages as the preview dialog without sending a physical print.
+        using (var print = new PdfPrintDocument(viewer.Snapshot, "MoDocs synthetic")) {
+            if (print.PrinterSettings.IsValid) {
+                var controller = new PreviewPrintController();
+                print.PrintController = controller;
+                await Task.Run((Action)print.Print);
+                var output = controller.GetPreviewPageInfo();
+                Require(output.Length == 1 && output[0].Image.Width > 0, "Print preview contains bilingual page");
+                using (var printedPage = output[0].Image)
+                using (var raster = new Bitmap(printedPage, new Size(612,792))) raster.Save(Path.Combine(evidence,"print-preview.png"));
+                if (PrinterSettings.InstalledPrinters.Cast<string>().Contains("Microsoft Print to PDF")) {
+                    print.PrintController = new StandardPrintController();
+                    print.PrinterSettings.PrinterName = "Microsoft Print to PDF";
+                    print.PrinterSettings.PrintToFile = true;
+                    print.PrinterSettings.PrintFileName = Path.Combine(evidence,"virtual-print.pdf");
+                    await Task.Run((Action)print.Print);
+                    Require(File.Exists(print.PrinterSettings.PrintFileName), "Virtual PDF printer produced output");
+                }
+            } else Console.WriteLine("Physical/driver preview untested: no default printer on this Windows host");
+        }
+        Require(await shell.CloseDocument(shell.Current), "Close bilingual PDF");
+    }
+
+    static async Task CheckNew(Shell shell, string evidence) {
+        foreach (var format in new[] { new[] {"blank",".docx"}, new[] {"sheet",".xlsx"}, new[] {"presentation",".pptx"}, new[] {"text",".txt"} }) {
+            shell.Activate();
+            shell.BeginInvoke((Action)delegate { Key(Keys.N, true); });
+            await Wait(() => Application.OpenForms["NewDocument"] != null, "Ctrl+N opened creation chooser");
+            var box = Application.OpenForms["NewDocument"];
+            var choice = (Button)box.Controls.Find(format[0], true).Single();
+            choice.PerformClick();
+            await Wait(() => shell.Current != null && !shell.Current.Busy, "New " + format[0], 45000);
+            var tab = shell.Current;
+            string dest = Path.Combine(evidence, "created" + format[1]);
+            Require(tab.Extension == format[1] && await shell.SaveDocument(tab,dest), "Save correct new format");
+            if (format[0] == "text") {
+                var prior = File.ReadAllBytes(dest);
+                Require(await shell.SaveDocument(tab, dest, "update"), "Update this tab's published file");
+                var previous = Directory.GetFiles(evidence, "created.previous-*.txt").Single();
+                Require(prior.SequenceEqual(File.ReadAllBytes(previous)), "Exact previous version retained");
+                string copy = Path.Combine(evidence, "independent-copy.txt");
+                Require(await shell.SaveDocument(tab, copy, "save_copy") && tab.FilePath == dest, "Copy preserves editing target");
+                File.AppendAllText(dest, "independent change");
+                Require(!await shell.SaveDocument(tab, dest, "update") && File.ReadAllText(dest).Contains("independent change"),
+                    "External edit protected from Save");
+                var acl = Directory.GetAccessControl(tab.Editor.Session);
+                var rules = acl.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().ToArray();
+                using (var identity = WindowsIdentity.GetCurrent()) {
+                    Require(acl.AreAccessRulesProtected && rules.Length == 1 && rules[0].IdentityReference.Equals(identity.User)
+                        && rules[0].AccessControlType == AccessControlType.Allow && rules[0].FileSystemRights == FileSystemRights.FullControl
+                        && rules[0].InheritanceFlags == (InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit),
+                        "Only the current user has inheritable access to controller scratch");
+                }
+            }
+            Require(await shell.CloseDocument(tab), "Close created file");
+            Require(await shell.OpenDocument(dest) && await shell.CloseDocument(shell.Current), "Reopen " + format[1]);
+        }
+    }
+
+    static async Task CheckImage(Shell shell, string evidence) {
+        var source = Path.Combine(evidence,"transparent.png");
+        using (var bmp = new Bitmap(20,12)) {
+            bmp.SetPixel(4,5,Color.FromArgb(128,255,0,0));
+            bmp.Save(source,System.Drawing.Imaging.ImageFormat.Png);
+        }
+        Require(await shell.OpenDocument(source), "Open transparent PNG");
+        var tab = shell.Current;
+        var bar = Children(tab.ImageView).OfType<ToolStrip>().Single();
+        var rotate = bar.Items.Cast<ToolStripItem>().Single(i => i.Text == "Rotate 90°" || i.Text == "تدوير");
+        rotate.PerformClick();
+        await Wait(() => !tab.Busy && tab.Dirty,"Rotate image");
+        var undo = bar.Items.Cast<ToolStripItem>().Single(i => i.Text == "Undo" || i.Text == "تراجع");
+        undo.PerformClick(); await Wait(() => !tab.Busy && !tab.Dirty,"Undo image edit");
+        var redo = bar.Items.Cast<ToolStripItem>().Single(i => i.Text == "Redo" || i.Text == "إعادة");
+        redo.PerformClick(); await Wait(() => !tab.Busy && tab.Dirty,"Redo image edit");
+        var flip = bar.Items.Cast<ToolStripItem>().Single(i => i.Text == "Flip horizontally" || i.Text == "انعكاس");
+        flip.PerformClick();
+        await Wait(() => !tab.Busy && tab.ImageView.Revision == 4, "Flip rotated image");
+        await shell.CheckpointEdits();
+        string recovery = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "MoDocs", "Recovery", tab.RecoveryId + ".png.recovery");
+        byte[] encrypted = File.ReadAllBytes(recovery);
+        byte[] plain = ProtectedData.Unprotect(encrypted, null, DataProtectionScope.CurrentUser);
+        using (var stream = new MemoryStream(plain))
+        using (var restored = new Bitmap(stream)) {
+            Require(!encrypted.SequenceEqual(plain) && restored.RawFormat.Guid == System.Drawing.Imaging.ImageFormat.Png.Guid
+                && restored.Size == new Size(12,20) && restored.GetPixel(5,4).A == 128, "Protected edited image recovery");
+        }
+        var jpeg = Path.Combine(evidence, "edited-copy.jpeg");
+        await tab.ImageView.PublishImage(jpeg, true, true);
+        using (var converted = new Bitmap(jpeg)) {
+            var white = converted.GetPixel(0,19);
+            Require(tab.FilePath == source && tab.Dirty && converted.RawFormat.Guid == System.Drawing.Imaging.ImageFormat.Jpeg.Guid
+                && converted.Size == new Size(12,20) && white.A == 255 && Math.Min(white.R, Math.Min(white.G, white.B)) >= 245,
+                "JPEG copy flattens onto white and preserves editing target");
+        }
+        undo.PerformClick(); await Wait(() => !tab.Busy && tab.ImageView.Revision == 5, "Undo flip");
+        var output = Path.Combine(evidence,"rotated.png");
+        await tab.ImageView.PublishImage(output,false,false);
+        Require(await shell.CloseDocument(tab),"Close saved image");
+        Require(!File.Exists(recovery), "Clean close removed image recovery");
+        using (var original = new Bitmap(source))
+        using (var result = new Bitmap(output)) {
+            Require(original.Size == new Size(20,12) && original.GetPixel(4,5).A == 128,"Source pixel preserved");
+            Require(result.Size == new Size(12,20) && result.GetPixel(6,4).A == 128 && result.GetPixel(0,0).A == 0,"Rotated alpha");
+        }
+    }
+
+    static async Task CheckPrintParentExit(string pdf) {
+        var start = new ProcessStartInfo(Application.ExecutablePath, "preview-parent \"" + pdf + "\"") {
+            UseShellExecute = false, RedirectStandardOutput = true
+        };
+        using (var owner = Process.Start(start)) {
+            try {
+                var line = owner.StandardOutput.ReadLineAsync();
+                await Wait(() => line.IsCompleted, "Parent launched preview helper");
+                using (var helper = Process.GetProcessById(Int32.Parse(await line))) {
+                    // Keep the same process handle through termination. .NET Framework does not
+                    // expose ExitCode on a Process obtained by ID unless it owns a process handle.
+                    var handle = helper.Handle;
+                    await Wait(() => VisibleHelperWindow(helper,null) != IntPtr.Zero, "Preview visible before owner termination", 15000);
+                    owner.Kill();
+                    await Wait(() => helper.HasExited, "Preview reaped after owner termination", 5000);
+                    uint exitCode;
+                    if (!GetExitCodeProcess(handle, out exitCode)) throw new System.ComponentModel.Win32Exception();
+                    Require(exitCode == 4, "Helper observed the exact parent's exit, exit code " + exitCode);
+                }
+            } finally { if (!owner.HasExited) owner.Kill(); }
+        }
+    }
+
+    static ProcessStartInfo StalledPrinter(string path, bool preview) {
+        return new ProcessStartInfo(Application.ExecutablePath, "stalled-printer") {
+            UseShellExecute = false, RedirectStandardInput = true
+        };
+    }
+
+    static async Task CheckPrintLifecycle(Shell shell, string evidence, string fixtures) {
+        string source = Path.Combine(fixtures, "calc.xlsx");
+        Require(await shell.OpenDocument(source), "Open XLSX for printing");
+        var tab = shell.Current;
+        if (new PrinterSettings().IsValid) {
+            await CheckPrintParentExit(Path.GetFullPath(Path.Combine(fixtures, "..", "pdf", "bilingual.pdf")));
+            for (int attempt = 0; attempt < 2; attempt++) {
+                var printing = shell.PrintTab(tab,false);
+                IntPtr dialog = IntPtr.Zero;
+                await Wait(() => {
+                    dialog = VisibleHelperWindow(tab.PrintProcess,"#32770");
+                    return dialog != IntPtr.Zero || printing.IsCompleted;
+                }, "Native print dialog opened for XLSX", 45000);
+                Require(dialog != IntPtr.Zero, "Print helper exited before displaying its dialog: " + shell.LastError);
+                Require(!tab.Busy, "The dialog released the editing tab");
+                Require(PostMessage(dialog, 0x0111, new IntPtr(2), IntPtr.Zero), "Cancel native print dialog");
+                await Wait(() => printing.IsCompleted, "Print dialog responded to Cancel", 10000);
+                await printing;
+                Require(shell.DiagnosticReport.Contains("print cancelled"), "Print cancellation recorded");
+            }
+        }
+        var realLauncher = shell.PrintLauncher;
+        var normalDeadline = shell.PrintDeadline;
+        try {
+            if (PrinterSettings.InstalledPrinters.Cast<string>().Contains("Microsoft Print to PDF")) {
+                shell.PrintLauncher = (path, preview) => new ProcessStartInfo(Application.ExecutablePath, "virtual-printer \"" + path + "\"") {
+                    WorkingDirectory = evidence, UseShellExecute = false, RedirectStandardInput = true
+                };
+                await shell.PrintTab(tab,false);
+                Require(File.Exists(Path.Combine(evidence,"calc-print-output.pdf")) &&
+                    shell.DiagnosticReport.Contains("print completed"), "Live Calc snapshot printed by supervised child");
+                var close = shell.CloseDocument(tab);
+                await Wait(() => close.IsCompleted, "Immediate close after actual XLSX print", 10000);
+                Require(await close && tab.IsDisposed, "Close printed XLSX tab");
+                Require(await shell.OpenDocument(source), "Reopen printed XLSX for the timeout and cancellation tests");
+                tab = shell.Current;
+            }
+            shell.PrintLauncher = StalledPrinter;
+            shell.PrintDeadline = TimeSpan.FromMilliseconds(600);
+            await shell.PrintTab(tab,false);
+            Require(shell.LastError == "PrintTimeout" && !tab.Busy && tab.PrintProcess == null, "Stalled driver deadline");
+            shell.PrintDeadline = normalDeadline;
+            var stalled = shell.PrintTab(tab,true);
+            await Wait(() => tab.PrintProcess != null, "Start second print helper",45000);
+            Require(await shell.CloseDocument(tab), "Immediately close XLSX with blocked preview");
+            await stalled;
+            shell.PrintLauncher = (path, preview) => new ProcessStartInfo(Application.ExecutablePath, "no-printer") {
+                UseShellExecute = false, RedirectStandardInput = true
+            };
+            Require(await shell.OpenDocument(source), "Reopen after cancelled driver");
+            await shell.PrintTab(shell.Current,false);
+            Require(shell.LastError == "PrinterUnavailable", "Unavailable printer is reported");
+            Require(await shell.CloseDocument(shell.Current), "Close after unavailable printer");
+        } finally { shell.PrintLauncher = realLauncher; shell.PrintDeadline = normalDeadline; }
+        System.Threading.Thread.Sleep(14500); // test-only UI stall, while the journal watchdog keeps running
+        await Wait(() => shell.DiagnosticReport.Contains("ui responsive"), "Watchdog recorded UI recovery");
+        string log = Path.Combine(evidence,"print-journal.txt");
+        shell.ExportDiagnosticReport(log);
+        string report = File.ReadAllText(log);
+        Require(report.Contains("ui unresponsive") && report.Contains("previous-session abnormal-exit"), "Unresponsive and terminated sessions reported");
+        Require(report.Contains("print snapshot-ready") && report.Contains("print failure") &&
+            report.Contains("print-preview cancelled") && report.Contains("available-MiB=") && !report.Contains(source), "Persistent private print diagnostics");
+        Require(report.Contains("error PrintTimeout") && report.Contains("error PrinterUnavailable"), "Print causes survive diagnostic export");
+        try {
+            shell.ExportDiagnosticReport(log);
+            throw new InvalidOperationException("Diagnostic export replaced an existing file");
+        } catch (IOException) {
+            Require(File.ReadAllText(log) == report, "Existing diagnostic bytes preserved");
+        }
+        Console.WriteLine("PASS XLSX print cancellation, timeout, immediate close and unavailable printer");
+    }
+
+    static async Task Mixed(Shell shell, string evidence, string fixtures)
+    {
+        await CheckPrintLifecycle(shell,evidence,fixtures);
+        await CheckNew(shell,evidence);
+        await CheckImage(shell,evidence);
+        await CheckBilingual(shell,evidence,fixtures);
+        var pdf = Path.Combine(evidence, "mixed.pdf");
+        string writer = Path.Combine(fixtures, "writer.docx");
+        Require(await shell.OpenDocument(writer), "Open source for live PDF export");
+        Require(await shell.ExportDocument(shell.Current, pdf), "Export mixed PDF");
+        Require(await shell.CloseDocument(shell.Current), "Close PDF source");
+        var textFile = Path.Combine(evidence, "mixed.txt");
+        File.WriteAllText(textFile, "MoDocs العربية");
+        var jpg = Path.Combine(evidence, "mixed.jpg");
+        var jpeg = Path.Combine(evidence, "mixed.jpeg");
+        using (var bitmap = new Bitmap(Path.Combine(fixtures, "original.png"))) bitmap.Save(jpg, System.Drawing.Imaging.ImageFormat.Jpeg);
+        File.Copy(jpg, jpeg);
+        var paths = new[] { writer, Path.Combine(fixtures,"calc.xlsx"), Path.Combine(fixtures,"impress.pptx"), textFile,
+            pdf, Path.Combine(fixtures,"original.png"), jpg, jpeg };
+        using (var samples = new StreamWriter(Path.Combine(evidence, "mixed-timings.csv"))) {
+            samples.WriteLine("cycle,format,open_ms,close_ms,shell_private_bytes,shell_cpu_ms");
+            for (int cycle = 0; cycle < 100; cycle++) {
+                string path = paths[cycle % paths.Length];
+                var timer = Stopwatch.StartNew();
+                Require(await shell.OpenDocument(path), "Open mixed cycle " + cycle + " " + shell.LastError);
+                var tab = shell.Current;
+                long open = timer.ElapsedMilliseconds;
+                if (cycle == 4) {
+                    Require(tab.PdfView != null && tab.Editor == null, "Dedicated PDF renderer");
+                    Capture(shell, evidence, "pdf-render");
+                }
+                if (cycle == 5) {
+                    Require(tab.ImageView != null && tab.Editor == null, "Dedicated image renderer");
+                    Capture(shell, evidence, "image-view");
+                }
+                timer.Restart();
+                Require(await shell.CloseDocument(tab) && tab.IsDisposed, "Close mixed cycle " + cycle + " " + shell.LastError);
+                using (var process = Process.GetCurrentProcess()) samples.WriteLine("{0},{1},{2},{3},{4},{5}",cycle,
+                    Path.GetExtension(path),open,timer.ElapsedMilliseconds,process.PrivateMemorySize64,(long)process.TotalProcessorTime.TotalMilliseconds);
+                samples.Flush();
+            }
+        }
+        var opening = shell.OpenDocument(writer);
+        var loading = shell.Current;
+        Require(await shell.CloseDocument(loading) && !await opening && loading.IsDisposed, "Cancel while opening");
+        Require(await shell.OpenDocument(writer), "Start isolated victim");
+        var victim = shell.Current;
+        Require(await shell.OpenDocument(Path.Combine(fixtures, "calc.xlsx")), "Start unaffected Calc tab");
+        var survivor = shell.Current;
+        victim.Editor.CancelLoading(); // Terminate only this synthetic document's controller.
+        await Wait(() => victim.Editor.IsDisconnected, "Controller failure reported");
+        var surviving = Path.Combine(evidence, "survivor.xlsx");
+        Require(await shell.SaveDocument(survivor, surviving), "Other editor survives injected failure");
+        using (var timer = new Timer { Interval = 100 }) {
+            timer.Tick += delegate {
+                var popup = GetLastActivePopup(shell.Handle);
+                if (popup != IntPtr.Zero && popup != shell.Handle) { PostMessage(popup, 0x111, new IntPtr(6), IntPtr.Zero); timer.Stop(); }
+            };
+            timer.Start();
+            Require(await shell.CloseDocument(victim), "Confirm close after engine loss");
+        }
+        Require(await shell.CloseDocument(survivor), "Close unaffected editor");
+        Require(await shell.OpenDocument(writer) && await shell.CloseDocument(shell.Current), "Reopen after crash");
+        Console.WriteLine("PASS 100 mixed open/close cycles, cancellation and controller-loss isolation");
+    }
+
     [STAThread] static int Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "stalled-printer") { System.Threading.Thread.Sleep(System.Threading.Timeout.Infinite); return 1; }
+        if (args.Length == 2 && args[0] == "preview-parent") {
+            using (var helper = Process.Start(Shell.PrinterStartInfo(args[1],true))) {
+                Console.WriteLine(helper.Id);
+                Console.Out.Flush();
+                System.Threading.Thread.Sleep(System.Threading.Timeout.Infinite);
+            }
+        }
+        if (args.Length == 1 && args[0] == "no-printer") return 3;
+        if (args.Length == 2 && args[0] == "virtual-printer") {
+            File.Copy(args[1], "calc-print-source.pdf");
+            using (var document = new PdfPrintDocument(args[1], "MoDocs synthetic")) {
+                document.PrintController = new StandardPrintController();
+                document.PrinterSettings.PrinterName = "Microsoft Print to PDF";
+                document.PrinterSettings.PrintToFile = true;
+                document.PrinterSettings.PrintFileName = Path.GetFullPath("calc-print-output.pdf");
+                document.Print();
+            }
+            return 0;
+        }
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        var shell = new Shell();
+        if (args[0] == "abnormal-exit") {
+            using (var interrupted = new Shell()) Environment.Exit(17);
+        }
+        if (args[0] == "mixed") {
+            using (var interrupted = Process.Start(Application.ExecutablePath,"abnormal-exit"))
+                Require(interrupted.WaitForExit(15000) && interrupted.ExitCode == 17,"Abnormal startup marker fixture");
+            Require(Shell.UseLowMemory("auto",4UL << 30) && !Shell.UseLowMemory("auto",(4UL << 30)+1) &&
+                Shell.UseLowMemory("low",16UL << 30) && !Shell.UseLowMemory("standard",3UL << 30),"Automatic RAM threshold and overrides");
+        }
+        var activated = new List<Uri>();
+        var shell = new Shell(uri => activated.Add(uri));
+        Process exitPrinter = null;
+        Task exitPrint = null;
+        var shutdown = new Stopwatch();
         shell.Shown += async delegate {
             try {
-                if (args[0] == "template-close" || args[0] == "immediate-close") {
+                if (args[0] == "mixed") {
+                    const string credit = "Mohammed Hussein | iegy.net";
+                    var link = Children(shell).OfType<LinkLabel>().Single(item => item.Text == credit && item.Visible);
+                    Require(activated.Count == 0 && link.AccessibilityObject.Name == credit && link.TabStop, "Accessible publisher link; no automatic request");
+                    link.Focus(); Key(Keys.Enter);
+                    await Wait(() => activated.Count == 1, "Keyboard publisher activation");
+                    var status = Children(shell).OfType<StatusStrip>().Single();
+                    status.Items.OfType<ToolStripButton>().Single(item => item.AccessibleRole == AccessibleRole.Link && item.Text == credit).PerformClick();
+                    Require(activated.Count == 2 && activated.All(uri => uri.AbsoluteUri == "https://iegy.net/"), "Default-browser handoff destination");
+                    await Mixed(shell, args[1], args[2]);
+                    Require(await shell.OpenDocument(Path.Combine(args[2], "calc.xlsx")), "Open XLSX for shutdown");
+                    var tab = shell.Current;
+                    shell.PrintLauncher = StalledPrinter;
+                    exitPrint = shell.PrintTab(tab,false);
+                    await Wait(() => tab.PrintProcess != null, "Start blocked XLSX print before exit",45000);
+                    exitPrinter = Process.GetProcessById(tab.PrintProcess.Id);
+                    shutdown.Start();
+                }
+                else if (args[0] == "template-close" || args[0] == "immediate-close") {
                     await SetOptions(shell, true, true, true, false);
                     var path = Path.Combine(args[1], args[0] + ".docx");
                     await Template(shell, "محضر اجتماع", path);
@@ -281,11 +688,19 @@ internal static class WorkspaceSmoke
                 shell.Close();
             } catch (Exception ex) {
                 Console.Error.WriteLine(ex);
+                shell.ExportDiagnosticReport(Path.Combine(args[1],args[0] + "-failure-journal.txt"));
                 Capture(shell, args[1], args[0] + "-failure");
                 Environment.Exit(1);
             }
         };
         Application.Run(shell);
+        if (exitPrinter != null) {
+            using (exitPrinter) {
+                Require(exitPrint.Status == TaskStatus.RanToCompletion && exitPrinter.HasExited &&
+                    shutdown.Elapsed < TimeSpan.FromSeconds(10), "Clean shutdown during stalled XLSX print");
+                Console.WriteLine("PASS shutdown during XLSX print in {0} ms", shutdown.ElapsedMilliseconds);
+            }
+        }
         return 0;
     }
 }

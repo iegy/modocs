@@ -1,8 +1,7 @@
-param([string]$Archive, [string]$Work, [string]$Fixture)
+param([string]$Work, [string]$Fixture)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $dest = Join-Path $Work 'portable'
-7z x $Archive "-o$dest" -bso0 -bsp0
 Add-Type -TypeDefinition @'
 using System;
 using System.Diagnostics;

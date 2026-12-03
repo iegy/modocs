@@ -179,18 +179,32 @@ internal sealed partial class Shell
         section.Text=showHome ? L("Workspace","مساحة العمل") : tab == null ? "" : tab.Extension.Substring(1).ToUpperInvariant();
         section.ForeColor=dark ? Color.LightSkyBlue : BrandBlue;
         tools.AccessibleName=L("Contextual ribbon","شريط الأدوات السياقي");
-        foreach (string id in new[]{"save","close"}) buttons[id].Visible=!showHome;
+        foreach (string id in new[]{"save","saveAs","copy","print","preview","close","export"}) buttons[id].Visible=!showHome;
         arabicMenu.Visible=!showHome && tab!=null && !tab.ReadOnly;
-        arabicMenu.Enabled=tab!=null && !tab.Busy && !bridge.IsDisconnected;
+        arabicMenu.Enabled=tab!=null && !tab.Busy && tab.Editor != null && !tab.Editor.IsDisconnected;
         arabicMenu.AccessibleName=L("Mo Arabic text tools","أدوات Mo Arabic للنص");
         star.Visible=!showHome && tab!=null && tab.FilePath!=null;
-        if (star.Visible) {
+        if (star.Available) {
             star.Checked = WorkspaceSettings.Paths("Favorites").Contains(tab.FilePath,StringComparer.OrdinalIgnoreCase);
             star.Text=star.Checked ? L("Unfavorite","إزالة من المفضلة") : L("Favorite","إضافة للمفضلة");
         }
         if (showHome && homeDirty) { BuildHome(); homeDirty=false; }
     }
     void NewHome() { homeDirty=true; RefreshUI(); }
+    const string Credit = "Mohammed Hussein | iegy.net";
+
+    void OpenCredit() {
+        try { launchPublisher(new Uri("https://iegy.net")); }
+        catch (System.ComponentModel.Win32Exception) { message.Text = L("Could not open the default browser.", "تعذر فتح المتصفح الافتراضي."); }
+    }
+
+    LinkLabel CreditLink() {
+        var link = new LinkLabel { Text = Credit, AccessibleName = Credit, AutoSize = true, TabStop = true,
+            LinkColor = dark ? Color.LightSkyBlue : BrandBlue, Margin = new Padding(4, 8, 4, 8) };
+        link.LinkClicked += delegate { OpenCredit(); };
+        return link;
+    }
+
     void BuildHome()
     {
         home.SuspendLayout();
@@ -217,10 +231,31 @@ internal sealed partial class Shell
             back.Click+=async delegate { homeSelected=false; RefreshUI(); await FocusTab(Current); };
             stack.Controls.Add(back);
         }
+        var recover = HomeButton(L("Recover a document…","استرداد مستند…"), false);
+        recover.Click += async delegate { await RestoreCopy(); };
+        stack.Controls.Add(recover);
+        stack.Controls.Add(CreditLink());
+        var about = HomeButton(L("About MoDocs", "حول MoDocs"), false);
+        about.Click += delegate {
+            using (var box = Dialog(about.Text)) {
+                var layout = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Padding = new Padding(12) };
+                layout.Controls.Add(new Label { Text = "MoDocs", AutoSize = true });
+                layout.Controls.Add(CreditLink());
+                var logs = HomeButton(L("Export error log…", "تصدير سجل الأخطاء…"), false);
+                logs.Click += delegate { ExportErrorLog(); };
+                layout.Controls.Add(logs);
+                box.Controls.Add(layout);
+                box.ShowDialog(this);
+            }
+        };
+        stack.Controls.Add(about);
         home.ResumeLayout(true);
     }
     string TemplateLabel(string key) {
         switch(key) {
+            case "sheet": return L("Spreadsheet (.xlsx)","جدول بيانات (.xlsx)");
+            case "presentation": return L("Presentation (.pptx)","عرض تقديمي (.pptx)");
+            case "text": return L("Plain text (.txt)","ملف نصي (.txt)");
             case "minutes": return L("Meeting notes","محضر اجتماع");
             case "budget": return L("Expense sheet","جدول المصروفات");
             case "slides": return L("Title slide","شريحة عنوان");
@@ -256,13 +291,22 @@ internal sealed partial class Shell
             var rtl=new CheckBox {Name="language",Text="العربية",Checked=arabic,AutoSize=true};
             var remember=new CheckBox {Name="remember",Text=L("Remember recent paths on this PC","تذكر مسارات الملفات الأخيرة على هذا الجهاز"),Checked=WorkspaceSettings.Read("History","on")=="on",AutoSize=true};
             var clear=new CheckBox {Name="clearRecent",Text=L("Clear recent paths on save","مسح قائمة الملفات الأخيرة عند الحفظ"),AutoSize=true};
+            var memory = new ComboBox { Name="memoryMode", DropDownStyle=ComboBoxStyle.DropDownList, Width=330,
+                AccessibleName=L("Office memory mode (next launch)", "نمط ذاكرة أوفيس (التشغيل القادم)") };
+            memory.Items.AddRange(new object[] { L("Automatic (low on 4 GB or less)", "تلقائي (اقتصادي عند ٤ غيغابايت أو أقل)"),
+                L("Low memory — shared Office engine", "ذاكرة منخفضة — محرك أوفيس مشترك"), L("Standard — isolated Office engines", "قياسي — محركات أوفيس معزولة") });
+            memory.SelectedIndex = memoryPreference == "low" ? 1 : memoryPreference == "standard" ? 2 : 0;
+            var memoryLabel = new Label { Text=memory.AccessibleName, AutoSize=true };
             var ok=HomeButton(L("Apply","تطبيق"),false); ok.Name="apply"; ok.DialogResult=DialogResult.OK;
             var cancel=HomeButton(L("Cancel","إلغاء"),false);cancel.DialogResult=DialogResult.Cancel;
             var actions=new FlowLayoutPanel {AutoSize=true};
             actions.Controls.AddRange(new Control[]{ok,cancel});
-            layout.Controls.AddRange(new Control[]{night,rtl,remember,clear,actions});
+            layout.Controls.AddRange(new Control[]{night,rtl,remember,clear,memoryLabel,memory,actions});
+            box.Height = 380;
             box.Controls.Add(layout); box.AcceptButton=ok; box.CancelButton=cancel;
             if(box.ShowDialog(this)!=DialogResult.OK) return;
+            memoryPreference = new[] { "auto", "low", "standard" }[memory.SelectedIndex];
+            WorkspaceSettings.Write("MemoryMode", memoryPreference);
             bool themeChanged = dark != night.Checked;
             dark=night.Checked;arabic=rtl.Checked;
             if(themeChanged) RefreshGlyphs();
@@ -284,8 +328,8 @@ internal sealed partial class Shell
                 .Select(x=>new KeyValuePair<string,string>(x.Key,x.Value.Text)).ToList();
             items.Add(new KeyValuePair<string,string>("settings",settingsLink.Text));
             items.Add(new KeyValuePair<string,string>("home",homeLink.Text));
-            if(arabicMenu.Visible && arabicMenu.Enabled) items.Add(new KeyValuePair<string,string>("arabic","Mo Arabic · "+L("Text tools","أدوات النص")));
-            if(star.Visible) items.Add(new KeyValuePair<string,string>("star",star.Text));
+            if(arabicMenu.Available && arabicMenu.Enabled) items.Add(new KeyValuePair<string,string>("arabic","Mo Arabic · "+L("Text tools","أدوات النص")));
+            if(star.Available) items.Add(new KeyValuePair<string,string>("star",star.Text));
             EventHandler filter=delegate {list.Items.Clear();foreach(var item in items)
                 if(item.Value.IndexOf(field.Text,StringComparison.CurrentCultureIgnoreCase)>=0) list.Items.Add(item);
                 if(list.Items.Count>0)list.SelectedIndex=0;};

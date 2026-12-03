@@ -1,0 +1,19 @@
+version=0.7.1 os-build=26100 cpu=AMD EPYC 7763 64-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12461 shell-private-MiB=34
+--- session ---
+2026-12-03T17:17:30.2368556Z previous-session abnormal-exit
+2026-12-03T17:17:30.2409039Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 7763 64-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12690 shell-private-MiB=26
+2026-12-03T17:17:30.2429204Z memory-mode standard
+2026-12-03T17:17:30.4340965Z open start
+2026-12-03T17:17:39.5158504Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,23,3,247,7703,5,899
+2026-12-03T17:17:39.5574062Z open completed duration-ms=9124
+--- session ---
+2026-12-03T17:17:30.0993672Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 7763 64-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12689 shell-private-MiB=25
+2026-12-03T17:17:30.1005739Z memory-mode standard
+--- session ---
+2026-12-03T17:17:14.2859550Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 7763 64-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12278 shell-private-MiB=25
+2026-12-03T17:17:14.2874962Z memory-mode standard
+2026-12-03T17:17:14.6952067Z open start
+2026-12-03T17:17:25.5856285Z close start
+2026-12-03T17:17:27.7976407Z open declined-or-failed duration-ms=13102
+2026-12-03T17:17:27.7976407Z close completed duration-ms=2210
+2026-12-03T17:17:27.8004327Z session clean-exit

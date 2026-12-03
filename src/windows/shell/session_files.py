@@ -1,4 +1,5 @@
 """Private editable snapshots and same-volume, create-only publication."""
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -51,9 +52,9 @@ def snapshot(source, session):
     return target
 
 
-def save_copy(destination, extension, write_document):
+def save_copy(destination, extension, write_document, *, track_digest=False):
     destination = local_path(destination)
-    if extension not in FORMATS or destination.suffix.lower() != extension or os.path.lexists(destination):
+    if extension not in FORMATS.keys() | {".pdf"} or destination.suffix.lower() != extension or os.path.lexists(destination):
         raise ValueError("Choose a new name with the same format")
     stage = Path(tempfile.mkdtemp(prefix=".modocs-save-", dir=destination.parent))
     try:
@@ -62,13 +63,67 @@ def save_copy(destination, extension, write_document):
         size = output.stat().st_size
         if size > MAX_BYTES or (not size and extension != ".txt"):
             raise ValueError("Output outside size budget")
-        if extension != ".txt":
+        if extension == ".pdf":
+            with output.open("rb") as pdf:
+                if pdf.read(5) != b"%PDF-":
+                    raise ValueError("Invalid PDF output")
+                pdf.seek(max(0, size - 1024))
+                if not pdf.read().rstrip().endswith(b"%%EOF"):
+                    raise ValueError("Incomplete PDF output")
+        elif extension != ".txt":
             check_package(output)
         with output.open("rb+") as stream:
             os.fsync(stream.fileno())
+        # Remember only bytes produced by this tab. Another writer can replace
+        # the destination as soon as the atomic publication returns.
+        digest = digest_file(output) if track_digest else None
         if os.name == "nt":
             os.rename(output, destination)
         else:
             os.link(output, destination)
+        return digest
     finally:
         shutil.rmtree(stage)
+
+
+def digest_file(path):
+    digest = hashlib.sha256()
+    total = 0
+    with path.open("rb") as stream:
+        while chunk := stream.read(1024**2):
+            total += len(chunk)
+            if total > MAX_BYTES:
+                raise ValueError("File exceeds size budget")
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+class ConcurrentSaveError(ValueError):
+    """The conflicting version was retained in the unique previous-version backup."""
+
+
+def update_owned_copy(destination, extension, expected_digest, write_document):
+    """Replace an app-published copy, retaining the exact previous bytes on Windows."""
+    import ctypes
+    import uuid
+
+    path = local_path(destination)
+    if os.name != "nt" or path.suffix.lower() != extension:
+        raise ValueError("Unsupported update")
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        raise ValueError("Unsafe destination")
+    if info.st_size > MAX_BYTES or digest_file(path) != expected_digest:
+        raise FileExistsError("Destination changed")
+    with tempfile.TemporaryDirectory(prefix=".modocs-update-", dir=path.parent) as work:
+        staged = Path(work) / ("document" + extension)
+        digest = save_copy(staged, extension, write_document, track_digest=True)
+        backup = path.with_name(path.stem + ".previous-" + uuid.uuid4().hex + extension)
+        replace = ctypes.WinDLL("kernel32", use_last_error=True).ReplaceFileW
+        replace.argtypes = (ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_wchar_p,
+                            ctypes.c_uint32, ctypes.c_void_p, ctypes.c_void_p)
+        if not replace(str(path), str(staged), str(backup), 0, None, None):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if digest_file(backup) != expected_digest:
+            raise ConcurrentSaveError("Changed destination retained in previous-version backup")
+        return digest

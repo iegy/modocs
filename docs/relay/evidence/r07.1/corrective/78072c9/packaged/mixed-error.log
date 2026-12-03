@@ -1,0 +1,13 @@
+System.InvalidOperationException: Native print dialog opened for XLSX
+   at WorkspaceSmoke.<Wait>d__13.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at WorkspaceSmoke.<CheckPrintLifecycle>d__ea.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at WorkspaceSmoke.<Mixed>d__100.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at WorkspaceSmoke.<>c__DisplayClass11a.<<Main>b__115>d__120.MoveNext()

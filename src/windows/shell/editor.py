@@ -1,4 +1,7 @@
 """Interactive UNO controller. One isolated GUI engine serves a shell's tabs."""
+import time
+
+IMPORT_START = time.monotonic()
 import ctypes
 import json
 from pathlib import Path
@@ -6,7 +9,6 @@ import shutil
 import subprocess
 import sys
 import threading
-import time
 import uuid
 
 import uno
@@ -18,7 +20,8 @@ from com.sun.star.util import XModifyListener
 
 from editor_trace import ENABLED, trace
 from arabic_tools import edit as edit_arabic
-from session_files import FORMATS, VIEW_ONLY, save_copy, snapshot
+from office_profile import prepare_profile
+from session_files import FORMATS, VIEW_ONLY, save_copy, snapshot, update_owned_copy
 from worker import contain_process_tree
 
 PRINT_LOCK = threading.Lock()
@@ -40,10 +43,11 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
         self.tab = tab
         self.generation = 0
         self.saved = 0
+        self.published = None
         self.shortcuts = {
             uno.getConstantByName("com.sun.star.awt.Key." + key): command
             for key, command in [("O", "open"), ("N", "new"), ("S", "save"),
-                                 ("W", "close"), ("TAB", "next"), ("K", "search")]
+                                 ("W", "close"), ("P", "print"), ("TAB", "next"), ("K", "search")]
         }
 
     def modified(self, event):
@@ -57,7 +61,9 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
 
     def command(self, event):
         action = self.shortcuts.get(event.KeyCode)
-        if event.Modifiers == 2 or (event.Modifiers == 3 and action == "save"):
+        if event.Modifiers == 3 and action == "save":
+            return "saveAs"
+        if event.Modifiers == 2:
             return action
         return None
 
@@ -73,18 +79,21 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
 
 
 class Editor:
-    def __init__(self, program, session):
+    def __init__(self, program, session, shared_pipe=None):
+        started = time.monotonic()
         self.session = session
         self.tabs = {}
-        pipe = "modocs_edit_" + uuid.uuid4().hex
+        pipe = shared_pipe or "modocs_edit_" + uuid.uuid4().hex
         address = "pipe,name=" + pipe + ";urp"
-        profile = (session / "profile").as_uri()
-        self.office = subprocess.Popen(
-            [str(program / "soffice.exe"), "-env:UserInstallation=" + profile,
-             "--nologo", "--nodefault", "--norestore", "--nofirststartwizard",
-             "--accept=" + address + ";StarOffice.ServiceManager"],
-            cwd=program, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL)
+        self.office = None
+        if not shared_pipe:
+            profile = prepare_profile(program, session)
+            self.office = subprocess.Popen(
+                [str(program / "soffice.exe"), "-env:UserInstallation=" + profile.as_uri(),
+                 "--nologo", "--nodefault", "--norestore", "--nofirststartwizard",
+                 "--accept=" + address + ";StarOffice.ServiceManager"],
+                cwd=program, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL)
         local = uno.getComponentContext()
         resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
         deadline = time.monotonic() + 35
@@ -93,17 +102,19 @@ class Editor:
                 self.context = resolver.resolve("uno:" + address + ";StarOffice.ComponentContext")
                 break
             except NoConnectException:
-                if time.monotonic() >= deadline or self.office.poll() not in (None, 0):
+                if time.monotonic() >= deadline or (self.office is not None and self.office.poll() not in (None, 0)):
                     raise RuntimeError("startup")
                 time.sleep(0.1)
         self.desktop = self.service("com.sun.star.frame.Desktop")
-        trace("engine-connected", launcher_pid=self.office.pid)
+        trace("engine-connected", shared=bool(shared_pipe))
         self.toolkit = self.service("com.sun.star.awt.Toolkit")
+        self.connection_ms = int((time.monotonic() - started) * 1000)
 
     def service(self, name):
         return self.context.ServiceManager.createInstanceWithContext(name, self.context)
 
     def open(self, req):
+        opened = time.monotonic()
         tab = req["tab"]
         folder = self.session / str(int(tab))
         folder.mkdir()
@@ -116,12 +127,15 @@ class Editor:
                 url, ext = copy.as_uri(), copy.suffix
             else:
                 template = req.get("template", "blank")
-                if template == "budget":
+                if template in ("sheet", "budget"):
                     url, ext = "private:factory/scalc", ".xlsx"
-                elif template == "slides":
+                elif template in ("presentation", "slides"):
                     url, ext = "private:factory/simpress", ".pptx"
+                elif template == "text":
+                    ext = ".txt"
                 elif template not in ("blank", "minutes"):
                     raise ValueError("Unknown template")
+            snapshot_ms = int((time.monotonic() - opened) * 1000)
             parent = int(req["host"])
             system = uno.getConstantByName("com.sun.star.lang.SystemDependent.SYSTEM_WIN32")
             peer = uno.invoke(self.toolkit, "createSystemChild",
@@ -130,14 +144,16 @@ class Editor:
                 raise RuntimeError("embed")
             frame = self.service("com.sun.star.frame.Frame")
             frame.initialize(peer)
+            frame.setName("MoDocsTab" + str(tab))
             self.desktop.getFrames().append(frame)
             peer.setPosSize(0, 0, req["width"], req["height"], 15)
             peer.setVisible(True)
             options = (prop("MacroExecutionMode", uno.getConstantByName("com.sun.star.document.MacroExecMode.NEVER_EXECUTE")),
                        prop("UpdateDocMode", uno.getConstantByName("com.sun.star.document.UpdateDocMode.NO_UPDATE")),
                        prop("PickListEntry", False), prop("Silent", True), prop("ReadOnly", ext in VIEW_ONLY))
-            if ext == ".txt":
+            if ext == ".txt" and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]), prop("FilterOptions", "UTF8"),)
+            load_start = time.monotonic()
             doc = frame.loadComponentFromURL(url, "_self", 0, options)
             if doc is None or doc.CurrentController.Frame != frame:
                 raise RuntimeError("embed")
@@ -171,13 +187,18 @@ class Editor:
             doc.addModifyListener(events)
             doc.CurrentController.addKeyHandler(events)
             self.tabs[tab] = (doc, frame, events, ext, folder, hwnd)
-            return {"hwnd": hwnd}
+            return {"hwnd": hwnd, "snapshot_ms": snapshot_ms, "model_ms": int((time.monotonic() - load_start) * 1000),
+                    "uno_connect_ms": self.connection_ms, "import_ms": IMPORT_MS}
         except Exception:
-            if frame is not None:
-                frame.dispose()
-            elif peer is not None:
-                peer.dispose()
-            shutil.rmtree(folder)
+            try:
+                if frame is not None:
+                    frame.dispose()
+                elif peer is not None:
+                    peer.dispose()
+            except DisposedException:
+                pass
+            finally:
+                shutil.rmtree(folder, ignore_errors=True)
             raise
 
     def dispatch(self, req):
@@ -189,6 +210,15 @@ class Editor:
             if ENABLED:
                 trace(stage, tab=tab, generation=events.generation, saved=events.saved,
                       modified=bool(doc.isModified()))
+        def preserve_dirty_state(was_dirty):
+            # The interactive surface is disabled for an explicit copy/export.
+            self.toolkit.reschedule()
+            self.toolkit.waitUntilAllIdlesDispatched()
+            doc.setModified(bool(was_dirty))
+            if not was_dirty:
+                events.saved = events.generation
+                send(event="clean", tab=tab)
+
         if cmd == "focus":
             frame.activate()
             frame.getComponentWindow().setFocus()
@@ -205,7 +235,27 @@ class Editor:
             self.toolkit.waitUntilAllIdlesDispatched()
             model("dirty-query")
             return {"dirty": events.generation != events.saved or doc.isModified()}
-        elif cmd == "save":
+        elif cmd == "recovery":
+            generation = events.generation
+            if generation == req.get("generation"):
+                return {"changed": False}
+            target = folder / ("recovery" + ext)
+            target.unlink(missing_ok=True)
+            options = (prop("FilterName", FORMATS[ext]), prop("Overwrite", False))
+            if ext == ".txt":
+                options += (prop("FilterOptions", "UTF8"),)
+            save_copy(str(target), ext, lambda staged: doc.storeToURL(staged.as_uri(), options))
+            return {"changed": True, "generation": generation}
+        elif cmd == "export_pdf":
+            filters = {".docx": "writer_pdf_Export", ".txt": "writer_pdf_Export",
+                       ".xlsx": "calc_pdf_Export", ".pptx": "impress_pdf_Export"}
+            self.toolkit.reschedule()
+            self.toolkit.waitUntilAllIdlesDispatched()
+            was_dirty = events.generation != events.saved or doc.isModified()
+            options = (prop("FilterName", filters[ext]), prop("Overwrite", False))
+            save_copy(req["path"], ".pdf", lambda target: doc.storeToURL(target.as_uri(), options))
+            preserve_dirty_state(was_dirty)
+        elif cmd in ("save", "save_copy", "update"):
             # Let native keystrokes already delivered to the frame reach the model.
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
@@ -213,7 +263,20 @@ class Editor:
             if ext == ".txt":
                 options += (prop("FilterOptions", "UTF8"),)
             model("before-store")
-            save_copy(req["path"], ext, lambda target: doc.storeToURL(target.as_uri(), options))
+            was_dirty = events.generation != events.saved or doc.isModified()
+            target = Path(req["path"])
+            def write(staged):
+                doc.storeToURL(staged.as_uri(), options)
+            if cmd == "update":
+                if not events.published or target != events.published[0]:
+                    raise ValueError("Choose a new destination")
+                digest = update_owned_copy(target, ext, events.published[1], write)
+            else:
+                digest = save_copy(target, ext, write, track_digest=cmd == "save")
+            if cmd == "save_copy":
+                preserve_dirty_state(was_dirty)
+                return {}
+            events.published = (target, digest)
             model("after-store")
             # Both SaveDocument and the dirty-close path disable this tab's
             # native input until publication completes. storeToURL can emit
@@ -229,10 +292,11 @@ class Editor:
         elif cmd == "close":
             # The shell has completed the dirty/save/discard decision with input disabled.
             # Keep the listeners attached until disposal so a veto leaves a working tab.
-            was_modified = doc.isModified()
-            if was_modified:
-                doc.setModified(False)
+            was_modified = False
             try:
+                was_modified = ext not in VIEW_ONLY and doc.isModified()
+                if was_modified:
+                    doc.setModified(False)
                 trace("frame-close-enter", tab=tab)
                 # Route native view teardown through LibreOffice's UI dispatcher.
                 # CloseFrame suspends this controller and honors close vetoes.
@@ -241,6 +305,18 @@ class Editor:
                 success = uno.getConstantByName("com.sun.star.frame.DispatchResultState.SUCCESS")
                 if result is None or result.State != success:
                     raise RuntimeError("Frame close refused")
+            except DisposedException:
+                # The peer can disappear before a second close reaches UNO.
+                # Verify both ownership indicators before acknowledging teardown.
+                pass
+            except Exception:
+                if was_modified:
+                    try:
+                        doc.setModified(True)
+                    except DisposedException:
+                        pass
+                raise
+            try:
                 frames = self.desktop.getFrames()
                 registered = any(frames.getByIndex(i) == frame for i in range(frames.getCount()))
                 window_alive = bool(ctypes.windll.user32.IsWindow(ctypes.c_void_p(hwnd)))
@@ -274,9 +350,12 @@ def main():
     for line in sys.stdin.buffer:
         req = json.loads(line)
         try:
-            if editor is None:
-                editor = Editor(program, session)
+            fresh = editor is None
+            if fresh:
+                editor = Editor(program, session, req.get("shared_pipe"))
             info = editor.dispatch(req)
+            if req["cmd"] == "open" and not fresh:
+                info.update(uno_connect_ms=0, import_ms=0)
             send(ok=True, **info)
         except Exception as error:
             # Send type and code location only. Paths, user text and UNO error messages stay private.
@@ -289,12 +368,14 @@ def main():
                 except DisposedException:
                     # EOF tells the shell to use its disconnected-editor confirmation.
                     break
-    if editor is not None:
+    if editor is not None and editor.office is not None:
         try:
             editor.desktop.terminate()
         except DisposedException:
             pass
 
+
+IMPORT_MS = int((time.monotonic() - IMPORT_START) * 1000)
 
 if __name__ == "__main__":
     main()

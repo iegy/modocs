@@ -32,3 +32,7 @@ Reference hardware: ordinary x64 quad-core PC, 8 GB RAM, SSD, Windows 10 and Win
 - Measure clean install size and portable archive size; report actual engine footprint, no arbitrary size promise that breaks functionality. No background network activity by default; LAN transfer only when enabled.
 
 If target missed, report measurements, diagnose, optimize and retest. Do not silently relax budget or drop a feature; only owner-approved documented adjustment with evidence. If client hardware unavailable, report blocked; never invent timings. Release cannot be called final with a failing mandatory feature or performance gate. R22 functional integration precedes R17 hardening; R18 includes release package re-test.
+
+## R07.1 mandatory low-spec reference
+
+The owner also requires Windows 10 on an Intel Core i3-4130 (2 cores, 4 logical processors, 3.40 GHz), 4 GiB installed RAM, integrated Intel HD graphics and SSD. Normal workload leaves approximately 900 MB available. Evaluate startup under 1 s, idle application memory under 80 MB, first small Office document under 3 s, warm open under 1 s, small Writer application-tree private memory under 300 MB, and small PDF and ordinary image open under 1 s. Record machine RAM, available RAM and whether low-memory mode was automatic or overridden. The existing R17/R18 reference budgets and R23 client requirements still apply.

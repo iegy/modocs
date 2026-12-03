@@ -1,0 +1,174 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using System.Windows.Media.Imaging;
+
+// Windows Imaging Component reads metadata before allocating the decoded frame.
+internal sealed class ImageViewer : Panel
+{
+    Bitmap bitmap;
+    readonly bool rtl;
+    readonly DocumentTab tab;
+    readonly Action refresh;
+    readonly List<RotateFlipType> history = new List<RotateFlipType>();
+    int position, saved;
+    internal int Revision { get; private set; }
+    readonly ToolStripItem indicator, imageState;
+    readonly DocumentCanvas canvas;
+    internal Bitmap CloneImage() { return (Bitmap)bitmap.Clone(); }
+    internal bool Dirty { get { return saved != position; } }
+    readonly PictureBox picture;
+    int zoom = 100;
+
+    internal static Bitmap LoadBitmap(string path, bool lowMemory = false)
+    {
+        string full = Path.GetFullPath(path);
+        var drive = new DriveInfo(Path.GetPathRoot(full));
+        if (drive.DriveType != DriveType.Fixed && drive.DriveType != DriveType.Removable)
+            throw new IOException("LocalImageRequired");
+        if (full.Substring(2).Contains(":")) throw new IOException("UnsupportedImagePath");
+        for (FileSystemInfo item = new FileInfo(full); item != null; ) {
+            if ((item.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("RedirectedImage");
+            item = item is FileInfo ? ((FileInfo)item).Directory : ((DirectoryInfo)item).Parent;
+        }
+        using (var input = File.Open(full, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+            if (input.Length > 100L * 1024 * 1024) throw new IOException("ImageTooLarge");
+            var frame = BitmapDecoder.Create(input, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnDemand);
+            if (!(frame is JpegBitmapDecoder || frame is PngBitmapDecoder) || frame.Frames.Count != 1)
+                throw new IOException("UnsupportedImage");
+            var first = frame.Frames[0];
+            if ((long)first.PixelWidth * first.PixelHeight > 24000000) throw new IOException("ImageTooLarge");
+            if (lowMemory) {
+                var memory = OperationJournal.ReadMemory();
+                ulong workingBytes = (ulong)first.PixelWidth * (ulong)first.PixelHeight * 12;
+                if (memory != null && memory.Available < workingBytes + (96UL << 20)) throw new IOException("ImageMemoryPressure");
+            }
+            var pixels = new System.Windows.Media.Imaging.FormatConvertedBitmap(first, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+            var bitmap = new Bitmap(first.PixelWidth, first.PixelHeight, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            try {
+                var bounds = new Rectangle(Point.Empty, bitmap.Size);
+                var data = bitmap.LockBits(bounds, System.Drawing.Imaging.ImageLockMode.WriteOnly, bitmap.PixelFormat);
+                try { pixels.CopyPixels(System.Windows.Int32Rect.Empty, data.Scan0, checked(data.Stride * bitmap.Height), data.Stride); }
+                finally { bitmap.UnlockBits(data); }
+                return bitmap;
+            } catch { bitmap.Dispose(); throw; }
+        }
+    }
+
+    internal ImageViewer(Bitmap image, bool arabic, DocumentTab ownerTab, Action update)
+    {
+        bitmap = image; rtl = arabic; tab = ownerTab; refresh = update;
+        Dock = DockStyle.Fill;
+        picture = new PictureBox { SizeMode = PictureBoxSizeMode.StretchImage, Image = image, Size = image.Size };
+        canvas = new DocumentCanvas(picture);
+        var bar = new ToolStrip { Dock = DockStyle.Top, TabStop = true };
+        imageState = bar.Items.Add("");
+        var minus = bar.Items.Add(arabic ? "تصغير" : "Zoom out");
+        var plus = bar.Items.Add(arabic ? "تكبير" : "Zoom in");
+        var size = bar.Items.Add("100%");
+        minus.Click += delegate { SetZoom(Math.Max(25, zoom / 2), size); };
+        plus.Click += delegate { SetZoom(Math.Min(400, zoom * 2), size); };
+        size.Click += delegate { SetZoom(100, size); };
+        indicator = size;
+        bar.Items.Add(arabic ? "ملاءمة للنافذة" : "Fit to window").Click += delegate { canvas.SetView(DocumentCanvas.Fit.Page, 1); };
+        bar.Items.Add(arabic ? "الحجم الفعلي" : "Actual size").Click += delegate { SetZoom(100, size); };
+        canvas.Scaled += delegate { zoom = Math.Max(1,canvas.Percent); indicator.Text = zoom + "%"; };
+        bar.Items.Add(arabic ? "تدوير" : "Rotate 90°").Click += async delegate { await Edit(RotateFlipType.Rotate90FlipNone, 1); };
+        bar.Items.Add(arabic ? "انعكاس" : "Flip horizontally").Click += async delegate { await Edit(RotateFlipType.RotateNoneFlipX, 1); };
+        bar.Items.Add(arabic ? "تراجع" : "Undo").Click += async delegate {
+            if (position == 0) return;
+            var op = history[position - 1];
+            await Edit(op == RotateFlipType.Rotate90FlipNone ? RotateFlipType.Rotate270FlipNone : op, -1);
+        };
+        bar.Items.Add(arabic ? "إعادة" : "Redo").Click += async delegate {
+            if (position < history.Count) await Edit(history[position], 0);
+        };
+        bar.Items.Add(arabic ? "حفظ صورة باسم…" : "Save image as…").Click += async delegate { await SaveImage(); };
+        Controls.Add(canvas);
+        Controls.Add(bar);
+        UpdateState();
+    }
+
+    async Task Edit(RotateFlipType transform, int direction) {
+        if (tab.Busy) return;
+        tab.Busy = true; Enabled = false; refresh();
+        try {
+            var next = (Bitmap)bitmap.Clone();
+            try { await Task.Run(() => next.RotateFlip(transform)); }
+            catch { next.Dispose(); throw; }
+            picture.Image = next; bitmap.Dispose(); bitmap = next;
+            if (direction == 1) {
+                if (saved > position) saved = -1;
+                history.RemoveRange(position, history.Count - position);
+                history.Add(transform);
+            }
+            position += direction < 0 ? -1 : 1;
+            Revision++;
+            tab.Dirty = Dirty;
+            canvas.Arrange(); UpdateState();
+        } catch (Exception) { MessageBox.Show(this, rtl ? "تعذر تعديل الصورة." : "Could not edit this image."); }
+        finally { tab.Busy = false; Enabled = true; refresh(); }
+    }
+
+    internal async Task<bool> SaveImage(bool copy = false) {
+        if (tab.Busy) return false;
+        using (var dialog = new SaveFileDialog { Filter = "PNG|*.png|JPEG|*.jpg", AddExtension = true }) {
+            if (dialog.ShowDialog(this) != DialogResult.OK) return false;
+            bool jpeg = dialog.FilterIndex == 2;
+            string path = dialog.FileName;
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            if ((jpeg && ext != ".jpg" && ext != ".jpeg") || (!jpeg && ext != ".png")) return false;
+            if (jpeg && MessageBox.Show(this, rtl ? "سيضغط JPEG الصورة ويستبدل الشفافية بخلفية بيضاء. هل تريد المتابعة؟" :
+                "JPEG uses lossy compression and replaces transparency with white. Continue?", "MoDocs", MessageBoxButtons.OKCancel) != DialogResult.OK) return false;
+            try { await PublishImage(path, jpeg, copy); return true; }
+            catch (Exception) {
+                MessageBox.Show(this, rtl ? "تعذر الحفظ. اختر اسم ملف جديدًا." : "Could not save. Choose a new filename.");
+                return false;
+            }
+        }
+    }
+
+    internal async Task PublishImage(string path, bool jpeg, bool copy) {
+        if (tab.Busy) throw new InvalidOperationException("ImageBusy");
+            tab.Busy = true; Enabled = false; refresh();
+            try {
+                using (var snapshot = (Bitmap)bitmap.Clone()) await Task.Run(delegate {
+                    string temp = Path.Combine(Path.GetDirectoryName(path), Guid.NewGuid().ToString("N") + ".tmp");
+                    try {
+                        using (var file = new FileStream(temp, FileMode.CreateNew)) {
+                            if (!jpeg) snapshot.Save(file, System.Drawing.Imaging.ImageFormat.Png);
+                            else using (var output = new Bitmap(snapshot.Width, snapshot.Height, System.Drawing.Imaging.PixelFormat.Format24bppRgb)) {
+                                using (var graphics = Graphics.FromImage(output)) { graphics.Clear(Color.White); graphics.DrawImageUnscaled(snapshot, 0, 0); }
+                                output.Save(file, System.Drawing.Imaging.ImageFormat.Jpeg);
+                            }
+                            file.Flush(true);
+                        }
+                        File.Move(temp, path);
+                    } finally { File.Delete(temp); }
+                });
+                if (!copy) {
+                    saved = position;
+                    tab.Dirty = false;
+                    tab.FilePath = path;
+                    tab.Title = Path.GetFileName(path);
+                    tab.Extension = Path.GetExtension(path).ToLowerInvariant();
+                    UpdateState();
+                }
+            } finally { tab.Busy = false; Enabled = true; refresh(); }
+    }
+
+    void SetZoom(int value, ToolStripItem indicator) {
+        canvas.SetView(DocumentCanvas.Fit.Zoom, value / 100f);
+    }
+    void UpdateState() {
+        imageState.Text = bitmap.Width + " × " + bitmap.Height + "  " + (Dirty ? (rtl ? "تعديلات غير محفوظة" : "Unsaved edits") : (rtl ? "محفوظ" : "Saved"));
+    }
+
+    protected override void Dispose(bool disposing) {
+        if (disposing) { picture.Image = null; bitmap.Dispose(); }
+        base.Dispose(disposing);
+    }
+}

@@ -1,0 +1,81 @@
+using System;
+using System.Drawing;
+using System.Drawing.Printing;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+
+// PDFium's Windows EMF backend emits printer drawing commands for supported
+// objects and handles image masks itself. Office supplies a live PDF snapshot.
+internal sealed class PdfPrintDocument : PrintDocument {
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    static extern IntPtr LoadLibraryEx(string path, IntPtr file, uint flags);
+    [DllImport("pdfium.dll")] static extern void FPDF_InitLibrary();
+    [DllImport("pdfium.dll")] static extern int FPDF_SetPrintMode(int mode);
+    [DllImport("pdfium.dll")] static extern IntPtr FPDF_LoadDocument(byte[] path, IntPtr password);
+    [DllImport("pdfium.dll")] static extern void FPDF_CloseDocument(IntPtr doc);
+    [DllImport("pdfium.dll")] static extern int FPDF_GetPageCount(IntPtr doc);
+    [DllImport("pdfium.dll")] static extern int FPDF_GetPageSizeByIndex(IntPtr doc, int index, out double width, out double height);
+    [DllImport("pdfium.dll")] static extern IntPtr FPDF_LoadPage(IntPtr doc, int index);
+    [DllImport("pdfium.dll")] static extern void FPDF_ClosePage(IntPtr page);
+    [DllImport("pdfium.dll")] static extern int FPDF_RenderPage(IntPtr dc, IntPtr page, int x, int y, int w, int h, int rotation, int flags);
+    static readonly Lazy<bool> initialized = new Lazy<bool>(delegate {
+        EditorBridge.CheckIntegrity();
+        string dll = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "controller", "pypdfium2_raw", "pdfium.dll");
+        if (LoadLibraryEx(dll, IntPtr.Zero, 0x100 | 0x800) == IntPtr.Zero) throw new IOException("PrintLibrary");
+        FPDF_InitLibrary();
+        return FPDF_SetPrintMode(6) != 0; // FPDF_PRINTMODE_EMF_IMAGE_MASKS
+    });
+    IntPtr pdf;
+    readonly int pages;
+    int index;
+    SizeF source;
+
+    internal PdfPrintDocument(string path, string title) {
+        if (!initialized.Value) throw new IOException("PrintMode");
+        DocumentName = title;
+        pdf = FPDF_LoadDocument(Encoding.UTF8.GetBytes(path + "\0"), IntPtr.Zero);
+        if (pdf == IntPtr.Zero) throw new IOException("PrintInput");
+        pages = FPDF_GetPageCount(pdf);
+        if (pages < 1) { Dispose(); throw new IOException("PrintPages"); }
+    }
+    protected override void OnBeginPrint(PrintEventArgs e) { index = 0; base.OnBeginPrint(e); }
+    protected override void OnQueryPageSettings(QueryPageSettingsEventArgs e) {
+        double width, height;
+        if (FPDF_GetPageSizeByIndex(pdf,index,out width,out height) == 0 || !(width > 0 && height > 0) || width > 14400 || height > 14400)
+            throw new IOException("PrintPageSize");
+        source = new SizeF((float)(width / 72), (float)(height / 72));
+        e.PageSettings.Landscape = width > height;
+        double shortSide = Math.Min(width, height) * 100 / 72, longSide = Math.Max(width, height) * 100 / 72;
+        foreach (PaperSize paper in PrinterSettings.PaperSizes)
+            if (Math.Abs(paper.Width - shortSide) < 2 && Math.Abs(paper.Height - longSide) < 2) { e.PageSettings.PaperSize = paper; break; }
+        base.OnQueryPageSettings(e);
+    }
+    protected override void OnPrintPage(PrintPageEventArgs e) {
+        // Map PDF media to physical paper. On matching paper keep the actual
+        // size; hardware margins clip only regions the printer cannot reach.
+        var paper = e.PageBounds;
+        double scale = Math.Min(1, Math.Min(paper.Width / (100.0 * source.Width), paper.Height / (100.0 * source.Height)));
+        float dpiX = e.Graphics.DpiX, dpiY = e.Graphics.DpiY;
+        int width = Math.Max(1,(int)Math.Round(source.Width * scale * dpiX));
+        int height = Math.Max(1,(int)Math.Round(source.Height * scale * dpiY));
+        bool preview = PrintController.IsPreview;
+        double left = (paper.Width / 100.0 - source.Width * scale) / 2 - (preview ? 0 : e.PageSettings.HardMarginX / 100.0);
+        double top = (paper.Height / 100.0 - source.Height * scale) / 2 - (preview ? 0 : e.PageSettings.HardMarginY / 100.0);
+        var page = FPDF_LoadPage(pdf, index);
+        if (page == IntPtr.Zero) throw new IOException("PrintPage");
+        try {
+            var dc = e.Graphics.GetHdc();
+            try {
+                if (FPDF_RenderPage(dc,page,(int)Math.Round(left*dpiX),(int)Math.Round(top*dpiY),width,height,0,0x800 | 1) == 0)
+                    throw new IOException("PrintRender");
+            } finally { e.Graphics.ReleaseHdc(dc); }
+        } finally { FPDF_ClosePage(page); }
+        e.HasMorePages = ++index < pages;
+        base.OnPrintPage(e);
+    }
+    protected override void Dispose(bool disposing) {
+        if (pdf != IntPtr.Zero) { FPDF_CloseDocument(pdf); pdf = IntPtr.Zero; }
+        base.Dispose(disposing);
+    }
+}

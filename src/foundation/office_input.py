@@ -4,6 +4,14 @@ from xml.etree import ElementTree
 from zipfile import ZipFile
 
 
+class ActiveContentError(ValueError):
+    """The package contains content the offline editor cannot safely round-trip."""
+
+
+class ExternalLinkError(ValueError):
+    """An external relationship requires explicit product support."""
+
+
 def check_package(path):
     main = {".docx": "word/document.xml", ".xlsx": "xl/workbook.xml",
             ".pptx": "ppt/presentation.xml"}[path.suffix.lower()]
@@ -20,13 +28,23 @@ def check_package(path):
                 raise ValueError("Ambiguous package member")
             seen.add(key)
             if entry.flag_bits & 1 or key.endswith("/vbaproject.bin") or "/activex/" in key or "/embeddings/" in key:
-                raise ValueError("Encrypted or active package content")
+                raise ActiveContentError("Encrypted or active package content")
+            if key == "[content_types].xml":
+                if entry.file_size > 1024**2:
+                    raise ValueError("Content type manifest exceeds budget")
+                for declaration in ElementTree.fromstring(package.read(entry)):
+                    content_type = declaration.get("ContentType", "").casefold()
+                    if any(kind in content_type for kind in ("macroenabled", "vbaproject", "activex", "oleobject")):
+                        raise ActiveContentError("Unsupported active content type")
             if key.endswith(".rels"):
                 if entry.file_size > 1024**2:
                     raise ValueError("Relationship part exceeds budget")
                 root = ElementTree.fromstring(package.read(entry))
                 for rel in root:
                     if rel.get("TargetMode", "").lower() == "external":
-                        raise ValueError("External relationship")
+                        raise ExternalLinkError("External relationship")
+                    relation = rel.get("Type", "").rsplit("/", 1)[-1].casefold()
+                    if relation in {"vbaproject", "activexcontrol", "oleobject"}:
+                        raise ActiveContentError("Unsupported active relationship")
         if main not in package.namelist() or "[Content_Types].xml" not in package.namelist():
             raise ValueError("Missing Office package part")

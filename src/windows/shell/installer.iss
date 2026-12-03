@@ -1,7 +1,8 @@
 [Setup]
 AppId=iegy.MoDocs.R05
 AppName=MoDocs
-AppVersion=0.7.0
+AppVersion=0.7.1
+AppPublisherURL=https://iegy.net
 ChangesAssociations=yes
 AppPublisher=Mohammed Hussein | iegy.net
 DefaultDirName={localappdata}\Programs\MoDocs-R05
@@ -34,3 +35,23 @@ Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities\FileAssociations"; ValueT
 Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities\FileAssociations"; ValueType: string; ValueName: ".png"; ValueData: "iegy.MoDocs.Document"; Tasks: associations
 Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpg"; ValueData: "iegy.MoDocs.Document"; Tasks: associations
 Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpeg"; ValueData: "iegy.MoDocs.Document"; Tasks: associations
+
+[Code]
+procedure OpenPublisher(Sender: TObject);
+var
+  ResultCode: Integer;
+begin
+  ShellExec('open', 'https://iegy.net', '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
+end;
+
+procedure InitializeWizard;
+var
+  PublisherButton: TNewButton;
+begin
+  PublisherButton := TNewButton.Create(WizardForm);
+  PublisherButton.Parent := WizardForm;
+  PublisherButton.Caption := 'Mohammed Hussein | iegy.net';
+  PublisherButton.SetBounds(ScaleX(8), WizardForm.NextButton.Top, ScaleX(170), WizardForm.NextButton.Height);
+  PublisherButton.Anchors := [akLeft, akBottom];
+  PublisherButton.OnClick := @OpenPublisher;
+end;

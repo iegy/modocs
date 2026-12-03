@@ -1,0 +1,22 @@
+version=0.7.1 os-build=26100 cpu=AMD EPYC 9V45 96-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12378 shell-private-MiB=34
+--- session ---
+2026-12-03T17:04:57.6652033Z previous-session abnormal-exit
+2026-12-03T17:04:57.6697310Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 9V45 96-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12526 shell-private-MiB=26
+2026-12-03T17:04:57.6697310Z memory-mode standard
+2026-12-03T17:04:57.8244718Z open start
+2026-12-03T17:05:05.1943255Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,12,3,165,6374,4,667
+2026-12-03T17:05:05.2232358Z open completed duration-ms=7398
+2026-12-03T17:05:05.8165624Z print start
+2026-12-03T17:05:06.3512807Z print snapshot-ready duration-ms=534
+2026-12-03T17:05:06.3829299Z print cancelled duration-ms=567
+--- session ---
+2026-12-03T17:04:57.5625501Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 9V45 96-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12525 shell-private-MiB=25
+2026-12-03T17:04:57.5625501Z memory-mode standard
+--- session ---
+2026-12-03T17:04:44.9980759Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 9V45 96-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12168 shell-private-MiB=25
+2026-12-03T17:04:44.9997838Z memory-mode standard
+2026-12-03T17:04:45.3049905Z open start
+2026-12-03T17:04:53.5887412Z close start
+2026-12-03T17:04:55.7292692Z open declined-or-failed duration-ms=10423
+2026-12-03T17:04:55.7292692Z close completed duration-ms=2139
+2026-12-03T17:04:55.7318332Z session clean-exit

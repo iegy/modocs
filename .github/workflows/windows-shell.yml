@@ -11,7 +11,8 @@ permissions:
   contents: read
 concurrency:
   group: windows-shell-${{ github.ref }}
-  cancel-in-progress: true
+  # Preserve the running packaged acceptance and matched-host measurements during relay pushes.
+  cancel-in-progress: false
 jobs:
   inputs:
     runs-on: ubuntu-latest
@@ -64,7 +65,7 @@ jobs:
           while read -r run sha; do
             git merge-base --is-ancestor "$BASE_SHA" "$sha" 2>/dev/null || continue
             git merge-base --is-ancestor "$sha" "$HEAD_SHA" || continue
-            git diff --quiet "$sha" HEAD -- . ':!docs/relay/**' ':!src/windows/shell/test/workspace/**' ':!src/windows/shell/test/client.ps1' ':!src/windows/shell/test/ClientDesktop.cs' ':!.github/workflows/windows-shell.yml' || continue
+            git diff --quiet "$sha" HEAD -- . ':!docs/relay/**' ':!src/windows/shell/test/workspace/**' ':!src/windows/shell/test/client.ps1' ':!src/windows/shell/test/ClientDesktop.cs' ':!src/windows/shell/test/Performance.cs' ':!src/windows/shell/test/performance.ps1' ':!src/windows/shell/test/ReferencePerformance.cs' ':!src/windows/shell/test/reference-performance.ps1' ':!src/windows/shell/test/inspect_print.py' ':!src/windows/engine-probe/run.ps1' ':!.github/workflows/windows-shell.yml' || continue
             old_recipe=$(git show "$sha:$wf" | yq -o=json -I=0 '.jobs.package')
             [[ "$recipe" == "$old_recipe" ]] || continue
             metadata=$(gh api "$api/runs/$run")
@@ -147,7 +148,8 @@ jobs:
       actions: read
       contents: read
     runs-on: windows-2025
-    timeout-minutes: 20
+    # Allow the 1 GiB artifact transfer in addition to the bounded desktop checks.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -167,3 +169,130 @@ jobs:
           name: R05-GUI-packaged-Server-x64
           path: ${{ runner.temp }}/r05/gui/
           retention-days: 14
+  compare-performance:
+    needs: [inputs, package]
+    if: always() && !cancelled() && needs.inputs.result == 'success' && (needs.package.result == 'success' || needs.inputs.outputs.package_run != '')
+    runs-on: windows-2025
+    timeout-minutes: 40
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: 15709406391
+          run-id: 47086753181
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/r07
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: MoDocs-R05-x64
+          run-id: ${{ needs.inputs.outputs.package_run || github.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate
+      - name: Compare ten interleaved process launches per version for both distributions
+        run: |
+          foreach ($file in 'MoDocs-portable-x64.zip','MoDocs-setup-x64.exe') {
+            $base = (Get-ChildItem "$env:RUNNER_TEMP/r07" -Filter $file -Recurse -File).FullName
+            $candidate = "$env:RUNNER_TEMP/candidate/$file"
+            $installed = $file.EndsWith('.exe')
+            $kind = if ($installed) { 'installed' } else { 'portable' }
+            ./src/windows/shell/test/performance.ps1 -Baseline $base -Candidate $candidate -Work "$env:RUNNER_TEMP/perf/$kind" -Installed:$installed
+          }
+      - name: Measure the low-memory policy with a 900 MiB application-tree cap
+        run: |
+          ./src/windows/shell/test/reference-performance.ps1 -Constrained -App "$env:RUNNER_TEMP/perf/portable/R07.1/MoDocs" -Evidence "$env:RUNNER_TEMP/perf/constrained/samples"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: R07.1-performance-samples
+          path: ${{ runner.temp }}/perf/*/samples/
+  inspect-active-export:
+    needs: [inputs, package]
+    if: always() && !cancelled() && needs.inputs.result == 'success' && (needs.package.result == 'success' || needs.inputs.outputs.package_run != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: R05-GUI-server
+          run-id: ${{ needs.inputs.outputs.package_run || github.run_id }}
+          github-token: ${{ github.token }}
+          path: gui
+      - name: Inspect unsaved live export with Poppler and recovery with independent OOXML parsing
+        run: |
+          command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y poppler-utils)
+          pdfinfo gui/insert/unsaved.pdf
+          pdftotext -layout gui/insert/unsaved.pdf live.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import unicodedata
+          from xml.etree import ElementTree as ET
+          from zipfile import ZipFile
+          text = unicodedata.normalize("NFKC", Path("live.txt").read_text())
+          assert "Mixed" in text and "س" in text, "Missing unsaved English/Arabic marker"
+          with ZipFile("gui/insert/recovered.docx") as package:
+              body = ET.fromstring(package.read("word/document.xml"))
+              assert "Mixed سًٌٍَُِّْٰ" in "".join(body.itertext()), "DPAPI checkpoint lost marks"
+          PY
+  inspect-printed-pages:
+    needs: packaged-server-smoke
+    if: ${{ !cancelled() && needs.packaged-server-smoke.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: R05-GUI-packaged-Server-x64
+          path: gui
+      - name: Independently compare virtual PDF and live spreadsheet print output
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y poppler-utils python3-pil
+          /usr/bin/python3 src/windows/shell/test/inspect_print.py tests/fixtures/pdf/bilingual.pdf gui
+  verified-packages:
+    needs: [inputs, packaged-server-smoke, inspect-active-export, inspect-printed-pages, compare-performance]
+    if: >-
+      !cancelled() && needs.inputs.result == 'success' && needs.packaged-server-smoke.result == 'success' &&
+      needs.inspect-active-export.result == 'success' && needs.inspect-printed-pages.result == 'success' &&
+      needs.compare-performance.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: MoDocs-R05-x64
+          run-id: ${{ needs.inputs.outputs.package_run || github.run_id }}
+          github-token: ${{ github.token }}
+          path: packages
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: R05-GUI-packaged-Server-x64
+          path: gui
+      - name: Match the exact bytes exercised on the isolated desktop
+        working-directory: packages
+        run: sha256sum --strict --check ../gui/verified-SHA256SUMS
+      - name: Upload verified standalone Setup
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          path: packages/MoDocs-setup-x64.exe
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+      - name: Upload verified standalone Portable
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          path: packages/MoDocs-portable-x64.zip
+          archive: false
+          retention-days: 7
+          if-no-files-found: error

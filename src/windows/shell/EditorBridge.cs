@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
@@ -15,25 +17,66 @@ internal sealed class EditorBridge : IDisposable
     readonly SemaphoreSlim serial = new SemaphoreSlim(1, 1);
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
     Process process;
+    internal long IntegrityMilliseconds { get; private set; }
+    internal long LaunchMilliseconds { get; private set; }
     readonly string controller;
     public EditorBridge(string script) { controller = script; }
     string session;
+    internal string Session { get { return session; } }
     readonly object replies = new object();
     TaskCompletionSource<Dictionary<string, object>> waiting;
-    bool disconnected;
+    bool disconnected, aborted;
+    internal static string PrivateFolder(string prefix) {
+        string path = Path.Combine(Path.GetTempPath(), prefix + Guid.NewGuid().ToString("N"));
+        var security = new DirectorySecurity();
+        security.SetAccessRuleProtection(true, false);
+        using (var identity = WindowsIdentity.GetCurrent()) {
+            security.AddAccessRule(new FileSystemAccessRule(identity.User, FileSystemRights.FullControl,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        }
+        Directory.CreateDirectory(path, security);
+        return path;
+    }
+
+    internal void CancelLoading() {
+        lock (replies) {
+            aborted = true;
+            if (process != null && !process.HasExited) {
+                try { process.Kill(); }
+                catch (InvalidOperationException) { if (!process.HasExited) throw; }
+            }
+        }
+    }
     public event Action<string, int> Shortcut;
     public event Action Lost;
     public bool IsDisconnected { get { lock (replies) return disconnected; } }
 
+    static readonly Lazy<bool> integrity = new Lazy<bool>(VerifyControllers);
+    internal static void CheckIntegrity() { if (!integrity.Value) throw new IOException("ControllerIntegrity"); }
+    static bool VerifyControllers() {
+        string root = AppDomain.CurrentDomain.BaseDirectory;
+        foreach (string line in File.ReadLines(Path.Combine(root, "controller.sha256"))) {
+            string file = Path.Combine(root, "controller", line.Substring(66));
+            using (var input = File.OpenRead(file))
+            using (var hash = System.Security.Cryptography.SHA256.Create())
+                if (!String.Equals(BitConverter.ToString(hash.ComputeHash(input)).Replace("-", ""), line.Substring(0, 64), StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("ControllerIntegrity");
+        }
+        return true;
+    }
+
     void Start()
     {
+        var timing = Stopwatch.StartNew();
+        CheckIntegrity();
+        IntegrityMilliseconds = timing.ElapsedMilliseconds;
+        timing.Restart();
         string program = Path.Combine(root, "runtime", "program");
         string[] homes = Directory.GetDirectories(program, "python-core-*");
         if (homes.Length != 1) throw new IOException("Runtime");
-        session = Path.Combine(Path.GetTempPath(), "modocs-edit-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(session);
+        session = PrivateFolder("modocs-edit-");
         var start = new ProcessStartInfo(Path.Combine(homes[0], "bin", "python.exe"));
-        start.Arguments = "-B -s \"" + Path.Combine(root, "controller", controller) +
+        start.Arguments = "-B -s \"" + Path.Combine(root, "controller", controller + "c") +
             "\" \"" + program + "\" \"" + session + "\"";
         start.WorkingDirectory = program;
         start.UseShellExecute = false;
@@ -46,7 +89,11 @@ internal sealed class EditorBridge : IDisposable
         start.EnvironmentVariables["UNO_PATH"] = program;
         start.EnvironmentVariables["URE_BOOTSTRAP"] = "vnd.sun.star.pathname:" + Path.Combine(program, "fundamental.ini");
         start.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
-        process = Process.Start(start);
+        lock (replies) {
+            if (aborted) throw new OperationCanceledException();
+            process = Process.Start(start);
+            LaunchMilliseconds = timing.ElapsedMilliseconds;
+        }
     }
 
     async Task ReadReplies()
@@ -83,7 +130,7 @@ internal sealed class EditorBridge : IDisposable
 
     public async Task<Dictionary<string, object>> Call(object request)
     {
-        await serial.WaitAsync().ConfigureAwait(false);
+        if (!await serial.WaitAsync(TimeSpan.FromSeconds(65)).ConfigureAwait(false)) throw new IOException("EditorQueueTimeout");
         try
         {
             if (process == null)
@@ -101,12 +148,31 @@ internal sealed class EditorBridge : IDisposable
             foreach (char c in payload)
                 if (c > 127) wire.Append("\\u" + ((int)c).ToString("x4"));
                 else wire.Append(c);
-            await process.StandardInput.WriteLineAsync(wire.ToString()).ConfigureAwait(false);
-            var result = await waiting.Task.ConfigureAwait(false);
+            var response = SendAndReceive(wire.ToString(), waiting.Task);
+            using (var deadline = new CancellationTokenSource()) {
+                var timeout = Task.Delay(TimeSpan.FromSeconds(60), deadline.Token);
+                if (await Task.WhenAny(response, timeout).ConfigureAwait(false) != response) {
+                    lock (replies) disconnected = true;
+                    CancelLoading();
+                    ObserveFailure(response);
+                    throw new IOException("EngineTimeout");
+                }
+                deadline.Cancel();
+            }
+            var result = await response.ConfigureAwait(false);
             if (!(bool)result["ok"]) throw new IOException((string)result["error"]);
             return result;
         }
         finally { lock (replies) waiting = null; serial.Release(); }
+    }
+
+    async Task<Dictionary<string, object>> SendAndReceive(string line, Task<Dictionary<string, object>> response) {
+        await process.StandardInput.WriteLineAsync(line).ConfigureAwait(false);
+        return await response.ConfigureAwait(false);
+    }
+
+    static void ObserveFailure(Task response) {
+        response.ContinueWith(t => { var ignored = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
     }
 
     Task reader;

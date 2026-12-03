@@ -15,3 +15,12 @@ Source, associated archives and build inputs:
 https://download.documentfoundation.org/libreoffice/src/26.8.3/
 https://github.com/LibreOffice/core/tree/861effc5289d539f15c4c18d1ba8579ffd78728b
 Windows EXE and portable smoke builds are unsigned development packages.
+
+PDF viewing uses the pinned pypdfium2 5.13.0 Windows x64 wheel, including PDFium.
+The full upstream notices are included under controller/pypdfium2-5.13.0.dist-info/licenses.
+Sources: https://github.com/pypdfium2-team/pypdfium2 and https://pdfium.googlesource.com/pdfium/
+The Windows wheel metadata lists BSD-3-Clause, Apache-2.0 and dependency licenses.
+Its PDFium build is 153.0.7999.0 (pdfium-binaries). Bundled license texts cover
+Abseil, AGG, fast_float, FreeType, ICU, LCMS, OpenJPEG, PNG, TIFF, LLVM libc,
+PDFium, its binary distribution, simdutf and zlib. Full upstream license texts
+and conditions apply. WIC, WinForms and DPAPI are Windows platform components.

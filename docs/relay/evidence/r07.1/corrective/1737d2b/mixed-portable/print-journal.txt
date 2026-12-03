@@ -1,0 +1,48 @@
+version=0.7.1 os-build=26100 cpu=AMD EPYC 9V74 80-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12682 shell-private-MiB=39
+--- session ---
+2026-12-03T17:34:30.9737328Z previous-session abnormal-exit
+2026-12-03T17:34:30.9792504Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 9V74 80-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12672 shell-private-MiB=26
+2026-12-03T17:34:30.9797971Z memory-mode standard
+2026-12-03T17:34:31.2107489Z open start
+2026-12-03T17:34:39.7682561Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,15,3,197,7385,4,815
+2026-12-03T17:34:39.8025251Z open completed duration-ms=8590
+2026-12-03T17:34:40.8141295Z print start
+2026-12-03T17:34:41.3842855Z print snapshot-ready duration-ms=570
+2026-12-03T17:34:41.8284385Z print cancelled duration-ms=1014
+2026-12-03T17:34:41.8563213Z print start
+2026-12-03T17:34:41.9014174Z print snapshot-ready duration-ms=44
+2026-12-03T17:34:42.2513373Z print cancelled duration-ms=394
+2026-12-03T17:34:42.2981276Z print start
+2026-12-03T17:34:42.3418689Z print snapshot-ready duration-ms=42
+2026-12-03T17:34:43.6667965Z print completed duration-ms=1367
+2026-12-03T17:34:43.6688097Z print start
+2026-12-03T17:34:43.7103669Z print snapshot-ready duration-ms=40
+2026-12-03T17:34:44.3174862Z error PrintTimeout
+2026-12-03T17:34:44.3194944Z print failure duration-ms=650
+2026-12-03T17:34:44.3194944Z print-preview start
+2026-12-03T17:34:44.3614907Z print-preview snapshot-ready duration-ms=40
+2026-12-03T17:34:44.3635064Z close start
+2026-12-03T17:34:44.3708720Z print-preview cancelled duration-ms=51
+2026-12-03T17:34:44.4327807Z close completed duration-ms=69
+2026-12-03T17:34:44.4327807Z open start
+2026-12-03T17:34:44.6196113Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,167
+2026-12-03T17:34:44.6278751Z open completed duration-ms=195
+2026-12-03T17:34:44.6278751Z print start
+2026-12-03T17:34:44.8358025Z print snapshot-ready duration-ms=207
+2026-12-03T17:34:44.8694159Z error PrinterUnavailable
+2026-12-03T17:34:44.8698156Z print failure duration-ms=241
+2026-12-03T17:34:44.8705684Z close start
+2026-12-03T17:34:44.9223679Z close completed duration-ms=51
+2026-12-03T17:34:55.0503955Z ui unresponsive
+2026-12-03T17:34:59.4277387Z ui responsive
+--- session ---
+2026-12-03T17:34:30.8624685Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 9V74 80-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12654 shell-private-MiB=25
+2026-12-03T17:34:30.8644788Z memory-mode standard
+--- session ---
+2026-12-03T17:34:15.5179976Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 9V74 80-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12309 shell-private-MiB=25
+2026-12-03T17:34:15.5200168Z memory-mode standard
+2026-12-03T17:34:16.1030270Z open start
+2026-12-03T17:34:26.4689231Z close start
+2026-12-03T17:34:28.6269538Z open declined-or-failed duration-ms=12523
+2026-12-03T17:34:28.6269538Z close completed duration-ms=2158
+2026-12-03T17:34:28.6307372Z session clean-exit

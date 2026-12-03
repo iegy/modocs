@@ -7,8 +7,13 @@ $app = Join-Path $Work 'MoDocs'
 $out = Join-Path $Work 'packages'
 New-Item -ItemType Directory -Path "$app\controller", $out | Out-Null
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-& $csc /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/win32icon:$repo\brand\modocs-icon.ico" "/win32manifest:$PSScriptRoot\shell.manifest" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll "/out:$app\MoDocs.exe" "$PSScriptRoot\DocumentHost.cs" "$PSScriptRoot\ArabicRibbon.cs" "$PSScriptRoot\Workspace.cs" "$PSScriptRoot\Shell.cs" "$PSScriptRoot\EditorBridge.cs"
-Copy-Item "$PSScriptRoot\editor_trace.py","$PSScriptRoot\arabic_tools.py","$PSScriptRoot\editor.py","$PSScriptRoot\export_service.py","$repo\src\windows\office\adapter.py","$repo\src\foundation\office_queue.py","$PSScriptRoot\session_files.py","$repo\src\windows\office\worker.py","$repo\src\foundation\office_input.py" "$app\controller\"
+$wpf = "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/WPF"
+& $csc "/r:$wpf/WindowsBase.dll" "/r:$wpf/PresentationCore.dll" /r:System.Xaml.dll /r:System.Security.dll /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/win32icon:$repo\brand\modocs-icon.ico" "/win32manifest:$PSScriptRoot\shell.manifest" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll "/out:$app\MoDocs.exe" "$PSScriptRoot\OperationJournal.cs" "$PSScriptRoot\LocalDiagnostics.cs" "$PSScriptRoot\Printing.cs" "$PSScriptRoot\PdfPrintDocument.cs" "$PSScriptRoot\Recovery.cs" "$PSScriptRoot\PdfViewer.cs" "$PSScriptRoot\ImageViewer.cs" "$PSScriptRoot\DocumentHost.cs" "$PSScriptRoot\DocumentCanvas.cs" "$PSScriptRoot\ArabicRibbon.cs" "$PSScriptRoot\Workspace.cs" "$PSScriptRoot\Shell.cs" "$PSScriptRoot\EditorBridge.cs"
+$wheel = Join-Path $Work 'pdfium.zip'
+curl.exe --fail --location --silent --show-error --max-time 120 --output $wheel 'https://files.pythonhosted.org/packages/5d/99/a37b6b902457569468ed5908c94e56cb6c4032541f02cf89f723d42a9148/pypdfium2-5.13.0-py3-none-win_amd64.whl'
+if ((Get-FileHash $wheel).Hash -ne '47dcca2a8d507b5fd24f94c3c9d48fb379430f097bc20f01beff6c963ffbcedb') { throw 'Unexpected PDFium wheel digest' }
+Expand-Archive $wheel "$app/controller"
+Copy-Item "$PSScriptRoot\shared_office.py","$PSScriptRoot\office_profile.py","$PSScriptRoot\pdf_view.py","$PSScriptRoot\editor_trace.py","$PSScriptRoot\arabic_tools.py","$PSScriptRoot\editor.py","$PSScriptRoot\export_service.py","$repo\src\windows\office\adapter.py","$repo\src\foundation\office_queue.py","$PSScriptRoot\session_files.py","$repo\src\windows\office\worker.py","$repo\src\foundation\office_input.py" "$app\controller\"
 Copy-Item "$repo\LICENSE","$PSScriptRoot\NOTICE.txt","$PSScriptRoot\QUICKSTART.txt" $app
 
 if ($VerifiedPortable) {
@@ -21,6 +26,7 @@ if ($VerifiedPortable) {
     if (!(Test-Path "$app/runtime/program/soffice.exe") -or !(Test-Path "$app/runtime/LICENSE.html")) {
         throw 'Incomplete verified runtime'
     }
+    & "$PSScriptRoot/stage_controllers.ps1" -App $app -Repo $repo
     return
 }
 $msi = Join-Path $Work 'LibreOffice_26.8.3_Win_x86-64.msi'
@@ -38,3 +44,5 @@ Move-Item $runtime "$app\runtime"
 $embeddedMsi = Join-Path "$app\runtime" (Split-Path $msi -Leaf)
 if (Test-Path $embeddedMsi) { Remove-Item -LiteralPath $embeddedMsi }
 if (!(Test-Path "$app\runtime\LICENSE.html")) { throw 'Missing upstream notices' }
+
+& "$PSScriptRoot/stage_controllers.ps1" -App $app -Repo $repo

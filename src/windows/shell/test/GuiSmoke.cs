@@ -193,6 +193,15 @@ internal static class GuiSmoke
         string expected=scenario=="insert"?"ًٌٍَُِّْٰ":"َ";
         foreach(char mark in expected)
             Require(await shell.ArabicEdit("insert",mark.ToString()),"Insert mark");
+        if (scenario == "insert") {
+            Require(await shell.ExportDocument(tab, Path.Combine(evidence, "unsaved.pdf")), "Export edited live Writer model");
+            await shell.CheckpointEdits();
+            string encrypted = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MoDocs", "Recovery", tab.RecoveryId + ".docx.recovery");
+            byte[] recovered = System.Security.Cryptography.ProtectedData.Unprotect(File.ReadAllBytes(encrypted), null, System.Security.Cryptography.DataProtectionScope.CurrentUser);
+            string restored = Path.Combine(evidence, "recovered.docx");
+            File.WriteAllBytes(restored, recovered);
+            Require(DocumentText(restored) == "Mixed س" + expected, "Read unsaved bilingual recovery checkpoint");
+        }
         string saved=Path.Combine(evidence,"marked.docx");
         Require(await shell.SaveDocument(tab,saved) && DocumentText(saved)=="Mixed س"+expected,"Saved mark fidelity");
         TraceWindow(shell,tab,"after-save");
@@ -297,7 +306,7 @@ internal static class GuiSmoke
         string cancelled = Path.Combine(evidence, "cancelled.pdf");
         var conversion = shell.ExportFile(original, cancelled);
         await Task.Delay(250);
-        await shell.Command("export");
+        await shell.Command("convert");
         Require(await conversion == "cancelled" && !File.Exists(cancelled), "Background cancellation");
         Require(Shell.IsChild(shell.Handle, first.Child), "Export cancelled the editor");
         await shell.FocusTab(first);

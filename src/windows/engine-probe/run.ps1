@@ -117,6 +117,7 @@ try {
             & $python "$PSScriptRoot/roundtrip.py" roundtrip $program $fixtures $outputs --version $version
             if (-not $TestMsix) {
                 & $hostPython -I "$repo/src/windows/office/smoke.py" $program "$Evidence/r04"
+                & $python "$repo/src/windows/shell/test/workspace/profile_startup.py" $program "$Evidence/office-profile-startup.csv"
             }
             & $python "$PSScriptRoot/roundtrip.py" network $address blocked
         }
