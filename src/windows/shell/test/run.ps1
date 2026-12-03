@@ -12,7 +12,35 @@ $test = Join-Path $App 'MoDocs.GuiSmoke.exe'
 & $csc /nologo /platform:x64 /codepage:65001 /target:exe "/out:$test" "/r:$App\MoDocs.exe" /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Xml.Linq.dll "$PSScriptRoot\GuiSmoke.cs"
 try {
     $proc = Start-Process $test -ArgumentList "`"$repo\tests\fixtures\windows-engine`" `"$Evidence`"" -PassThru -NoNewWindow -RedirectStandardOutput "$Evidence\gui.log" -RedirectStandardError "$Evidence\error.log"
-    if (!$proc.WaitForExit(150000)) { $proc.Kill(); throw 'GUI test timeout' }
+    if (!$proc.WaitForExit(150000)) {
+        try {
+            Add-Type -AssemblyName System.Windows.Forms
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class TimeoutWindow {
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out System.Drawing.Rectangle rect);
+}
+'@ -ReferencedAssemblies System.Drawing.Primitives
+            $foreground = [TimeoutWindow]::GetForegroundWindow()
+            [uint32]$ownerPid = 0
+            [void][TimeoutWindow]::GetWindowThreadProcessId($foreground, [ref]$ownerPid)
+            $bounds = [Drawing.Rectangle]::Empty
+            if ($ownerPid -eq $proc.Id -and [TimeoutWindow]::GetWindowRect($foreground, [ref]$bounds)) {
+                $size = [Drawing.Size]::new($bounds.Width - $bounds.X, $bounds.Height - $bounds.Y)
+                $shot = [Drawing.Bitmap]::new($size.Width, $size.Height)
+                $g = [Drawing.Graphics]::FromImage($shot)
+                try { $g.CopyFromScreen($bounds.Location, [Drawing.Point]::Empty, $size); $shot.Save("$Evidence/timeout.png") }
+                finally { $g.Dispose(); $shot.Dispose() }
+            }
+        } finally {
+            $proc.Kill()
+            Get-Content "$Evidence/gui.log","$Evidence/error.log"
+        }
+        throw 'GUI test timeout'
+    }
     Get-Content "$Evidence\gui.log","$Evidence\error.log"
     if ($proc.ExitCode -ne 0) { throw "GUI smoke failed ($($proc.ExitCode))" }
 } finally { Remove-Item -LiteralPath $test }

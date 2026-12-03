@@ -52,10 +52,22 @@ internal sealed partial class Shell
         try {
             var result=await bridge.Call(new {cmd="arabic",tab=tab.Id,action=action=="clear"?"preview":action,character});
             if(action=="clear" && (string)result["state"]=="ok") {
-                string prompt=String.Format(L("Remove {0} diacritics from the selection?","هل تريد إزالة {0} من علامات التشكيل من التحديد؟"),result["count"])
-                    + Environment.NewLine + Environment.NewLine + result["sample"];
-                if(MessageBox.Show(this,prompt,"Mo Arabic",MessageBoxButtons.OKCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.OK)
-                    return false;
+                using(var preview=Dialog(L("Remove diacritics","إزالة التشكيل"))) {
+                    preview.Name="ArabicPreview";
+                    var layout=new TableLayoutPanel {Dock=DockStyle.Fill,Padding=new Padding(14),ColumnCount=1,RowCount=3};
+                    layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+                    layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                    var label=new Label {AutoSize=true,Text=String.Format(L("Remove {0} diacritics from the selection?","هل تريد إزالة {0} من علامات التشكيل من التحديد؟"),result["count"])};
+                    var sample=new TextBox {ReadOnly=true,Multiline=true,Dock=DockStyle.Fill,Text=(string)result["sample"],
+                        AccessibleName=L("Selection after removal","التحديد بعد إزالة التشكيل")};
+                    var actions=new FlowLayoutPanel {AutoSize=true,Dock=DockStyle.Fill};
+                    var apply=HomeButton(L("Remove","إزالة"),false); apply.Name="confirm";apply.DialogResult=DialogResult.OK;
+                    var cancel=HomeButton(L("Cancel","إلغاء"),false);cancel.Name="cancel";cancel.DialogResult=DialogResult.Cancel;
+                    actions.Controls.AddRange(new Control[]{cancel,apply});
+                    layout.Controls.Add(label);layout.Controls.Add(sample);layout.Controls.Add(actions);preview.Controls.Add(layout);
+                    preview.AcceptButton=preview.CancelButton=cancel;
+                    if(preview.ShowDialog(this)!=DialogResult.OK) return false;
+                }
                 result=await bridge.Call(new {cmd="arabic",tab=tab.Id,action="clear"});
             }
             switch((string)result["state"]) {

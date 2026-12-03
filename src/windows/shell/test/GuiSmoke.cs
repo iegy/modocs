@@ -101,21 +101,15 @@ internal static class GuiSmoke
         Require(SendInput(4, inputs, Marshal.SizeOf(typeof(Input))) == 4, "Shortcut input");
     }
 
-    [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr hwnd, int id);
-    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd,uint msg,IntPtr w,IntPtr l);
-    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd,StringBuilder title,int size);
-
     static async Task<bool> ConfirmClear(Shell shell, bool confirm)
     {
         bool answered=false;
         using (var timer=new Timer { Interval=40 }) {
             timer.Tick+=delegate {
-                IntPtr dialog=GetForegroundWindow();
-                var title=new StringBuilder(80);
-                GetWindowText(dialog,title,title.Capacity);
-                if(!SaveDialogFocused() || title.ToString()!="Mo Arabic") return;
-                timer.Stop();
-                answered=PostMessage(GetDlgItem(dialog,confirm?1:2),0x00F5,IntPtr.Zero,IntPtr.Zero);
+                var preview=Application.OpenForms["ArabicPreview"];
+                if(preview==null || preview.Owner!=shell) return;
+                var button=(Button)preview.Controls.Find(confirm?"confirm":"cancel",true).Single();
+                timer.Stop();answered=true;button.PerformClick();
             };
             timer.Start();
             bool edited=await shell.ArabicEdit("clear",null);
@@ -148,10 +142,14 @@ internal static class GuiSmoke
         string original=DocumentText(marked);
         foreach(char mark in "ًٌٍَُِّْٰ") Require(original.Contains(mark),"Missing mark in OOXML");
         Require(original.Contains("q\u0301") && original.Contains("Keep بَ"),"Mixed text or outside mark changed");
-        Require(await shell.CloseDocument(tab) && await shell.OpenDocument(marked),"Reopen marked document");
+        Console.WriteLine("Marked OOXML verified; closing marked document");
+        Require(await shell.CloseDocument(tab),"Close marked document");
+        Console.WriteLine("Reopening marked document");
+        Require(await shell.OpenDocument(marked),"Reopen marked document");
         tab=shell.Current;
         await shell.FocusTab(tab);
         SendKeys.SendWait("^{END}"); SendKeys.SendWait("+{HOME}"); await Task.Delay(200);
+        Console.WriteLine("Testing cancel and confirm in selection preview");
         Require(!await ConfirmClear(shell,false),"Cancel modified the selection");
         Require(await ConfirmClear(shell,true),"Remove selected Arabic marks "+shell.LastError);
         string cleared=Path.Combine(evidence,"arabic-cleared.docx");
