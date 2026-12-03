@@ -139,10 +139,12 @@
       "deps": [
         "R05"
       ],
-      "work": "Use existing brand; professional adaptive UI, Arabic RTL/English, accessibility, light/dark, recent/favorites, templates and settings. Responsive tab switching, keyboard navigation, progress/cancellation and consistent Arabic/English UX for all signature tools.",
-      "acceptance": "Real Windows screenshots and interaction tests; Arabic RTL, English and accessibility verified.",
-      "status": "pending",
-      "evidence": [],
+      "work": "Use existing brand; professional adaptive UI, Arabic RTL/English, accessibility, light/dark, recent/favorites, templates and settings. Responsive tab switching, keyboard navigation, progress/cancellation and consistent Arabic/English UX for all signature tools. Contextual ribbon, command search, real templates and Mo Arabic caret insert/confirmed targeted harakat removal with undo and redo.",
+      "acceptance": "Real Windows screenshots and interaction tests; Arabic RTL, English and accessibility verified. Independently inspect saved and reopened mixed-script text and record eligible contexts in FORMAT-MATRIX.md.",
+      "status": "in_progress",
+      "evidence": [
+        "R07 started from approved develop 9937e5d on feature/r07-workspace. Issue #5 scope is recorded in the master plan, acceptance gates and operation matrix. Next implement and exercise the Windows shell and Mo Arabic on the real embedded editor. Native R23 and release gates remain open."
+      ],
       "blocker": null
     },
     {
@@ -151,7 +153,7 @@
       "deps": [
         "R07"
       ],
-      "work": "DOCX/ODT create/edit/save; DOC/RTF fidelity; text/paragraph/table/image formatting, page layout, headers/footer, search/replace, print/export, comments, track changes, spelling and TOC where supported.",
+      "work": "DOCX/ODT create/edit/save; DOC/RTF fidelity; text/paragraph/table/image formatting, page layout, headers/footer, search/replace, print/export, comments, track changes, spelling and TOC where supported. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Round-trip and fidelity fixture matrix including Arabic; explicit unsupported gaps.",
       "status": "pending",
       "evidence": [],
@@ -163,7 +165,7 @@
       "deps": [
         "R07"
       ],
-      "work": "XLSX/ODS/XLS/CSV/TSV; formula calculation, cell formatting, sheets, charts, sort/filter, conditional formatting, pivot, freeze/protection.",
+      "work": "XLSX/ODS/XLS/CSV/TSV; formula calculation, cell formatting, sheets, charts, sort/filter, conditional formatting, pivot, freeze/protection. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Formula and fidelity checks; no data loss.",
       "status": "pending",
       "evidence": [],
@@ -175,7 +177,7 @@
       "deps": [
         "R07"
       ],
-      "work": "PPTX/ODP/PPT; slide editing, layouts, images, tables, shapes, transitions, presenter notes and export.",
+      "work": "PPTX/ODP/PPT; slide editing, layouts, images, tables, shapes, transitions, presenter notes and export. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Round-trip and render comparisons.",
       "status": "pending",
       "evidence": [],
@@ -199,7 +201,7 @@
       "deps": [
         "R11"
       ],
-      "work": "Forms, signing (distinguish handwritten and digital), password encryption/decryption with correct password, compression, watermark, numbering, extraction, comparison, true redaction, supported original-text edits. Mo Smart Compare: text and visual differences for supported documents/PDF; Mo Privacy Shield: local discovery/review of supported hidden metadata, comments and sensitive text, safe export and verified removal.",
+      "work": "Forms, signing (distinguish handwritten and digital), password encryption/decryption with correct password, compression, watermark, numbering, extraction, comparison, true redaction, supported original-text edits. Mo Smart Compare: text and visual differences for supported documents/PDF; Mo Privacy Shield: local discovery/review of supported hidden metadata, comments and sensitive text, safe export and verified removal. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Redaction extraction test, signature and encryption tests, fidelity limitations documented.",
       "status": "pending",
       "evidence": [],
@@ -238,7 +240,7 @@
       "deps": [
         "R07"
       ],
-      "work": "TXT/Markdown/HTML/JSON/XML editor and safe previews, syntax highlighting, encoding/large file handling; EPUB/XPS reader where feasible, JPG/PNG/TIFF/WEBP image tools; ZIP creation/extraction. Mo Rescue: read-only inspection and bounded best-effort recovery of recoverable content from damaged office/PDF inputs; never promise arbitrary repair or overwrite originals.",
+      "work": "TXT/Markdown/HTML/JSON/XML editor and safe previews, syntax highlighting, encoding/large file handling; EPUB/XPS reader where feasible, JPG/PNG/TIFF/WEBP image tools; ZIP creation/extraction. Mo Rescue: read-only inspection and bounded best-effort recovery of recoverable content from damaged office/PDF inputs; never promise arbitrary repair or overwrite originals. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Format fixtures, archive traversal/zip bomb tests; no external script execution.",
       "status": "pending",
       "evidence": [],
@@ -284,7 +286,7 @@
         "R17",
         "R23"
       ],
-      "work": "Build offline Windows x64 EXE installer and portable ZIP with bundled engine, no separate Office installation, real Windows 10/11 install/update/uninstall and interactive tests, SBOM/notices/corresponding source/hashes, signing instructions and owner approval. No Android or MSIX gate, no secrets or paid services. Every signature feature must pass R22; no placeholder features or performance claims without measured Windows client evidence.",
+      "work": "Build offline Windows x64 EXE installer and portable ZIP with bundled engine, no separate Office installation, real Windows 10/11 install/update/uninstall and interactive tests, SBOM/notices/corresponding source/hashes, signing instructions and owner approval. No Android or MSIX gate, no secrets or paid services. Every signature feature must pass R22; no placeholder features or performance claims without measured Windows client evidence. Verify opt-in Windows file associations and safe identification for evidenced formats. Preserve the Windows user choice.",
       "acceptance": "Verified EXE/portable artifacts, full offline first-run and install/update/uninstall evidence on Windows 10 and 11, actual feature and security tests, source/notices/SBOM, clear signing status; no release until owner approves. Ten signature tools passed with actual outputs, no placeholders; reference performance gates passed.",
       "status": "pending",
       "evidence": [],
