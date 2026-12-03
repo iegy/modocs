@@ -6,6 +6,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml.Linq;
@@ -32,12 +33,42 @@ internal static class GuiSmoke
         }
     }
 
-    static void SwitchTabShortcut()
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int size);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out int process);
+
+    static bool SaveDialogFocused()
     {
-        var keys = new[] { new Keyboard { virtualKey = 0x11 }, new Keyboard { virtualKey = 9 },
-            new Keyboard { virtualKey = 9, flags = 2 }, new Keyboard { virtualKey = 0x11, flags = 2 } };
+        IntPtr window = GetForegroundWindow();
+        var name = new StringBuilder(64);
+        int pid;
+        GetWindowThreadProcessId(window, out pid);
+        GetClassName(window, name, name.Capacity);
+        return pid == Process.GetCurrentProcess().Id && name.ToString() == "#32770";
+    }
+
+    static async Task SaveThroughKeyboard(DocumentTab tab, string path)
+    {
+        // Ctrl+S follows the text in the same OS input stream as it does for a user.
+        Shortcut(0x53);
+        var watch = Stopwatch.StartNew();
+        while (!SaveDialogFocused() && watch.ElapsedMilliseconds < 12000) await Task.Delay(30);
+        Require(SaveDialogFocused(), "Ctrl+S did not open the shell save dialog");
+        Clipboard.SetText(path);
+        SendKeys.SendWait("^a");
+        SendKeys.SendWait("^v");
+        SendKeys.SendWait("{ENTER}");
+        watch.Restart();
+        while ((!File.Exists(path) || tab.Busy) && watch.ElapsedMilliseconds < 15000) await Task.Delay(50);
+        Require(File.Exists(path) && !tab.Busy, "Keyboard save did not publish the document");
+    }
+
+    static void Shortcut(ushort key)
+    {
+        var keys = new[] { new Keyboard { virtualKey = 0x11 }, new Keyboard { virtualKey = key },
+            new Keyboard { virtualKey = key, flags = 2 }, new Keyboard { virtualKey = 0x11, flags = 2 } };
         var inputs = keys.Select(k => new Input { type = 1, data = new InputData { key = k } }).ToArray();
-        Require(SendInput(4, inputs, Marshal.SizeOf(typeof(Input))) == 4, "Ctrl+Tab input");
+        Require(SendInput(4, inputs, Marshal.SizeOf(typeof(Input))) == 4, "Shortcut input");
     }
 
     static async Task Run(Shell shell, string fixtures, string evidence)
@@ -63,7 +94,7 @@ internal static class GuiSmoke
         Require(sheet != first && Shell.IsChild(sheet.Surface.Handle, sheet.Child), "Second tab");
         SetForegroundWindow(shell.Handle);
         await shell.FocusTab(sheet);
-        SwitchTabShortcut();
+        Shortcut(9);
         var switchTime = Stopwatch.StartNew();
         while (shell.Current != first && switchTime.ElapsedMilliseconds < 3000) await Task.Delay(25);
         Require(shell.Current == first, "Ctrl+Tab failed inside native editor");
@@ -83,7 +114,7 @@ internal static class GuiSmoke
         const string burst = " Quick1234";
         await TypeText(burst, 0);
         string copy = Path.Combine(evidence, "نسخة.docx");
-        Require(await shell.SaveDocument(first, copy), "Save " + shell.LastError);
+        await SaveThroughKeyboard(first, copy);
         using (var zip = ZipFile.OpenRead(copy))
         using (var xml = zip.GetEntry("word/document.xml").Open()) {
             string value = String.Concat(XDocument.Load(xml).Descendants().Where(x => x.Name.LocalName == "t").Select(x => x.Value));
