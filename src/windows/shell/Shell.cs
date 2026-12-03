@@ -19,6 +19,8 @@ internal sealed class DocumentTab : Panel
     internal int RecoveryGeneration = -1;
     internal readonly string RecoveryId = Guid.NewGuid().ToString("N");
     public EditorBridge Editor;
+    internal System.Threading.CancellationTokenSource PrintCancel;
+    internal Task PrintFinished;
     public PdfViewer PdfView;
     public ImageViewer ImageView;
     public bool ReadOnly, Dirty, Opening, CancelOpen, HasSaveTarget;
@@ -179,6 +181,11 @@ internal sealed partial class Shell : Form
         var tab = Current;
         buttons["save"].Enabled = tab != null && !tab.Busy && !tab.ReadOnly && tab.Editor != null && !tab.Editor.IsDisconnected;
         buttons["print"].Enabled = buttons["preview"].Enabled = tab != null && !tab.Busy && (tab.PdfView != null || (tab.Editor != null && !tab.Editor.IsDisconnected));
+        if (tab != null && tab.PrintCancel != null) {
+            buttons["print"].Text = L("Cancel print", "إلغاء الطباعة");
+            buttons["print"].Enabled = true;
+            buttons["preview"].Enabled = false;
+        }
         if (tab != null && tab.ImageView != null) buttons["save"].Enabled = !tab.Busy;
         buttons["saveAs"].Enabled = buttons["copy"].Enabled = buttons["save"].Enabled;
         buttons["export"].Enabled = buttons["save"].Enabled && tab.Editor != null && !homeSelected;
@@ -313,6 +320,10 @@ internal sealed partial class Shell : Form
 
     internal async Task<bool> CloseDocument(DocumentTab tab)
     {
+        if (tab != null && tab.PrintCancel != null) {
+            tab.PrintCancel.Cancel();
+            await tab.PrintFinished;
+        }
         if (tab != null && tab.Opening) {
             tab.CancelOpen = true;
             if (tab.Editor != null) tab.Editor.CancelLoading();
@@ -545,6 +556,7 @@ internal sealed partial class Shell : Form
         {
             foreach (DocumentTab tab in tabs.Pages.ToArray())
             {
+                if (tab.PrintCancel != null) tab.PrintCancel.Cancel();
                 if (tab.Opening) { if (!await CloseDocument(tab)) return; continue; }
                 await tab.WhenIdle;
                 if (!tab.IsDisposed && !await CloseDocument(tab)) return;
@@ -571,6 +583,10 @@ internal static class Program
     {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        if (args.Length == 2 && (args[0] == "--preview-snapshot" || args[0] == "--print-snapshot")) {
+            Environment.ExitCode = Shell.RunPrinter(args[1], args[0] == "--preview-snapshot");
+            return;
+        }
         var shell = new Shell();
         shell.Shown += async delegate { foreach (string path in args) await shell.OpenDocument(Path.GetFullPath(path)); };
         Application.Run(shell);
