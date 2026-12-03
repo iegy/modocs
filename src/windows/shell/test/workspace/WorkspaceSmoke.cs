@@ -44,7 +44,7 @@ internal static class WorkspaceSmoke
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window, System.Text.StringBuilder buffer, int capacity);
 
-    static IntPtr PrintDialogWindow(Process helper) {
+    static IntPtr VisibleHelperWindow(Process helper, string className) {
         if (helper == null || helper.HasExited) return IntPtr.Zero;
         IntPtr dialog = IntPtr.Zero;
         uint processId = (uint)helper.Id;
@@ -54,7 +54,7 @@ internal static class WorkspaceSmoke
             if (pid != processId || !IsWindowVisible(window)) return true;
             var name = new System.Text.StringBuilder(128);
             GetClassName(window,name,name.Capacity);
-            if (name.ToString() != "#32770") return true;
+            if (className != null && name.ToString() != className) return true;
             dialog = window;
             return false;
         },IntPtr.Zero);
@@ -445,6 +445,24 @@ internal static class WorkspaceSmoke
         }
     }
 
+    static async Task CheckPrintParentExit(string pdf) {
+        var start = new ProcessStartInfo(Application.ExecutablePath, "preview-parent \"" + pdf + "\"") {
+            UseShellExecute = false, RedirectStandardOutput = true
+        };
+        using (var owner = Process.Start(start)) {
+            try {
+                var line = owner.StandardOutput.ReadLineAsync();
+                await Wait(() => line.IsCompleted, "Parent launched preview helper");
+                using (var helper = Process.GetProcessById(Int32.Parse(await line))) {
+                    await Wait(() => VisibleHelperWindow(helper,null) != IntPtr.Zero, "Preview visible before owner termination", 15000);
+                    owner.Kill();
+                    await Wait(() => helper.HasExited, "Preview reaped after owner termination", 5000);
+                    Require(helper.ExitCode == 4,"Helper observed the exact parent's exit");
+                }
+            } finally { if (!owner.HasExited) owner.Kill(); }
+        }
+    }
+
     static ProcessStartInfo StalledPrinter(string path, bool preview) {
         return new ProcessStartInfo(Application.ExecutablePath, "stalled-printer") {
             UseShellExecute = false, RedirectStandardInput = true
@@ -456,11 +474,12 @@ internal static class WorkspaceSmoke
         Require(await shell.OpenDocument(source), "Open XLSX for printing");
         var tab = shell.Current;
         if (new PrinterSettings().IsValid) {
+            await CheckPrintParentExit(Path.GetFullPath(Path.Combine(fixtures, "..", "pdf", "bilingual.pdf")));
             for (int attempt = 0; attempt < 2; attempt++) {
                 var printing = shell.PrintTab(tab,false);
                 IntPtr dialog = IntPtr.Zero;
                 await Wait(() => {
-                    dialog = PrintDialogWindow(tab.PrintProcess);
+                    dialog = VisibleHelperWindow(tab.PrintProcess,"#32770");
                     return dialog != IntPtr.Zero || printing.IsCompleted;
                 }, "Native print dialog opened for XLSX", 45000);
                 Require(dialog != IntPtr.Zero, "Print helper exited before displaying its dialog: " + shell.LastError);
@@ -586,6 +605,13 @@ internal static class WorkspaceSmoke
     [STAThread] static int Main(string[] args)
     {
         if (args.Length == 1 && args[0] == "stalled-printer") { System.Threading.Thread.Sleep(System.Threading.Timeout.Infinite); return 1; }
+        if (args.Length == 2 && args[0] == "preview-parent") {
+            using (var helper = Process.Start(Shell.PrinterStartInfo(args[1],true))) {
+                Console.WriteLine(helper.Id);
+                Console.Out.Flush();
+                System.Threading.Thread.Sleep(System.Threading.Timeout.Infinite);
+            }
+        }
         if (args.Length == 1 && args[0] == "no-printer") return 3;
         if (args.Length == 2 && args[0] == "virtual-printer") {
             File.Copy(args[1], "calc-print-source.pdf");

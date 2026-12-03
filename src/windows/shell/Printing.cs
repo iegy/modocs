@@ -9,13 +9,21 @@ using System.Windows.Forms;
 
 internal sealed partial class Shell
 {
-    // Only the helper enters a printer driver's message loop. Its stdin closes
-    // if the shell dies, including while the driver is blocked on its STA.
-    internal static int RunPrinter(string path, bool preview) {
-        var parent = new Thread(delegate() {
-            try { Console.OpenStandardInput().ReadByte(); } finally { Environment.Exit(2); }
-        }) { IsBackground = true };
-        parent.Start();
+    // A GUI-subsystem child can start without a usable console input stream.
+    // Watch the launching process object even while a printer driver blocks its STA.
+    internal static int RunPrinter(string path, bool preview, int parentId, long parentStarted) {
+        try {
+            var owner = Process.GetProcessById(parentId);
+            if (owner.Handle == IntPtr.Zero || owner.StartTime.ToUniversalTime().ToFileTimeUtc() != parentStarted) { owner.Dispose(); return 4; }
+            var watcher = new Thread(delegate() {
+                using (owner) {
+                    try { owner.WaitForExit(); } finally { Environment.Exit(4); }
+                }
+            }) { IsBackground = true };
+            watcher.Start();
+        } catch (ArgumentException) { return 4; }
+        catch (InvalidOperationException) { return 4; }
+        catch (System.ComponentModel.Win32Exception) { return 4; }
         try {
             using (var document = new PdfPrintDocument(path, "MoDocs")) {
                 if (preview) {
@@ -33,11 +41,14 @@ internal sealed partial class Shell
     }
 
     internal TimeSpan PrintDeadline = TimeSpan.FromMinutes(3);
-    internal Func<string,bool,ProcessStartInfo> PrintLauncher = (path,preview) =>
-        new ProcessStartInfo(typeof(Shell).Assembly.Location,
-            (preview ? "--preview-snapshot" : "--print-snapshot") + " \"" + path + "\"") {
-            UseShellExecute = false, RedirectStandardInput = true
-        };
+    internal static ProcessStartInfo PrinterStartInfo(string path, bool preview) {
+        using (var owner = Process.GetCurrentProcess()) {
+            string arguments = String.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} \"{1}\" {2} {3}",
+                preview ? "--preview-snapshot" : "--print-snapshot", path, owner.Id, owner.StartTime.ToUniversalTime().ToFileTimeUtc());
+            return new ProcessStartInfo(typeof(Shell).Assembly.Location, arguments) { UseShellExecute = false };
+        }
+    }
+    internal Func<string,bool,ProcessStartInfo> PrintLauncher = PrinterStartInfo;
     async Task RunPrintProcess(DocumentTab tab, string path, bool preview, CancellationToken token) {
         token.ThrowIfCancellationRequested();
         using (var child = new Process { StartInfo = PrintLauncher(path,preview), EnableRaisingEvents = true })
@@ -57,6 +68,7 @@ internal sealed partial class Shell
             }
             if (child.ExitCode == 2) throw new OperationCanceledException();
             if (child.ExitCode == 3) throw new IOException("PrinterUnavailable");
+            if (child.ExitCode == 4) throw new IOException("PrintParentLost");
             if (child.ExitCode != 0) throw new IOException("PrinterFailed");
         }
     }

@@ -703,8 +703,11 @@ internal static class Program
     {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        if (args.Length == 2 && (args[0] == "--preview-snapshot" || args[0] == "--print-snapshot")) {
-            Environment.ExitCode = Shell.RunPrinter(args[1], args[0] == "--preview-snapshot");
+        if (args.Length > 0 && (args[0] == "--preview-snapshot" || args[0] == "--print-snapshot")) {
+            int parentId;
+            long parentStarted;
+            Environment.ExitCode = args.Length == 4 && Int32.TryParse(args[2], out parentId) && Int64.TryParse(args[3], out parentStarted)
+                ? Shell.RunPrinter(args[1], args[0] == "--preview-snapshot", parentId, parentStarted) : 4;
             return;
         }
         var shell = new Shell();

@@ -13,6 +13,7 @@ internal sealed partial class Shell
             switch (error.Message) {
                 case "PrinterUnavailable":
                 case "PrinterFailed":
+                case "PrintParentLost":
                 case "PrintTimeout":
                 case "EditorQueueTimeout":
                 case "EngineTimeout":
