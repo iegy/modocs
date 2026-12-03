@@ -35,8 +35,7 @@ jobs:
           cd "$RUNNER_TEMP"
           echo 'a2fb744d03d5606c02d9da191c4899a303822144ee0bf15142eea9e22a8d6c0c  close-evidence.zip' | sha256sum -c -
           unzip -p close-evidence.zip 'workspace/workspace-failure.png' > capture.png
-          convert capture.png -gravity South -crop x75+0+0 +repage status.png
-          echo "R07_STATUS_PNG=$(base64 -w0 status.png)"
+          base64 -w 1024 capture.png | sed 's/^/R07_CAPTURE_PNG=/'
       - name: Check relay state
         run: |
           python3 tools/relay.py validate
