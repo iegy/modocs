@@ -230,12 +230,12 @@ internal sealed partial class Shell : Form
         if (!reusable && host != null && host == sharedOffice) {
             if (!tabs.Pages.Any(t => t.SharedHost == host)) await TrimIdle(true);
             else {
-                try { await host.Call(new { cmd = "release_frame", tab = tab.Id }); }
-                catch (Exception ex) {
-                    RecordError(ex);
-                    try { await host.Call(new { cmd = "shared_health" }); }
-                    catch (IOException) { RetireSharedOffice(host); }
-                }
+                try {
+                    await host.Call(new { cmd = "release_frame", tab = tab.Id });
+                    return;
+                } catch (Exception ex) { RecordError(ex); }
+                try { await host.Call(new { cmd = "shared_health" }); }
+                catch (IOException) { RetireSharedOffice(host); }
             }
         }
     }
