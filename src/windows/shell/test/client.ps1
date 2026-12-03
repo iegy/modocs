@@ -36,6 +36,7 @@ foreach ($line in Get-Content "$packages\SHA256SUMS") {
 }
 $fixture = (Resolve-Path "$PSScriptRoot/../../../../tests/fixtures/windows-engine/writer.docx").Path
 & "$PSScriptRoot\portable.ps1" -Archive "$packages\MoDocs-portable-x64.zip" -Work $Work -Fixture $fixture
+& "$PSScriptRoot/workspace/run.ps1" -App (Join-Path $Work 'portable/MoDocs') -Evidence (Join-Path $evidence mixed-portable) -MixedOnly
 $association = 'HKCU:\Software\Classes\iegy.MoDocs.Document\shell\open\command'
 $userChoice = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.docx\UserChoice'
 $priorChoice = (Get-ItemProperty $userChoice -ErrorAction SilentlyContinue).ProgId
@@ -62,6 +63,7 @@ try {
     $rules = @(Get-NetFirewallRule -PolicyStore ActiveStore -Group $group | Where-Object Enabled -eq 'True')
     if (!$rules.Count -or $rules.Count -ne $binaries.Count) { throw 'Missing active offline rules' }
     "$($rules.Count) outbound block rules for installed executable images" | Tee-Object "$evidence\offline.txt"
+    & "$PSScriptRoot/workspace/run.ps1" -App $app -Evidence (Join-Path $evidence mixed-installed) -MixedOnly
     if ($ServerSmoke) {
         & "$PSScriptRoot\workspace\run.ps1" -App $app -Evidence (Join-Path $evidence template-close) -TemplateOnly
     }

@@ -298,7 +298,7 @@ internal static class GuiSmoke
         string cancelled = Path.Combine(evidence, "cancelled.pdf");
         var conversion = shell.ExportFile(original, cancelled);
         await Task.Delay(250);
-        await shell.Command("export");
+        await shell.Command("convert");
         Require(await conversion == "cancelled" && !File.Exists(cancelled), "Background cancellation");
         Require(Shell.IsChild(shell.Handle, first.Child), "Export cancelled the editor");
         await shell.FocusTab(first);

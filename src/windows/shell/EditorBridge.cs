@@ -21,7 +21,13 @@ internal sealed class EditorBridge : IDisposable
     internal string Session { get { return session; } }
     readonly object replies = new object();
     TaskCompletionSource<Dictionary<string, object>> waiting;
-    bool disconnected;
+    bool disconnected, aborted;
+    internal void CancelLoading() {
+        lock (replies) {
+            aborted = true;
+            if (process != null && !process.HasExited) process.Kill();
+        }
+    }
     public event Action<string, int> Shortcut;
     public event Action Lost;
     public bool IsDisconnected { get { lock (replies) return disconnected; } }
@@ -47,7 +53,10 @@ internal sealed class EditorBridge : IDisposable
         start.EnvironmentVariables["UNO_PATH"] = program;
         start.EnvironmentVariables["URE_BOOTSTRAP"] = "vnd.sun.star.pathname:" + Path.Combine(program, "fundamental.ini");
         start.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
-        process = Process.Start(start);
+        lock (replies) {
+            if (aborted) throw new OperationCanceledException();
+            process = Process.Start(start);
+        }
     }
 
     async Task ReadReplies()

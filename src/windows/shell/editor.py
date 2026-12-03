@@ -1,5 +1,6 @@
 """Interactive UNO controller. One isolated GUI engine serves a shell's tabs."""
 import ctypes
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -18,7 +19,7 @@ from com.sun.star.util import XModifyListener
 
 from editor_trace import ENABLED, trace
 from arabic_tools import edit as edit_arabic
-from session_files import FORMATS, VIEW_ONLY, save_copy, snapshot
+from session_files import FORMATS, VIEW_ONLY, save_copy, snapshot, update_owned_copy
 from worker import contain_process_tree
 
 PRINT_LOCK = threading.Lock()
@@ -40,6 +41,7 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
         self.tab = tab
         self.generation = 0
         self.saved = 0
+        self.published = None
         self.shortcuts = {
             uno.getConstantByName("com.sun.star.awt.Key." + key): command
             for key, command in [("O", "open"), ("N", "new"), ("S", "save"),
@@ -207,6 +209,14 @@ class Editor:
             self.toolkit.waitUntilAllIdlesDispatched()
             model("dirty-query")
             return {"dirty": events.generation != events.saved or doc.isModified()}
+        elif cmd == "recovery":
+            target = folder / ("recovery" + ext)
+            target.unlink(missing_ok=True)
+            options = (prop("FilterName", FORMATS[ext]), prop("Overwrite", False))
+            if ext == ".txt":
+                options += (prop("FilterOptions", "UTF8"),)
+            save_copy(str(target), ext, lambda staged: doc.storeToURL(staged.as_uri(), options))
+            return {"changed": True}
         elif cmd == "export_pdf":
             filters = {".docx": "writer_pdf_Export", ".txt": "writer_pdf_Export",
                        ".xlsx": "calc_pdf_Export", ".pptx": "impress_pdf_Export"}
@@ -214,7 +224,7 @@ class Editor:
             self.toolkit.waitUntilAllIdlesDispatched()
             options = (prop("FilterName", filters[ext]), prop("Overwrite", False))
             save_copy(req["path"], ".pdf", lambda target: doc.storeToURL(target.as_uri(), options))
-        elif cmd == "save":
+        elif cmd in ("save", "save_copy", "update"):
             # Let native keystrokes already delivered to the frame reach the model.
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
@@ -222,7 +232,19 @@ class Editor:
             if ext == ".txt":
                 options += (prop("FilterOptions", "UTF8"),)
             model("before-store")
-            save_copy(req["path"], ext, lambda target: doc.storeToURL(target.as_uri(), options))
+            target = Path(req["path"])
+            def write(staged):
+                doc.storeToURL(staged.as_uri(), options)
+            if cmd == "update":
+                if not events.published or target != events.published[0]:
+                    raise ValueError("Choose a new destination")
+                update_owned_copy(target, ext, events.published[1], write)
+            else:
+                save_copy(target, ext, write)
+            if cmd == "save_copy":
+                return {}
+            with target.open("rb") as saved:
+                events.published = (target, hashlib.sha256(saved.read()).hexdigest())
             model("after-store")
             # Both SaveDocument and the dirty-close path disable this tab's
             # native input until publication completes. storeToURL can emit

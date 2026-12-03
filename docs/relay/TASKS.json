@@ -177,7 +177,8 @@
         "Draft PR #15: verified teardown checks for an already disposed model, view-only close and new document chooser; Windows package evidence pending.",
         "Live-model PDF export implemented with create-only staging and a separate external conversion command. Independent PDF inspection pending.",
         "Added native image viewing, publisher links and reproducible PDFium/Poppler comparison. See R07.1-STABILIZATION.md.",
-        "Implemented per-tab PDFium view and bounded reply deadline. Linux raster and text experiment recorded separately from Windows acceptance."
+        "Implemented per-tab PDFium view and bounded reply deadline. Linux raster and text experiment recorded separately from Windows acceptance.",
+        "Office process isolation, opening cancellation, protected recovery checkpoints, distinct save commands, diagnostics and 100-cycle packaged test harness implemented. Package verification in progress."
       ],
       "blocker": null
     },

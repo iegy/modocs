@@ -41,7 +41,7 @@ internal sealed partial class Shell
     }
     internal async Task<bool> ArabicEdit(string action,string character) {
         var tab=Current;
-        if(tab==null || tab.Busy || tab.ReadOnly || bridge.IsDisconnected) return false;
+        if(tab==null || tab.Busy || tab.ReadOnly || tab.Editor == null || tab.Editor.IsDisconnected) return false;
         bool success=await RunArabicEdit(tab,action,character);
         await FocusTab(tab);
         return success;
@@ -50,7 +50,7 @@ internal sealed partial class Shell
         tab.Busy=true; RefreshUI();
         string feedback=null;
         try {
-            var result=await bridge.Call(new {cmd="arabic",tab=tab.Id,action=action=="clear"?"preview":action,character});
+            var result=await tab.Editor.Call(new {cmd="arabic",tab=tab.Id,action=action=="clear"?"preview":action,character});
             if(action=="clear" && (string)result["state"]=="ok") {
                 using(var preview=Dialog(L("Remove diacritics","إزالة التشكيل"))) {
                     preview.Name="ArabicPreview";
@@ -68,7 +68,7 @@ internal sealed partial class Shell
                     preview.AcceptButton=preview.CancelButton=cancel;
                     if(preview.ShowDialog(this)!=DialogResult.OK) return false;
                 }
-                result=await bridge.Call(new {cmd="arabic",tab=tab.Id,action="clear"});
+                result=await tab.Editor.Call(new {cmd="arabic",tab=tab.Id,action="clear"});
             }
             switch((string)result["state"]) {
                 case "ok": return true;

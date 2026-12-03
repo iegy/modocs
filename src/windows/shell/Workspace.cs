@@ -179,9 +179,9 @@ internal sealed partial class Shell
         section.Text=showHome ? L("Workspace","مساحة العمل") : tab == null ? "" : tab.Extension.Substring(1).ToUpperInvariant();
         section.ForeColor=dark ? Color.LightSkyBlue : BrandBlue;
         tools.AccessibleName=L("Contextual ribbon","شريط الأدوات السياقي");
-        foreach (string id in new[]{"save","close"}) buttons[id].Visible=!showHome;
+        foreach (string id in new[]{"save","saveAs","copy","close","export"}) buttons[id].Visible=!showHome;
         arabicMenu.Visible=!showHome && tab!=null && !tab.ReadOnly;
-        arabicMenu.Enabled=tab!=null && !tab.Busy && !bridge.IsDisconnected;
+        arabicMenu.Enabled=tab!=null && !tab.Busy && tab.Editor != null && !tab.Editor.IsDisconnected;
         arabicMenu.AccessibleName=L("Mo Arabic text tools","أدوات Mo Arabic للنص");
         star.Visible=!showHome && tab!=null && tab.FilePath!=null;
         if (star.Visible) {
@@ -231,6 +231,9 @@ internal sealed partial class Shell
             back.Click+=async delegate { homeSelected=false; RefreshUI(); await FocusTab(Current); };
             stack.Controls.Add(back);
         }
+        var recover = HomeButton(L("Recover a document…","استرداد مستند…"), false);
+        recover.Click += async delegate { await RestoreCopy(); };
+        stack.Controls.Add(recover);
         stack.Controls.Add(CreditLink());
         var about = HomeButton(L("About MoDocs", "حول MoDocs"), false);
         about.Click += delegate {
@@ -238,6 +241,9 @@ internal sealed partial class Shell
                 var layout = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Padding = new Padding(12) };
                 layout.Controls.Add(new Label { Text = "MoDocs", AutoSize = true });
                 layout.Controls.Add(CreditLink());
+                var logs = HomeButton(L("Export error log…", "تصدير سجل الأخطاء…"), false);
+                logs.Click += delegate { ExportErrorLog(); };
+                layout.Controls.Add(logs);
                 box.Controls.Add(layout);
                 box.ShowDialog(this);
             }

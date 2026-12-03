@@ -258,6 +258,47 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS fresh process restored theme, language, history policy and favorite.");
     }
 
+    static async Task Mixed(Shell shell, string evidence, string fixtures)
+    {
+        var pdf = Path.Combine(evidence, "mixed.pdf");
+        string writer = Path.Combine(fixtures, "writer.docx");
+        Require(await shell.OpenDocument(writer), "Open source for live PDF export");
+        Require(await shell.ExportDocument(shell.Current, pdf), "Export mixed PDF");
+        Require(await shell.CloseDocument(shell.Current), "Close PDF source");
+        var textFile = Path.Combine(evidence, "mixed.txt");
+        File.WriteAllText(textFile, "MoDocs العربية");
+        var jpg = Path.Combine(evidence, "mixed.jpg");
+        var jpeg = Path.Combine(evidence, "mixed.jpeg");
+        using (var bitmap = new Bitmap(Path.Combine(fixtures, "original.png"))) bitmap.Save(jpg, System.Drawing.Imaging.ImageFormat.Jpeg);
+        File.Copy(jpg, jpeg);
+        var paths = new[] { writer, Path.Combine(fixtures,"calc.xlsx"), Path.Combine(fixtures,"impress.pptx"), textFile,
+            pdf, Path.Combine(fixtures,"original.png"), jpg, jpeg };
+        using (var samples = new StreamWriter(Path.Combine(evidence, "mixed-timings.csv"))) {
+            samples.WriteLine("cycle,format,open_ms,close_ms,shell_private_bytes,shell_cpu_ms");
+            for (int cycle = 0; cycle < 100; cycle++) {
+                string path = paths[cycle % paths.Length];
+                var timer = Stopwatch.StartNew();
+                Require(await shell.OpenDocument(path), "Open mixed cycle " + cycle + " " + shell.LastError);
+                var tab = shell.Current;
+                long open = timer.ElapsedMilliseconds;
+                if (cycle == 4) {
+                    Require(tab.PdfView != null && tab.Editor == null, "Dedicated PDF renderer");
+                    Capture(shell, evidence, "pdf-render");
+                }
+                if (cycle == 5) {
+                    Require(tab.ImageView != null && tab.Editor == null, "Dedicated image renderer");
+                    Capture(shell, evidence, "image-view");
+                }
+                timer.Restart();
+                Require(await shell.CloseDocument(tab) && tab.IsDisposed, "Close mixed cycle " + cycle + " " + shell.LastError);
+                using (var process = Process.GetCurrentProcess()) samples.WriteLine("{0},{1},{2},{3},{4},{5}",cycle,
+                    Path.GetExtension(path),open,timer.ElapsedMilliseconds,process.PrivateMemorySize64,(long)process.TotalProcessorTime.TotalMilliseconds);
+                samples.Flush();
+            }
+        }
+        Console.WriteLine("PASS 100 mixed open/close cycles");
+    }
+
     [STAThread] static int Main(string[] args)
     {
         Application.EnableVisualStyles();
@@ -265,7 +306,8 @@ internal static class WorkspaceSmoke
         var shell = new Shell();
         shell.Shown += async delegate {
             try {
-                if (args[0] == "template-close" || args[0] == "immediate-close") {
+                if (args[0] == "mixed") await Mixed(shell, args[1], args[2]);
+                else if (args[0] == "template-close" || args[0] == "immediate-close") {
                     await SetOptions(shell, true, true, true, false);
                     var path = Path.Combine(args[1], args[0] + ".docx");
                     await Template(shell, "محضر اجتماع", path);

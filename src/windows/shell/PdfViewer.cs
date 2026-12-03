@@ -63,6 +63,7 @@ internal sealed class PdfViewer : Panel
         finally { rendering = false; if (!IsDisposed) bar.Enabled = true; }
     }
 
+    internal void CancelLoading() { worker.CancelLoading(); }
     internal Task Stop() { stopping = true; bar.Enabled = false; return Task.Run((Action)worker.Dispose); }
 
     protected override void Dispose(bool disposing) {
