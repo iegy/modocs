@@ -8,15 +8,16 @@ on:
       - 'tools/check_android_host_tools.py'
   workflow_dispatch:
     inputs:
-      build_engine:
-        description: Continue with the ARM64 engine after the native-tool gate passes
-        type: boolean
-        default: false
+      stage:
+        description: Furthest stage to run on the same verified checkout
+        type: choice
+        options: [configure, native-tools, engine]
+        default: configure
 
 permissions:
   contents: read
 concurrency:
-  group: r03-engine-${{ github.ref }}
+  group: r03-${{ github.workflow }}-${{ github.ref }}-${{ inputs.stage || 'push' }}
   cancel-in-progress: false
 
 jobs:
@@ -52,7 +53,7 @@ jobs:
           git -C collabora rev-parse HEAD | tee "$EVIDENCE/source.txt"
           test "$(cat "$EVIDENCE/source.txt")" = "$REV"
           cp collabora/COPYING "$EVIDENCE/upstream-COPYING"
-      - name: Configure Android ARM64
+      - name: Configure Android ARM64 with native build-host paths
         working-directory: collabora/engine
         run: |
           cat > autogen.input <<INPUT
@@ -61,12 +62,21 @@ jobs:
           --with-distro=CPAndroidAarch64
           INPUT
           cp autogen.input "$EVIDENCE/"
+          # configure.ac sources get_config_variables with positional arguments.
+          # Pin the shell used by both configure invocations.
+          export CONFIG_SHELL=/bin/bash
+          "$CONFIG_SHELL" --version | head -n1 | tee "$EVIDENCE/config-shell.txt"
           ./autogen.sh 2>&1 | tee "$EVIDENCE/configure.log"
+          grep -HE '^(export )?(OS|CPUNAME|CC|CXX|CROSS_COMPILING|WORKDIR|INSTDIR|INSTROOT)(_FOR_BUILD)?=' config_{host,build}.mk > "$EVIDENCE/configured-bindings.txt"
+          python3 "$GITHUB_WORKSPACE/tools/check_android_host_tools.py" . --config-only 2>&1 | tee "$EVIDENCE/config-check.log"
+      # Regular source pushes stop at configure. A dedicated build branch or a
+      # manual engine dispatch runs the tool gate before the full compile.
       - name: Verify native tool paths and build the previously failing registry
         working-directory: collabora/engine
+        if: inputs.stage == 'native-tools' || inputs.stage == 'engine' || startsWith(github.ref_name, 'feature/r03-android-build-')
         run: bash "$GITHUB_WORKSPACE/tools/android/probe-host-tools.sh" "$EVIDENCE"
       - name: Build the ARM64 engine from the verified tree
-        if: github.event_name == 'push' || inputs.build_engine
+        if: inputs.stage == 'engine' || startsWith(github.ref_name, 'feature/r03-android-build-')
         working-directory: collabora/engine
         run: |
           df -h / | tee "$EVIDENCE/disk-before-engine.txt"
@@ -75,7 +85,11 @@ jobs:
           tail -300 "$RUNNER_TEMP/engine.log" | tee "$EVIDENCE/engine-tail.log"
           grep -iE 'error:|fatal:|not found|no rule to make|no space left|\*\*\*' "$RUNNER_TEMP/engine.log" | tail -80 > "$EVIDENCE/engine-errors.log" || true
           echo "ARM64 engine exit=$rc" | tee "$EVIDENCE/engine-status.txt"
-          exit "$rc"
+          if (( rc != 0 )); then exit "$rc"; fi
+          native=android/jniLibs/arm64-v8a/liblo-native-code.so
+          file "$native" | tee "$EVIDENCE/engine-elf.txt"
+          readelf -h "$native" | grep -F 'AArch64' | tee -a "$EVIDENCE/engine-elf.txt"
+          sha256sum "$native" | tee "$EVIDENCE/engine.sha256"
       - name: Record runner usage
         if: always()
         run: df -h / | tee "$EVIDENCE/disk-end.txt"
