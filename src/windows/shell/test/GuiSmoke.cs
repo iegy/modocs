@@ -17,7 +17,6 @@ internal static class GuiSmoke
     [StructLayout(LayoutKind.Explicit, Size=32)] struct InputData { [FieldOffset(0)] public Keyboard key; }
     [StructLayout(LayoutKind.Sequential)] struct Input { public uint type; public InputData data; }
     [DllImport("user32.dll", SetLastError=true)] static extern uint SendInput(uint count, Input[] input, int size);
-    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Rectangle rect);
 
     static void Require(bool value, string reason) { if (!value) throw new Exception(reason); }
@@ -36,6 +35,37 @@ internal static class GuiSmoke
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int size);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out int process);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct GuiThread { public int size, flags; public IntPtr active, focus, capture, menu, move, caret; public Rectangle caretRect; }
+    [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GuiThread info);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+
+    static bool EditorFocused(DocumentTab tab)
+    {
+        var info = new GuiThread { size = Marshal.SizeOf(typeof(GuiThread)) };
+        return GetGUIThreadInfo(0, ref info) && (info.focus == tab.Child || Shell.IsChild(tab.Surface.Handle, info.focus));
+    }
+
+    static async Task ClickEditor(Shell shell, DocumentTab tab)
+    {
+        // A background CI launcher cannot grant keyboard focus. Exercise the same
+        // user activation as clicking the document, only after hit-testing it.
+        shell.TopMost = true;
+        shell.Activate();
+        await Task.Delay(150);
+        var point = tab.Surface.PointToScreen(new Point(tab.Surface.Width / 2, tab.Surface.Height / 2));
+        var hit = WindowFromPoint(point);
+        Require(hit == tab.Child || Shell.IsChild(tab.Surface.Handle, hit), "Document hit test");
+        Cursor.Position = point;
+        mouse_event(2, 0, 0, 0, UIntPtr.Zero);
+        mouse_event(4, 0, 0, 0, UIntPtr.Zero);
+        shell.TopMost = false;
+        var wait = Stopwatch.StartNew();
+        while (!EditorFocused(tab) && wait.ElapsedMilliseconds < 5000) await Task.Delay(25);
+        Require(EditorFocused(tab), "Native editor did not receive pointer focus");
+    }
 
     static bool SaveDialogFocused()
     {
@@ -92,13 +122,12 @@ internal static class GuiSmoke
         Require(await shell.OpenDocument(Path.Combine(fixtures, "calc.xlsx")), "Open Calc " + shell.LastError);
         var sheet = shell.Current;
         Require(sheet != first && Shell.IsChild(sheet.Surface.Handle, sheet.Child), "Second tab");
-        SetForegroundWindow(shell.Handle);
-        await shell.FocusTab(sheet);
+        await ClickEditor(shell, sheet);
         Shortcut(9);
         var switchTime = Stopwatch.StartNew();
         while (shell.Current != first && switchTime.ElapsedMilliseconds < 3000) await Task.Delay(25);
         Require(shell.Current == first, "Ctrl+Tab failed inside native editor");
-        SetForegroundWindow(shell.Handle);
+        await ClickEditor(shell, first);
         await shell.FocusTab(first);
         await Task.Delay(350);
         const string marker = "MoDocs English العربية";
@@ -162,7 +191,15 @@ internal static class GuiSmoke
         int result = 1;
         shell.Shown += async delegate {
             try { await Run(shell, args[0], args[1]); result = 0; shell.Close(); }
-            catch (Exception error) { Console.Error.WriteLine(error); Environment.Exit(1); }
+            catch (Exception error) {
+                Console.Error.WriteLine(error);
+                using (var image = new Bitmap(shell.Width, shell.Height))
+                using (var g = Graphics.FromImage(image)) {
+                    g.CopyFromScreen(shell.Location, Point.Empty, image.Size);
+                    image.Save(Path.Combine(args[1], "failure.png"));
+                }
+                Environment.Exit(1);
+            }
         };
         Application.Run(shell);
         return result;
