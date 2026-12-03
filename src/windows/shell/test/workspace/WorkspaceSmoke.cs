@@ -5,6 +5,7 @@ using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml.Linq;
@@ -14,6 +15,19 @@ internal static class WorkspaceSmoke
     static void Require(bool condition, string reason)
     {
         if (!condition) throw new InvalidOperationException(reason);
+    }
+
+    [DllImport("user32.dll")]
+    static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+
+    // Queue hardware-style keys and let the normal UI loop open/close modal
+    // dialogs. SendWait on this STA can wait inside the modal it just opened.
+    static void Key(Keys key, bool control = false)
+    {
+        if (control) keybd_event((byte)Keys.ControlKey, 0, 0, UIntPtr.Zero);
+        keybd_event((byte)key, 0, 0, UIntPtr.Zero);
+        keybd_event((byte)key, 0, 2, UIntPtr.Zero);
+        if (control) keybd_event((byte)Keys.ControlKey, 0, 2, UIntPtr.Zero);
     }
 
     static IEnumerable<Control> Children(Control parent)
@@ -45,7 +59,8 @@ internal static class WorkspaceSmoke
 
     static async Task SetOptions(Shell shell, bool dark, bool arabic, bool remember, bool clear)
     {
-        shell.BeginInvoke((Action)delegate { shell.Command("settings").GetAwaiter().GetResult(); });
+        shell.BeginInvoke((Action)delegate { Children(shell).OfType<ToolStrip>().SelectMany(strip => strip.Items.OfType<ToolStripButton>())
+            .Single(item => item.Text == "Settings" || item.Text == "الإعدادات").PerformClick(); });
         await Wait(() => Application.OpenForms["WorkspaceSettings"] != null, "Open settings");
         var dialog = Application.OpenForms["WorkspaceSettings"];
         var boxes = Children(dialog).OfType<CheckBox>().ToArray();
@@ -80,10 +95,11 @@ internal static class WorkspaceSmoke
 
     static async Task Template(Shell shell, string label, string path)
     {
+        Console.WriteLine("Open template " + label);
         var tile = Children(shell).OfType<TemplateButton>().Single(b => b.Visible && b.Text == label);
         tile.Focus();
         Require(tile.Focused, "Template keyboard focus");
-        SendKeys.SendWait("{SPACE}");
+        Key(Keys.Space);
         await Wait(() => shell.Current != null && !shell.Current.Busy && shell.Current.Child != IntPtr.Zero,
             "Create " + label, 45000);
         var tab = shell.Current;
@@ -97,10 +113,11 @@ internal static class WorkspaceSmoke
 
     static async Task Search(Shell shell, string query, string result)
     {
+        Console.WriteLine("Search for " + query);
         shell.Activate();
         var card = Children(shell).OfType<TemplateButton>().First(c => c.Visible);
         card.Focus();
-        SendKeys.SendWait("^k");
+        Key(Keys.K, true);
         await Wait(() => Application.OpenForms["CommandSearch"] != null, "Ctrl+K opened search");
         var dialog = Application.OpenForms["CommandSearch"];
         var field = Children(dialog).OfType<TextBox>().Single();
@@ -110,10 +127,28 @@ internal static class WorkspaceSmoke
         Require(list.Items.Count == 0, "Unmatched command");
         field.Text = query;
         Require(list.Items.Count == 1 && list.GetItemText(list.SelectedItem) == result, "Filtered localized command");
-        SendKeys.SendWait("{DOWN}");
-        Require(list.Focused, "Keyboard result navigation");
-        SendKeys.SendWait("{ENTER}");
+        Key(Keys.Down);
+        await Wait(() => list.Focused, "Keyboard result navigation");
+        Key(Keys.Enter);
         await Wait(() => Application.OpenForms["CommandSearch"] == null, "Execute command");
+    }
+
+    static async Task CancelDialogs(Shell shell)
+    {
+        var card = Children(shell).OfType<TemplateButton>().First(c => c.Visible);
+        card.Focus();
+        Key(Keys.K, true);
+        await Wait(() => Application.OpenForms["CommandSearch"] != null, "Open search for Escape");
+        Key(Keys.Escape);
+        await Wait(() => Application.OpenForms["CommandSearch"] == null, "Escape dismissed search");
+        shell.BeginInvoke((Action)delegate { Item(shell, "الإعدادات").PerformClick(); });
+        await Wait(() => Application.OpenForms["WorkspaceSettings"] != null, "Open settings for Escape");
+        var dialog = Application.OpenForms["WorkspaceSettings"];
+        ((CheckBox)dialog.Controls.Find("theme", true).Single()).Checked = false;
+        Key(Keys.Escape);
+        await Wait(() => Application.OpenForms["WorkspaceSettings"] == null, "Escape cancelled settings");
+        CheckHome(shell, true, true);
+        Require(WorkspaceSettings.Read("Theme", "") == "dark", "Cancelled theme kept saved preference");
     }
 
     static async Task Exercise(Shell shell, string evidence)
@@ -121,12 +156,14 @@ internal static class WorkspaceSmoke
         // The package job uses a disposable runner profile. Check all four combinations.
         foreach (bool arabic in new[] { false, true }) {
             foreach (bool dark in new[] { false, true }) {
+                Console.WriteLine("Apply settings dark={0} arabic={1}", dark, arabic);
                 await SetOptions(shell, dark, arabic, true, false);
                 CheckHome(shell, dark, arabic);
                 await Task.Delay(150);
                 Capture(shell, evidence, (arabic ? "ar" : "en") + (dark ? "-dark" : "-light"));
             }
         }
+        await CancelDialogs(shell);
         await Search(shell, "الرئيسية", "الرئيسية");
         string notes = Path.Combine(evidence, "minutes.docx");
         string sheet = Path.Combine(evidence, "budget.xlsx");

@@ -44,7 +44,8 @@ internal sealed class TemplateButton : Button
     {
         Text=AccessibleName=name; kind=type;
         format=type=="budget"?"XLSX":type=="slides"?"PPTX":"DOCX";
-        AccessibleDescription=format; surface=background;ink=foreground;
+        AccessibleDescription=format; surface=BackColor=background;ink=ForeColor=foreground;
+        AccessibleRole=AccessibleRole.PushButton;
         accent=type=="budget"?(dark?Color.MediumAquamarine:Color.SeaGreen):
             type=="slides"?(dark?Color.LightSalmon:Color.Sienna):(dark?Color.LightSkyBlue:Color.FromArgb(35,60,156));
         FlatStyle=FlatStyle.Flat;Margin=new Padding(4);Size=new Size(164,110);
@@ -77,6 +78,28 @@ internal sealed class TemplateButton : Button
     }
 }
 
+// Keep the text and background paired when Windows highlights a dark toolbar
+// button or the active document tab, including keyboard selection.
+internal sealed class WorkspaceStripRenderer : ToolStripSystemRenderer
+{
+    static bool Highlighted(ToolStripItem item)
+    {
+        var button = item as ToolStripButton;
+        return button != null && button.Enabled && (button.Selected || button.Pressed || button.Checked);
+    }
+    protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e)
+    {
+        if (Highlighted(e.Item))
+            e.Graphics.FillRectangle(SystemBrushes.Highlight, new Rectangle(Point.Empty, e.Item.Size));
+        else base.OnRenderButtonBackground(e);
+    }
+    protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+    {
+        if (Highlighted(e.Item)) e.TextColor = SystemColors.HighlightText;
+        base.OnRenderItemText(e);
+    }
+}
+
 internal sealed partial class Shell
 {
     readonly Panel home = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(28,18,28,18) };
@@ -100,18 +123,26 @@ internal sealed partial class Shell
         wordmark.Image = Icon.ToBitmap(); wordmark.Margin = new Padding(5,0,18,0);
         section.Margin = new Padding(6,0,12,0);
         header.Items.AddRange(new ToolStripItem[] { wordmark, homeLink, findLink, settingsLink });
-        header.RenderMode = tools.RenderMode = ToolStripRenderMode.System;
+        header.Renderer = tools.Renderer = new WorkspaceStripRenderer();
         tools.Items.Insert(0,section);
         tools.Items.Insert(tools.Items.IndexOf(buttons["language"]),star);
         Bind(homeLink,"home"); Bind(findLink,"search"); Bind(settingsLink,"settings"); Bind(star,"star");
-        var icons = new Dictionary<string,string> {{"new","\uE710"},{"open","\uE8E5"},{"save","\uE74E"},
-            {"close","\uE711"},{"export","\uE72D"},{"language","\uE774"}};
-        foreach (var pair in icons) SetGlyph(buttons[pair.Key],pair.Value,BrandBlue);
+        RefreshGlyphs();
         SetGlyph(homeLink,"\uE80F",Color.White); SetGlyph(findLink,"\uE721",Color.White);
-        SetGlyph(settingsLink,"\uE713",Color.White); SetGlyph(star,"\uE734",BrandBlue);
+        SetGlyph(settingsLink,"\uE713",Color.White);
         InitArabic();
+        header.TabStop = tools.TabStop = true;
         header.AccessibleRole = tools.AccessibleRole = AccessibleRole.ToolBar;
         home.AccessibleRole = AccessibleRole.Pane;
+    }
+
+    void RefreshGlyphs()
+    {
+        var ink = dark ? Color.LightSkyBlue : BrandBlue;
+        var icons = new Dictionary<string,string> {{"new","\uE710"},{"open","\uE8E5"},{"save","\uE74E"},
+            {"close","\uE711"},{"export","\uE72D"},{"language","\uE774"}};
+        foreach (var pair in icons) SetGlyph(buttons[pair.Key],pair.Value,ink);
+        SetGlyph(star,"\uE734",ink);
     }
 
     static void SetGlyph(ToolStripButton button, string glyph, Color color) {
@@ -120,7 +151,10 @@ internal sealed partial class Shell
         using (var font=new Font("Segoe MDL2 Assets",11))
         using (var brush=new SolidBrush(color))
             g.DrawString(glyph,font,brush,0,0);
-        button.Image=image; button.DisplayStyle=ToolStripItemDisplayStyle.ImageAndText;
+        var previous=button.Image;
+        button.Image=image;
+        if(previous!=null) previous.Dispose();
+        button.DisplayStyle=ToolStripItemDisplayStyle.ImageAndText;
     }
     void Bind(ToolStripButton button, string action) {
         button.Click += async delegate { await Command(action); };
@@ -220,12 +254,18 @@ internal sealed partial class Shell
             var layout=new FlowLayoutPanel {Dock=DockStyle.Fill, FlowDirection=FlowDirection.TopDown,Padding=new Padding(14),WrapContents=false};
             var night=new CheckBox {Name="theme",Text=L("Dark workspace","مساحة عمل داكنة"),Checked=dark,AutoSize=true};
             var rtl=new CheckBox {Name="language",Text="العربية",Checked=arabic,AutoSize=true};
-            var remember=new CheckBox {Text=L("Remember recent paths on this PC","تذكر مسارات الملفات الأخيرة على هذا الجهاز"),Checked=WorkspaceSettings.Read("History","on")=="on",AutoSize=true};
-            var clear=new CheckBox {Text=L("Clear recent paths on save","مسح قائمة الملفات الأخيرة عند الحفظ"),AutoSize=true};
+            var remember=new CheckBox {Name="remember",Text=L("Remember recent paths on this PC","تذكر مسارات الملفات الأخيرة على هذا الجهاز"),Checked=WorkspaceSettings.Read("History","on")=="on",AutoSize=true};
+            var clear=new CheckBox {Name="clearRecent",Text=L("Clear recent paths on save","مسح قائمة الملفات الأخيرة عند الحفظ"),AutoSize=true};
             var ok=HomeButton(L("Apply","تطبيق"),false); ok.Name="apply"; ok.DialogResult=DialogResult.OK;
-            layout.Controls.AddRange(new Control[]{night,rtl,remember,clear,ok});box.Controls.Add(layout);box.AcceptButton=ok;
+            var cancel=HomeButton(L("Cancel","إلغاء"),false);cancel.DialogResult=DialogResult.Cancel;
+            var actions=new FlowLayoutPanel {AutoSize=true};
+            actions.Controls.AddRange(new Control[]{ok,cancel});
+            layout.Controls.AddRange(new Control[]{night,rtl,remember,clear,actions});
+            box.Controls.Add(layout); box.AcceptButton=ok; box.CancelButton=cancel;
             if(box.ShowDialog(this)!=DialogResult.OK) return;
+            bool themeChanged = dark != night.Checked;
             dark=night.Checked;arabic=rtl.Checked;
+            if(themeChanged) RefreshGlyphs();
             WorkspaceSettings.Write("Theme",dark?"dark":"light");WorkspaceSettings.Write("Language",arabic?"ar":"en");
             WorkspaceSettings.Write("History",remember.Checked?"on":"off");if(clear.Checked) WorkspaceSettings.ClearRecent();
             NewHome();
@@ -238,8 +278,8 @@ internal sealed partial class Shell
         string action=null;
         using(var box=Dialog(findLink.Text)) {
             box.Name="CommandSearch";
-            var field=new TextBox { Dock=DockStyle.Top,AccessibleName=findLink.Text };
-            var list=new ListBox {Dock=DockStyle.Fill,AccessibleName=L("Matching commands","الأوامر المطابقة"),DisplayMember="Value"};
+            var field=new TextBox { Dock=DockStyle.Top,AccessibleName=findLink.Text,BackColor=Card,ForeColor=Ink };
+            var list=new ListBox {Dock=DockStyle.Fill,BackColor=Card,ForeColor=Ink,AccessibleName=L("Matching commands","الأوامر المطابقة"),DisplayMember="Value"};
             var items=buttons.Where(x=>x.Value.Available && x.Value.Enabled)
                 .Select(x=>new KeyValuePair<string,string>(x.Key,x.Value.Text)).ToList();
             items.Add(new KeyValuePair<string,string>("settings",settingsLink.Text));
@@ -252,9 +292,14 @@ internal sealed partial class Shell
             field.TextChanged+=filter;filter(null,EventArgs.Empty);
             Action choose=delegate {if(list.SelectedItem!=null){action=((KeyValuePair<string,string>)list.SelectedItem).Key;box.Close();}};
             field.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Down){list.Focus();e.SuppressKeyPress=true;}};
-            box.KeyPreview=true; box.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Enter){choose();e.SuppressKeyPress=true;}};
+            box.KeyPreview=true;
+            box.KeyDown+=(s,e)=>{
+                if(e.KeyCode==Keys.Escape) { e.SuppressKeyPress=true;box.Close(); }
+                else if(e.KeyCode==Keys.Enter) { e.SuppressKeyPress=true;choose(); }
+            };
             list.DoubleClick+=delegate {choose();};box.Controls.Add(list);box.Controls.Add(field);box.Shown+=delegate{field.Focus();};box.ShowDialog(this);
         }
-        if(action!=null)await Command(action);
+        if(action!=null) await Command(action);
+        else await FocusTab(Current);
     }
 }

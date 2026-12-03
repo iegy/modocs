@@ -16,6 +16,7 @@ internal sealed class DocumentHost : Panel
     internal DocumentTab Selected { get; private set; }
     internal DocumentHost() {
         Dock=DockStyle.Fill;
+        nav.Renderer=new WorkspaceStripRenderer();
         Controls.Add(content);Controls.Add(nav);
     }
     internal void Add(DocumentTab page) {
