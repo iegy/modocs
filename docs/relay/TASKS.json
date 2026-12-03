@@ -280,7 +280,8 @@
       "acceptance": "Round-trip and fidelity fixture matrix including Arabic; explicit unsupported gaps.",
       "status": "in_progress",
       "evidence": [
-        "Started from the owner-approved R07.2 merge 12927e8. First R08 increment adds ODT to the embedded Writer, protected save and recovery paths, bilingual creation, live PDF export and bounded preflight. Windows and fidelity evidence are pending."
+        "Started from the owner-approved R07.2 merge 12927e8. First R08 increment adds ODT to the embedded Writer, protected save and recovery paths, bilingual creation, live PDF export and bounded preflight. Windows and fidelity evidence are pending.",
+        "Eleven focused file-safety tests and two localization checks pass locally. Added the Windows Server installed and portable Writer case for Arabic RTL creation, keyboard input, save/reopen, dirty recovery, live PDF and exact source preservation. Windows results are pending. https://github.com/iegy/modocs/pull/17"
       ],
       "blocker": null
     },

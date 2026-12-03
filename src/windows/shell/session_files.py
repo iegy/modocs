@@ -7,7 +7,6 @@ import stat
 import tempfile
 
 from office_input import check_package
-from writer_input import check_odt
 
 FORMATS = {".docx": "Office Open XML Text", ".xlsx": "Calc MS Excel 2007 XML",
            ".pptx": "Impress MS PowerPoint 2007 XML", ".txt": "Text (encoded)", ".odt": "writer8"}
@@ -55,6 +54,7 @@ def snapshot(source, session):
 
 def validate_editable_package(path):
     if path.suffix == ".odt":
+        from writer_input import check_odt
         check_odt(path)
     else:
         check_package(path)

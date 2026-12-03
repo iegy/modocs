@@ -630,6 +630,59 @@ internal static class WorkspaceSmoke
         }
     }
 
+    static async Task CheckOdt(Shell shell, string evidence) {
+        await SetOptions(shell, false, true, false, false);
+        shell.Activate();
+        shell.BeginInvoke((Action)delegate { Key(Keys.N, true); });
+        await Wait(() => Application.OpenForms["NewDocument"] != null, "Open Arabic Writer creation chooser");
+        var chooser=Application.OpenForms["NewDocument"];
+        var choice=(Button)chooser.Controls.Find("odt",true).Single();
+        Require(chooser.RightToLeft==RightToLeft.Yes && choice.AccessibilityObject.Name=="مستند نصي مفتوح (.odt)",
+            "Arabic RTL and accessible OpenDocument Text choice");
+        choice.PerformClick();
+        await Wait(()=>shell.Current!=null && !shell.Current.Busy && shell.Current.Child!=IntPtr.Zero,"Create native ODT",45000);
+        var tab=shell.Current;
+        Require(tab.Extension==".odt" && Shell.IsChild(tab.Surface.Handle,tab.Child),"ODT uses the embedded Writer frame");
+        const string first="Mo Writer 2026\r\nمُستند عربي مع التشكيل";
+        Clipboard.SetText(first);
+        await shell.FocusTab(tab);
+        Key(Keys.V,true);
+        await Wait(()=>tab.Dirty,"Keyboard paste reached the native Writer model");
+        string source=Path.Combine(evidence,"writer-ar.odt");
+        Require(await shell.SaveDocument(tab,source),"Publish Writer-generated ODT " + shell.LastError);
+        XNamespace text="urn:oasis:names:tc:opendocument:xmlns:text:1.0";
+        var paragraphs=Part(source,"content.xml").Descendants(text+"p").Select(p=>p.Value).ToArray();
+        Require(paragraphs.Contains("Mo Writer 2026") && paragraphs.Contains("مُستند عربي مع التشكيل"),
+            "Independent ODF inspection preserves both logical paragraphs and Arabic marks");
+        byte[] before=File.ReadAllBytes(source);
+        await CloseTemplate(shell,tab,"Close new ODT");
+
+        Require(await shell.OpenDocument(source),"Reopen the saved ODT " + shell.LastError);
+        tab=shell.Current;
+        Require(!tab.ReadOnly && Shell.IsChild(tab.Surface.Handle,tab.Child),"Reopened ODT remains editable in Writer");
+        string second="مراجعة ثانية";
+        Clipboard.SetText(second);
+        await shell.FocusTab(tab);
+        Key(Keys.End,true);
+        Key(Keys.Enter);
+        Key(Keys.V,true);
+        await Wait(()=>tab.Dirty,"Edit reopened ODT with real keyboard input");
+        await shell.CheckpointEdits();
+        string recovery=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "MoDocs","Recovery",tab.RecoveryId+".odt.recovery");
+        Require(File.Exists(recovery),"Dirty ODT writes a protected recovery checkpoint");
+        Capture(shell,evidence,"writer-odt-ar");
+        string pdf=Path.Combine(evidence,"writer-ar.pdf");
+        Require(await shell.ExportDocument(tab,pdf) && tab.Dirty,"Export live ODT to PDF and retain the dirty state");
+        string copy=Path.Combine(evidence,"writer-edited.odt");
+        Require(await shell.SaveDocument(tab,copy),"Save reopened ODT to a new file " + shell.LastError);
+        paragraphs=Part(copy,"content.xml").Descendants(text+"p").Select(p=>p.Value).ToArray();
+        Require(paragraphs.Contains("مُستند عربي مع التشكيل") && paragraphs.Contains(second) &&
+            before.SequenceEqual(File.ReadAllBytes(source)),"Edited ODT copy preserves both Arabic paragraphs and the original bytes");
+        await CloseTemplate(shell,tab,"Close edited ODT");
+        Console.WriteLine("PASS Arabic Writer ODT creation, keyboard edit, reopen, protected recovery, export and package inspection");
+    }
+
     static async Task CheckImage(Shell shell, string evidence) {
         var source = Path.Combine(evidence,"transparent.png");
         using (var bmp = new Bitmap(20,12)) {
@@ -914,7 +967,8 @@ internal static class WorkspaceSmoke
                         await CloseTemplate(shell, shell.Current, "Immediate close " + (i + 1));
                     }
                     Console.WriteLine("PASS {0} immediate reopen/close cycles in {1}", cycles, args[0]);
-                } else if (args[0] == "workspace") await Exercise(shell, args[1]);
+                } else if (args[0] == "writer") await CheckOdt(shell, args[1]);
+                else if (args[0] == "workspace") await Exercise(shell, args[1]);
                 else if (args[0] == "restart") await Restart(shell, args[1]);
                 else throw new ArgumentException("Unknown workspace scenario");
                 shell.Close();

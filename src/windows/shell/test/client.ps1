@@ -78,6 +78,8 @@ try {
     if ($ServerSmoke) {
         & "$PSScriptRoot\workspace\run.ps1" -App $app -Evidence (Join-Path $evidence workspace)
     }
+    & "$PSScriptRoot/workspace/run.ps1" -App $portableApp -Evidence (Join-Path $evidence writer-portable) -WriterOnly
+    & "$PSScriptRoot/workspace/run.ps1" -App $app -Evidence (Join-Path $evidence writer-installed) -WriterOnly
     $prefixes = @((Join-Path $Work 'portable/MoDocs'), $app) | ForEach-Object { [IO.Path]::GetFullPath($_) + '\' }
     $deadline = [DateTime]::UtcNow.AddSeconds(10)
     do {
