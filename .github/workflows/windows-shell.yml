@@ -59,7 +59,7 @@ jobs:
           while read -r run sha; do
             git merge-base --is-ancestor "$BASE_SHA" "$sha" 2>/dev/null || continue
             git merge-base --is-ancestor "$sha" "$HEAD_SHA" || continue
-            git diff --quiet "$sha" HEAD -- . ':!docs/relay/**' ':!src/windows/shell/test/client.ps1' ':!src/windows/shell/test/ClientDesktop.cs' ':!.github/workflows/windows-shell.yml' || continue
+            git diff --quiet "$sha" HEAD -- . ':!docs/relay/**' ':!src/windows/shell/test/workspace/**' ':!src/windows/shell/test/client.ps1' ':!src/windows/shell/test/ClientDesktop.cs' ':!.github/workflows/windows-shell.yml' || continue
             old_recipe=$(git show "$sha:$wf" | yq -o=json -I=0 '.jobs.package')
             [[ "$recipe" == "$old_recipe" ]] || continue
             metadata=$(gh api "$api/runs/$run")

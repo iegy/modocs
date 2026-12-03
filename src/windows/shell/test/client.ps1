@@ -63,6 +63,9 @@ try {
     if (!$rules.Count -or $rules.Count -ne $binaries.Count) { throw 'Missing active offline rules' }
     "$($rules.Count) outbound block rules for installed executable images" | Tee-Object "$evidence\offline.txt"
     & "$PSScriptRoot\run.ps1" -App $app -Evidence $evidence
+    if ($ServerSmoke) {
+        & "$PSScriptRoot\workspace\run.ps1" -App $app -Evidence (Join-Path $evidence workspace)
+    }
 } finally {
     Remove-NetFirewallRule -Group $group -ErrorAction SilentlyContinue
     if ($disabled) { Set-NetFirewallProfile -Profile $disabled -Enabled False }
