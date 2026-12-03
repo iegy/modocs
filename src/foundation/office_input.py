@@ -12,22 +12,30 @@ class ExternalLinkError(ValueError):
     """An external relationship requires explicit product support."""
 
 
+def package_entries(package):
+    entries = package.infolist()
+    if len(entries) > 4096 or sum(entry.file_size for entry in entries) > 256 * 1024**2:
+        raise ValueError("Package exceeds decompression budget")
+    seen = set()
+    for entry in entries:
+        name = entry.filename
+        parts = PurePosixPath(name)
+        key = name.casefold()
+        if parts.is_absolute() or ".." in parts.parts or "\\" in name or ":" in name or key in seen:
+            raise ValueError("Ambiguous package member")
+        if entry.flag_bits & 1:
+            raise ActiveContentError("Encrypted package member")
+        seen.add(key)
+    return entries
+
+
 def check_package(path):
     main = {".docx": "word/document.xml", ".xlsx": "xl/workbook.xml",
             ".pptx": "ppt/presentation.xml"}[path.suffix.lower()]
     with ZipFile(path) as package:
-        entries = package.infolist()
-        if len(entries) > 4096 or sum(i.file_size for i in entries) > 256 * 1024**2:
-            raise ValueError("Package exceeds decompression budget")
-        seen = set()
-        for entry in entries:
-            name = entry.filename
-            parts = PurePosixPath(name)
-            key = name.casefold()
-            if parts.is_absolute() or ".." in parts.parts or "\\" in name or ":" in name or key in seen:
-                raise ValueError("Ambiguous package member")
-            seen.add(key)
-            if entry.flag_bits & 1 or key.endswith("/vbaproject.bin") or "/activex/" in key or "/embeddings/" in key:
+        for entry in package_entries(package):
+            key = entry.filename.casefold()
+            if key.endswith("/vbaproject.bin") or "/activex/" in key or "/embeddings/" in key:
                 raise ActiveContentError("Encrypted or active package content")
             if key == "[content_types].xml":
                 if entry.file_size > 1024**2:

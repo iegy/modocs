@@ -106,6 +106,7 @@ internal static class WorkspaceText
         { "Pinned", "مثبّت" },
         { "Place the caret in editable text.", "ضع المؤشر داخل نص قابل للتحرير." },
         { "Plain text (.txt)", "ملف نصي (.txt)" },
+        { "OpenDocument Text (.odt)", "مستند نصي مفتوح (.odt)" },
         { "Presentation (.pptx)", "عرض تقديمي (.pptx)" },
         { "Previous", "السابق" },
         { "Print preview…", "معاينة الطباعة…" },

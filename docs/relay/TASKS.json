@@ -278,8 +278,10 @@
       ],
       "work": "DOCX, ODT, DOC and RTF editing, safe save and fidelity; text/paragraph/table/image formatting, page layout, headers/footer, search/replace, print/export, comments, track changes, spelling and TOC where supported. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Round-trip and fidelity fixture matrix including Arabic; explicit unsupported gaps.",
-      "status": "pending",
-      "evidence": [],
+      "status": "in_progress",
+      "evidence": [
+        "Started from the owner-approved R07.2 merge 12927e8. First R08 increment adds ODT to the embedded Writer, protected save and recovery paths, bilingual creation, live PDF export and bounded preflight. Windows and fidelity evidence are pending."
+      ],
       "blocker": null
     },
     {

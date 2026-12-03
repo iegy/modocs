@@ -78,7 +78,7 @@ internal sealed partial class Shell
         using (var source = new OpenFileDialog { InitialDirectory = recoveryRoot, Filter = L("Recovery copies")+"|*.recovery" }) {
             if (source.ShowDialog(this) != DialogResult.OK) return;
             string ext = Path.GetExtension(Path.GetFileNameWithoutExtension(source.FileName));
-            if (!new[] { ".docx", ".xlsx", ".pptx", ".txt", ".png" }.Contains(ext)) return;
+            if (!new[] { ".docx", ".odt", ".xlsx", ".pptx", ".txt", ".png" }.Contains(ext)) return;
             using (var output = new SaveFileDialog { Title = L("Restore to a new file"), Filter = "*" + ext + "|*" + ext, DefaultExt = ext.Substring(1) }) {
                 if (output.ShowDialog(this) != DialogResult.OK) return;
                 string selected = source.FileName, dest = output.FileName;

@@ -344,8 +344,19 @@ internal sealed partial class Shell
         stack.Controls.Add(about);
         home.ResumeLayout(true);
     }
+    static string NewDocumentExtension(string template) {
+        switch (template) {
+            case "sheet": case "budget": return ".xlsx";
+            case "presentation": case "slides": return ".pptx";
+            case "text": return ".txt";
+            case "odt": return ".odt";
+            default: return ".docx";
+        }
+    }
+
     string TemplateLabel(string key) {
         switch(key) {
+            case "odt": return L("OpenDocument Text (.odt)");
             case "sheet": return L("Spreadsheet (.xlsx)");
             case "presentation": return L("Presentation (.pptx)");
             case "text": return L("Plain text (.txt)");
