@@ -287,3 +287,5 @@ The 4725284 mouse rerun exposed the real 44×35 Arabic Line Spacing button. The 
 The e1ba2de standalone Setup and Portable digests match the original Windows desktop manifest. The archived 900 MiB-capped samples record 5800.5 ms median cold Writer and 406.3 MiB tree private. The owner’s low-spec targets remain open. [Package links and raw benchmark](R07.2-HYBRID-DESIGN.md#responsive-and-arabic-setup-candidate-downloads)
 
 The owner requested mandatory Mo Drop — Powered by Jisr integration during R16. The master plan, task graph, acceptance, quality matrix and ADR 0003 record the approved scope, source and licensing review, offline browser workflows and security requirements. R07.2 remains active. [Jisr](https://github.com/iegy/Jisr)
+
+The companion ADR wording change made the conservative package matcher reject reuse. The unnecessary full Windows run was canceled, and the ADR remains the reviewed reference. The required Jisr scope is in the relay files. The hover retest also confirms the OS cursor position after movement and can reuse the exact e1ba2de package. [Canceled build](https://github.com/iegy/modocs/actions/runs/47204009667)

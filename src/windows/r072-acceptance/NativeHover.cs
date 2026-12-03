@@ -96,6 +96,7 @@ internal static partial class HybridAcceptance
         SaveScreen(screen,Path.Combine(evidence,"ar-office-before-hover.png"));
         var before=VisibleNativeWindows(pid);
         Require(SetCursorPos(point.X,point.Y),"Move the real pointer over the native line-spacing control");
+        Require(Cursor.Position==point,"Windows placed the cursor at the measured line-spacing hit point");
         Rectangle tooltip=Rectangle.Empty;
         IntPtr tooltipWindow=IntPtr.Zero;
         await Wait(()=> {
