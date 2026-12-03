@@ -146,7 +146,8 @@ def run(args):
     resolver = env.ServiceManager.createInstanceWithContext(
         "com.sun.star.bridge.UnoUrlResolver", env
     )
-    exe = args.program / "soffice.exe"
+    exe = args.program / args.executable
+    print(f"Starting {exe.name} in {args.program}", flush=True)
     connection = f"pipe,name={pipe};urp"
     process = subprocess.Popen([
         str(exe), f"-env:UserInstallation={profile}", "--headless", "--nodefault",
@@ -161,6 +162,9 @@ def run(args):
                 context = resolver.resolve(f"uno:{connection};StarOffice.ComponentContext")
                 break
             except NoConnectException:
+                status = process.poll()
+                if status is not None and status != 0:
+                    raise RuntimeError(f"{exe.name} exited before UNO opened (0x{status:08X})")
                 time.sleep(0.5)
         else:
             raise RuntimeError(f"UNO pipe did not open, launcher status {process.poll()}")
@@ -221,6 +225,7 @@ def main():
     roundtrip.add_argument("fixtures", type=Path)
     roundtrip.add_argument("output", type=Path)
     roundtrip.add_argument("--version", required=True)
+    roundtrip.add_argument("--executable", choices=("soffice.exe", "soffice.bin"), default="soffice.exe")
     args = parser.parse_args()
     if args.command == "network":
         check_network(args.address, args.expected)

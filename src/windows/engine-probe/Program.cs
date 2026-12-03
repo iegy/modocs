@@ -27,7 +27,8 @@ try
         File.Copy(fixture, Path.Combine(inputs, Path.GetFileName(fixture)), overwrite: true);
 
     await RunPython("network", settings[1], "blocked");
-    await RunPython("roundtrip", program, inputs, Path.Combine(work, "documents"), "--version", settings[2]);
+    await RunPython("roundtrip", program, inputs, Path.Combine(work, "documents"),
+        "--version", settings[2], "--executable", "soffice.bin");
     await RunPython("network", settings[1], "blocked");
     File.WriteAllText(Path.Combine(appData, "probe.txt"), "MSIX engine round trips passed");
     return 0;

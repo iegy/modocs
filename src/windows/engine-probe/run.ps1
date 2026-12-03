@@ -143,6 +143,7 @@ try {
     @($packagedInterpreter, $address, $version, [IO.Path]::GetRelativePath($runtime, $pythonHome)) |
         Set-Content "$proof/test-settings.txt" -Encoding utf8NoBOM
 
+    $packageTestStarted = Get-Date
     & "$repo/tools/build_msix.ps1" -AppDir $appDir -Out $dist -Test `
         -TestLaunchTimeoutSeconds 100 -TestLaunch {
             param($Package, [scriptblock] $Launch)
@@ -158,6 +159,16 @@ try {
                 if (Test-Path "$installed/packaged-engine.log") {
                     Copy-Item "$installed/packaged-engine.log" $Evidence
                     Get-Content "$Evidence/packaged-engine.log"
+                }
+                $events = @(Get-WinEvent -FilterHashtable @{
+                    LogName = 'Application'
+                    Id = 1000, 1001
+                    StartTime = $packageTestStarted
+                } -ErrorAction SilentlyContinue | Where-Object Message -match 'soffice|modocs-python')
+                if ($events) {
+                    $events | Format-List TimeCreated, Id, ProviderName, Message |
+                        Out-File "$Evidence/packaged-engine-events.log" -Width 240
+                    Get-Content "$Evidence/packaged-engine-events.log"
                 }
             }
         }
