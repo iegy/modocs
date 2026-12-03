@@ -44,7 +44,7 @@ try
         };
         start.Environment["PATH"] = program + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
         start.Environment["PYTHONPATH"] = program;
-        start.Environment["PYTHONHOME"] = Path.GetDirectoryName(Path.GetDirectoryName(python))!;
+        start.Environment["PYTHONHOME"] = Path.Combine(runtime, settings[3]);
         start.Environment["UNO_PATH"] = program;
         start.Environment["URE_BOOTSTRAP"] = "vnd.sun.star.pathname:" + Path.Combine(program, "fundamental.ini");
         start.Environment["PYTHONDONTWRITEBYTECODE"] = "1";

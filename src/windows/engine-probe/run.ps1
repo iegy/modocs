@@ -137,7 +137,10 @@ try {
     if (Test-Path $administrativeMsi) { Remove-Item -LiteralPath $administrativeMsi }
     Copy-Item -LiteralPath $fixtures -Destination "$proof/fixtures" -Recurse
     Copy-Item "$PSScriptRoot/roundtrip.py" $proof
-    @([IO.Path]::GetRelativePath($runtime, $python), $address, $version) |
+    # The packaged loader searches the executable directory, not PATH, for python313.dll.
+    $packagedInterpreter = 'program/modocs-python.exe'
+    Copy-Item -LiteralPath $python -Destination "$appDir/runtime/$packagedInterpreter"
+    @($packagedInterpreter, $address, $version, [IO.Path]::GetRelativePath($runtime, $pythonHome)) |
         Set-Content "$proof/test-settings.txt" -Encoding utf8NoBOM
 
     & "$repo/tools/build_msix.ps1" -AppDir $appDir -Out $dist -Test `
