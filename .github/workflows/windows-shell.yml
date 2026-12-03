@@ -216,6 +216,9 @@ jobs:
             $kind = if ($installed) { 'installed' } else { 'portable' }
             ./src/windows/shell/test/performance.ps1 -Baseline $base -Candidate $candidate -Work "$env:RUNNER_TEMP/perf/$kind" -Installed:$installed
           }
+      - name: Measure the low-memory policy with a 900 MiB application-tree cap
+        run: |
+          ./src/windows/shell/test/reference-performance.ps1 -Constrained -App "$env:RUNNER_TEMP/perf/portable/R07.1/MoDocs" -Evidence "$env:RUNNER_TEMP/perf/constrained/samples"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:

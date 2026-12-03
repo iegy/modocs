@@ -24,7 +24,7 @@ internal static class Performance
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32Next(IntPtr handle, ref ProcessEntry entry);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
 
-    static void Sample(string csv, string kind, long elapsed) {
+    internal static void Sample(string csv, string kind, long elapsed) {
         var parents = new Dictionary<uint,uint>();
         IntPtr snapshot = CreateToolhelp32Snapshot(2, 0);
         if (snapshot == new IntPtr(-1)) throw new InvalidOperationException("Process snapshot failed");

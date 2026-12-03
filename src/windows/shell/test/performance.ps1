@@ -31,6 +31,7 @@ for ($i = 0; $i -lt 10; $i++) {
         $proc.Dispose()
     }
 }
+foreach ($version in 'R07','R07.1') { Remove-Item -LiteralPath "$Work/$version/MoDocs/MoDocs.GuiSmoke.exe" }
 if ($Installed) {
     foreach ($version in 'R07.1','R07') {
         $uninstall = Start-Process "$Work/$version/MoDocs/unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru

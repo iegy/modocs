@@ -59,6 +59,7 @@ internal sealed partial class Shell : Form
     DateTime lastOfficeClose;
     readonly Timer trimTimer = new Timer { Interval = 5000 };
 
+    internal bool OfficePoolEmpty { get { return sharedOffice == null && idleEditor == null; } }
     internal bool LowMemory { get { return lowMemory; } }
     internal static bool UseLowMemory(string preference, ulong totalBytes) {
         return preference == "low" || (preference != "standard" && totalBytes > 0 && totalBytes <= (4UL << 30));
@@ -78,9 +79,24 @@ internal sealed partial class Shell : Form
         }
     }
 
+    void RetireSharedOffice(EditorBridge host) {
+        if (host != sharedOffice) return;
+        sharedOffice = null; sharedStartup = null;
+        foreach (var page in tabs.Pages.Where(t => t.SharedHost == host))
+            if (page.Editor != null) page.Editor.CancelLoading();
+        var spare = idleEditor; idleEditor = null;
+        Task.Run(delegate { if (spare != null) spare.Dispose(); host.Dispose(); });
+        journal.Write("office shared-service-lost");
+    }
+
     async Task<string> LeaseSharedOffice(DocumentTab tab) {
+        if (sharedOffice != null && sharedOffice.IsDisconnected) RetireSharedOffice(sharedOffice);
         if (sharedOffice == null) {
             sharedOffice = new EditorBridge("shared_office.py");
+            var host = sharedOffice;
+            host.Lost += delegate {
+                if (!IsDisposed && IsHandleCreated) BeginInvoke((Action)delegate { RetireSharedOffice(host); });
+            };
             sharedStartup = sharedOffice.Call(new { cmd = "shared_start" });
             journal.Write("office shared-start");
         }
@@ -101,11 +117,11 @@ internal sealed partial class Shell : Form
 
     readonly Action<Uri> launchPublisher;
     public Shell() : this(uri => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })) { }
-    internal Shell(Action<Uri> launcher)
+    internal Shell(Action<Uri> launcher, string memoryPolicy = null)
     {
         launchPublisher = launcher;
         journal = new OperationJournal(this);
-        memoryPreference = WorkspaceSettings.Read("MemoryMode", "auto");
+        memoryPreference = memoryPolicy ?? WorkspaceSettings.Read("MemoryMode", "auto");
         var ram = OperationJournal.ReadMemory();
         lowMemory = UseLowMemory(memoryPreference, ram == null ? 0 : ram.Total);
         if (lowMemory) {
@@ -212,7 +228,11 @@ internal sealed partial class Shell : Form
             if (!tabs.Pages.Any(t => t.SharedHost == host)) await TrimIdle(true);
             else {
                 try { await host.Call(new { cmd = "release_frame", tab = tab.Id }); }
-                catch (Exception ex) { RecordError(ex); }
+                catch (Exception ex) {
+                    RecordError(ex);
+                    try { await host.Call(new { cmd = "shared_health" }); }
+                    catch (IOException) { RetireSharedOffice(host); }
+                }
             }
         }
     }
