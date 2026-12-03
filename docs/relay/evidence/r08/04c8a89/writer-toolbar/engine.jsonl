@@ -1,0 +1,5 @@
+{"stage": "engine-connected", "pid": 8620, "time": 1796337942.583145, "shared": true}
+{"stage": "dirty-query", "pid": 8620, "time": 1796337948.5356822, "tab": 1, "generation": 0, "saved": 0, "modified": false}
+{"stage": "frame-close-enter", "pid": 8620, "time": 1796337948.5375655, "tab": 1}
+{"stage": "frame-close-verified", "pid": 8620, "time": 1796337948.5594807, "tab": 1, "registered": false, "window_alive": false}
+{"stage": "frame-close-return", "pid": 8620, "time": 1796337948.5596037, "tab": 1}

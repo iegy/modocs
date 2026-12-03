@@ -97,11 +97,12 @@ internal static partial class HybridAcceptance
         Console.WriteLine("Input screen={0}, native toolbar={1}, logical button={2}",screen,toolbar,button);
         Require(button.Width>0 && button.Height>0 && toolbar.Contains(button),
             "Embedded formatting toolbar exposes the real control " + label);
-        // VCL mirrors against the embedded frame. The accessibility toolbar
-        // reports the width occupied by its items, which can be narrower.
+        // VCL mirrors against the embedded frame. Its accessible coordinates
+        // retain their original desktop origin when the frame is moved offscreen.
+        // Measure the item relative to its toolbar and mirror that offset.
         var frame=WindowBounds(document.Child);
-        int center=button.Left+button.Width/2;
-        var point=new Point(frame.Right-1-(center-frame.Left),button.Top+button.Height/2);
+        int offset=button.Left-toolbar.Left+button.Width/2;
+        var point=new Point(frame.Right-1-offset,button.Top+button.Height/2);
         Console.WriteLine("Native frame={0}, mirrored toolbar pointer target={1}",frame,point);
         Require(screen.Contains(point),"Real target is on the input desktop: "+label);
         uint pid,pointPid;
