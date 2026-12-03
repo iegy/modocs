@@ -27,6 +27,10 @@ internal sealed class DocumentHost : Panel
         nav.DragOver+=CheckDrop;
         nav.DragDrop+=DropTab;
     }
+    internal void AddSidePanels(Panel navigation,Panel properties) {
+        Controls.Add(navigation);Controls.Add(properties);
+    }
+    internal void ShowTabStrip(bool visible) { nav.Visible=visible; }
     internal void Add(DocumentTab page) {
         Pages.Add(page);page.Dock=DockStyle.Fill;content.Controls.Add(page);
         var button=new ToolStripButton {AccessibleRole=AccessibleRole.PageTab,AutoToolTip=true,Overflow=ToolStripItemOverflow.AsNeeded};

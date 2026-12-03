@@ -351,6 +351,7 @@ internal static class WorkspaceSmoke
         var host=Children(shell).OfType<DocumentHost>().Single();
         var writer=shell.Current;
         var handle=writer.Child;
+        CheckWorkspaceView(shell,writer,evidence);
         Require(await shell.OpenDocument(sheet),"Open Calc for tab operations");
         var calc=shell.Current;
         Require(await shell.OpenDocument(slides),"Open Impress for tab operations");
@@ -383,6 +384,40 @@ internal static class WorkspaceSmoke
         Require(shell.Current.FilePath==sheet,"Reopen resolved the last closed Calc path");
         Require(await shell.CloseDocument(shell.Current) && shell.Current==writer && writer.Child==handle,"Close reopened tab without replacing Writer");
         Console.WriteLine("PASS pin, reorder, vertical layout, tab search, close others and reopen.");
+    }
+
+    static void CheckWorkspaceView(Shell shell,DocumentTab document,string evidence)
+    {
+        var view=Children(shell).OfType<ToolStrip>().SelectMany(strip=>strip.Items.OfType<ToolStripDropDownButton>())
+            .Single(item=>item.Text=="View");
+        Action<string> choose=delegate(string name) {
+            view.ShowDropDown();
+            view.DropDownItems.Find(name,false).Single().PerformClick();
+            view.HideDropDown();
+        };
+        var handle=document.Child;
+        var bounds=shell.Bounds;
+        var ribbon=Children(shell).OfType<ToolStrip>().Single(strip=>strip.AccessibleName=="Contextual ribbon");
+        choose("compactRibbon");
+        Require(Item(shell,"Open…").DisplayStyle==ToolStripItemDisplayStyle.Image,"Compact ribbon exposes icon command");
+        choose("compactRibbon");
+        Require(Item(shell,"Open…").DisplayStyle==ToolStripItemDisplayStyle.ImageAndText,"Expanded ribbon restores labels");
+        choose("navigationPanel");choose("propertiesPanel");
+        var list=Children(shell).OfType<ListBox>().Single(control=>control.AccessibleName=="Open document navigation");
+        var path=Children(shell).OfType<TextBox>().Single(control=>control.AccessibleName=="Document path");
+        Require(list.Visible && list.SelectedItem==document && path.Visible && path.Text==document.FilePath,"Live navigation and document properties");
+        Capture(shell,evidence,"workspace-panels");
+        choose("navigationPanel");choose("propertiesPanel");
+        Require(!list.Visible && !path.Visible,"Panels collapse independently");
+        choose("fullScreen");
+        Require(shell.Bounds==Screen.FromHandle(shell.Handle).Bounds && document.Child==handle && Shell.IsChild(shell.Handle,handle),"Fullscreen preserves the editor");
+        choose("fullScreen");
+        Require(shell.Bounds==bounds && document.Child==handle,"Fullscreen restores window bounds");
+        choose("distractionFree");
+        Require(!ribbon.Visible && document.Child==handle && Shell.IsChild(shell.Handle,handle),"Distraction-free preserves the editor");
+        // Dispatch the same command bound to the shell and embedded-editor keyboard shortcuts.
+        shell.WorkspaceViewCommand("distractionFree");
+        Require(ribbon.Visible && document.Child==handle,"Leaving distraction-free restores controls");
     }
 
     static async Task Restart(Shell shell, string evidence)

@@ -137,6 +137,7 @@ internal sealed partial class Shell
         tools.Items.Insert(tools.Items.IndexOf(buttons["language"]),star);
         Bind(homeLink,"home"); Bind(findLink,"search"); Bind(settingsLink,"settings"); Bind(star,"star");
         InitTabs();
+        InitWorkspaceView();
         RefreshGlyphs();
         SystemEvents.UserPreferenceChanged += SystemAppearanceChanged;
         Disposed += delegate { SystemEvents.UserPreferenceChanged -= SystemAppearanceChanged; };
@@ -229,6 +230,7 @@ internal sealed partial class Shell
             star.Text=star.Checked ? L("Unfavorite","إزالة من المفضلة") : L("Favorite","إضافة للمفضلة");
         }
         if (showHome && homeDirty) { BuildHome(); homeDirty=false; }
+        RefreshWorkspaceView(showHome);
     }
     void NewHome() { homeDirty=true; RefreshUI(); }
     const string Credit = "Mohammed Hussein | iegy.net";

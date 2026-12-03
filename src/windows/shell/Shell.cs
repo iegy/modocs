@@ -652,6 +652,7 @@ internal sealed partial class Shell : Form
                 if (tabs.Pages.Count > 1) tabs.SelectPage(tabs.Pages[(tabs.Pages.IndexOf(Current) + tabs.Pages.Count + (action=="next" ? 1 : -1)) % tabs.Pages.Count]);
                 break;
             case "findTab":case "reopenTab": await TabCommand(action,tab);break;
+            case "fullScreen":case "distractionFree": WorkspaceViewCommand(action);break;
             case "language": arabic = !arabic; WorkspaceSettings.Write("Language",arabic?"ar":"en"); NewHome(); break;
             case "home": homeSelected = true; NewHome(); break;
             case "settings": Settings(); break;
@@ -667,6 +668,10 @@ internal sealed partial class Shell : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if(keyData==(Keys.Control | Keys.Alt | Keys.Shift | Keys.F11) || keyData==(Keys.Control | Keys.Alt | Keys.Shift | Keys.F12)) {
+            WorkspaceViewCommand((keyData & Keys.KeyCode)==Keys.F11 ? "fullScreen" : "distractionFree");
+            return true;
+        }
         if ((keyData & Keys.Modifiers)==(Keys.Control | Keys.Shift)) {
             string action=null;
             switch(keyData & Keys.KeyCode) {

@@ -53,6 +53,10 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
             uno.getConstantByName("com.sun.star.awt.Key." + key): command
             for key, command in [("S", "saveAs"), ("TAB", "previous"), ("A", "findTab"), ("T", "reopenTab")]
         }
+        self.view_shortcuts = {
+            uno.getConstantByName("com.sun.star.awt.Key.F11"): "fullScreen",
+            uno.getConstantByName("com.sun.star.awt.Key.F12"): "distractionFree",
+        }
 
     def modified(self, event):
         was_clean = self.generation == self.saved
@@ -64,6 +68,8 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
         pass
 
     def command(self, event):
+        if event.Modifiers == 7:
+            return self.view_shortcuts.get(event.KeyCode)
         if event.Modifiers == 3:
             return self.shift_shortcuts.get(event.KeyCode)
         if event.Modifiers == 2:
