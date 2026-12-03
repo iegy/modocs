@@ -194,7 +194,7 @@ internal sealed partial class Shell
     const string Credit = "Mohammed Hussein | iegy.net";
 
     void OpenCredit() {
-        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://iegy.net") { UseShellExecute = true }); }
+        try { launchPublisher(new Uri("https://iegy.net")); }
         catch (System.ComponentModel.Win32Exception) { message.Text = L("Could not open the default browser.", "تعذر فتح المتصفح الافتراضي."); }
     }
 

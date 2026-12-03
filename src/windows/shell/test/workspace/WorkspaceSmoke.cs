@@ -259,8 +259,46 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS fresh process restored theme, language, history policy and favorite.");
     }
 
+    static int CheckGlyphs(Bitmap reference, Bitmap actual, Rectangle region) {
+        int pixels = 0, matched = 0;
+        for (int y = region.Top; y < region.Bottom; y++) {
+            for (int x = region.Left; x < region.Right; x++) {
+                if (reference.GetPixel(x,y).R >= 150) continue;
+                pixels++;
+                bool hit = false;
+                for (int dy = -1; dy <= 1 && !hit; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                        if (actual.GetPixel(x + dx,y + dy).R < 200) { hit = true; break; }
+                if (hit) matched++;
+            }
+        }
+        Require(pixels > 100 && matched >= 0.9 * pixels, "Glyph reference mismatch: " + matched + "/" + pixels);
+        return matched;
+    }
+
+    static async Task CheckBilingual(Shell shell, string evidence, string fixtures) {
+        string folder = Path.Combine(fixtures, "..", "pdf");
+        Require(await shell.OpenDocument(Path.Combine(folder, "bilingual.pdf")), "Open embedded-font bilingual PDF");
+        var viewer = shell.Current.PdfView;
+        var text = Children(viewer).OfType<RichTextBox>().Single();
+        Require(text.Text.Contains("مرحبا بالعالم") && text.Text.Contains("MoDocs PDF"), "Logical bilingual page text");
+        var image = Children(viewer).OfType<PictureBox>().Single();
+        using (var actual = new Bitmap(image.Image))
+        using (var reference = new Bitmap(Path.Combine(folder, "reference.png"))) {
+            Require(actual.Size == reference.Size, "Independent page size");
+            foreach (Rectangle region in new[] {new Rectangle(10,10,220,65),new Rectangle(390,50,160,60)}) {
+                Console.WriteLine("Poppler to PDFium glyph coverage: " + CheckGlyphs(reference,actual,region));
+                Console.WriteLine("PDFium to Poppler glyph coverage: " + CheckGlyphs(actual,reference,region));
+            }
+            actual.Save(Path.Combine(evidence, "bilingual-render.png"));
+        }
+        Capture(shell,evidence,"bilingual-pdf");
+        Require(await shell.CloseDocument(shell.Current), "Close bilingual PDF");
+    }
+
     static async Task Mixed(Shell shell, string evidence, string fixtures)
     {
+        await CheckBilingual(shell,evidence,fixtures);
         var pdf = Path.Combine(evidence, "mixed.pdf");
         string writer = Path.Combine(fixtures, "writer.docx");
         Require(await shell.OpenDocument(writer), "Open source for live PDF export");
@@ -325,10 +363,21 @@ internal static class WorkspaceSmoke
     {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        var shell = new Shell();
+        var activated = new List<Uri>();
+        var shell = new Shell(uri => activated.Add(uri));
         shell.Shown += async delegate {
             try {
-                if (args[0] == "mixed") await Mixed(shell, args[1], args[2]);
+                if (args[0] == "mixed") {
+                    const string credit = "Mohammed Hussein | iegy.net";
+                    var link = Children(shell).OfType<LinkLabel>().Single(item => item.Text == credit && item.Visible);
+                    Require(activated.Count == 0 && link.AccessibilityObject.Name == credit && link.TabStop, "Accessible publisher link; no automatic request");
+                    link.Focus(); Key(Keys.Enter);
+                    await Wait(() => activated.Count == 1, "Keyboard publisher activation");
+                    var status = Children(shell).OfType<StatusStrip>().Single();
+                    status.Items.OfType<ToolStripButton>().Single(item => item.AccessibleRole == AccessibleRole.Link && item.Text == credit).PerformClick();
+                    Require(activated.Count == 2 && activated.All(uri => uri.AbsoluteUri == "https://iegy.net/"), "Default-browser handoff destination");
+                    await Mixed(shell, args[1], args[2]);
+                }
                 else if (args[0] == "template-close" || args[0] == "immediate-close") {
                     await SetOptions(shell, true, true, true, false);
                     var path = Path.Combine(args[1], args[0] + ".docx");

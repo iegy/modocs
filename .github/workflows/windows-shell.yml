@@ -167,3 +167,67 @@ jobs:
           name: R05-GUI-packaged-Server-x64
           path: ${{ runner.temp }}/r05/gui/
           retention-days: 14
+  compare-performance:
+    needs: [inputs, package]
+    if: always() && !cancelled() && needs.inputs.result == 'success' && (needs.package.result == 'success' || needs.inputs.outputs.package_run != '')
+    runs-on: windows-2025
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: 15709406391
+          run-id: 47086753181
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/r07
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: MoDocs-R05-x64
+          run-id: ${{ needs.inputs.outputs.package_run || github.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate
+      - name: Compare ten interleaved process launches on the same Windows host
+        run: |
+          $base = (Get-ChildItem "$env:RUNNER_TEMP/r07" -Filter MoDocs-portable-x64.zip -Recurse -File).FullName
+          ./src/windows/shell/test/performance.ps1 -Baseline $base -Candidate "$env:RUNNER_TEMP/candidate/MoDocs-portable-x64.zip" -Work "$env:RUNNER_TEMP/perf"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: R07.1-performance-samples
+          path: ${{ runner.temp }}/perf/samples/
+  inspect-active-export:
+    needs: [inputs, package]
+    if: always() && !cancelled() && needs.inputs.result == 'success' && (needs.package.result == 'success' || needs.inputs.outputs.package_run != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: R05-GUI-server
+          run-id: ${{ needs.inputs.outputs.package_run || github.run_id }}
+          github-token: ${{ github.token }}
+          path: gui
+      - name: Inspect unsaved live export with Poppler and recovery with independent OOXML parsing
+        run: |
+          command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y poppler-utils)
+          pdfinfo gui/insert/unsaved.pdf
+          pdftotext -layout gui/insert/unsaved.pdf live.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import unicodedata
+          from xml.etree import ElementTree as ET
+          from zipfile import ZipFile
+          text = unicodedata.normalize("NFKC", Path("live.txt").read_text())
+          assert "Mixed" in text and "س" in text, "Missing unsaved English/Arabic marker"
+          with ZipFile("gui/insert/recovered.docx") as package:
+              body = ET.fromstring(package.read("word/document.xml"))
+              assert "Mixed سًٌٍَُِّْٰ" in "".join(body.itertext()), "DPAPI checkpoint lost marks"
+          PY

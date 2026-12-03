@@ -2,6 +2,8 @@
 import ctypes
 import json
 import math
+import re
+import unicodedata
 from pathlib import Path
 import struct
 import sys
@@ -11,6 +13,30 @@ import pypdfium2.raw as raw
 
 from session_files import snapshot
 from worker import contain_process_tree
+
+
+def page_text(text):
+    value = text.get_text_range()
+    if len(value) != text.count_chars():
+        return value
+    # Some PDFs emit each RTL word logically but place words on the line in
+    # left-to-right order. Use glyph coordinates only on unambiguous Arabic lines.
+    lines = []
+    offset = 0
+    for line in value.splitlines(keepends=True):
+        words = list(re.finditer(r"\S+", line))
+        if len(words) > 1 and all(unicodedata.bidirectional(c) in ("AL", "NSM")
+                                  for word in words for c in word.group()):
+            positions = [text.get_charbox(offset + word.start()) for word in words]
+            if max(box[1] for box in positions) - min(box[1] for box in positions) < 8:
+                order = sorted(zip(positions, words), key=lambda pair: -pair[0][0])
+                lines.append(" ".join(word.group() for _, word in order) + line[len(line.rstrip(chr(13) + chr(10))):])
+            else:
+                lines.append(line)
+        else:
+            lines.append(line)
+        offset += len(line)
+    return "".join(lines)
 
 
 def render(document, index, zoom, target):
@@ -37,7 +63,7 @@ def render(document, index, zoom, target):
         try:
             if text.count_chars() > 60000:
                 raise ValueError("Page text exceeds budget")
-            return dict(pages=len(document), text=text.get_text_bounded())
+            return dict(pages=len(document), text=page_text(text))
         finally:
             text.close()
     finally:

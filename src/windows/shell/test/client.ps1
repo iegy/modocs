@@ -71,6 +71,19 @@ try {
     if ($ServerSmoke) {
         & "$PSScriptRoot\workspace\run.ps1" -App $app -Evidence (Join-Path $evidence workspace)
     }
+    $prefixes = @((Join-Path $Work 'portable/MoDocs'), $app) | ForEach-Object { [IO.Path]::GetFullPath($_) + '\' }
+    $deadline = [DateTime]::UtcNow.AddSeconds(10)
+    do {
+        $remaining = @(Get-CimInstance Win32_Process | Where-Object {
+            $path = $_.ExecutablePath
+            $path -and ($path.StartsWith($prefixes[0], 'OrdinalIgnoreCase') -or $path.StartsWith($prefixes[1], 'OrdinalIgnoreCase'))
+        })
+        if ($remaining.Count) { Start-Sleep -Milliseconds 200 }
+    } while ($remaining.Count -and [DateTime]::UtcNow -lt $deadline)
+    $remaining | Select-Object Name,ProcessId | ConvertTo-Json -AsArray > "$evidence/remaining-processes.json"
+    if ($remaining.Count) { throw 'A packaged application or engine process survived shutdown' }
+    'No executable from either package remained after close.' > "$evidence/cleanup.txt"
+
 } finally {
     Remove-NetFirewallRule -Group $group -ErrorAction SilentlyContinue
     if ($disabled) { Set-NetFirewallProfile -Profile $disabled -Enabled False }

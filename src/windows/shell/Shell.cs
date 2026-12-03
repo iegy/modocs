@@ -59,8 +59,11 @@ internal sealed partial class Shell : Form
     internal DocumentTab Current { get { return tabs.Selected; } }
     internal string LastError { get; private set; }
 
-    public Shell()
+    readonly Action<Uri> launchPublisher;
+    public Shell() : this(uri => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })) { }
+    internal Shell(Action<Uri> launcher)
     {
+        launchPublisher = launcher;
         Text = "MoDocs";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -373,7 +376,16 @@ internal sealed partial class Shell : Form
 
     void RemoveTab(DocumentTab tab) { tab.Busy = false; tabs.Remove(tab); tab.Dispose(); RefreshUI(); }
     void Error(Exception ex) { RecordError(ex); LastError = ex.Message; ShowLastError(); }
-    void ShowLastError() { if (LastError != null) message.Text = L("Operation failed", "تعذرت العملية") + " · " + LastError; }
+    void ShowLastError() {
+        if (LastError == null) return;
+        if (LastError.StartsWith("ActiveContentError@"))
+            message.Text = L("This document contains encrypted or active content. Its original was preserved.", "يحتوي المستند على محتوى نشط أو مشفر. حُفظ الملف الأصلي دون تغيير.");
+        else if (LastError.StartsWith("ExternalLinkError@"))
+            message.Text = L("External document links are blocked in offline mode.", "الروابط الخارجية للمستند محظورة في وضع عدم الاتصال.");
+        else if (LastError == "EngineTimeout")
+            message.Text = L("This document's engine timed out. Check Home for a recovery copy.", "انتهت مهلة محرك هذا المستند. تحقق من نسخ الاسترداد في الرئيسية.");
+        else message.Text = L("Operation failed", "تعذرت العملية") + " · " + LastError;
+    }
 
     internal async Task<bool> ExportDocument(DocumentTab tab, string path)
     {
@@ -419,7 +431,7 @@ internal sealed partial class Shell : Form
                     if (dst.ShowDialog(this) == DialogResult.OK)
                         await ExportDocument(tab, dst.FileName);
                 break;
-            case "print": case "preview": await PrintTab(tab, action == "preview"); break;
+            case "print": case "preview": if (!homeSelected) await PrintTab(tab, action == "preview"); break;
             case "convert":
                 if (exportResult != null) {
                     try { await exports.Call(new { cmd = "cancel" }); } catch (Exception ex) { Error(ex); }
@@ -482,10 +494,14 @@ internal sealed partial class Shell : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        var keys = new[] { Keys.N, Keys.O, Keys.S, Keys.W, Keys.Tab, Keys.K };
+        if (keyData == (Keys.Control | Keys.Shift | Keys.S)) {
+            BeginInvoke((Action)(async delegate { await Command("saveAs"); }));
+            return true;
+        }
+        var keys = new[] { Keys.N, Keys.O, Keys.S, Keys.W, Keys.Tab, Keys.K, Keys.P };
         int i = Array.IndexOf(keys, keyData & Keys.KeyCode);
         if ((keyData & Keys.Modifiers) == Keys.Control && i >= 0) {
-            BeginInvoke((Action)(async delegate { await Command(new[] { "new", "open", "save", "close", "next", "search" }[i]); }));
+            BeginInvoke((Action)(async delegate { await Command(new[] { "new", "open", "save", "close", "next", "search", "print" }[i]); }));
             return true;
         }
         return base.ProcessCmdKey(ref msg, keyData);

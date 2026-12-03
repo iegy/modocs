@@ -179,7 +179,8 @@
         "Added native image viewing, publisher links and reproducible PDFium/Poppler comparison. See R07.1-STABILIZATION.md.",
         "Implemented per-tab PDFium view and bounded reply deadline. Linux raster and text experiment recorded separately from Windows acceptance.",
         "Office process isolation, opening cancellation, protected recovery checkpoints, distinct save commands, diagnostics and 100-cycle packaged test harness implemented. Package verification in progress.",
-        "Added snapshot printing/preview, image rotate/flip/undo/redo and PNG/JPEG output, controller compilation/integrity checks and controller-loss regression. See R07.1-STABILIZATION.md for security limits."
+        "Added snapshot printing/preview, image rotate/flip/undo/redo and PNG/JPEG output, controller compilation/integrity checks and controller-loss regression. See R07.1-STABILIZATION.md for security limits.",
+        "21 local regressions passed. Added independently rendered embedded-font fixture, exact logical Arabic check, matched-host comparative benchmark and package-level cleanup/credit checks. Native workstation and owner review remain open."
       ],
       "blocker": null
     },
