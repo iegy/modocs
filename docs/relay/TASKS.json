@@ -81,7 +81,7 @@
       "deps": [
         "R02"
       ],
-      "work": "Select verified Windows app-local LibreOffice engine, document ADR, reusable platform-independent operation contracts and fixtures, security boundaries, versioned adapters, pinned dependencies, full license/source/trademark redistribution plan. Design Android adapter boundary without implementing Android.",
+      "work": "Select verified Windows app-local LibreOffice engine, document ADR, reusable platform-independent operation contracts and fixtures, security boundaries, versioned adapters, pinned dependencies, full license/source/trademark redistribution plan. Design Android adapter boundary without implementing Android. Define a bounded job scheduler, background workers, cancellable operations, lazy loading, shared engine lifecycle, safe temp/storage budgets and benchmark instrumentation. See WINDOWS-QUALITY.md.",
       "acceptance": "Reviewed Windows architecture, actual smoke tests, platform boundary, verified dependency provenance and distribution compliance plan; no mock engine.",
       "status": "pending",
       "evidence": [],
@@ -93,7 +93,7 @@
       "deps": [
         "R04"
       ],
-      "work": "Build Windows native shell with real file navigation, tabs, safe save, keyboard and drag/drop; integrate bundled app-local engine. Prove interactive editing, not merely headless or external-app launch. EXE and portable smoke package; no MSIX dependency.",
+      "work": "Build Windows native shell with real file navigation, tabs, safe save, keyboard and drag/drop; integrate bundled app-local engine. Prove interactive editing, not merely headless or external-app launch. EXE and portable smoke package; no MSIX dependency. Mo Universal: one workspace with actual per-format editing/viewing tabs and protected originals; no external editor requirement.",
       "acceptance": "Runnable Windows EXE or portable smoke package, actual interactive GUI and round trips on Windows client; record any OS coverage gaps for R18.",
       "status": "pending",
       "evidence": [],
@@ -118,7 +118,7 @@
       "deps": [
         "R05"
       ],
-      "work": "Use existing brand; professional adaptive UI, Arabic RTL/English, accessibility, light/dark, recent/favorites, templates and settings.",
+      "work": "Use existing brand; professional adaptive UI, Arabic RTL/English, accessibility, light/dark, recent/favorites, templates and settings. Responsive tab switching, keyboard navigation, progress/cancellation and consistent Arabic/English UX for all signature tools.",
       "acceptance": "Real Windows screenshots and interaction tests; Arabic RTL, English and accessibility verified.",
       "status": "pending",
       "evidence": [],
@@ -178,7 +178,7 @@
       "deps": [
         "R11"
       ],
-      "work": "Forms, signing (distinguish handwritten and digital), password encryption/decryption with correct password, compression, watermark, numbering, extraction, comparison, true redaction, supported original-text edits.",
+      "work": "Forms, signing (distinguish handwritten and digital), password encryption/decryption with correct password, compression, watermark, numbering, extraction, comparison, true redaction, supported original-text edits. Mo Smart Compare: text and visual differences for supported documents/PDF; Mo Privacy Shield: local discovery/review of supported hidden metadata, comments and sensitive text, safe export and verified removal.",
       "acceptance": "Redaction extraction test, signature and encryption tests, fidelity limitations documented.",
       "status": "pending",
       "evidence": [],
@@ -193,7 +193,7 @@
         "R10",
         "R11"
       ],
-      "work": "Offline import/export including PDF and supported office formats, batch processing, truthful conversion matrix and metadata cleaning.",
+      "work": "Offline import/export including PDF and supported office formats, batch processing, truthful conversion matrix and metadata cleaning. Mo Automation and Mo Toolbox: saved local batch recipes, sequential operations, per-file error handling, cancellation, independent output validation; supported format matrix.",
       "acceptance": "Cross-format output validation and batch cancellation tests.",
       "status": "pending",
       "evidence": [],
@@ -205,7 +205,7 @@
       "deps": [
         "R11"
       ],
-      "work": "Windows camera/scanner/import where hardware permits, crop, deskew, enhance, Arabic/English local OCR, searchable PDF and optional languages. Record actual hardware coverage; no cloud.",
+      "work": "Windows camera/scanner/import where hardware permits, crop, deskew, enhance, Arabic/English local OCR, searchable PDF and optional languages. Record actual hardware coverage; no cloud. Mo Scan: local Arabic/English OCR with searchable PDF, imports and supported scanner/camera hardware.",
       "acceptance": "Real scan fixtures and OCR metrics; no cloud dependency.",
       "status": "pending",
       "evidence": [],
@@ -217,7 +217,7 @@
       "deps": [
         "R07"
       ],
-      "work": "TXT/Markdown/HTML/JSON/XML editor and safe previews, syntax highlighting, encoding/large file handling; EPUB/XPS reader where feasible, JPG/PNG/TIFF/WEBP image tools; ZIP creation/extraction.",
+      "work": "TXT/Markdown/HTML/JSON/XML editor and safe previews, syntax highlighting, encoding/large file handling; EPUB/XPS reader where feasible, JPG/PNG/TIFF/WEBP image tools; ZIP creation/extraction. Mo Rescue: read-only inspection and bounded best-effort recovery of recoverable content from damaged office/PDF inputs; never promise arbitrary repair or overwrite originals.",
       "acceptance": "Format fixtures, archive traversal/zip bomb tests; no external script execution.",
       "status": "pending",
       "evidence": [],
@@ -229,7 +229,7 @@
       "deps": [
         "R07"
       ],
-      "work": "Authenticated encryption, password/biometric integration where appropriate, auto recovery, version history, backups, local authenticated transfer, local search.",
+      "work": "Authenticated encryption, password/biometric integration where appropriate, auto recovery, version history, backups, local authenticated transfer, local search. Mo Time Machine: local version snapshots, compare and restore copies, storage quotas and retention; Mo Vault authenticated encryption and auto-lock; Mo Drop authenticated LAN transfers via local browser on phone, no mandatory Android app, explicit sharing session, expiry and integrity checks.",
       "acceptance": "Threat model, cryptographic and recovery tests; originals protected.",
       "status": "pending",
       "evidence": [],
@@ -246,10 +246,11 @@
         "R13",
         "R14",
         "R15",
-        "R16"
+        "R16",
+        "R22"
       ],
-      "work": "Security review, sandboxing untrusted files, disable macros/external resources, safe paths, limits, memory, large files, RTL, accessibility and regression.",
-      "acceptance": "Real Windows security report, benchmarks and client device tests; blockers triaged.",
+      "work": "Security review, sandboxing untrusted files, disable macros/external resources, safe paths, limits, memory, large files, RTL, accessibility and regression. Meet the measured responsiveness, memory, stability and large-document gates in WINDOWS-QUALITY.md; profile and fix regressions before release.",
+      "acceptance": "Real Windows security report, benchmarks and client device tests; blockers triaged. All WINDOWS-QUALITY.md release performance gates measured on reference Windows hardware and passed; raw samples retained.",
       "status": "pending",
       "evidence": [],
       "blocker": null
@@ -260,8 +261,8 @@
       "deps": [
         "R17"
       ],
-      "work": "Build offline Windows x64 EXE installer and portable ZIP with bundled engine, no separate Office installation, real Windows 10/11 install/update/uninstall and interactive tests, SBOM/notices/corresponding source/hashes, signing instructions and owner approval. No Android or MSIX gate, no secrets or paid services.",
-      "acceptance": "Verified EXE/portable artifacts, full offline first-run and install/update/uninstall evidence on Windows 10 and 11, actual feature and security tests, source/notices/SBOM, clear signing status; no release until owner approves.",
+      "work": "Build offline Windows x64 EXE installer and portable ZIP with bundled engine, no separate Office installation, real Windows 10/11 install/update/uninstall and interactive tests, SBOM/notices/corresponding source/hashes, signing instructions and owner approval. No Android or MSIX gate, no secrets or paid services. Every signature feature must pass R22; no placeholder features or performance claims without measured Windows client evidence.",
+      "acceptance": "Verified EXE/portable artifacts, full offline first-run and install/update/uninstall evidence on Windows 10 and 11, actual feature and security tests, source/notices/SBOM, clear signing status; no release until owner approves. Ten signature tools passed with actual outputs, no placeholders; reference performance gates passed.",
       "status": "pending",
       "evidence": [],
       "blocker": null
@@ -300,11 +301,32 @@
         "R19",
         "R06"
       ],
-      "work": "Port and test the full agreed feature scope on Android, including SAF, tablet/DeX, Arabic/English, offline engine, all formats and tools; APK/AAB, signing, SBOM/source/notices, real device install/update/uninstall, F-Droid/Google Play preparation and owner approval.",
+      "work": "Port and test the full agreed feature scope on Android, including SAF, tablet/DeX, Arabic/English, offline engine, all formats and tools; APK/AAB, signing, SBOM/source/notices, real device install/update/uninstall, F-Droid/Google Play preparation and owner approval. Port the ten signature features with separate Android acceptance and platform-specific performance budgets.",
       "acceptance": "Actual Android device evidence for every advertised feature, verified artifacts, release approval and truthful capability matrix.",
       "status": "blocked",
       "evidence": [],
       "blocker": "Deferred by owner; requires Android engine and shell acceptance and explicit reactivation."
+    },
+    {
+      "id": "R22",
+      "title": "Signature feature integrated acceptance",
+      "deps": [
+        "R05",
+        "R07",
+        "R08",
+        "R09",
+        "R10",
+        "R12",
+        "R13",
+        "R14",
+        "R15",
+        "R16"
+      ],
+      "work": "Integrate and execute all ten end-to-end scenarios in WINDOWS-QUALITY.md on actual Windows client. Fix defects, retain synthetic fixtures and output evidence, verify no cloud dependencies, no fake UI, no silent data loss. Not a documentation-only task.",
+      "acceptance": "All ten named feature scenarios pass; independently validate outputs and negative/failure cases, real GUI evidence in Arabic and English, original file hashes unchanged where appropriate. Unsupported subformats explicitly labeled; no signature feature omitted or silently weakened.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
     }
   ]
 }
