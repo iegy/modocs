@@ -80,6 +80,10 @@ internal sealed partial class Shell
         if (tab == null) return;
         if (tab.PrintCancel != null) { tab.PrintCancel.Cancel(); return; }
         if (tab.Busy || tab.ImageView != null) return;
+        string operation = preview ? "print-preview" : "print";
+        var clock = Stopwatch.StartNew();
+        string outcome = "failure";
+        journal.Write(operation + " start");
         string folder = null;
         using (var cancel = new CancellationTokenSource()) {
             var finished = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -99,8 +103,10 @@ internal sealed partial class Shell
                     tab.Surface.Enabled = true;
                     RefreshUI();
                 }
+                journal.Write(operation + " snapshot-ready duration-ms=" + clock.ElapsedMilliseconds);
                 await RunPrintProcess(path, preview, cancel.Token);
-            } catch (OperationCanceledException) { }
+                outcome = "completed";
+            } catch (OperationCanceledException) { outcome = "cancelled"; }
             catch (Exception ex) { Error(ex); }
             finally {
                 tab.PrintCancel = null;
@@ -108,6 +114,7 @@ internal sealed partial class Shell
                 try { if (folder != null) Directory.Delete(folder, true); }
                 catch (IOException ex) { RecordError(ex); }
                 catch (UnauthorizedAccessException ex) { RecordError(ex); }
+                journal.Write(operation + " " + outcome + " duration-ms=" + clock.ElapsedMilliseconds);
                 finished.TrySetResult(true);
                 if (!IsDisposed) { RefreshUI(); ShowLastError(); }
             }

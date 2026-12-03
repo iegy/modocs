@@ -57,6 +57,7 @@ internal sealed partial class Shell : Form
     readonly ToolStripStatusLabel exportStatus = new ToolStripStatusLabel();
     readonly Dictionary<string, ToolStripButton> buttons = new Dictionary<string, ToolStripButton>();
     bool arabic = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
+    readonly OperationJournal journal;
     bool closing, finished;
     int sequence;
     internal DocumentTab Current { get { return tabs.Selected; } }
@@ -67,6 +68,7 @@ internal sealed partial class Shell : Form
     internal Shell(Action<Uri> launcher)
     {
         launchPublisher = launcher;
+        journal = new OperationJournal(this);
         Text = "MoDocs";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -197,7 +199,11 @@ internal sealed partial class Shell : Form
         message.Text = tab != null && tab.Busy ? L("Working…", "جارٍ العمل…") : "";
     }
 
-    internal async Task<bool> OpenDocument(string path, string template = "blank")
+    internal Task<bool> OpenDocument(string path, string template = "blank") {
+        return journal.Track("open", () => OpenDocumentCore(path, template));
+    }
+
+    async Task<bool> OpenDocumentCore(string path, string template)
     {
         if (closing) return false;
         if (tabs.Pages.Count >= 5) { message.Text = L("Close a tab to open another.", "أغلق تبويبًا لفتح مستند آخر."); return false; }
@@ -277,7 +283,11 @@ internal sealed partial class Shell : Form
         catch (Exception ex) { Error(ex); }
     }
 
-    internal async Task<bool> SaveDocument(DocumentTab tab, string destination, string mode = "save")
+    internal Task<bool> SaveDocument(DocumentTab tab, string destination, string mode = "save") {
+        return journal.Track("save", () => SaveDocumentCore(tab, destination, mode));
+    }
+
+    async Task<bool> SaveDocumentCore(DocumentTab tab, string destination, string mode)
     {
         if (tab == null || tab.Busy || tab.ReadOnly) return false;
         tab.Busy = true;
@@ -318,7 +328,11 @@ internal sealed partial class Shell : Form
         }
     }
 
-    internal async Task<bool> CloseDocument(DocumentTab tab)
+    internal Task<bool> CloseDocument(DocumentTab tab) {
+        return journal.Track("close", () => CloseDocumentCore(tab));
+    }
+
+    async Task<bool> CloseDocumentCore(DocumentTab tab)
     {
         if (tab != null && tab.PrintCancel != null) {
             tab.PrintCancel.Cancel();
@@ -418,7 +432,11 @@ internal sealed partial class Shell : Form
         else message.Text = L("Operation failed", "تعذرت العملية") + " · " + LastError;
     }
 
-    internal async Task<bool> ExportDocument(DocumentTab tab, string path)
+    internal Task<bool> ExportDocument(DocumentTab tab, string path) {
+        return journal.Track("export-pdf", () => ExportDocumentCore(tab, path));
+    }
+
+    async Task<bool> ExportDocumentCore(DocumentTab tab, string path)
     {
         if (tab == null || tab.ReadOnly || tab.Busy) return false;
         tab.Busy = true;
@@ -569,6 +587,7 @@ internal sealed partial class Shell : Form
             if (idleEditor != null) await Task.Run((Action)idleEditor.Dispose);
             await Task.Run((Action)exports.Dispose);
             recoveryTimer.Dispose();
+            journal.Dispose();
             finished = true;
             BeginInvoke((Action)Close);
         }
