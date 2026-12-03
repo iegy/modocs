@@ -65,7 +65,7 @@ jobs:
           while read -r run sha; do
             git merge-base --is-ancestor "$BASE_SHA" "$sha" 2>/dev/null || continue
             git merge-base --is-ancestor "$sha" "$HEAD_SHA" || continue
-            git diff --quiet "$sha" HEAD -- . ':!docs/relay/**' ':!src/windows/shell/test/workspace/**' ':!src/windows/shell/test/client.ps1' ':!src/windows/shell/test/ClientDesktop.cs' ':!src/windows/shell/test/Performance.cs' ':!src/windows/shell/test/performance.ps1' ':!.github/workflows/windows-shell.yml' || continue
+            git diff --quiet "$sha" HEAD -- . ':!docs/relay/**' ':!src/windows/shell/test/workspace/**' ':!src/windows/shell/test/client.ps1' ':!src/windows/shell/test/ClientDesktop.cs' ':!src/windows/shell/test/Performance.cs' ':!src/windows/shell/test/performance.ps1' ':!src/windows/shell/test/ReferencePerformance.cs' ':!src/windows/shell/test/reference-performance.ps1' ':!src/windows/shell/test/inspect_print.py' ':!.github/workflows/windows-shell.yml' || continue
             old_recipe=$(git show "$sha:$wf" | yq -o=json -I=0 '.jobs.package')
             [[ "$recipe" == "$old_recipe" ]] || continue
             metadata=$(gh api "$api/runs/$run")
@@ -169,20 +169,6 @@ jobs:
           name: R05-GUI-packaged-Server-x64
           path: ${{ runner.temp }}/r05/gui/
           retention-days: 14
-      - name: Upload verified standalone Setup
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          path: ${{ runner.temp }}/r05/packages/MoDocs-setup-x64.exe
-          archive: false
-          retention-days: 7
-          if-no-files-found: error
-      - name: Upload verified standalone Portable
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          path: ${{ runner.temp }}/r05/packages/MoDocs-portable-x64.zip
-          archive: false
-          retention-days: 7
-          if-no-files-found: error
   compare-performance:
     needs: [inputs, package]
     if: always() && !cancelled() && needs.inputs.result == 'success' && (needs.package.result == 'success' || needs.inputs.outputs.package_run != '')
@@ -257,6 +243,7 @@ jobs:
           PY
   inspect-printed-pages:
     needs: packaged-server-smoke
+    if: ${{ !cancelled() && needs.packaged-server-smoke.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -271,3 +258,41 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y poppler-utils python3-pil
           /usr/bin/python3 src/windows/shell/test/inspect_print.py tests/fixtures/pdf/bilingual.pdf gui
+  verified-packages:
+    needs: [inputs, packaged-server-smoke, inspect-active-export, inspect-printed-pages, compare-performance]
+    if: >-
+      !cancelled() && needs.inputs.result == 'success' && needs.packaged-server-smoke.result == 'success' &&
+      needs.inspect-active-export.result == 'success' && needs.inspect-printed-pages.result == 'success' &&
+      needs.compare-performance.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: MoDocs-R05-x64
+          run-id: ${{ needs.inputs.outputs.package_run || github.run_id }}
+          github-token: ${{ github.token }}
+          path: packages
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: R05-GUI-packaged-Server-x64
+          path: gui
+      - name: Match the exact bytes exercised on the isolated desktop
+        working-directory: packages
+        run: sha256sum --strict --check ../gui/verified-SHA256SUMS
+      - name: Upload verified standalone Setup
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          path: packages/MoDocs-setup-x64.exe
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+      - name: Upload verified standalone Portable
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          path: packages/MoDocs-portable-x64.zip
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
