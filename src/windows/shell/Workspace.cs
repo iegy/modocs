@@ -184,7 +184,7 @@ internal sealed partial class Shell
         arabicMenu.Enabled=tab!=null && !tab.Busy && tab.Editor != null && !tab.Editor.IsDisconnected;
         arabicMenu.AccessibleName=L("Mo Arabic text tools","أدوات Mo Arabic للنص");
         star.Visible=!showHome && tab!=null && tab.FilePath!=null;
-        if (star.Visible) {
+        if (star.Available) {
             star.Checked = WorkspaceSettings.Paths("Favorites").Contains(tab.FilePath,StringComparer.OrdinalIgnoreCase);
             star.Text=star.Checked ? L("Unfavorite","إزالة من المفضلة") : L("Favorite","إضافة للمفضلة");
         }
@@ -319,8 +319,8 @@ internal sealed partial class Shell
                 .Select(x=>new KeyValuePair<string,string>(x.Key,x.Value.Text)).ToList();
             items.Add(new KeyValuePair<string,string>("settings",settingsLink.Text));
             items.Add(new KeyValuePair<string,string>("home",homeLink.Text));
-            if(arabicMenu.Visible && arabicMenu.Enabled) items.Add(new KeyValuePair<string,string>("arabic","Mo Arabic · "+L("Text tools","أدوات النص")));
-            if(star.Visible) items.Add(new KeyValuePair<string,string>("star",star.Text));
+            if(arabicMenu.Available && arabicMenu.Enabled) items.Add(new KeyValuePair<string,string>("arabic","Mo Arabic · "+L("Text tools","أدوات النص")));
+            if(star.Available) items.Add(new KeyValuePair<string,string>("star",star.Text));
             EventHandler filter=delegate {list.Items.Clear();foreach(var item in items)
                 if(item.Value.IndexOf(field.Text,StringComparison.CurrentCultureIgnoreCase)>=0) list.Items.Add(item);
                 if(list.Items.Count>0)list.SelectedIndex=0;};

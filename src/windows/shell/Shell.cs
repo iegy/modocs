@@ -496,7 +496,13 @@ internal sealed partial class Shell : Form
                 }
                 break;
             case "close": await CloseDocument(tab); break;
-            case "arabic": if(arabicMenu.Visible && arabicMenu.Enabled) { tools.Focus(); arabicMenu.ShowDropDown(); } break;
+            case "arabic":
+                if (arabicMenu.Available && arabicMenu.Enabled) {
+                    tools.Focus();
+                    if (arabicMenu.Placement == ToolStripItemPlacement.Overflow) tools.OverflowButton.ShowDropDown();
+                    arabicMenu.ShowDropDown();
+                }
+                break;
             case "next":
                 homeSelected=false; RefreshUI();
                 if (tabs.Pages.Count > 1) tabs.SelectPage(tabs.Pages[(tabs.Pages.IndexOf(Current) + 1) % tabs.Pages.Count]);
