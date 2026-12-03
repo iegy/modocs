@@ -15,6 +15,8 @@ internal sealed class EditorBridge : IDisposable
     readonly SemaphoreSlim serial = new SemaphoreSlim(1, 1);
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
     Process process;
+    readonly string controller;
+    public EditorBridge(string script) { controller = script; }
     string session;
     readonly object replies = new object();
     TaskCompletionSource<Dictionary<string, object>> waiting;
@@ -29,7 +31,7 @@ internal sealed class EditorBridge : IDisposable
         session = Path.Combine(Path.GetTempPath(), "modocs-edit-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(session);
         var start = new ProcessStartInfo(Path.Combine(homes[0], "bin", "python.exe"));
-        start.Arguments = "-B -s \"" + Path.Combine(root, "controller", "editor.py") +
+        start.Arguments = "-B -s \"" + Path.Combine(root, "controller", controller) +
             "\" \"" + program + "\" \"" + session + "\"";
         start.WorkingDirectory = program;
         start.UseShellExecute = false;

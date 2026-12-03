@@ -29,7 +29,10 @@ internal sealed class Shell : Form
     readonly StatusStrip status = new StatusStrip();
     readonly ToolStripStatusLabel message = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
     readonly Label empty = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter };
-    readonly EditorBridge bridge = new EditorBridge();
+    readonly EditorBridge bridge = new EditorBridge("editor.py");
+    readonly EditorBridge exports = new EditorBridge("export_service.py");
+    TaskCompletionSource<string> exportResult;
+    readonly ToolStripStatusLabel exportStatus = new ToolStripStatusLabel();
     readonly Dictionary<string, ToolStripButton> buttons = new Dictionary<string, ToolStripButton>();
     bool arabic = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
     bool closing, finished;
@@ -47,7 +50,7 @@ internal sealed class Shell : Form
         StartPosition = FormStartPosition.CenterScreen;
         AllowDrop = true;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        foreach (string id in new[] { "new", "open", "save", "close", "language" })
+        foreach (string id in new[] { "new", "open", "save", "close", "export", "language" })
         {
             string action = id;
             var button = new ToolStripButton { DisplayStyle = ToolStripItemDisplayStyle.Text, Margin = new Padding(4, 1, 4, 1) };
@@ -56,7 +59,13 @@ internal sealed class Shell : Form
             tools.Items.Add(button);
         }
         buttons["language"].Alignment = ToolStripItemAlignment.Right;
+        exports.Shortcut += (state, unused) => {
+            if (!IsDisposed && IsHandleCreated) BeginInvoke((Action)delegate {
+                if (exportResult != null) exportResult.TrySetResult(state);
+            });
+        };
         status.Items.Add(message);
+        status.Items.Add(exportStatus);
         status.Items.Add(new ToolStripStatusLabel("Mohammed Hussein | iegy.net"));
         Controls.Add(tabs);
         Controls.Add(empty);
@@ -87,6 +96,7 @@ internal sealed class Shell : Form
         buttons["open"].Text = L("Open…", "فتح…");
         buttons["save"].Text = L("Save copy…", "حفظ نسخة…");
         buttons["close"].Text = L("Close tab", "إغلاق التبويب");
+        buttons["export"].Text = exportResult == null ? L("Export file to PDF…", "تصدير ملف إلى PDF…") : L("Cancel export", "إلغاء التصدير");
         buttons["language"].Text = L("العربية", "English");
         empty.Text = L("Open a document or drop files here.", "افتح مستندًا أو اسحب الملفات إلى هنا.");
         empty.Visible = tabs.TabCount == 0;
@@ -209,6 +219,23 @@ internal sealed class Shell : Form
     void Error(Exception ex) { LastError = ex.Message; ShowLastError(); }
     void ShowLastError() { if (LastError != null) message.Text = L("Operation failed", "تعذرت العملية") + " · " + LastError; }
 
+    internal async Task<string> ExportFile(string source, string destination)
+    {
+        if (exportResult != null) return "busy";
+        exportResult = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        RefreshUI();
+        exportStatus.Text = L("Exporting…", "جارٍ التصدير…");
+        try {
+            await exports.Call(new { cmd = "export", source, destination });
+            string state = await exportResult.Task;
+            exportStatus.Text = state == "completed" ? L("PDF saved", "تم حفظ PDF") :
+                state == "cancelled" ? L("Export cancelled", "أُلغي التصدير") : L("Export failed", "تعذر التصدير");
+            return state;
+        }
+        catch (Exception ex) { Error(ex); exportStatus.Text = L("Export failed", "تعذر التصدير"); return "failed"; }
+        finally { exportResult = null; RefreshUI(); }
+    }
+
     internal async Task Command(string action)
     {
         if (closing) return;
@@ -216,6 +243,16 @@ internal sealed class Shell : Form
         var tab = Current;
         switch (action)
         {
+            case "export":
+                if (exportResult != null) {
+                    try { await exports.Call(new { cmd = "cancel" }); } catch (Exception ex) { Error(ex); }
+                    break;
+                }
+                using (var src = new OpenFileDialog { Title = L("Choose a saved Office file", "اختر ملف أوفيس محفوظًا"), Filter = "Office|*.docx;*.xlsx;*.pptx" })
+                using (var dst = new SaveFileDialog { Title = L("Choose a new PDF file", "اختر ملف PDF جديدًا"), Filter = "PDF|*.pdf", DefaultExt = "pdf" })
+                    if (src.ShowDialog(this) == DialogResult.OK && dst.ShowDialog(this) == DialogResult.OK)
+                        await ExportFile(src.FileName, dst.FileName);
+                break;
             case "new": await OpenDocument(null); break;
             case "open":
                 using (var dialog = new OpenFileDialog { Multiselect = true,
@@ -259,7 +296,12 @@ internal sealed class Shell : Form
         {
             foreach (DocumentTab tab in tabs.TabPages.Cast<DocumentTab>().ToArray())
                 if (!await CloseDocument(tab)) return;
-            await Task.Run((Action)bridge.Dispose);
+            if (exportResult != null) {
+                Task<string> end = exportResult.Task;
+                await exports.Call(new { cmd = "cancel" });
+                await end;
+            }
+            await Task.WhenAll(Task.Run((Action)bridge.Dispose), Task.Run((Action)exports.Dispose));
             finished = true;
             BeginInvoke((Action)Close);
         }

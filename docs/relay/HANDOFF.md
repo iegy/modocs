@@ -25,3 +25,5 @@ PR #13 adds a lazy interactive controller, native child-HWND verification, per-t
 The shell, pinned runtime assembly, per-user EXE/portable packaging and keyboard-driven GUI test are implemented. The Windows job will check Win32 ancestry, resize, tab retention and a bilingual save/reopen. Await actual results; Windows client coverage remains open.
 
 The first build stopped at C# source resolution (CS1504) before GUI execution. Normalized native compiler and packaging paths for the next Windows job. https://github.com/iegy/modocs/actions/runs/47059703435
+
+Windows Server attached Writer in 12.4 s while the shell ticked 197 times, then opened Calc, resized and switched tabs. The saved fixture contained only the first seven injected characters; the revised test paces actual keyboard delivery before checking the complete bilingual marker. Added isolated cancellable PDF export and Windows 11 ARM installer/portable checks. All 18 local tests pass. https://github.com/iegy/modocs/actions/runs/47059847593

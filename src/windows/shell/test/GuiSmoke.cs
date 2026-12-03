@@ -21,13 +21,14 @@ internal static class GuiSmoke
 
     static void Require(bool value, string reason) { if (!value) throw new Exception(reason); }
     static string Hash(string path) { using (var hash = SHA256.Create()) using (var s = File.OpenRead(path)) return BitConverter.ToString(hash.ComputeHash(s)); }
-    static void TypeText(string text)
+    static async Task TypeText(string text)
     {
         foreach (char c in text)
         {
             var down = new Input { type = 1, data = new InputData { key = new Keyboard { scan = c, flags = 4 } } };
             var up = down; up.data.key.flags = 6;
             Require(SendInput(2, new[] { down, up }, Marshal.SizeOf(typeof(Input))) == 2, "SendInput");
+            await Task.Delay(100);
         }
     }
 
@@ -58,8 +59,14 @@ internal static class GuiSmoke
         await shell.FocusTab(first);
         await Task.Delay(350);
         const string marker = "MoDocs English العربية";
-        TypeText(marker);
+        await TypeText(marker);
         await Task.Delay(400);
+        string cancelled = Path.Combine(evidence, "cancelled.pdf");
+        var conversion = shell.ExportFile(original, cancelled);
+        await Task.Delay(250);
+        await shell.Command("export");
+        Require(await conversion == "cancelled" && !File.Exists(cancelled), "Background cancellation");
+        Require(Shell.IsChild(shell.Handle, first.Child), "Export cancelled the editor");
         string copy = Path.Combine(evidence, "نسخة.docx");
         Require(await shell.SaveDocument(first, copy), "Save " + shell.LastError);
         using (var zip = ZipFile.OpenRead(copy))
@@ -80,6 +87,21 @@ internal static class GuiSmoke
         Require(Shell.IsChild(shell.Handle, shell.Current.Child), "Reopened frame not embedded");
         Require(await shell.CloseDocument(shell.Current), "Close reopened copy");
         Require(await shell.CloseDocument(sheet), "Close sheet");
+        foreach (string name in new[] { "impress.pptx", "original.png" }) {
+            Require(await shell.OpenDocument(Path.Combine(fixtures, name)), "Open " + name + " " + shell.LastError);
+            Require(Shell.IsChild(shell.Handle, shell.Current.Child), "Viewer ancestry");
+            Require(await shell.CloseDocument(shell.Current), "Close " + name);
+        }
+        string pdf = Path.Combine(evidence, "saved.pdf");
+        Require(await shell.ExportFile(original, pdf) == "completed", "Real background export");
+        Require(await shell.OpenDocument(pdf) && shell.Current.ReadOnly, "Open exported PDF " + shell.LastError);
+        Require(await shell.CloseDocument(shell.Current), "Close PDF");
+        string text = Path.Combine(evidence, "source.txt");
+        File.WriteAllText(text, marker, new System.Text.UTF8Encoding(false));
+        Require(await shell.OpenDocument(text), "Open UTF-8 text " + shell.LastError);
+        string textCopy = Path.Combine(evidence, "text-copy.txt");
+        Require(await shell.SaveDocument(shell.Current, textCopy) && File.ReadAllText(textCopy).Contains(marker), "UTF-8 copy");
+        Require(await shell.CloseDocument(shell.Current), "Close text");
         ticks.Dispose();
         Console.WriteLine("PASS: embedded Writer/Calc, resize, tabs, bilingual keyboard input, save-copy, conflict and reopen.");
     }
