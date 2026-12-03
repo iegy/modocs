@@ -15,3 +15,7 @@ Source, associated archives and build inputs:
 https://download.documentfoundation.org/libreoffice/src/26.8.3/
 https://github.com/LibreOffice/core/tree/861effc5289d539f15c4c18d1ba8579ffd78728b
 Windows EXE and portable smoke builds are unsigned development packages.
+
+PDF viewing uses the pinned pypdfium2 5.13.0 Windows x64 wheel, including PDFium.
+The full upstream notices are included under controller/pypdfium2-5.13.0.dist-info/licenses.
+Sources: https://github.com/pypdfium2-team/pypdfium2 and https://pdfium.googlesource.com/pdfium/

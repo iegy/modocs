@@ -1,0 +1,67 @@
+"""Private per-document PDFium worker. No form filling or action dispatch."""
+import ctypes
+import json
+import math
+from pathlib import Path
+import struct
+import sys
+
+import pypdfium2 as pdfium
+import pypdfium2.raw as raw
+
+from session_files import snapshot
+from worker import contain_process_tree
+
+
+def render(document, index, zoom, target):
+    if zoom not in (50, 75, 100, 125, 150, 200) or not 0 <= index < len(document):
+        raise ValueError("Invalid view")
+    page = document[index]
+    try:
+        scale = zoom / 75
+        w, h = (math.ceil(size * scale) for size in page.get_size())
+        if min(w, h) < 1 or max(w, h) > 16384 or w * h > 12000000:
+            raise ValueError("Page exceeds rendering budget")
+        image = page.render(scale=scale, force_bitmap_format=raw.FPDFBitmap_BGRA, may_draw_forms=False)
+        try:
+            width, height = image.width, image.height
+            size = width * height * 4
+            with target.open("wb") as stream:
+                stream.write(struct.pack("<2sIHHI", b"BM", 54 + size, 0, 0, 54))
+                stream.write(struct.pack("<IiiHHIIiiII", 40, width, -height, 1, 32, 0, size, 0, 0, 0, 0))
+                for row in range(height):
+                    stream.write(ctypes.string_at(ctypes.addressof(image.buffer) + row * image.stride, width * 4))
+        finally:
+            image.close()
+        text = page.get_textpage()
+        try:
+            if text.count_chars() > 60000:
+                raise ValueError("Page text exceeds budget")
+            return dict(pages=len(document), text=text.get_text_bounded())
+        finally:
+            text.close()
+    finally:
+        page.close()
+
+
+def main():
+    contain_process_tree()
+    session = Path(sys.argv[2])
+    doc = None
+    try:
+        for line in sys.stdin.buffer:
+            try:
+                req = json.loads(line)
+                if doc is None:
+                    doc = pdfium.PdfDocument(snapshot(req["path"], session))
+                result = render(doc, req["page"], req["zoom"], session / "page.bmp")
+                print(json.dumps(dict(ok=True, **result)), flush=True)
+            except Exception as exc:
+                print(json.dumps(dict(ok=False, error=type(exc).__name__)), flush=True)
+    finally:
+        if doc:
+            doc.close()
+
+
+if __name__ == "__main__":
+    main()

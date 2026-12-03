@@ -89,3 +89,5 @@ PR #15 now handles a disposed document during verified frame teardown, skips the
 Active PDF export now calls storeToURL on the live tab using the Writer/Calc/Impress PDF filter, stages output create-only and keeps dirty state. External conversion is a separate command. The packaged insert scenario exports the unsaved marker to unsaved.pdf for independent inspection.
 
 R07.1 adds an independent Windows Imaging Component image viewer, loading feedback, publisher links, and a reproducible Linux PDFium vs Poppler prototype. See R07.1-STABILIZATION.md for diagnosis, measurements and outstanding acceptance. Check PR #15 Windows shell run for this exact revision before reusing packages.
+
+Dedicated per-tab PDFium process now renders bounded pages, navigates and exposes selectable/searchable page text. The pinned Windows wheel and complete upstream notices are bundled. The English marker extracted correctly locally; Arabic text extraction from the synthetic subset-font fixture has ordering/mapping errors. Windows build and live PDF output checks pending. Bridge replies now time out after 60 seconds.

@@ -16,6 +16,7 @@ internal sealed class DocumentTab : Panel
     public int Id;
     public string Extension, Title, FilePath;
     public IntPtr Child;
+    public PdfViewer PdfView;
     public ImageViewer ImageView;
     public bool ReadOnly, Dirty;
     TaskCompletionSource<bool> operation;
@@ -165,7 +166,7 @@ internal sealed partial class Shell : Form
         if (!new[] { ".docx", ".xlsx", ".pptx", ".txt", ".pdf", ".png", ".jpg", ".jpeg" }.Contains(ext))
         { message.Text = L("Unsupported file type.", "نوع ملف غير مدعوم."); return false; }
         bool image = ext == ".png" || ext == ".jpg" || ext == ".jpeg";
-        if (!image && bridge.IsDisconnected) return false;
+        if (!image && ext != ".pdf" && bridge.IsDisconnected) return false;
         var tab = new DocumentTab { Id = ++sequence, Busy = true, Extension = ext, FilePath = path,
             ReadOnly = new[] { ".pdf", ".jpg", ".jpeg", ".png" }.Contains(ext),
             Title = path == null ? TemplateLabel(template) : Path.GetFileName(path) };
@@ -179,6 +180,15 @@ internal sealed partial class Shell : Form
         {
             var loading = new Label { Text = L("Loading document…", "جارٍ تحميل المستند…"), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter };
             surface.Controls.Add(loading);
+            if (ext == ".pdf") {
+                tab.PdfView = new PdfViewer(path, arabic);
+                await tab.PdfView.Render(0, 100);
+                loading.Dispose();
+                surface.Controls.Add(tab.PdfView);
+                tab.Child = tab.PdfView.Handle;
+                tab.Busy = false; Remember(path); RefreshUI();
+                return true;
+            }
             if (image) {
                 var bitmap = await Task.Run(() => ImageViewer.LoadBitmap(path));
                 loading.Dispose();
@@ -202,19 +212,21 @@ internal sealed partial class Shell : Form
             if (path != null) Remember(path);
             return true;
         }
-        catch (Exception ex) { RemoveTab(tab); Error(ex); return false; }
+        catch (Exception ex) { Error(ex); }
+        if (tab.PdfView != null) { await tab.PdfView.Stop(); tab.PdfView.Dispose(); }
+        RemoveTab(tab); ShowLastError(); return false;
     }
 
     static void Fit(DocumentTab tab)
     {
-        if (tab.ImageView == null && tab.Child != IntPtr.Zero)
+        if (tab.ImageView == null && tab.PdfView == null && tab.Child != IntPtr.Zero)
             SetWindowPos(tab.Child, IntPtr.Zero, 0, 0, tab.Surface.ClientSize.Width,
                          tab.Surface.ClientSize.Height, 0x4000 | 0x0010 | 0x0004);
     }
 
     internal async Task FocusTab(DocumentTab tab)
     {
-        if (tab == null || tab.ImageView != null || tab.Busy || tab.Child == IntPtr.Zero || Current != tab || closing || homeSelected) return;
+        if (tab == null || tab.ImageView != null || tab.PdfView != null || tab.Busy || tab.Child == IntPtr.Zero || Current != tab || closing || homeSelected) return;
         try { await bridge.Call(new { cmd = "focus", tab = tab.Id }); }
         catch (Exception ex) { Error(ex); }
     }
@@ -261,6 +273,7 @@ internal sealed partial class Shell : Form
     internal async Task<bool> CloseDocument(DocumentTab tab)
     {
         if (tab == null || tab.Busy) return false;
+        if (tab.PdfView != null) { tab.Busy = true; await tab.PdfView.Stop(); RemoveTab(tab); return true; }
         if (tab.ImageView != null) { RemoveTab(tab); return true; }
         if (bridge.IsDisconnected) {
             var discard = MessageBox.Show(this, L("The editor stopped. Close this tab? Unsaved edits may be lost.",

@@ -18,6 +18,7 @@ internal sealed class EditorBridge : IDisposable
     readonly string controller;
     public EditorBridge(string script) { controller = script; }
     string session;
+    internal string Session { get { return session; } }
     readonly object replies = new object();
     TaskCompletionSource<Dictionary<string, object>> waiting;
     bool disconnected;
@@ -102,7 +103,17 @@ internal sealed class EditorBridge : IDisposable
                 if (c > 127) wire.Append("\\u" + ((int)c).ToString("x4"));
                 else wire.Append(c);
             await process.StandardInput.WriteLineAsync(wire.ToString()).ConfigureAwait(false);
-            var result = await waiting.Task.ConfigureAwait(false);
+            var response = waiting.Task;
+            using (var deadline = new CancellationTokenSource()) {
+                var timeout = Task.Delay(TimeSpan.FromSeconds(60), deadline.Token);
+                if (await Task.WhenAny(response, timeout).ConfigureAwait(false) != response) {
+                    lock (replies) disconnected = true;
+                    if (!process.HasExited) process.Kill();
+                    throw new IOException("EngineTimeout");
+                }
+                deadline.Cancel();
+            }
+            var result = await response.ConfigureAwait(false);
             if (!(bool)result["ok"]) throw new IOException((string)result["error"]);
             return result;
         }
