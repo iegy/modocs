@@ -1,0 +1,256 @@
+{
+  "schema": 1,
+  "branch": "develop",
+  "tasks": [
+    {
+      "id": "R00",
+      "title": "Baseline and first remote checkpoint",
+      "deps": [],
+      "work": "Verify develop checkout, GitHub write or PR delivery, inspect existing code, run existing unit tests; preserve baseline and report real results. Confirm automation and CI trigger behavior.",
+      "acceptance": "A verified remote commit/merged PR containing baseline inventory and test evidence.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R01",
+      "title": "Office engine feasibility matrix",
+      "deps": [
+        "R00"
+      ],
+      "work": "Investigate stable upstream Collabora/LibreOffice and viable alternatives for both targets; inspect previous upstream logs and official build scripts; check licensing, trademarks, pinned releases, offline editing, runner limits, maintenance and packaging. Do not repeat full failed builds.",
+      "acceptance": "Evidence-based comparison with source links and targeted diagnostics; provisional ADR, no final selection based on theory.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R02",
+      "title": "Windows real engine proof",
+      "deps": [
+        "R01"
+      ],
+      "work": "Prove embedded offline DOCX, XLSX, PPTX open-edit-save-reopen on Windows x64; test package compatibility; evaluate Windows 10/11 support. Use upstream stable artifact only if legally redistributable.",
+      "acceptance": "Real Windows CI or device logs, independently checked document changes, package and license evidence.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R03",
+      "title": "Android real engine proof",
+      "deps": [
+        "R01"
+      ],
+      "work": "Prove embedded offline DOCX, XLSX, PPTX open-edit-save-reopen on ARM64. Investigate missing host tools via targeted tests or a legal alternative. Avoid identical full-build retries.",
+      "acceptance": "Real build and round-trip tests on Android device/emulator, artifact, logs, license evidence.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R04",
+      "title": "Architecture and reusable foundation",
+      "deps": [
+        "R02",
+        "R03"
+      ],
+      "work": "Choose validated engines; write ADR, platform boundaries, operation contracts, fixtures, security model, versioned APIs and pinned dependencies. Use independent implementations where necessary.",
+      "acceptance": "Validated architecture and cross-platform smoke tests; no mock engine.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R05",
+      "title": "Windows installable application shell",
+      "deps": [
+        "R04"
+      ],
+      "work": "Build Windows native shell with real file navigation, tabs, safe save, keyboard and drag/drop; integrate engine, reuse MSIX probe packaging.",
+      "acceptance": "Installable test EXE/MSIX, smoke and round-trip tests.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R06",
+      "title": "Android installable application shell",
+      "deps": [
+        "R04"
+      ],
+      "work": "Build Android shell with SAF, file intents, tabs, permission handling, lifecycle, tablet/DeX and safe save.",
+      "acceptance": "Test APK, installation and actual opening/editing evidence.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R07",
+      "title": "Design system and localization",
+      "deps": [
+        "R05",
+        "R06"
+      ],
+      "work": "Use existing brand; professional adaptive UI, Arabic RTL/English, accessibility, light/dark, recent/favorites, templates and settings.",
+      "acceptance": "Real screenshots and interaction tests on both platforms.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R08",
+      "title": "Word and ODF text documents",
+      "deps": [
+        "R07"
+      ],
+      "work": "DOCX/ODT create/edit/save; DOC/RTF fidelity; text/paragraph/table/image formatting, page layout, headers/footer, search/replace, print/export, comments, track changes, spelling and TOC where supported.",
+      "acceptance": "Round-trip and fidelity fixture matrix including Arabic; explicit unsupported gaps.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R09",
+      "title": "Spreadsheets",
+      "deps": [
+        "R07"
+      ],
+      "work": "XLSX/ODS/XLS/CSV/TSV; formula calculation, cell formatting, sheets, charts, sort/filter, conditional formatting, pivot, freeze/protection.",
+      "acceptance": "Formula and fidelity checks; no data loss.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R10",
+      "title": "Presentations",
+      "deps": [
+        "R07"
+      ],
+      "work": "PPTX/ODP/PPT; slide editing, layouts, images, tables, shapes, transitions, presenter notes and export.",
+      "acceptance": "Round-trip and render comparisons.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R11",
+      "title": "PDF foundation",
+      "deps": [
+        "R07"
+      ],
+      "work": "Choose compatible PDF library; rendering, search, create, merge/split/rotate/reorder/delete/extract pages, annotations and safe save.",
+      "acceptance": "Independent PDF checks and malformed input tests on both targets.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R12",
+      "title": "Advanced PDF",
+      "deps": [
+        "R11"
+      ],
+      "work": "Forms, signing (distinguish handwritten and digital), password encryption/decryption with correct password, compression, watermark, numbering, extraction, comparison, true redaction, supported original-text edits.",
+      "acceptance": "Redaction extraction test, signature and encryption tests, fidelity limitations documented.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R13",
+      "title": "Conversion and batch",
+      "deps": [
+        "R08",
+        "R09",
+        "R10",
+        "R11"
+      ],
+      "work": "Offline import/export including PDF and supported office formats, batch processing, truthful conversion matrix and metadata cleaning.",
+      "acceptance": "Cross-format output validation and batch cancellation tests.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R14",
+      "title": "Scanner and OCR",
+      "deps": [
+        "R11"
+      ],
+      "work": "Camera/import, crop, deskew, enhance, Arabic/English local OCR, searchable PDF and optional languages.",
+      "acceptance": "Real scan fixtures and OCR metrics; no cloud dependency.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R15",
+      "title": "Text and other formats",
+      "deps": [
+        "R07"
+      ],
+      "work": "TXT/Markdown/HTML/JSON/XML editor and safe previews, syntax highlighting, encoding/large file handling; EPUB/XPS reader where feasible, JPG/PNG/TIFF/WEBP image tools; ZIP creation/extraction.",
+      "acceptance": "Format fixtures, archive traversal/zip bomb tests; no external script execution.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R16",
+      "title": "Vault, recovery and local transfer",
+      "deps": [
+        "R07"
+      ],
+      "work": "Authenticated encryption, password/biometric integration where appropriate, auto recovery, version history, backups, local authenticated transfer, local search.",
+      "acceptance": "Threat model, cryptographic and recovery tests; originals protected.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R17",
+      "title": "Hardening and performance",
+      "deps": [
+        "R08",
+        "R09",
+        "R10",
+        "R12",
+        "R13",
+        "R14",
+        "R15",
+        "R16"
+      ],
+      "work": "Security review, sandboxing untrusted files, disable macros/external resources, safe paths, limits, memory, battery, large files, RTL, accessibility and regression.",
+      "acceptance": "Real security report, benchmarks and device tests; blockers triaged.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R18",
+      "title": "Release and stores",
+      "deps": [
+        "R17"
+      ],
+      "work": "Build APK/AAB, Windows EXE/portable/MSIX and accepted Store upload format, WACK, signing, store identity, store listings and screenshots, F-Droid/Google Play preparation, SBOM/licenses/source/hashes. No secrets in repo.",
+      "acceptance": "Verified CI artifacts and install/update/uninstall evidence; owner signs/submits where needed.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "R19",
+      "title": "Website and final acceptance",
+      "deps": [
+        "R18"
+      ],
+      "work": "Bilingual GitHub Pages site, real screenshots, honest capability matrix, privacy, support, release links, documentation; owner-approved release.",
+      "acceptance": "Live verified site, validated artifacts, final acceptance report and release approval.",
+      "status": "pending",
+      "evidence": [],
+      "blocker": null
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+# Recovery
+If cloud tools or files vanish, create/select a fresh published cloud environment, connect repo with your own authorized account, select develop and load instructions. Inspect current remote, open PRs and relay issue. Never assume earlier chat state is available. If open PR has unmerged changes, coordinate owner review/merge before resuming; do not overwrite it or duplicate work.
+If GitHub Actions failed, inspect job logs and ci-results branch, record exact error and evidence, design one targeted diagnostic before another costly full build. If artifacts expired, rebuild from pinned commit and recipe. If no GitHub write/PR capability, stop major work and report; human may save a patch via supported tools. Never claim unpushed code saved.
+For Windows testing, coordinate real Windows tester/remote environment; three mobile operators cannot establish real desktop UI acceptance from CI alone. Never enable paid services without approval.
