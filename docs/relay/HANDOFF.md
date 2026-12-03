@@ -254,3 +254,6 @@ The 3d24f41 Windows retest built fresh packages, verified the Arabic resource ha
 
 
 The 3d24f41 packaged workspace retest passed templates and the English native tooltip, then timed out before the vertical-tab screenshot. The synthetic drag put pointer release on the WinForms UI context while the OLE drag was still running. The next harness dispatches pointer motion and release from a worker thread and takes layout screenshots after the windows have painted. It keeps the real drag assertion and the protected-writer-close assertions. No package input changed in this harness correction. [Failure job](https://github.com/iegy/modocs/actions/runs/47182854967/job/144530753811) · [Failure artifact](https://github.com/iegy/modocs/actions/runs/47182854967/artifacts/15766150172) · [Archived evidence](evidence/r07.2/3d24f41)
+
+
+The 3d24f41 performance job passed and its raw samples were archived. In ten 900 MiB-capped Server samples, first Writer took 5266.5 ms median and 405.9 MiB private; warm Writer took 389 ms. The 14df04b harness retest reused the exact 3d24f41 setup and portable application bundle and skipped the package rebuild. Its desktop results remain pending. [Raw Server samples](https://github.com/iegy/modocs/actions/runs/47182854967/artifacts/15766600477) · [Exact-package retest](https://github.com/iegy/modocs/actions/runs/47186110091)
