@@ -36,13 +36,13 @@
     },
     {
       "id": "R02",
-      "title": "Windows real engine proof",
+      "title": "Windows app-local engine proof (headless)",
       "deps": [
         "R01"
       ],
-      "work": "Prove embedded offline DOCX, XLSX, PPTX open-edit-save-reopen on Windows x64; test package compatibility; evaluate Windows 10/11 support. Use upstream stable artifact only if legally redistributable.",
-      "acceptance": "Real Windows CI or device logs, independently checked document changes, package and license evidence.",
-      "status": "blocked",
+      "work": "Prove app-local offline DOCX, XLSX, PPTX open-edit-save-reopen on Windows x64 using a pinned signed upstream artifact. Preserve MSIX diagnostics for R20. Actual client GUI integration and distribution are separate R05/R18 gates.",
+      "acceptance": "Real app-local Win32 headless CI round trips, independent output checks, pinned binary/source provenance and initial license review. No claim of UI, client OS or distribution acceptance.",
+      "status": "done",
       "evidence": [
         "R01 merged at 2d75e380378753c0a72581d7b8e67cae187cb2cd. https://github.com/iegy/modocs/pull/7",
         "LibreOffice 26.8.3 x64 MSI matched its pinned SHA-256 and valid Foundation signature. App-local Windows Server 2025 DOCX, XLSX and PPTX edits saved and reopened with outbound connections blocked. https://github.com/iegy/modocs/actions/runs/47037407532",
@@ -53,31 +53,36 @@
         "App-local x64 proof passed on the follow-up with enforced Windows egress denial and all existing OOXML checks. https://github.com/iegy/modocs/actions/runs/47043007182",
         "Two trials with one package: WindowsApps reproduced 0xC0000409 in ucrtbase.dll. Writable LocalCache reported no native package identity, exited 0 and never opened UNO. Both blocked TCP egress. https://github.com/iegy/modocs/actions/runs/47042957266/job/144035647705",
         "Verified diagnostic artifact SHA-256 d28948f9b278cc525b8a42c235568a04b47a1de6d4394245945205b982709ee7 and app-local outputs. https://github.com/iegy/modocs/actions/runs/47042957266/artifacts/15688707343",
-        "Reviewable follow-up and exact resumption point: https://github.com/iegy/modocs/pull/9"
+        "Reviewable follow-up and exact resumption point: https://github.com/iegy/modocs/pull/9",
+        "Owner approved Windows-first and deferred Store. R02 is now scoped to the verified headless app-local proof only; MSIX remains unresolved in R20. Full per-component notice/source/trademark review and Windows 10/11 client testing remain mandatory in R04/R05/R18. docs/relay/R02-WINDOWS-ENGINE.md"
       ],
-      "blocker": "WindowsApps soffice.bin still exits with 0xC0000409 in ucrtbase.dll. The same writable LocalCache runtime exits 0 without UNO and its child has no package identity (15700). Compare the normal soffice.exe wrapper with direct soffice.bin in one writable layout before another package build. App-local Windows acceptance passed."
+      "blocker": null
     },
     {
       "id": "R03",
       "title": "Android real engine proof",
       "deps": [
-        "R01"
+        "R01",
+        "R19"
       ],
       "work": "Prove embedded offline DOCX, XLSX, PPTX open-edit-save-reopen on ARM64. Investigate missing host tools via targeted tests or a legal alternative. Avoid identical full-build retries.",
       "acceptance": "Real build and round-trip tests on Android device/emulator, artifact, logs, license evidence.",
-      "status": "pending",
-      "evidence": [],
-      "blocker": null
+      "status": "blocked",
+      "evidence": [
+        "Draft PR #10: https://github.com/iegy/modocs/pull/10",
+        "Preserved Android handoff: https://github.com/iegy/modocs/tree/0b5e92a9797e89d969015722d492cde197667a73",
+        "Native gate passed: https://github.com/iegy/modocs/actions/runs/47047908172 ; full engine run pending at transition: https://github.com/iegy/modocs/actions/runs/47045504188"
+      ],
+      "blocker": "Owner-approved Android deferral until Windows release acceptance; do not resume without owner approval. Existing run 47045504188 remains untouched. No Android round-trip acceptance."
     },
     {
       "id": "R04",
       "title": "Architecture and reusable foundation",
       "deps": [
-        "R02",
-        "R03"
+        "R02"
       ],
-      "work": "Choose validated engines; write ADR, platform boundaries, operation contracts, fixtures, security model, versioned APIs and pinned dependencies. Use independent implementations where necessary.",
-      "acceptance": "Validated architecture and cross-platform smoke tests; no mock engine.",
+      "work": "Select verified Windows app-local LibreOffice engine, document ADR, reusable platform-independent operation contracts and fixtures, security boundaries, versioned adapters, pinned dependencies, full license/source/trademark redistribution plan. Design Android adapter boundary without implementing Android.",
+      "acceptance": "Reviewed Windows architecture, actual smoke tests, platform boundary, verified dependency provenance and distribution compliance plan; no mock engine.",
       "status": "pending",
       "evidence": [],
       "blocker": null
@@ -88,8 +93,8 @@
       "deps": [
         "R04"
       ],
-      "work": "Build Windows native shell with real file navigation, tabs, safe save, keyboard and drag/drop; integrate engine, reuse MSIX probe packaging.",
-      "acceptance": "Installable test EXE/MSIX, smoke and round-trip tests.",
+      "work": "Build Windows native shell with real file navigation, tabs, safe save, keyboard and drag/drop; integrate bundled app-local engine. Prove interactive editing, not merely headless or external-app launch. EXE and portable smoke package; no MSIX dependency.",
+      "acceptance": "Runnable Windows EXE or portable smoke package, actual interactive GUI and round trips on Windows client; record any OS coverage gaps for R18.",
       "status": "pending",
       "evidence": [],
       "blocker": null
@@ -98,23 +103,23 @@
       "id": "R06",
       "title": "Android installable application shell",
       "deps": [
-        "R04"
+        "R04",
+        "R03"
       ],
       "work": "Build Android shell with SAF, file intents, tabs, permission handling, lifecycle, tablet/DeX and safe save.",
       "acceptance": "Test APK, installation and actual opening/editing evidence.",
-      "status": "pending",
+      "status": "blocked",
       "evidence": [],
-      "blocker": null
+      "blocker": "Android shell deferred by owner until Windows release, Android engine proof and explicit reactivation."
     },
     {
       "id": "R07",
       "title": "Design system and localization",
       "deps": [
-        "R05",
-        "R06"
+        "R05"
       ],
       "work": "Use existing brand; professional adaptive UI, Arabic RTL/English, accessibility, light/dark, recent/favorites, templates and settings.",
-      "acceptance": "Real screenshots and interaction tests on both platforms.",
+      "acceptance": "Real Windows screenshots and interaction tests; Arabic RTL, English and accessibility verified.",
       "status": "pending",
       "evidence": [],
       "blocker": null
@@ -162,7 +167,7 @@
         "R07"
       ],
       "work": "Choose compatible PDF library; rendering, search, create, merge/split/rotate/reorder/delete/extract pages, annotations and safe save.",
-      "acceptance": "Independent PDF checks and malformed input tests on both targets.",
+      "acceptance": "Independent PDF checks and malformed input tests on Windows.",
       "status": "pending",
       "evidence": [],
       "blocker": null
@@ -200,7 +205,7 @@
       "deps": [
         "R11"
       ],
-      "work": "Camera/import, crop, deskew, enhance, Arabic/English local OCR, searchable PDF and optional languages.",
+      "work": "Windows camera/scanner/import where hardware permits, crop, deskew, enhance, Arabic/English local OCR, searchable PDF and optional languages. Record actual hardware coverage; no cloud.",
       "acceptance": "Real scan fixtures and OCR metrics; no cloud dependency.",
       "status": "pending",
       "evidence": [],
@@ -243,20 +248,20 @@
         "R15",
         "R16"
       ],
-      "work": "Security review, sandboxing untrusted files, disable macros/external resources, safe paths, limits, memory, battery, large files, RTL, accessibility and regression.",
-      "acceptance": "Real security report, benchmarks and device tests; blockers triaged.",
+      "work": "Security review, sandboxing untrusted files, disable macros/external resources, safe paths, limits, memory, large files, RTL, accessibility and regression.",
+      "acceptance": "Real Windows security report, benchmarks and client device tests; blockers triaged.",
       "status": "pending",
       "evidence": [],
       "blocker": null
     },
     {
       "id": "R18",
-      "title": "Release and stores",
+      "title": "Windows EXE and portable release",
       "deps": [
         "R17"
       ],
-      "work": "Build APK/AAB, Windows EXE/portable/MSIX and accepted Store upload format, WACK, signing, store identity, store listings and screenshots, F-Droid/Google Play preparation, SBOM/licenses/source/hashes. No secrets in repo.",
-      "acceptance": "Verified CI artifacts and install/update/uninstall evidence; owner signs/submits where needed.",
+      "work": "Build offline Windows x64 EXE installer and portable ZIP with bundled engine, no separate Office installation, real Windows 10/11 install/update/uninstall and interactive tests, SBOM/notices/corresponding source/hashes, signing instructions and owner approval. No Android or MSIX gate, no secrets or paid services.",
+      "acceptance": "Verified EXE/portable artifacts, full offline first-run and install/update/uninstall evidence on Windows 10 and 11, actual feature and security tests, source/notices/SBOM, clear signing status; no release until owner approves.",
       "status": "pending",
       "evidence": [],
       "blocker": null
@@ -267,11 +272,39 @@
       "deps": [
         "R18"
       ],
-      "work": "Bilingual GitHub Pages site, real screenshots, honest capability matrix, privacy, support, release links, documentation; owner-approved release.",
+      "work": "Bilingual GitHub Pages site, Windows screenshots, exact per-format capability matrix, privacy, support, release links, documentation; owner-approved Windows release. Label Android and Store deferred.",
       "acceptance": "Live verified site, validated artifacts, final acceptance report and release approval.",
       "status": "pending",
       "evidence": [],
       "blocker": null
+    },
+    {
+      "id": "R20",
+      "title": "Deferred Windows MSIX and Microsoft Store",
+      "deps": [
+        "R19"
+      ],
+      "work": "Preserve original identity and MSIX diagnostics; compare normal soffice.exe launcher with direct soffice.bin in same writable layout, capture crash evidence; secure package startup, WACK, signing, Partner Center acceptance and owner submission.",
+      "acceptance": "Real offline editing within package, identity validated, install/update/uninstall and WACK evidence, actual Store acceptance before publication claims.",
+      "status": "blocked",
+      "evidence": [
+        "PR #9: https://github.com/iegy/modocs/pull/9",
+        "https://github.com/iegy/modocs/actions/runs/47042957266/job/144035647705"
+      ],
+      "blocker": "Deferred by owner; native startup 0xC0000409 and no UNO. Requires explicit reactivation."
+    },
+    {
+      "id": "R21",
+      "title": "Deferred Android feature parity and release",
+      "deps": [
+        "R19",
+        "R06"
+      ],
+      "work": "Port and test the full agreed feature scope on Android, including SAF, tablet/DeX, Arabic/English, offline engine, all formats and tools; APK/AAB, signing, SBOM/source/notices, real device install/update/uninstall, F-Droid/Google Play preparation and owner approval.",
+      "acceptance": "Actual Android device evidence for every advertised feature, verified artifacts, release approval and truthful capability matrix.",
+      "status": "blocked",
+      "evidence": [],
+      "blocker": "Deferred by owner; requires Android engine and shell acceptance and explicit reactivation."
     }
   ]
 }
