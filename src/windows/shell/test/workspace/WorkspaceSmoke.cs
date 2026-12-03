@@ -36,6 +36,14 @@ internal static class WorkspaceSmoke
 
     static async Task CloseTemplate(Shell shell, DocumentTab tab, string stage)
     {
+        if (Environment.GetEnvironmentVariable("MODOCS_GUI_DIAGNOSTICS") == null) {
+            // Keep this path as immediate as the original regression, without an extra UNO query.
+            bool wasBusy = tab.Busy;
+            bool closedImmediately = await shell.CloseDocument(tab);
+            Require(closedImmediately && tab.IsDisposed && shell.Current == null,
+                stage + " tab=" + tab.Id + " busyBefore=" + wasBusy + " error=" + shell.LastError);
+            return;
+        }
         uint enginePid;
         GetWindowThreadProcessId(tab.Child, out enginePid);
         Console.WriteLine("{0}: tab={1} busy={2} dirty={3} selected={4} embedded={5} enginePID={6} foreground={7}",
@@ -246,14 +254,16 @@ internal static class WorkspaceSmoke
         var shell = new Shell();
         shell.Shown += async delegate {
             try {
-                if (args[0] == "template-close") {
+                if (args[0] == "template-close" || args[0] == "immediate-close") {
                     await SetOptions(shell, true, true, true, false);
-                    var path = Path.Combine(args[1], "minutes.docx");
+                    var path = Path.Combine(args[1], args[0] + ".docx");
                     await Template(shell, "محضر اجتماع", path);
-                    for (int i = 0; i < 12; i++) {
+                    int cycles = args[0] == "immediate-close" ? 64 : 12;
+                    for (int i = 0; i < cycles; i++) {
                         Require(await shell.OpenDocument(path), "Reopen saved meeting template " + shell.LastError);
                         await CloseTemplate(shell, shell.Current, "Immediate close " + (i + 1));
                     }
+                    Console.WriteLine("PASS {0} immediate reopen/close cycles in {1}", cycles, args[0]);
                 } else if (args[0] == "workspace") await Exercise(shell, args[1]);
                 else if (args[0] == "restart") await Restart(shell, args[1]);
                 else throw new ArgumentException("Unknown workspace scenario");

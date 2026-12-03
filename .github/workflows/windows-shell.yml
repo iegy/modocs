@@ -27,15 +27,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Inspect the status bar captured at the original R07 close failure
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15706410647/zip" > "$RUNNER_TEMP/close-evidence.zip"
-          cd "$RUNNER_TEMP"
-          echo 'a2fb744d03d5606c02d9da191c4899a303822144ee0bf15142eea9e22a8d6c0c  close-evidence.zip' | sha256sum -c -
-          unzip -p close-evidence.zip 'workspace/workspace-failure.png' > capture.png
-          base64 -w 1024 capture.png | sed 's/^/R07_CAPTURE_PNG=/'
       - name: Check relay state
         run: |
           python3 tools/relay.py validate
