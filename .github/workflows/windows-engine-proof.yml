@@ -13,6 +13,8 @@ on:
     paths:
       - '.github/workflows/windows-engine-proof.yml'
       - 'src/windows/engine-probe/**'
+      - 'src/foundation/**'
+      - 'src/windows/office/**'
       - 'tests/fixtures/windows-engine/**'
       - 'tools/build_msix.ps1'
   workflow_dispatch:
@@ -40,7 +42,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install independent verifier dependency
-        run: python -m pip install Pillow==13.0.0
+        run: python -m pip install Pillow==13.0.0 pypdf==6.12.2
       - name: Exercise offline LibreOffice and requested MSIX comparisons
         shell: pwsh
         env:

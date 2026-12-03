@@ -1,0 +1,145 @@
+"""MoDocs v1 office operations. Own this queue on one asyncio event loop."""
+import asyncio
+from dataclasses import dataclass, field
+import json
+import os
+from pathlib import Path
+import shutil
+import tempfile
+import time
+
+
+@dataclass
+class Export:
+    source: Path
+    destination: Path
+    _future: asyncio.Future = field(repr=False)
+    state: str = "queued"
+    submitted: float = field(default_factory=time.monotonic)
+    timings_ms: dict = field(default_factory=dict)
+    _active: asyncio.Task | None = field(default=None, repr=False)
+
+    async def result(self):
+        return await asyncio.shield(self._future)
+
+    def cancel(self):
+        if self.state not in ("queued", "exporting"):
+            return False
+        self.state = "cancelling"
+        if self._active:
+            self._active.cancel()
+        else:
+            self._future.cancel()
+            self.state = "cancelled"
+        return True
+
+
+class OfficeQueue:
+    """One reusable adapter per queue, one active export, bounded waiting list."""
+    def __init__(self, adapter, *, capacity=4, timeout=90):
+        if capacity < 1 or timeout <= 0:
+            raise ValueError("Expected positive queue capacity and timeout")
+        self._queue = asyncio.Queue(capacity)
+        self._adapter = adapter
+        self._timeout = timeout
+        self._consumer = None
+        self._current = None
+        self._closed = False
+
+    def export_pdf(self, source, destination):
+        if self._closed:
+            raise RuntimeError("Office queue closed")
+        source, destination = Path(source), Path(destination)
+        if not source.is_absolute() or not destination.is_absolute():
+            raise ValueError("Expected absolute local paths")
+        if source.suffix.lower() not in (".docx", ".xlsx", ".pptx") or destination.suffix.lower() != ".pdf":
+            raise ValueError("Unsupported office operation")
+        job = Export(source, destination, asyncio.get_running_loop().create_future())
+        self._queue.put_nowait(job)
+        if self._consumer is None:
+            self._consumer = asyncio.create_task(self._run())
+        return job
+
+    async def _run(self):
+        try:
+            while not self._closed:
+                job = await self._queue.get()
+                if job.state == "cancelled":
+                    continue
+                self._current = job
+                started = time.monotonic()
+                job.timings_ms["queue"] = (started - job.submitted) * 1000
+                job.state = "exporting"
+                job._active = asyncio.create_task(self._export(job))
+                try:
+                    await job._active
+                except asyncio.CancelledError:
+                    job.state = "cancelled"
+                    job._future.cancel()
+                except Exception as error:
+                    job.state = "failed"
+                    job._future.set_exception(error)
+                else:
+                    job.state = "completed"
+                    job._future.set_result(job.destination)
+                finally:
+                    job.timings_ms["operation"] = (time.monotonic() - started) * 1000
+                    job._active = None
+                    self._current = None
+        finally:
+            await self._adapter.close()
+
+    async def _export(self, job):
+        # Allocate/clean staging off the caller's event loop. Shield allocation
+        # so cancellation cannot abandon a directory created by the I/O thread.
+        allocation = asyncio.create_task(asyncio.to_thread(self._stage, job))
+        try:
+            stage = await asyncio.shield(allocation)
+        except asyncio.CancelledError:
+            stage = await allocation
+            await asyncio.to_thread(shutil.rmtree, stage)
+            raise
+        try:
+            temp = stage / "export.pdf"
+            async with asyncio.timeout(self._timeout):
+                await self._adapter.export(job.source, temp)
+            job.state = "committing"
+            await asyncio.to_thread(self._publish, temp, job.destination)
+        finally:
+            await asyncio.to_thread(shutil.rmtree, stage)
+
+    @staticmethod
+    def _stage(job):
+        for path in (job.source, job.destination):
+            if os.name == "nt" and (len(path.drive) != 2 or ":" in str(path)[2:]):
+                raise ValueError("Expected a local drive file")
+        if job.destination.exists():
+            raise FileExistsError("Destination already exists")
+        if not job.source.is_file() or not 0 < job.source.stat().st_size <= 100 * 1024**2:
+            raise ValueError("Input missing, empty or exceeds 100 MiB")
+        return Path(tempfile.mkdtemp(prefix=".modocs-", dir=job.destination.parent))
+
+    @staticmethod
+    def _publish(temp, destination):
+        with temp.open("rb") as stream:
+            if stream.read(5) != b"%PDF-" or temp.stat().st_size > 256 * 1024**2:
+                raise ValueError("Invalid or oversized PDF")
+        if os.name == "nt":
+            os.rename(temp, destination)  # Windows fails if destination exists.
+        else:
+            os.link(temp, destination)
+
+    async def close(self):
+        self._closed = True
+        while not self._queue.empty():
+            self._queue.get_nowait().cancel()
+        if self._current:
+            self._current.cancel()
+        elif self._consumer and not self._consumer.done():
+            self._consumer.cancel()
+        if self._consumer:
+            try:
+                await self._consumer
+            except asyncio.CancelledError:
+                pass
+        await self._adapter.close()
