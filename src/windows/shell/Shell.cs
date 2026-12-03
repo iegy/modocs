@@ -375,7 +375,7 @@ internal sealed partial class Shell : Form
         catch (Exception ex) { if (!tab.CancelOpen) Error(ex); }
         if (tab.PdfView != null) { await tab.PdfView.Stop(); tab.PdfView.Dispose(); }
         await ReleaseEditor(tab, false);
-        RemoveTab(tab); ShowLastError(); return false;
+        RemoveTab(tab,false); ShowLastError(); return false;
     }
 
     static void Fit(DocumentTab tab)
@@ -524,7 +524,10 @@ internal sealed partial class Shell : Form
         finally { if (!tab.IsDisposed) { tab.Busy = false; tab.Surface.Enabled = true; } RefreshUI(); ShowLastError(); }
     }
 
-    void RemoveTab(DocumentTab tab) { tab.Busy = false; tabs.Remove(tab); tab.Dispose(); RefreshUI(); }
+    void RemoveTab(DocumentTab tab,bool remember=true) {
+        if(remember && !tab.Opening) RememberClosed(tab.FilePath);
+        tab.Busy = false; tabs.Remove(tab); tab.Dispose(); RefreshUI();
+    }
     void Error(Exception ex) { RecordError(ex); LastError = ex.Message; ShowLastError(); }
     void ShowLastError() {
         if (LastError == null) return;
@@ -644,10 +647,11 @@ internal sealed partial class Shell : Form
                     arabicMenu.ShowDropDown();
                 }
                 break;
-            case "next":
+            case "next":case "previous":
                 homeSelected=false; RefreshUI();
-                if (tabs.Pages.Count > 1) tabs.SelectPage(tabs.Pages[(tabs.Pages.IndexOf(Current) + 1) % tabs.Pages.Count]);
+                if (tabs.Pages.Count > 1) tabs.SelectPage(tabs.Pages[(tabs.Pages.IndexOf(Current) + tabs.Pages.Count + (action=="next" ? 1 : -1)) % tabs.Pages.Count]);
                 break;
+            case "findTab":case "reopenTab": await TabCommand(action,tab);break;
             case "language": arabic = !arabic; WorkspaceSettings.Write("Language",arabic?"ar":"en"); NewHome(); break;
             case "home": homeSelected = true; NewHome(); break;
             case "settings": Settings(); break;
@@ -663,9 +667,18 @@ internal sealed partial class Shell : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        if (keyData == (Keys.Control | Keys.Shift | Keys.S)) {
-            BeginInvoke((Action)(async delegate { await Command("saveAs"); }));
-            return true;
+        if ((keyData & Keys.Modifiers)==(Keys.Control | Keys.Shift)) {
+            string action=null;
+            switch(keyData & Keys.KeyCode) {
+                case Keys.S: action="saveAs";break;
+                case Keys.A: action="findTab";break;
+                case Keys.T: action="reopenTab";break;
+                case Keys.Tab: action="previous";break;
+            }
+            if(action!=null) {
+                BeginInvoke((Action)(async delegate { await Command(action); }));
+                return true;
+            }
         }
         var keys = new[] { Keys.N, Keys.O, Keys.S, Keys.W, Keys.Tab, Keys.K, Keys.P };
         int i = Array.IndexOf(keys, keyData & Keys.KeyCode);
@@ -684,6 +697,7 @@ internal sealed partial class Shell : Form
         closing = true;
         try
         {
+            var workspace=rememberWorkspace ? CaptureWorkspace() : null;
             foreach (DocumentTab tab in tabs.Pages.ToArray())
             {
                 if (tab.PrintCancel != null) tab.PrintCancel.Cancel();
@@ -700,6 +714,7 @@ internal sealed partial class Shell : Form
             await TrimIdle(true);
             await Task.Run((Action)exports.Dispose);
             recoveryTimer.Dispose();
+            if(workspace!=null) SaveWorkspace(workspace);
             journal.Dispose();
             finished = true;
             BeginInvoke((Action)Close);

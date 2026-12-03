@@ -20,6 +20,9 @@ internal sealed class WorkspaceSettings
     internal static string[] Paths(string name) {
         return Registry.GetValue(@"HKEY_CURRENT_USER\" + Key, name, null) as string[] ?? new string[0];
     }
+    internal static void WritePaths(string name,string[] values) {
+        using (var key=Registry.CurrentUser.CreateSubKey(Key)) key.SetValue(name,values,RegistryValueKind.MultiString);
+    }
     internal static void Update(string name, string path, bool add) {
         using (var key = Registry.CurrentUser.CreateSubKey(Key)) {
             var paths = ((string[])key.GetValue(name, new string[0])).Where(p =>
@@ -133,6 +136,7 @@ internal sealed partial class Shell
         tools.Items.Insert(0,section);
         tools.Items.Insert(tools.Items.IndexOf(buttons["language"]),star);
         Bind(homeLink,"home"); Bind(findLink,"search"); Bind(settingsLink,"settings"); Bind(star,"star");
+        InitTabs();
         RefreshGlyphs();
         SystemEvents.UserPreferenceChanged += SystemAppearanceChanged;
         Disposed += delegate { SystemEvents.UserPreferenceChanged -= SystemAppearanceChanged; };
@@ -178,7 +182,7 @@ internal sealed partial class Shell
         NewHome();
     }
 
-    static void SetGlyph(ToolStripButton button, string glyph, Color color) {
+    internal static void SetGlyph(ToolStripButton button, string glyph, Color color) {
         var image = new Bitmap(20,20);
         using (var g=Graphics.FromImage(image))
         using (var font=new Font("Segoe MDL2 Assets",11))
@@ -203,12 +207,13 @@ internal sealed partial class Shell
         tools.ForeColor=status.ForeColor=Ink;
         tabs.BackColor=Canvas;
         foreach (var page in tabs.Pages) page.BackColor=page.Surface.BackColor=Canvas;
-        tabs.UpdateHeaders(dir,Card,Ink,L("Open documents","المستندات المفتوحة"));
+        tabs.UpdateHeaders(dir,Card,Ink,L("Open documents","المستندات المفتوحة"),verticalTabs,TabLabel("pinned"));
         header.AccessibleName=L("Workspace navigation","التنقل في مساحة العمل");
         home.AccessibleName=homeLink.Text=L("Home","الرئيسية");
         findLink.Text=L("Find a tool","بحث عن أداة");
         findLink.ToolTipText=findLink.Text+" (Ctrl+K)";
         settingsLink.Text=L("Settings","الإعدادات");
+        tabsLink.Text=tabsLink.AccessibleName=TabLabel("tabs");
         foreach (ToolStripItem item in header.Items) item.ForeColor=HeaderInk;
         var tab=Current;
         section.Text=showHome ? L("Workspace","مساحة العمل") : tab == null ? "" : tab.Extension.Substring(1).ToUpperInvariant();
@@ -336,6 +341,7 @@ internal sealed partial class Shell
             var officeLanguage=new Label {Text=L("Close open Office tabs to apply the interface language to their native controls.",
                 "أغلق تبويبات أوفيس المفتوحة لتطبيق لغة الواجهة على أدوات المحرر الأصلية."),AutoSize=true,MaximumSize=new Size(360,0)};
             var remember=new CheckBox {Name="remember",Text=L("Remember recent paths on this PC","تذكر مسارات الملفات الأخيرة على هذا الجهاز"),Checked=WorkspaceSettings.Read("History","on")=="on",AutoSize=true};
+            var saveTabs=new CheckBox {Name="saveTabs",Text=L("Remember workspace paths for manual restore","تذكر مسارات مساحة العمل لاستعادتها يدويًا"),Checked=rememberWorkspace,AutoSize=true};
             var clear=new CheckBox {Name="clearRecent",Text=L("Clear recent paths on save","مسح قائمة الملفات الأخيرة عند الحفظ"),AutoSize=true};
             var memory = new ComboBox { Name="memoryMode", DropDownStyle=ComboBoxStyle.DropDownList, Width=330,
                 AccessibleName=L("Office memory mode (next launch)", "نمط ذاكرة أوفيس (التشغيل القادم)") };
@@ -348,8 +354,8 @@ internal sealed partial class Shell
             var actions=new FlowLayoutPanel {AutoSize=true};
             actions.Controls.AddRange(new Control[]{ok,cancel});
             layout.Controls.AddRange(new Control[]{new Label {Text=palette.AccessibleName,AutoSize=true},palette,
-                new Label {Text=mode.AccessibleName,AutoSize=true},mode,reset,rtl,officeLanguage,remember,clear,memoryLabel,memory,actions});
-            box.Height = 515;
+                new Label {Text=mode.AccessibleName,AutoSize=true},mode,reset,rtl,officeLanguage,remember,saveTabs,clear,memoryLabel,memory,actions});
+            box.Height = 550;
             box.Controls.Add(layout); box.AcceptButton=ok; box.CancelButton=cancel;Colorize(box);
             EventHandler preview=delegate {
                 ApplyAppearance(WorkspaceTheme.Choices[palette.SelectedIndex],modes[mode.SelectedIndex]);
@@ -368,6 +374,12 @@ internal sealed partial class Shell
             WorkspaceSettings.Write("ThemePalette",theme.Id);WorkspaceSettings.Write("Theme",appearance);
             WorkspaceSettings.Write("Language",arabic?"ar":"en");
             WorkspaceSettings.Write("History",remember.Checked?"on":"off");if(clear.Checked) WorkspaceSettings.ClearRecent();
+            rememberWorkspace=saveTabs.Checked;
+            WorkspaceSettings.Write("RememberWorkspace",rememberWorkspace ? "on" : "off");
+            if (!rememberWorkspace) {
+                restoreEntries=new string[0];
+                WorkspaceSettings.WritePaths("WorkspaceTabs",restoreEntries);
+            }
             NewHome();
         }
     }
@@ -403,17 +415,25 @@ internal sealed partial class Shell
         BackColor=Canvas,ForeColor=Ink,RightToLeft=arabic?RightToLeft.Yes:RightToLeft.No, RightToLeftLayout=arabic,
         MinimizeBox=false,MaximizeBox=false,Size=new Size(460,300),ShowInTaskbar=false }; }
     async System.Threading.Tasks.Task FindTool() {
+        var items=buttons.Where(x=>x.Value.Available && x.Value.Enabled)
+            .Select(x=>new KeyValuePair<string,string>(x.Key,x.Value.Text)).ToList();
+        items.Add(new KeyValuePair<string,string>("settings",settingsLink.Text));
+        items.Add(new KeyValuePair<string,string>("home",homeLink.Text));
+        if(arabicMenu.Available && arabicMenu.Enabled) items.Add(new KeyValuePair<string,string>("arabic","Mo Arabic · "+L("Text tools","أدوات النص")));
+        if(star.Available) items.Add(new KeyValuePair<string,string>("star",star.Text));
+        if(tabs.Pages.Count>0) items.Add(new KeyValuePair<string,string>("findTab",TabLabel("findTab")));
+        if(recentlyClosed.Count>0) items.Add(new KeyValuePair<string,string>("reopenTab",TabLabel("reopenTab")));
+        string action=FindChoice(findLink.Text,L("Matching commands","الأوامر المطابقة"),items);
+        if(action!=null) await Command(action);
+        else await FocusTab(Current);
+    }
+
+    string FindChoice(string title,string matches,List<KeyValuePair<string,string>> items,string dialogName="CommandSearch") {
         string action=null;
-        using(var box=Dialog(findLink.Text)) {
-            box.Name="CommandSearch";
-            var field=new TextBox { Dock=DockStyle.Top,AccessibleName=findLink.Text,BackColor=Card,ForeColor=Ink };
-            var list=new ListBox {Dock=DockStyle.Fill,BackColor=Card,ForeColor=Ink,AccessibleName=L("Matching commands","الأوامر المطابقة"),DisplayMember="Value"};
-            var items=buttons.Where(x=>x.Value.Available && x.Value.Enabled)
-                .Select(x=>new KeyValuePair<string,string>(x.Key,x.Value.Text)).ToList();
-            items.Add(new KeyValuePair<string,string>("settings",settingsLink.Text));
-            items.Add(new KeyValuePair<string,string>("home",homeLink.Text));
-            if(arabicMenu.Available && arabicMenu.Enabled) items.Add(new KeyValuePair<string,string>("arabic","Mo Arabic · "+L("Text tools","أدوات النص")));
-            if(star.Available) items.Add(new KeyValuePair<string,string>("star",star.Text));
+        using(var box=Dialog(title)) {
+            box.Name=dialogName;
+            var field=new TextBox { Dock=DockStyle.Top,AccessibleName=title,BackColor=Card,ForeColor=Ink };
+            var list=new ListBox {Dock=DockStyle.Fill,BackColor=Card,ForeColor=Ink,AccessibleName=matches,DisplayMember="Value"};
             EventHandler filter=delegate {list.Items.Clear();foreach(var item in items)
                 if(item.Value.IndexOf(field.Text,StringComparison.CurrentCultureIgnoreCase)>=0) list.Items.Add(item);
                 if(list.Items.Count>0)list.SelectedIndex=0;};
@@ -427,7 +447,6 @@ internal sealed partial class Shell
             };
             list.DoubleClick+=delegate {choose();};box.Controls.Add(list);box.Controls.Add(field);box.Shown+=delegate{field.Focus();};box.ShowDialog(this);
         }
-        if(action!=null) await Command(action);
-        else await FocusTab(Current);
+        return action;
     }
 }

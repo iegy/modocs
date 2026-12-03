@@ -213,3 +213,6 @@ PR #15 merged to develop at 9f0c5142564688ce3ba2730bc227b13fac9be607. Continue o
 
 
 Native Office launches now pass the supported LibreOffice --language argument for Arabic or English into the private profile. Warm engine reuse is scoped to the locale. An active shared low-memory engine keeps its existing locale until it can be retired without closing an open document. Added package resource checks and a Windows UNO locale assertion. Python compilation and 24 regressions passed. Tooltips and full RTL/native acceptance still need real UI evidence. [Pinned LibreOffice locale precedence](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/app/langselect.cxx)
+
+
+Browser-style document tabs now support pin/unpin, drag reordering within pin groups, horizontal and vertical arrangements, full-path tooltips, format icons, open-tab search, overflow, close others/all and recently closed documents. Live native HWNDs remain under the same parent. Optional manual restore saves up to five local paths with order, pin and active tab after clean exit; it skips redirected or unavailable paths and uses normal protected open paths. New Windows integration assertions cover actual menus, editor handles and session restore. Windows evidence pending. [Draft PR #16](https://github.com/iegy/modocs/pull/16)

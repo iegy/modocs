@@ -49,6 +49,10 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
             for key, command in [("O", "open"), ("N", "new"), ("S", "save"),
                                  ("W", "close"), ("P", "print"), ("TAB", "next"), ("K", "search")]
         }
+        self.shift_shortcuts = {
+            uno.getConstantByName("com.sun.star.awt.Key." + key): command
+            for key, command in [("S", "saveAs"), ("TAB", "previous"), ("A", "findTab"), ("T", "reopenTab")]
+        }
 
     def modified(self, event):
         was_clean = self.generation == self.saved
@@ -60,11 +64,10 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
         pass
 
     def command(self, event):
-        action = self.shortcuts.get(event.KeyCode)
-        if event.Modifiers == 3 and action == "save":
-            return "saveAs"
+        if event.Modifiers == 3:
+            return self.shift_shortcuts.get(event.KeyCode)
         if event.Modifiers == 2:
-            return action
+            return self.shortcuts.get(event.KeyCode)
         return None
 
     def keyPressed(self, event):
