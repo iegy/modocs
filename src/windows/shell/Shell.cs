@@ -16,6 +16,7 @@ internal sealed class DocumentTab : Panel
     public int Id;
     public string Extension, Title, FilePath;
     public IntPtr Child;
+    public ImageViewer ImageView;
     public bool ReadOnly, Dirty;
     TaskCompletionSource<bool> operation;
     public Task WhenIdle { get { return operation == null ? Task.FromResult(true) : operation.Task; } }
@@ -93,7 +94,10 @@ internal sealed partial class Shell : Form
         };
         status.Items.Add(message);
         status.Items.Add(exportStatus);
-        status.Items.Add(new ToolStripStatusLabel("Mohammed Hussein | iegy.net"));
+        status.TabStop = true;
+        var credit = new ToolStripButton(Credit) { AccessibleRole = AccessibleRole.Link, AccessibleName = Credit };
+        credit.Click += delegate { OpenCredit(); };
+        status.Items.Add(credit);
         InitWorkspace();
         Controls.Add(tabs);
         Controls.Add(home);
@@ -133,7 +137,8 @@ internal sealed partial class Shell : Form
     {
         tools.RightToLeft = arabic ? RightToLeft.Yes : RightToLeft.No;
         status.RightToLeft = tools.RightToLeft;
-        buttons["new"].Enabled = buttons["open"].Enabled = !bridge.IsDisconnected;
+        buttons["new"].Enabled = !bridge.IsDisconnected;
+        buttons["open"].Enabled = true;
         buttons["new"].Text = L("New", "جديد");
         buttons["open"].Text = L("Open…", "فتح…");
         buttons["save"].Text = L("Save copy…", "حفظ نسخة…");
@@ -154,11 +159,13 @@ internal sealed partial class Shell : Form
 
     internal async Task<bool> OpenDocument(string path, string template = "blank")
     {
-        if (closing || bridge.IsDisconnected) return false;
+        if (closing) return false;
         if (tabs.Pages.Count >= 5) { message.Text = L("Close a tab to open another.", "أغلق تبويبًا لفتح مستند آخر."); return false; }
         string ext = path == null ? ((template == "budget" || template == "sheet") ? ".xlsx" : (template == "slides" || template == "presentation") ? ".pptx" : template == "text" ? ".txt" : ".docx") : Path.GetExtension(path).ToLowerInvariant();
         if (!new[] { ".docx", ".xlsx", ".pptx", ".txt", ".pdf", ".png", ".jpg", ".jpeg" }.Contains(ext))
         { message.Text = L("Unsupported file type.", "نوع ملف غير مدعوم."); return false; }
+        bool image = ext == ".png" || ext == ".jpg" || ext == ".jpeg";
+        if (!image && bridge.IsDisconnected) return false;
         var tab = new DocumentTab { Id = ++sequence, Busy = true, Extension = ext, FilePath = path,
             ReadOnly = new[] { ".pdf", ".jpg", ".jpeg", ".png" }.Contains(ext),
             Title = path == null ? TemplateLabel(template) : Path.GetFileName(path) };
@@ -170,8 +177,22 @@ internal sealed partial class Shell : Form
         surface.Resize += delegate { Fit(tab); };
         try
         {
+            var loading = new Label { Text = L("Loading document…", "جارٍ تحميل المستند…"), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter };
+            surface.Controls.Add(loading);
+            if (image) {
+                var bitmap = await Task.Run(() => ImageViewer.LoadBitmap(path));
+                loading.Dispose();
+                tab.ImageView = new ImageViewer(bitmap, arabic);
+                surface.Controls.Add(tab.ImageView);
+                tab.Child = tab.ImageView.Handle;
+                tab.Busy = false;
+                Remember(path);
+                RefreshUI();
+                return true;
+            }
             var result = await bridge.Call(new { cmd = "open", tab = tab.Id, path, template, arabic, host = parent.ToInt64(),
                                                    width = Math.Max(1, surface.Width), height = Math.Max(1, surface.Height) });
+            loading.Dispose();
             tab.Child = new IntPtr(Convert.ToInt64(result["hwnd"]));
             if (!IsChild(parent, tab.Child)) throw new IOException("NativeParent");
             Fit(tab);
@@ -186,14 +207,14 @@ internal sealed partial class Shell : Form
 
     static void Fit(DocumentTab tab)
     {
-        if (tab.Child != IntPtr.Zero)
+        if (tab.ImageView == null && tab.Child != IntPtr.Zero)
             SetWindowPos(tab.Child, IntPtr.Zero, 0, 0, tab.Surface.ClientSize.Width,
                          tab.Surface.ClientSize.Height, 0x4000 | 0x0010 | 0x0004);
     }
 
     internal async Task FocusTab(DocumentTab tab)
     {
-        if (tab == null || tab.Busy || tab.Child == IntPtr.Zero || Current != tab || closing || homeSelected) return;
+        if (tab == null || tab.ImageView != null || tab.Busy || tab.Child == IntPtr.Zero || Current != tab || closing || homeSelected) return;
         try { await bridge.Call(new { cmd = "focus", tab = tab.Id }); }
         catch (Exception ex) { Error(ex); }
     }
@@ -240,6 +261,7 @@ internal sealed partial class Shell : Form
     internal async Task<bool> CloseDocument(DocumentTab tab)
     {
         if (tab == null || tab.Busy) return false;
+        if (tab.ImageView != null) { RemoveTab(tab); return true; }
         if (bridge.IsDisconnected) {
             var discard = MessageBox.Show(this, L("The editor stopped. Close this tab? Unsaved edits may be lost.",
                 "توقف المحرر. هل تريد إغلاق التبويب؟ قد تفقد التعديلات غير المحفوظة."), tab.Title,

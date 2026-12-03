@@ -191,6 +191,20 @@ internal sealed partial class Shell
         if (showHome && homeDirty) { BuildHome(); homeDirty=false; }
     }
     void NewHome() { homeDirty=true; RefreshUI(); }
+    const string Credit = "Mohammed Hussein | iegy.net";
+
+    void OpenCredit() {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://iegy.net") { UseShellExecute = true }); }
+        catch (System.ComponentModel.Win32Exception) { message.Text = L("Could not open the default browser.", "تعذر فتح المتصفح الافتراضي."); }
+    }
+
+    LinkLabel CreditLink() {
+        var link = new LinkLabel { Text = Credit, AccessibleName = Credit, AutoSize = true, TabStop = true,
+            LinkColor = dark ? Color.LightSkyBlue : BrandBlue, Margin = new Padding(4, 8, 4, 8) };
+        link.LinkClicked += delegate { OpenCredit(); };
+        return link;
+    }
+
     void BuildHome()
     {
         home.SuspendLayout();
@@ -217,6 +231,18 @@ internal sealed partial class Shell
             back.Click+=async delegate { homeSelected=false; RefreshUI(); await FocusTab(Current); };
             stack.Controls.Add(back);
         }
+        stack.Controls.Add(CreditLink());
+        var about = HomeButton(L("About MoDocs", "حول MoDocs"), false);
+        about.Click += delegate {
+            using (var box = Dialog(about.Text)) {
+                var layout = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Padding = new Padding(12) };
+                layout.Controls.Add(new Label { Text = "MoDocs", AutoSize = true });
+                layout.Controls.Add(CreditLink());
+                box.Controls.Add(layout);
+                box.ShowDialog(this);
+            }
+        };
+        stack.Controls.Add(about);
         home.ResumeLayout(true);
     }
     string TemplateLabel(string key) {

@@ -175,7 +175,8 @@
       "evidence": [
         "Baseline confirmed at a46bd42. Owner reported PDF freeze, disposed UNO objects, blank loading and unclosable image/document tabs in Portable.",
         "Draft PR #15: verified teardown checks for an already disposed model, view-only close and new document chooser; Windows package evidence pending.",
-        "Live-model PDF export implemented with create-only staging and a separate external conversion command. Independent PDF inspection pending."
+        "Live-model PDF export implemented with create-only staging and a separate external conversion command. Independent PDF inspection pending.",
+        "Added native image viewing, publisher links and reproducible PDFium/Poppler comparison. See R07.1-STABILIZATION.md."
       ],
       "blocker": null
     },

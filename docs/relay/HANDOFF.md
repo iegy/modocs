@@ -87,3 +87,5 @@ Resume feature/r07-1-stabilization from the approved R07 merge a46bd42. R08 requ
 PR #15 now handles a disposed document during verified frame teardown, skips the irrelevant dirty query for view-only tabs and offers four blank formats plus existing templates through New. A lost editable model requires explicit discard. Two packaged controller regressions added. Full package acceptance pending.
 
 Active PDF export now calls storeToURL on the live tab using the Writer/Calc/Impress PDF filter, stages output create-only and keeps dirty state. External conversion is a separate command. The packaged insert scenario exports the unsaved marker to unsaved.pdf for independent inspection.
+
+R07.1 adds an independent Windows Imaging Component image viewer, loading feedback, publisher links, and a reproducible Linux PDFium vs Poppler prototype. See R07.1-STABILIZATION.md for diagnosis, measurements and outstanding acceptance. Check PR #15 Windows shell run for this exact revision before reusing packages.
