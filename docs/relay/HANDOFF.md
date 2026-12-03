@@ -239,3 +239,6 @@ Mo Archive is the seventh dedicated editor, assigned to R15 and integrated into 
 
 
 The combined 5d0d6d9 Windows package build validated and recorded both bundled Arabic UI resource hashes. Staged GUI passed 64 immediate and 12 traced reopen/close cycles plus native Arabic edit/recovery checks. The subsequent source checkpoint keeps tab-drag identity inside the workspace and uses a Windows pointer drag regression in place of a direct reorder method call. The new drag handling needs its own package validation. [Staged Windows evidence](https://github.com/iegy/modocs/actions/runs/47179494701/job/144515512406) · [Archived resource hashes and tests](evidence/r07.2/5d0d6d9/staged-checks.log)
+
+
+The 5d0d6d9 packaged desktop reached the final workspace suite after both mixed runs. It verified English Office tooltip metadata and tab controls, then timed out after the Writer dirty check reported modification callbacks with the native model flag clear. Diagnose the modal close path in the synthetic test and preserve all dirty/recovery safeguards. The qualified drag candidate cad1132 is queued independently. [Failed Windows desktop job](https://github.com/iegy/modocs/actions/runs/47179494701/job/144518678385) · [Failure log](evidence/r07.2/5d0d6d9/desktop-failure.log)
