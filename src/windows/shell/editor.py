@@ -26,6 +26,7 @@ from worker import contain_process_tree
 
 PRINT_LOCK = threading.Lock()
 WRITER_FORMATS = {".docx", ".odt", ".rtf", ".doc"}
+WRITER_TRACK_FORMATS = {".docx", ".odt"}
 
 
 def send(**fields):
@@ -95,6 +96,37 @@ def writer_insert(doc, request):
     return {}
 
 
+def writer_track(doc, enabled):
+    if doc.RecordChanges != enabled:
+        doc.RecordChanges = enabled
+        doc.setModified(True)
+    return {"enabled": bool(doc.RecordChanges)}
+
+
+def writer_page(doc, request):
+    mode = request["mode"]
+    cursor = doc.CurrentController.getViewCursor()
+    style = doc.getStyleFamilies().getByName("PageStyles").getByName(cursor.PageStyleName)
+    undo = doc.getUndoManager()
+    undo.enterUndoContext(request["undo_label"])
+    try:
+        if mode in ("portrait", "landscape"):
+            landscape = mode == "landscape"
+            if style.IsLandscape != landscape:
+                style.setPropertyValues(("IsLandscape", "Width", "Height"), (landscape, style.Height, style.Width))
+        elif mode == "header":
+            style.HeaderIsOn = True
+            cursor.gotoRange(style.HeaderText.getEnd(), False)
+        elif mode == "footer":
+            style.FooterIsOn = True
+            cursor.gotoRange(style.FooterText.getEnd(), False)
+        else:
+            raise ValueError("Unknown Writer page action")
+    finally:
+        undo.leaveUndoContext()
+    return {}
+
+
 class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
     def __init__(self, tab, extension):
         self.tab = tab
@@ -112,6 +144,8 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
             uno.getConstantByName("com.sun.star.awt.Key." + key): command
             for key, command in [("S", "saveAs"), ("TAB", "previous"), ("A", "findTab"), ("T", "reopenTab")]
         }
+        if extension in WRITER_TRACK_FORMATS:
+            self.shift_shortcuts[uno.getConstantByName("com.sun.star.awt.Key.E")] = "writerTrack"
         self.view_shortcuts = {
             uno.getConstantByName("com.sun.star.awt.Key.F11"): "fullScreen",
             uno.getConstantByName("com.sun.star.awt.Key.F12"): "distractionFree",
@@ -263,7 +297,8 @@ class Editor:
             doc.addModifyListener(events)
             doc.CurrentController.addKeyHandler(events)
             self.tabs[tab] = (doc, frame, events, ext, folder, hwnd)
-            return {"hwnd": hwnd, "snapshot_ms": snapshot_ms, "model_ms": int((time.monotonic() - load_start) * 1000),
+            return {"hwnd": hwnd, "tracking_changes": ext in WRITER_TRACK_FORMATS and bool(doc.RecordChanges),
+                    "snapshot_ms": snapshot_ms, "model_ms": int((time.monotonic() - load_start) * 1000),
                     "uno_connect_ms": self.connection_ms, "import_ms": IMPORT_MS}
         except Exception:
             try:
@@ -315,10 +350,16 @@ class Editor:
             result = edit_arabic(doc, events, req)
             trace("arabic-" + req["action"], tab=tab, state=result["state"])
             return result
-        elif cmd in ("writer_search", "writer_insert"):
+        elif cmd in ("writer_search", "writer_insert", "writer_page"):
             if ext not in WRITER_FORMATS:
                 raise ValueError("Expected an editable Writer format")
-            return writer_search(doc, req) if cmd == "writer_search" else writer_insert(doc, req)
+            self.toolkit.reschedule()
+            self.toolkit.waitUntilAllIdlesDispatched()
+            return {"writer_search": writer_search, "writer_insert": writer_insert, "writer_page": writer_page}[cmd](doc, req)
+        elif cmd == "writer_track":
+            if ext not in WRITER_TRACK_FORMATS:
+                raise ValueError("Expected a Writer format with tracked changes")
+            return writer_track(doc, bool(req["enabled"]))
         elif cmd == "dirty":
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()

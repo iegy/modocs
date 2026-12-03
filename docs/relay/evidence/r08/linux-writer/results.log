@@ -6,3 +6,5 @@ PASS independent ODF inspection of the native table, Arabic comment and preserve
 PASS odt genuine Writer export passes MoDocs preflight and native import preserves English, Arabic and the damma
 PASS rtf genuine Writer export passes MoDocs preflight and native import preserves English, Arabic and the damma
 PASS doc genuine Writer export passes MoDocs preflight and native import preserves English, Arabic and the damma
+PASS native page orientation and editable Arabic header and footer
+PASS independent ODF inspection of real tracked text, header and footer

@@ -26,7 +26,7 @@ internal sealed class DocumentTab : Panel
     internal System.Diagnostics.Process PrintProcess;
     public PdfViewer PdfView;
     public ImageViewer ImageView;
-    public bool ReadOnly, Dirty, Opening, CancelOpen, HasSaveTarget;
+    public bool ReadOnly, Dirty, Opening, CancelOpen, HasSaveTarget, TrackingChanges;
     TaskCompletionSource<bool> operation;
     public Task WhenIdle { get { return operation == null ? Task.FromResult(true) : operation.Task; } }
     public bool Busy
@@ -144,7 +144,7 @@ internal sealed partial class Shell : Form
         StartPosition = FormStartPosition.CenterScreen;
         AllowDrop = true;
         Icon = Icon.ExtractAssociatedIcon(typeof(Shell).Assembly.Location);
-        foreach (string id in new[] { "new", "open", "save", "saveAs", "copy", "writerSearch", "print", "preview", "close", "export", "convert", "language" })
+        foreach (string id in new[] { "new", "open", "save", "saveAs", "copy", "writerSearch", "writerTrack", "print", "preview", "close", "export", "convert", "language" })
         {
             string action = id;
             var button = new ToolStripButton { DisplayStyle = ToolStripItemDisplayStyle.Text, Margin = new Padding(4, 1, 4, 1) };
@@ -367,6 +367,7 @@ internal sealed partial class Shell : Form
             journal.Write("office lease,integrity,launch,imports,uno,snapshot,model-ms=" + tab.OpeningTimes);
             loading.Dispose();
             tab.Child = new IntPtr(Convert.ToInt64(result["hwnd"]));
+            tab.TrackingChanges = result.ContainsKey("tracking_changes") && (bool)result["tracking_changes"];
             if (!IsChild(parent, tab.Child)) throw new IOException("NativeParent");
             Fit(tab);
             tab.Opening = false;
@@ -651,6 +652,7 @@ internal sealed partial class Shell : Form
             case "writerSearch": await FindAndReplace(tab); break;
             case "writerTable": await InsertWriterTable(tab); break;
             case "writerComment": await AddWriterComment(tab); break;
+            case "writerTrack": await TrackWriterChanges(tab); break;
             case "arabic":
                 if (arabicMenu.Available && arabicMenu.Enabled) {
                     tools.Focus();
@@ -693,6 +695,7 @@ internal sealed partial class Shell : Form
                 case Keys.S: action="saveAs";break;
                 case Keys.A: action="findTab";break;
                 case Keys.T: action="reopenTab";break;
+                case Keys.E: if(SupportsWriterTracking(Current) && CanUseWriterTools(Current)) action="writerTrack";break;
                 case Keys.Tab: action="previous";break;
             }
             if(action!=null) {

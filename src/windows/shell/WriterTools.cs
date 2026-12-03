@@ -6,12 +6,17 @@ using System.Windows.Forms;
 internal sealed partial class Shell
 {
     readonly ToolStripDropDownButton writerInsert=new ToolStripDropDownButton();
+    readonly ToolStripDropDownButton writerPage=new ToolStripDropDownButton();
 
     static bool WriterFormat(string extension) {
         return extension==".docx" || extension==".odt" || extension==".rtf" || extension==".doc";
     }
 
     static bool WriterDocument(DocumentTab tab) { return tab!=null && WriterFormat(tab.Extension); }
+
+    static bool SupportsWriterTracking(DocumentTab tab) {
+        return tab!=null && (tab.Extension==".odt" || tab.Extension==".docx");
+    }
 
     bool CanUseWriterTools(DocumentTab tab) {
         return !homeSelected && WriterDocument(tab) && !tab.ReadOnly && !tab.Busy &&
@@ -20,7 +25,9 @@ internal sealed partial class Shell
 
     void InitWriterTools() {
         tools.Items.Insert(tools.Items.IndexOf(buttons["writerSearch"]),writerInsert);
+        tools.Items.Insert(tools.Items.IndexOf(buttons["writerSearch"]),writerPage);
         writerInsert.DropDown.Renderer=workspaceRenderer;
+        writerPage.DropDown.Renderer=workspaceRenderer;
         writerInsert.DropDownOpening+=delegate {
             while(writerInsert.DropDownItems.Count>0) writerInsert.DropDownItems[0].Dispose();
             var table=new ToolStripMenuItem(L("Insert table…")) {Name="writerTable"};
@@ -29,13 +36,50 @@ internal sealed partial class Shell
             comment.Click+=async delegate {await Command("writerComment");};
             writerInsert.DropDownItems.AddRange(new ToolStripItem[]{table,comment});
         };
+        writerPage.DropDownOpening+=delegate {
+            while(writerPage.DropDownItems.Count>0) writerPage.DropDownItems[0].Dispose();
+            foreach(var entry in new[] {new[]{"portrait","Portrait"},new[]{"landscape","Landscape"},
+                new[]{"header","Edit header"},new[]{"footer","Edit footer"}}) {
+                string mode=entry[0];
+                var item=new ToolStripMenuItem(L(entry[1])) {Name=mode};
+                item.Click+=async delegate {await SetWriterPage(Current,mode,item.Text);};
+                writerPage.DropDownItems.Add(item);
+            }
+        };
     }
 
     void RefreshWriterTools(DocumentTab tab,bool showHome) {
-        writerInsert.Visible=buttons["writerSearch"].Visible=!showHome && WriterDocument(tab);
-        writerInsert.Enabled=buttons["writerSearch"].Enabled=CanUseWriterTools(tab);
+        writerPage.Visible=writerInsert.Visible=buttons["writerSearch"].Visible=!showHome && WriterDocument(tab);
+        writerPage.Enabled=writerInsert.Enabled=buttons["writerSearch"].Enabled=CanUseWriterTools(tab);
         writerInsert.Text=writerInsert.AccessibleName=L("Insert");
         writerInsert.DropDown.RightToLeft=arabic ? RightToLeft.Yes : RightToLeft.No;
+        writerPage.Text=writerPage.AccessibleName=L("Page layout");
+        writerPage.DropDown.RightToLeft=writerInsert.DropDown.RightToLeft;
+        var tracking=buttons["writerTrack"];
+        tracking.Text=tracking.AccessibleName=L("Track changes");
+        tracking.Visible=!showHome && SupportsWriterTracking(tab);
+        tracking.Enabled=SupportsWriterTracking(tab) && CanUseWriterTools(tab);
+        tracking.Checked=tab!=null && tab.TrackingChanges;
+        tracking.ToolTipText=tracking.Text+" (Ctrl+Shift+E)";
+    }
+
+    async Task SetWriterPage(DocumentTab tab,string mode,string label) {
+        if(!CanUseWriterTools(tab)) return;
+        LastError=null;
+        await RunWriterInsert(tab,new {cmd="writer_page",tab=tab.Id,mode,undo_label=label});
+        await FocusTab(tab);
+    }
+
+    async Task TrackWriterChanges(DocumentTab tab) {
+        if(!SupportsWriterTracking(tab) || !CanUseWriterTools(tab)) return;
+        tab.Busy=true;
+        RefreshUI();
+        try {
+            var result=await tab.Editor.Call(new {cmd="writer_track",tab=tab.Id,enabled=!tab.TrackingChanges});
+            tab.TrackingChanges=(bool)result["enabled"];
+        } catch(Exception ex) {Error(ex);}
+        finally {tab.Busy=false;RefreshUI();ShowLastError();}
+        await FocusTab(tab);
     }
 
     async Task InsertWriterTable(DocumentTab tab) {

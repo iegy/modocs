@@ -11,7 +11,7 @@ This matrix distinguishes the shell from engine-only round trips. “Pending” 
 | PDF | Dedicated PDFium viewer, bilingual fixture raster and direct logical text copy verified on Server | Read-only. PDF editing is R12 | — | Bilingual virtual output independently checked on Server. Physical printer acceptance pending |
 | PNG | WIC viewer verified on Server | Rotate, flip, undo/redo, PNG and white-background JPEG copy verified | — | Pending |
 | JPG, JPEG | WIC viewer verified in 100-cycle packaged tests | JPEG encoding independently decoded after editing a PNG. JPEG-source edit fidelity remains open | — | Pending |
-| ODT | Writer integration implemented. Packaged verification pending | Create, edit, protected save and recovery implemented. Fidelity pending | Live export implemented. Output fidelity pending | Uses the live PDF snapshot path. Pending |
+| ODT | Installed and portable Arabic Writer reopen verified on Windows Server at 70c03c8 | Bilingual creation, keyboard edit, protected save and recovery verified at 70c03c8. Advanced formatting and fidelity remain in R08 | Live PDF and independent content markers verified in both distributions | Uses the live PDF snapshot path. ODT-specific printer evidence pending |
 | RTF | Writer integration WIP | Create, edit, protected save and recovery implemented. Packaged verification pending | Live export WIP | Pending |
 | DOC (Word 97–2003 subset) | Bounded compound-file preflight WIP | Protected native open/create/edit/save/recovery wired. Fields, linked objects, attached templates and unverified binary content excluded pending review | Live export WIP | Pending |
 | DOTX, OTT | Pending R08 | Pending | Pending | Pending |

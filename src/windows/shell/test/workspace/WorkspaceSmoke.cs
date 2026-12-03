@@ -701,11 +701,19 @@ internal static class WorkspaceSmoke
         await PasteWriter(shell,tab,"Mo Writer 2026\r\nمُستند عربي مع التشكيل");
         const string comment="تعليق على المحتوى";
         await InsertWriterContent(shell,tab,comment);
+        var page=(ToolStripDropDownButton)Item(shell,"تخطيط الصفحة");
+        page.ShowDropDown();
+        Require(page.DropDown.RightToLeft==RightToLeft.Yes,"RTL Writer page menu");
+        page.DropDownItems.Find("landscape",false).Single().PerformClick();
+        await Wait(()=>!tab.Busy && shell.LastError==null,"Apply Writer landscape layout");
         string source=Path.Combine(evidence,"writer-ar.odt");
         Require(await shell.SaveDocument(tab,source),"Publish Writer-generated ODT " + shell.LastError);
         XNamespace text="urn:oasis:names:tc:opendocument:xmlns:text:1.0";
         XNamespace table="urn:oasis:names:tc:opendocument:xmlns:table:1.0";
         XNamespace office="urn:oasis:names:tc:opendocument:xmlns:office:1.0";
+        XNamespace style="urn:oasis:names:tc:opendocument:xmlns:style:1.0";
+        Require(Part(source,"styles.xml").Descendants(style+"page-layout-properties")
+            .Any(props=>(string)props.Attribute(style+"print-orientation")=="landscape"),"ODF page style records landscape");
         var sourceXml=Part(source,"content.xml");
         var grid=sourceXml.Descendants(table+"table").Single();
         Require(grid.Descendants(table+"table-row").Sum(row=>(int?)row.Attribute(table+"number-rows-repeated")??1)==2 &&
@@ -725,6 +733,10 @@ internal static class WorkspaceSmoke
         await PasteWriter(shell,tab,second,true);
         const string edited="مراجعة نهائية";
         await ReplaceWriterText(shell,tab,second,edited);
+        var tracking=(ToolStripButton)Item(shell,"تعقّب التغييرات");
+        tracking.PerformClick();
+        await Wait(()=>tracking.Checked && !tab.Busy,"Turn on editable Writer tracking");
+        await PasteWriter(shell,tab,"تغيير متعقّب",true);
         await shell.CheckpointEdits();
         string recovery=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "MoDocs","Recovery",tab.RecoveryId+".odt.recovery");
@@ -734,9 +746,12 @@ internal static class WorkspaceSmoke
         Require(await shell.ExportDocument(tab,pdf) && tab.Dirty,"Export live ODT to PDF and retain the dirty state");
         string copy=Path.Combine(evidence,"writer-edited.odt");
         Require(await shell.SaveDocument(tab,copy),"Save reopened ODT to a new file " + shell.LastError);
-        paragraphs=WriterParagraphs(Part(copy,"content.xml"),text,office);
+        var copiedXml=Part(copy,"content.xml");
+        paragraphs=WriterParagraphs(copiedXml,text,office);
         Require(paragraphs.Contains("مُستند عربي مع التشكيل") && paragraphs.Contains(edited) && !paragraphs.Contains(second) &&
             before.SequenceEqual(File.ReadAllBytes(source)),"Edited ODT copy preserves both Arabic paragraphs and the original bytes");
+        Require(copiedXml.Descendants(text+"changed-region").Any(revision=>revision.Element(text+"insertion")!=null) &&
+            paragraphs.Contains("تغيير متعقّب"),"ODF preserves the visible Arabic insertion and tracks it");
         await CloseTemplate(shell,tab,"Close edited ODT");
         Console.WriteLine("PASS Arabic Writer ODT creation, keyboard edit, reopen, protected recovery, export and package inspection");
     }
