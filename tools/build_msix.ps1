@@ -55,9 +55,13 @@ $marker = Join-Path $env:LOCALAPPDATA "Packages\$pfn\LocalCache\Local\MoDocs\pro
 try {
   Remove-Item $marker -ErrorAction SilentlyContinue
   $launch = {
+    param([string] $FailureMarker)
     Start-Process "explorer.exe" "shell:AppsFolder\$pfn!MoDocs"
     for ($i = 1; $i -le $TestLaunchTimeoutSeconds; $i++) {
       if (Test-Path $marker) { return }
+      if ($FailureMarker -and (Test-Path -LiteralPath $FailureMarker)) {
+        throw (Get-Content -LiteralPath $FailureMarker -Raw)
+      }
       Start-Sleep 1
     }
     if (-not (Test-Path $marker)) { throw "packaged app did not write its marker at $marker" }

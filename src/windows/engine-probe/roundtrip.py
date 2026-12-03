@@ -131,9 +131,41 @@ def check_network(address, expected):
             reachable = True
     except OSError as error:
         reachable = False
-        print(f"TCP egress probe failed with {type(error).__name__} {error.winerror}", flush=True)
+        winerror = getattr(error, "winerror", None)
+        print(f"TCP egress probe failed with {type(error).__name__} {winerror}", flush=True)
+        if expected == "blocked":
+            require(winerror == 10013, "Expected the Windows firewall access-denied error")
     require(reachable == (expected == "allowed"), f"Expected TCP egress {expected}")
     print(f"TCP egress {expected} for the bundled Python executable", flush=True)
+
+
+def report_package(pid):
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    kernel.GetPackageFullName.argtypes = (
+        wintypes.HANDLE, ctypes.POINTER(wintypes.UINT), wintypes.LPWSTR,
+    )
+    handle = kernel.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        print(f"PID {pid} package identity unavailable, OpenProcess error {ctypes.get_last_error()}", flush=True)
+        return
+    try:
+        length = wintypes.UINT()
+        status = kernel.GetPackageFullName(handle, ctypes.byref(length), None)
+        if status == 122:  # ERROR_INSUFFICIENT_BUFFER
+            name = ctypes.create_unicode_buffer(length.value)
+            status = kernel.GetPackageFullName(handle, ctypes.byref(length), name)
+            if status == 0:
+                print(f"PID {pid} package identity {name.value}", flush=True)
+                return
+        print(f"PID {pid} package identity query status {status}", flush=True)
+    finally:
+        kernel.CloseHandle(handle)
 
 
 def run(args):
@@ -156,6 +188,8 @@ def run(args):
     ], cwd=str(args.program))
     desktop = None
     try:
+        if args.report_package:
+            report_package(process.pid)
         from com.sun.star.connection import NoConnectException
         for _ in range(60):
             try:
@@ -226,6 +260,7 @@ def main():
     roundtrip.add_argument("output", type=Path)
     roundtrip.add_argument("--version", required=True)
     roundtrip.add_argument("--executable", choices=("soffice.exe", "soffice.bin"), default="soffice.exe")
+    roundtrip.add_argument("--report-package", action="store_true")
     args = parser.parse_args()
     if args.command == "network":
         check_network(args.address, args.expected)

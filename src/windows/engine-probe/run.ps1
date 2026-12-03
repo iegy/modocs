@@ -143,25 +143,50 @@ try {
     # The packaged loader searches the executable directory, not PATH, for python313.dll.
     $packagedInterpreter = 'program/modocs-python.exe'
     Copy-Item -LiteralPath $python -Destination "$appDir/runtime/$packagedInterpreter"
-    @($packagedInterpreter, $address, $version, [IO.Path]::GetRelativePath($runtime, $pythonHome)) |
+    $store = Get-Content "$repo/packaging/store-identity.json" -Raw | ConvertFrom-Json
+    $packageWork = Join-Path $env:LOCALAPPDATA "Packages/$($store.expectedPackageFamilyName)/LocalCache/Local/MoDocs/r02-engine"
+    @($packagedInterpreter, $address, $version, [IO.Path]::GetRelativePath($runtime, $pythonHome), $packageWork) |
         Set-Content "$proof/test-settings.txt" -Encoding utf8NoBOM
 
     $packageTestStarted = Get-Date
     & "$repo/tools/build_msix.ps1" -AppDir $appDir -Out $dist -Test `
-        -TestLaunchTimeoutSeconds 100 -TestLaunch {
+        -TestLaunchTimeoutSeconds 180 -TestLaunch {
             param($Package, [scriptblock] $Launch)
 
-            $installed = Join-Path $env:LOCALAPPDATA "Packages/$($Package.PackageFamilyName)/LocalCache/Local/MoDocs/r02-engine"
+            $writableRuntime = Join-Path $packageWork 'writable-runtime'
+            if (Test-Path -LiteralPath $packageWork) { throw "Expected a fresh package work directory: $packageWork" }
+            New-Item -ItemType Directory -Path $packageWork | Out-Null
+            Copy-Item -LiteralPath "$appDir/runtime" -Destination $writableRuntime -Recurse
+
             try {
-                Invoke-WithNetworkBlock -SourceRoot $appDir -RuleRoot $Package.InstallLocation -Action $Launch
-                $packagedDocs = Join-Path $installed 'documents'
-                python "$PSScriptRoot/verify.py" "$installed/fixtures" $manifest --outputs $packagedDocs
-                Copy-Item -LiteralPath $packagedDocs -Destination "$Evidence/packaged-documents" -Recurse
+                Invoke-WithNetworkBlock -SourceRoot $appDir -RuleRoot $Package.InstallLocation -Action {
+                    Invoke-WithNetworkBlock -SourceRoot "$appDir/runtime" -RuleRoot $writableRuntime -Action {
+                        & $Launch "$packageWork/roundtrips.failed"
+                    }
+                }
             }
             finally {
-                if (Test-Path "$installed/packaged-engine.log") {
-                    Copy-Item "$installed/packaged-engine.log" $Evidence
+                if (Test-Path "$packageWork/packaged-engine.log") {
+                    Copy-Item "$packageWork/packaged-engine.log" $Evidence
                     Get-Content "$Evidence/packaged-engine.log"
+                }
+                if (Test-Path "$packageWork/outcomes.json") {
+                    Copy-Item "$packageWork/outcomes.json" $Evidence
+                    $outcomes = Get-Content "$packageWork/outcomes.json" -Raw | ConvertFrom-Json
+                    foreach ($outcome in $outcomes) {
+                        if ($outcome.Location -notin @('windowsapps', 'writable')) { throw 'Unexpected diagnostic layout' }
+                        $trial = Join-Path $packageWork $outcome.Location
+                        $trialEvidence = Join-Path $Evidence $outcome.Location
+                        New-Item -ItemType Directory -Path $trialEvidence | Out-Null
+                        if (Test-Path "$trial/startup.log") {
+                            Copy-Item "$trial/startup.log" $trialEvidence
+                        }
+                        if ($outcome.Passed) {
+                            python "$PSScriptRoot/verify.py" "$trial/fixtures" $manifest --outputs "$trial/documents"
+                            Copy-Item -LiteralPath "$trial/documents" -Destination "$trialEvidence/documents" -Recurse
+                            Write-Host "$($outcome.Location): independent acceptance passed"
+                        }
+                    }
                 }
                 $events = @(Get-WinEvent -FilterHashtable @{
                     LogName = 'Application'

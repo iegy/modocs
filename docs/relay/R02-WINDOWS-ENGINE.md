@@ -30,9 +30,28 @@ The second MSIX run verified the relocated interpreter and the packaged egress c
 
 The direct native entry point also exited with `0xC0000409`. Windows Application Error event 1000 identified LibreOffice `soffice.bin` 26.8.3.1 as the faulting process and `ucrtbase.dll` 10.0.26100.33648 as the faulting module. Its recorded package identity was `iegy.netMOHAMMEDHUSSEIN.MoDocs_0.0.1.0_x64__g4tsa1896qc42`. This narrows the problem to native startup after package activation and Python egress verification. The faulting module and status alone do not identify the underlying cause. The app-local round trips and independent checks passed again in the same job. [Native startup and Windows events][direct-msix]
 
-The repeatable pull-request gate verifies the app-local engine. MSIX is an opt-in diagnostic so changes can preserve the verified gate while the native startup issue is investigated. Before rebuilding another package, compare the failing packaged startup with an app-private writable staging directory using the same runtime and collect LibreOffice startup logs. R02 remains in progress for the MSIX engine path.
+The repeatable pull-request gate verifies the app-local engine. The following MSIX diagnostic compares the installed engine with an app-private writable copy.
 
 The Foundation lists Windows 10 and 11 for this release. This verification uses Windows Server CI with Win32 headless integration. Windows 10 and 11 client UI, visual fidelity beyond the checked document structures and pixels, and production Store certification need separate evidence. [Upstream system requirements](https://www.libreoffice.org/get-help/system-requirements/)
+
+## WindowsApps and writable-layout follow-up
+
+PR #8 was merged as a partial checkpoint at `29ed037bd7948ca9e49c5a79a010c69ab99dd84a`. The follow-up uses the signed, SHA-256-pinned LibreOffice 26.8.3 MSI and one test-signed MSIX on the free Windows x64 runner. The regular app-local test is the control. Both packaged trials use the same activated MoDocs process, the direct `soffice.bin` command and separate profiles and fixture copies. The staged engine copied to the package's private LocalCache comes from the same inputs as the signed package. The driver compares hashes for the interpreter, `soffice.bin`, `mergedlo.dll` and `fundamental.ini`, and checks that the LocalCache program directory accepts a temporary test file. [Owner checkpoint](https://github.com/iegy/modocs/issues/5#issuecomment-7368723125) · [Windows package file behavior](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes)
+
+Each location has outbound block rules for its executable images and must report Windows socket error 10013 before and after the engine trial. The driver records the engine process's package identity, LibreOffice warnings and Windows Application Error events when present. Whenever a trial starts successfully, it must run the existing DOCX, XLSX and PPTX acceptance tests and pass the independent OOXML checker. Package identity validation and test signing apply to the same package used in both trials.
+
+A source push on a `feature/r02-msix-*` diagnostic branch runs the two layouts in one job. Pull requests retain the app-local acceptance check. The diagnostic artifacts contain the application log, per-trial startup logs if available, crash events and any verified synthetic output. The runner keeps the runtime and signed test package private.
+
+The comparison ran at `6075ca4d0743ddfc7d5595047570f356426577ac`. The app-local `soffice.exe` control opened, edited, saved and reopened all three documents on the same Windows runner. The independent checker passed during CI and on the downloaded archive. The five input hashes were unchanged. The installed package matched the existing MoDocs identity, with 47 active outbound rules for the installed layout and 46 for the writable runtime. Both trials received socket error 10013 before and after the engine attempt. The four checked runtime file hashes matched, including `soffice.bin` SHA-256 `b96aa13d0bf7569a28fba0e50350679e2d9c3632593fc04382390f0d0c41f7e4`. [Comparison job][msix-comparison] · [Artifact][msix-artifact]
+
+| Attempt | Native process identity | Observed startup result |
+| --- | --- | --- |
+| 1. Installed `WindowsApps` runtime | MoDocs package full name | `soffice.bin` exited with `0xC0000409` before UNO opened. Windows Application Error event 1000 named `ucrtbase.dll` 10.0.26100.33648. |
+| 2. Package-private writable `LocalCache` copy | `GetPackageFullName` returned 15700 (`APPMODEL_ERROR_NO_PACKAGE`) | `soffice.bin` exited with status 0, but the UNO pipe never opened within 30 seconds. Windows event 1000 named `KERNELBASE.dll` 10.0.26100.33822 and recorded exception code `0x00000000`. |
+
+Both outcomes in `outcomes.json` are false. The writable copy changed the observed failure and the engine process's identity, so this run cannot isolate writability from the identity and path changes. Exit status 0 in the second trial is not a passing round trip. No per-trial LibreOffice warning file was produced. The archive retains the controller log, both Windows events and the passing app-local documents. Its verified SHA-256 is `d28948f9b278cc525b8a42c235568a04b47a1de6d4394245945205b982709ee7`. [Windows error 15700](https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--12000-15999-#appmodel_error_no_package) · [Outcome and logs][msix-artifact]
+
+R02 is blocked on packaged startup. The two requested attempts exhausted this shift's diagnostic scope. A future targeted experiment can compare `soffice.exe` with direct `soffice.bin` in the same writable layout, checking the wrapper's startup arguments and package identity while keeping the offline and OOXML gates. The existing successful app-local control uses `soffice.exe`. Run that launcher comparison before repeating a full package job. [Upstream Windows launcher](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/win32/source/loader.cxx)
 
 ## Reproduction
 
@@ -50,3 +69,6 @@ python src/windows/engine-probe/verify.py tests/fixtures/windows-engine evidence
 ```
 
 [direct-msix]: https://github.com/iegy/modocs/actions/runs/47040426334/job/144027097882
+
+[msix-comparison]: https://github.com/iegy/modocs/actions/runs/47042957266/job/144035647705
+[msix-artifact]: https://github.com/iegy/modocs/actions/runs/47042957266/artifacts/15688707343
