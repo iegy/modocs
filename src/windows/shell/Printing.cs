@@ -76,13 +76,19 @@ internal sealed partial class Shell
             var status=new StatusStrip {BackColor=card,ForeColor=ink,RightToLeft=direction};
             status.Items.Add(feedback);
             Action update=delegate {
-                previous.Enabled=preview.StartPage>0;
-                next.Enabled=preview.StartPage+1<document.PageCount;
-                page.Text=page.AccessibleName=String.Format(label("Page {0} of {1}"),preview.StartPage+1,document.PageCount);
+                previous.Enabled=document.PreviewPage>0;
+                next.Enabled=document.PreviewPage+1<document.PageCount;
+                page.Text=page.AccessibleName=String.Format(label("Page {0} of {1}"),document.PreviewPage+1,document.PageCount);
             };
-            previous.Click+=delegate {if(preview.StartPage>0) preview.StartPage--;};
-            next.Click+=delegate {if(preview.StartPage+1<document.PageCount) preview.StartPage++;};
-            preview.StartPageChanged+=delegate {update();};
+            Action<int> turn=offset=> {
+                int target=document.PreviewPage+offset;
+                if(target<0 || target>=document.PageCount) return;
+                document.PreviewPage=target;
+                preview.InvalidatePreview();
+                update();
+            };
+            previous.Click+=delegate {turn(-1);};
+            next.Click+=delegate {turn(1);};
             print.Click+=delegate {
                 feedback.Text="";
                 try {
@@ -92,6 +98,10 @@ internal sealed partial class Shell
             close.Click+=delegate {window.Close();};
             window.KeyDown+=delegate(object sender,KeyEventArgs e) {
                 if(e.KeyCode==Keys.Escape) {window.Close();e.Handled=true;}
+                else if(e.KeyCode==Keys.PageUp || e.KeyCode==Keys.PageDown) {
+                    turn(e.KeyCode==Keys.PageUp ? -1 : 1);
+                    e.Handled=true;
+                }
             };
             window.Controls.Add(preview);
             window.Controls.Add(status);

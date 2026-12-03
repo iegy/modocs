@@ -29,6 +29,7 @@ internal sealed class PdfPrintDocument : PrintDocument {
     IntPtr pdf;
     readonly int pages;
     internal int PageCount { get { return pages; } }
+    internal int PreviewPage { get; set; }
     int index;
     SizeF source;
 
@@ -40,7 +41,10 @@ internal sealed class PdfPrintDocument : PrintDocument {
         pages = FPDF_GetPageCount(pdf);
         if (pages < 1) { Dispose(); throw new IOException("PrintPages"); }
     }
-    protected override void OnBeginPrint(PrintEventArgs e) { index = 0; base.OnBeginPrint(e); }
+    protected override void OnBeginPrint(PrintEventArgs e) {
+        index = PrintController.IsPreview ? PreviewPage : 0;
+        base.OnBeginPrint(e);
+    }
     protected override void OnQueryPageSettings(QueryPageSettingsEventArgs e) {
         double width, height;
         if (FPDF_GetPageSizeByIndex(pdf,index,out width,out height) == 0 || !(width > 0 && height > 0) || width > 14400 || height > 14400)
@@ -72,7 +76,9 @@ internal sealed class PdfPrintDocument : PrintDocument {
                     throw new IOException("PrintRender");
             } finally { e.Graphics.ReleaseHdc(dc); }
         } finally { FPDF_ClosePage(page); }
-        e.HasMorePages = ++index < pages;
+        // WinForms caches each page emitted by a preview job. Each navigation
+        // renders only its selected page. Real printing still emits every page.
+        e.HasMorePages = !preview && ++index < pages;
         base.OnPrintPage(e);
     }
     protected override void Dispose(bool disposing) {
