@@ -188,7 +188,8 @@
         "c20ba8a passed staged R05/R07, independent export/recovery and Portable performance sampling. Candidate records the pre-publication digest for subsequent Save conflict detection. 22 local tests passed. https://github.com/iegy/modocs/actions/runs/47123824076",
         "Extended packaged tests for exact scratch ACL, DPAPI image recovery, JPEG encoding and offline standalone first open. Added same-host installed R07/R07.1 benchmark and separate verified artifact downloads. Windows execution pending.",
         "1009671 passed both 100-cycle suites and engine loss. Fixed Favorite label and command search when the expanded ribbon overflows. Retain full R07 workspace regression. https://github.com/iegy/modocs/actions/runs/47128311458/job/144336260285",
-        "bf2bb8a built both distributions and passed staged GUI plus independent live export/recovery. Added pinned native owner-test instructions. Full Server job and final measurements pending. https://github.com/iegy/modocs/actions/runs/47132374005"
+        "bf2bb8a built both distributions and passed staged GUI plus independent live export/recovery. Added pinned native owner-test instructions. Full Server job and final measurements pending. https://github.com/iegy/modocs/actions/runs/47132374005",
+        "bf2bb8a passed packaged Server desktop acceptance for Setup and Portable. Verified standalone digests, 200 mixed cycles, restart and cleanup. Screenshots and raw lifecycle logs preserved under docs/relay/evidence/r07.1. Owner workstation results pending. https://github.com/iegy/modocs/actions/runs/47132374005/job/144349860651"
       ],
       "blocker": null
     },
