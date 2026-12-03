@@ -33,7 +33,7 @@ All cells below describe approved work awaiting fixture and package evidence. R2
 | ZIP | Pending entry browsing and workspace document opening | Pending / Pending | Pending selected extract, add, remove and rename | Pending supported levels and encryption |
 | 7Z | Pending entry browsing and workspace document opening | Pending / Pending | Pending selected extract, add, remove and rename | Pending supported levels and encryption |
 | TAR | Pending entry browsing and workspace document opening | Pending / Pending | Pending selected extract, add, remove and rename | Standalone TAR has no compression level or encryption |
-| GZIP | Pending single-stream inspection and supported workspace opening | Pending / Pending | Single stream. Multi-entry operations do not apply | Pending supported compression levels. Standalone GZIP has no built-in encryption |
+| GZIP | Pending inspection and supported workspace opening for the logical decompressed file | Pending / Pending | Standalone GZIP exposes one file, including when its stream contains concatenated members. Browsing `.tar.gz` as TAR requires separate evidence | Pending supported compression levels. Standalone GZIP has no built-in encryption |
 | RAR | Pending entry browsing and workspace document opening | Creation outside R15 scope / Pending extraction | Pending selected extraction. Archive updates outside R15 scope | Pending compatible password-protected extraction. Encryption creation outside R15 scope |
 
 For every implemented format, record independently inspected outputs, integrity results, cancellation, atomic writes and resource/path safeguards in the R15 report. Advertise only proven operations.

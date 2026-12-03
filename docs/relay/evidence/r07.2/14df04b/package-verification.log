@@ -1,0 +1,4 @@
+verified-packages	Match the exact bytes exercised on the isolated desktop	2026-12-03T19:47:59.5201166Z MoDocs-portable-x64.zip: OK
+verified-packages	Match the exact bytes exercised on the isolated desktop	2026-12-03T19:47:59.9631259Z MoDocs-setup-x64.exe: OK
+verified-packages	Upload verified standalone Setup	2026-12-03T19:48:07.2596527Z Artifact download URL: https://github.com/iegy/modocs/actions/runs/47186110091/artifacts/15767521043
+verified-packages	Upload verified standalone Portable	2026-12-03T19:48:14.3060696Z Artifact download URL: https://github.com/iegy/modocs/actions/runs/47186110091/artifacts/15766378998
