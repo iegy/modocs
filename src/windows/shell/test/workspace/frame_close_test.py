@@ -9,7 +9,7 @@ from unittest.mock import Mock
 sys.path.insert(0, sys.argv.pop(1))
 from editor import Editor
 from com.sun.star.lang import DisposedException
-from com.sun.star.util import CloseVetoException
+import uno
 
 
 class FrameCloseTest(unittest.TestCase):
@@ -21,8 +21,11 @@ class FrameCloseTest(unittest.TestCase):
         self.doc = Mock()
         self.doc.isModified.return_value = True
         self.frame = Mock()
-        self.frame.close.side_effect = DisposedException()
         self.editor = Editor.__new__(Editor)
+        self.dispatch = Mock()
+        self.editor.service = Mock(return_value=self.dispatch)
+        self.result = self.dispatch.executeDispatch.return_value
+        self.result.State = uno.getConstantByName("com.sun.star.frame.DispatchResultState.SUCCESS")
         self.editor.desktop = Mock()
         self.frames = self.editor.desktop.getFrames.return_value
         self.frames.getCount.return_value = 0
@@ -44,14 +47,16 @@ class FrameCloseTest(unittest.TestCase):
 
     def test_disposed_frame_absent_from_desktop_and_windows(self):
         self.assertEqual(self.close(), {})
-        self.frame.close.assert_called_once_with(False)
+        frame, command, target, flags, properties = self.dispatch.executeDispatch.call_args[0]
+        self.assertEqual((frame, command, target, flags), (self.frame, ".uno:CloseFrame", "_self", 0))
+        self.assertEqual([(p.Name, p.Value) for p in properties], [("OnMainThread", True)])
         self.assertNotIn(1, self.editor.tabs)
         self.assertFalse(self.folder.exists())
 
     def test_registered_frame(self):
         self.frames.getCount.return_value = 1
         self.frames.getByIndex.return_value = self.frame
-        self.check_refused(DisposedException)
+        self.check_refused(RuntimeError)
 
     def test_native_window_still_exists(self):
         user32 = ctypes.windll.user32
@@ -59,15 +64,15 @@ class FrameCloseTest(unittest.TestCase):
         hwnd = user32.GetDesktopWindow()
         self.assertTrue(user32.IsWindow(ctypes.c_void_p(hwnd)))
         self.track_window(hwnd)
-        self.check_refused(DisposedException)
+        self.check_refused(RuntimeError)
 
     def test_disconnected_desktop(self):
         self.editor.desktop.getFrames.side_effect = DisposedException()
         self.check_refused(DisposedException)
 
     def test_veto_keeps_tab_modified(self):
-        self.frame.close.side_effect = CloseVetoException()
-        self.check_refused(CloseVetoException)
+        self.result.State = uno.getConstantByName("com.sun.star.frame.DispatchResultState.FAILURE")
+        self.check_refused(RuntimeError)
         self.editor.desktop.getFrames.assert_not_called()
 
 

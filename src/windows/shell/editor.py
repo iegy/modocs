@@ -234,18 +234,19 @@ class Editor:
                 doc.setModified(False)
             try:
                 trace("frame-close-enter", tab=tab)
-                try:
-                    frame.close(False)
-                except DisposedException:
-                    # A disposed proxy alone cannot distinguish an already closed frame
-                    # from a dead UNO connection. Query the live desktop and the native
-                    # window before acknowledging this particular close.
-                    frames = self.desktop.getFrames()
-                    registered = any(frames.getByIndex(i) == frame for i in range(frames.getCount()))
-                    window_alive = bool(ctypes.windll.user32.IsWindow(ctypes.c_void_p(hwnd)))
-                    trace("frame-close-disposed", tab=tab, registered=registered, window_alive=window_alive)
-                    if registered or window_alive:
-                        raise
+                # Route native view teardown through LibreOffice's UI dispatcher.
+                # CloseFrame suspends this controller and honors close vetoes.
+                result = self.service("com.sun.star.frame.DispatchHelper").executeDispatch(
+                    frame, ".uno:CloseFrame", "_self", 0, (prop("OnMainThread", True),))
+                success = uno.getConstantByName("com.sun.star.frame.DispatchResultState.SUCCESS")
+                if result is None or result.State != success:
+                    raise RuntimeError("Frame close refused")
+                frames = self.desktop.getFrames()
+                registered = any(frames.getByIndex(i) == frame for i in range(frames.getCount()))
+                window_alive = bool(ctypes.windll.user32.IsWindow(ctypes.c_void_p(hwnd)))
+                trace("frame-close-verified", tab=tab, registered=registered, window_alive=window_alive)
+                if registered or window_alive:
+                    raise RuntimeError("Frame still attached")
             except Exception:
                 if was_modified:
                     try:
@@ -282,6 +283,12 @@ def main():
             import traceback
             site = traceback.extract_tb(error.__traceback__)[-1]
             send(ok=False, error=type(error).__name__ + "@" + Path(site.filename).name + "/" + str(site.lineno))
+            if isinstance(error, DisposedException) and editor is not None:
+                try:
+                    editor.desktop.getFrames()
+                except DisposedException:
+                    # EOF tells the shell to use its disconnected-editor confirmation.
+                    break
     if editor is not None:
         try:
             editor.desktop.terminate()
