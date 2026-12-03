@@ -38,6 +38,8 @@ internal static class WorkspaceSmoke
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr owner);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool GetExitCodeProcess(IntPtr process, out uint exitCode);
 
     delegate bool EnumWindow(IntPtr window, IntPtr context);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindow callback, IntPtr context);
@@ -454,10 +456,15 @@ internal static class WorkspaceSmoke
                 var line = owner.StandardOutput.ReadLineAsync();
                 await Wait(() => line.IsCompleted, "Parent launched preview helper");
                 using (var helper = Process.GetProcessById(Int32.Parse(await line))) {
+                    // Keep the same process handle through termination. .NET Framework does not
+                    // expose ExitCode on a Process obtained by ID unless it owns a process handle.
+                    var handle = helper.Handle;
                     await Wait(() => VisibleHelperWindow(helper,null) != IntPtr.Zero, "Preview visible before owner termination", 15000);
                     owner.Kill();
                     await Wait(() => helper.HasExited, "Preview reaped after owner termination", 5000);
-                    Require(helper.ExitCode == 4,"Helper observed the exact parent's exit");
+                    uint exitCode;
+                    if (!GetExitCodeProcess(handle, out exitCode)) throw new System.ComponentModel.Win32Exception();
+                    Require(exitCode == 4, "Helper observed the exact parent's exit, exit code " + exitCode);
                 }
             } finally { if (!owner.HasExited) owner.Kill(); }
         }
