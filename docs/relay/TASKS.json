@@ -310,7 +310,8 @@
         "Added real two-page preview navigation assertions and separate screenshot content/Poppler checks. They require the page-on-demand candidate after the current f500ee0 run.",
         "Four rendered Arabic native Writer tooltips independently verified after actual pointer interactions at f500ee0. The fourth crop now shows Style from Selection with Shift+F11. Archived exact digests, coordinates and crops at evidence/r08/f500ee0.",
         "f500ee0 Setup and Portable passed advanced Arabic ODT and independent Writer virtual printing. Setup showed a real rendered preview. Image picker and visible Portable preview remain open. The next harness uses real filename typing, a pointer click and a rendered-paper condition.",
-        "e832f5c first staged attempt retained the keyboard burst but did not show the Ctrl+S save dialog. Preserved screenshot and logs and reran failed jobs on the same SHA. Image and multi-page preview verification remains pending."
+        "e832f5c first staged attempt retained the keyboard burst but did not show the Ctrl+S save dialog. Preserved screenshot and logs and reran failed jobs on the same SHA. Image and multi-page preview verification remains pending.",
+        "e832f5c same-SHA attempt two passed the staged GUI, including the unmodified Ctrl+S assertion. Independently verified exact Arabic/English and the full burst in the saved OOXML. The packaged cases followed."
       ],
       "blocker": null
     },
