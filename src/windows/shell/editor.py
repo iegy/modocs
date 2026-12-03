@@ -76,13 +76,14 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
 
 
 class Editor:
-    def __init__(self, program, session):
+    def __init__(self, program, session, shared_pipe=None):
         self.session = session
         self.tabs = {}
-        pipe = "modocs_edit_" + uuid.uuid4().hex
+        pipe = shared_pipe or "modocs_edit_" + uuid.uuid4().hex
+        self.pipe = pipe
         address = "pipe,name=" + pipe + ";urp"
         profile = (session / "profile").as_uri()
-        self.office = subprocess.Popen(
+        self.office = None if shared_pipe else subprocess.Popen(
             [str(program / "soffice.exe"), "-env:UserInstallation=" + profile,
              "--nologo", "--nodefault", "--norestore", "--nofirststartwizard",
              "--accept=" + address + ";StarOffice.ServiceManager"],
@@ -96,11 +97,11 @@ class Editor:
                 self.context = resolver.resolve("uno:" + address + ";StarOffice.ComponentContext")
                 break
             except NoConnectException:
-                if time.monotonic() >= deadline or self.office.poll() not in (None, 0):
+                if time.monotonic() >= deadline or (self.office is not None and self.office.poll() not in (None, 0)):
                     raise RuntimeError("startup")
                 time.sleep(0.1)
         self.desktop = self.service("com.sun.star.frame.Desktop")
-        trace("engine-connected", launcher_pid=self.office.pid)
+        trace("engine-connected", shared=bool(shared_pipe))
         self.toolkit = self.service("com.sun.star.awt.Toolkit")
 
     def service(self, name):
@@ -135,6 +136,7 @@ class Editor:
                 raise RuntimeError("embed")
             frame = self.service("com.sun.star.frame.Frame")
             frame.initialize(peer)
+            frame.setName("MoDocsTab" + str(tab))
             self.desktop.getFrames().append(frame)
             peer.setPosSize(0, 0, req["width"], req["height"], 15)
             peer.setVisible(True)
@@ -190,7 +192,20 @@ class Editor:
             raise
 
     def dispatch(self, req):
-        cmd, tab = req["cmd"], req["tab"]
+        cmd = req["cmd"]
+        if cmd == "shared_start":
+            return {"pipe": self.pipe}
+        tab = req["tab"]
+        if cmd == "release_frame":
+            # Issued only after cancel/discard of this specific tab. Other
+            # controllers can own dirty frames in the same desktop.
+            frames = self.desktop.getFrames()
+            for index in range(frames.getCount()):
+                frame = frames.getByIndex(index)
+                if frame.getName() == "MoDocsTab" + str(tab):
+                    frame.dispose()
+                    break
+            return {}
         if cmd == "open":
             return self.open(req)
         doc, frame, events, ext, folder, hwnd = self.tabs[tab]
@@ -339,7 +354,7 @@ def main():
         req = json.loads(line)
         try:
             if editor is None:
-                editor = Editor(program, session)
+                editor = Editor(program, session, req.get("shared_pipe"))
             info = editor.dispatch(req)
             send(ok=True, **info)
         except Exception as error:
@@ -353,7 +368,7 @@ def main():
                 except DisposedException:
                     # EOF tells the shell to use its disconnected-editor confirmation.
                     break
-    if editor is not None:
+    if editor is not None and editor.office is not None:
         try:
             editor.desktop.terminate()
         except DisposedException:

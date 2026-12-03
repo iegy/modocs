@@ -19,6 +19,7 @@ internal sealed class DocumentTab : Panel
     internal int RecoveryGeneration = -1;
     internal readonly string RecoveryId = Guid.NewGuid().ToString("N");
     public EditorBridge Editor;
+    internal EditorBridge SharedHost;
     internal System.Threading.CancellationTokenSource PrintCancel;
     internal Task PrintFinished;
     public PdfViewer PdfView;
@@ -51,7 +52,42 @@ internal sealed partial class Shell : Form
     readonly ToolStrip tools = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(8, 4, 8, 4) };
     readonly StatusStrip status = new StatusStrip();
     readonly ToolStripStatusLabel message = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
-    EditorBridge idleEditor;
+    EditorBridge idleEditor, sharedOffice;
+    Task<Dictionary<string, object>> sharedStartup;
+    readonly bool lowMemory;
+    string memoryPreference;
+    DateTime lastOfficeClose;
+    readonly Timer trimTimer = new Timer { Interval = 5000 };
+
+    internal bool LowMemory { get { return lowMemory; } }
+    internal static bool UseLowMemory(string preference, ulong totalBytes) {
+        return preference == "low" || (preference != "standard" && totalBytes > 0 && totalBytes <= (4UL << 30));
+    }
+    async Task TrimIdle(bool force) {
+        var memory = OperationJournal.ReadMemory();
+        if (!force && (DateTime.UtcNow - lastOfficeClose).TotalSeconds < 30 && (memory == null || memory.Available >= (384UL << 20))) return;
+        var spare = idleEditor;
+        idleEditor = null;
+        EditorBridge host = null;
+        if (sharedOffice != null && !tabs.Pages.Any(t => t.SharedHost == sharedOffice)) {
+            host = sharedOffice; sharedOffice = null; sharedStartup = null;
+        }
+        if (spare != null || host != null) {
+            journal.Write("office idle-release");
+            await Task.Run(delegate { if (spare != null) spare.Dispose(); if (host != null) host.Dispose(); });
+        }
+    }
+
+    async Task<string> LeaseSharedOffice(DocumentTab tab) {
+        if (sharedOffice == null) {
+            sharedOffice = new EditorBridge("editor.py");
+            sharedStartup = sharedOffice.Call(new { cmd = "shared_start" });
+            journal.Write("office shared-start");
+        }
+        tab.SharedHost = sharedOffice;
+        var result = await sharedStartup;
+        return (string)result["pipe"];
+    }
     readonly EditorBridge exports = new EditorBridge("export_service.py");
     TaskCompletionSource<string> exportResult;
     readonly ToolStripStatusLabel exportStatus = new ToolStripStatusLabel();
@@ -69,6 +105,14 @@ internal sealed partial class Shell : Form
     {
         launchPublisher = launcher;
         journal = new OperationJournal(this);
+        memoryPreference = WorkspaceSettings.Read("MemoryMode", "auto");
+        var ram = OperationJournal.ReadMemory();
+        lowMemory = UseLowMemory(memoryPreference, ram == null ? 0 : ram.Total);
+        if (lowMemory) {
+            trimTimer.Tick += async delegate { if (!closing && (idleEditor != null || sharedOffice != null)) await TrimIdle(false); };
+            trimTimer.Start();
+        }
+        journal.Write(lowMemory ? "memory-mode low" : "memory-mode standard");
         Text = "MoDocs";
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -156,10 +200,21 @@ internal sealed partial class Shell : Form
 
     async Task ReleaseEditor(DocumentTab tab, bool reusable) {
         var bridge = tab.Editor;
-        if (bridge == null) return;
+        var host = tab.SharedHost;
+        tab.SharedHost = null;
         tab.Editor = null;
-        if (reusable && !closing && idleEditor == null && !bridge.IsDisconnected) idleEditor = bridge;
-        else await Task.Run((Action)bridge.Dispose);
+        lastOfficeClose = DateTime.UtcNow;
+        if (bridge != null) {
+            if (reusable && !closing && idleEditor == null && !bridge.IsDisconnected) idleEditor = bridge;
+            else await Task.Run((Action)bridge.Dispose);
+        }
+        if (!reusable && host != null && host == sharedOffice) {
+            if (!tabs.Pages.Any(t => t.SharedHost == host)) await TrimIdle(true);
+            else {
+                try { await host.Call(new { cmd = "release_frame", tab = tab.Id }); }
+                catch (Exception ex) { RecordError(ex); }
+            }
+        }
     }
 
     string L(string en, string ar) { return arabic ? ar : en; }
@@ -247,9 +302,11 @@ internal sealed partial class Shell : Form
                 RefreshUI();
                 return true;
             }
+            string pipe = lowMemory ? await LeaseSharedOffice(tab) : null;
+            if (tab.CancelOpen) throw new OperationCanceledException();
             tab.Editor = await AcquireEditor();
             if (tab.CancelOpen) throw new OperationCanceledException();
-            var result = await tab.Editor.Call(new { cmd = "open", tab = tab.Id, path, template, arabic, host = parent.ToInt64(),
+            var result = await tab.Editor.Call(new { cmd = "open", tab = tab.Id, path, template, arabic, shared_pipe = pipe, host = parent.ToInt64(),
                                                    width = Math.Max(1, surface.Width), height = Math.Max(1, surface.Height) });
             if (tab.CancelOpen) throw new OperationCanceledException();
             loading.Dispose();
@@ -584,7 +641,8 @@ internal sealed partial class Shell : Form
                 await exports.Call(new { cmd = "cancel" });
                 await end;
             }
-            if (idleEditor != null) await Task.Run((Action)idleEditor.Dispose);
+            trimTimer.Dispose();
+            await TrimIdle(true);
             await Task.Run((Action)exports.Dispose);
             recoveryTimer.Dispose();
             journal.Dispose();

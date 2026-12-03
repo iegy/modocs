@@ -291,13 +291,22 @@ internal sealed partial class Shell
             var rtl=new CheckBox {Name="language",Text="العربية",Checked=arabic,AutoSize=true};
             var remember=new CheckBox {Name="remember",Text=L("Remember recent paths on this PC","تذكر مسارات الملفات الأخيرة على هذا الجهاز"),Checked=WorkspaceSettings.Read("History","on")=="on",AutoSize=true};
             var clear=new CheckBox {Name="clearRecent",Text=L("Clear recent paths on save","مسح قائمة الملفات الأخيرة عند الحفظ"),AutoSize=true};
+            var memory = new ComboBox { Name="memoryMode", DropDownStyle=ComboBoxStyle.DropDownList, Width=330,
+                AccessibleName=L("Office memory mode (next launch)", "نمط ذاكرة أوفيس (التشغيل القادم)") };
+            memory.Items.AddRange(new object[] { L("Automatic (low on 4 GB or less)", "تلقائي (اقتصادي عند ٤ غيغابايت أو أقل)"),
+                L("Low memory — shared Office engine", "ذاكرة منخفضة — محرك أوفيس مشترك"), L("Standard — isolated Office engines", "قياسي — محركات أوفيس معزولة") });
+            memory.SelectedIndex = memoryPreference == "low" ? 1 : memoryPreference == "standard" ? 2 : 0;
+            var memoryLabel = new Label { Text=memory.AccessibleName, AutoSize=true };
             var ok=HomeButton(L("Apply","تطبيق"),false); ok.Name="apply"; ok.DialogResult=DialogResult.OK;
             var cancel=HomeButton(L("Cancel","إلغاء"),false);cancel.DialogResult=DialogResult.Cancel;
             var actions=new FlowLayoutPanel {AutoSize=true};
             actions.Controls.AddRange(new Control[]{ok,cancel});
-            layout.Controls.AddRange(new Control[]{night,rtl,remember,clear,actions});
+            layout.Controls.AddRange(new Control[]{night,rtl,remember,clear,memoryLabel,memory,actions});
+            box.Height = 380;
             box.Controls.Add(layout); box.AcceptButton=ok; box.CancelButton=cancel;
             if(box.ShowDialog(this)!=DialogResult.OK) return;
+            memoryPreference = new[] { "auto", "low", "standard" }[memory.SelectedIndex];
+            WorkspaceSettings.Write("MemoryMode", memoryPreference);
             bool themeChanged = dark != night.Checked;
             dark=night.Checked;arabic=rtl.Checked;
             if(themeChanged) RefreshGlyphs();
