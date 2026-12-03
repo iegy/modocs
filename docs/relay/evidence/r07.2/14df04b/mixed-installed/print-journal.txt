@@ -1,0 +1,640 @@
+version=0.7.1 os-build=26100 cpu=Intel(R) Xeon(R) 6973P-C logical-cpus=4 total-MiB=16378 available-MiB=12684 shell-private-MiB=40
+--- session ---
+2026-12-03T19:38:08.9439266Z previous-session abnormal-exit
+2026-12-03T19:38:08.9482054Z session start version=0.7.1 os-build=26100 cpu=Intel(R) Xeon(R) 6973P-C logical-cpus=4 total-MiB=16378 available-MiB=13050 shell-private-MiB=26
+2026-12-03T19:38:08.9497741Z memory-mode standard
+2026-12-03T19:38:09.1249457Z open start
+2026-12-03T19:38:12.7878578Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,22,6,234,2656,5,644
+2026-12-03T19:38:12.7977940Z open completed duration-ms=3671
+2026-12-03T19:38:13.1347415Z print start
+2026-12-03T19:38:13.4275497Z print snapshot-ready duration-ms=293
+2026-12-03T19:38:13.7778455Z print cancelled duration-ms=642
+2026-12-03T19:38:13.8107992Z print start
+2026-12-03T19:38:13.8628685Z print snapshot-ready duration-ms=53
+2026-12-03T19:38:14.1824336Z print cancelled duration-ms=371
+2026-12-03T19:38:14.2121700Z print start
+2026-12-03T19:38:14.2537893Z print snapshot-ready duration-ms=43
+2026-12-03T19:38:14.9807593Z print completed duration-ms=768
+2026-12-03T19:38:14.9836083Z close start
+2026-12-03T19:38:15.1032211Z close completed duration-ms=121
+2026-12-03T19:38:15.1032211Z open start
+2026-12-03T19:38:15.2959174Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,168
+2026-12-03T19:38:15.3025023Z open completed duration-ms=197
+2026-12-03T19:38:15.3025023Z print start
+2026-12-03T19:38:15.4746145Z print snapshot-ready duration-ms=172
+2026-12-03T19:38:16.0938077Z error PrintTimeout
+2026-12-03T19:38:16.0943811Z print failure duration-ms=791
+2026-12-03T19:38:16.0943811Z print-preview start
+2026-12-03T19:38:16.1371912Z print-preview snapshot-ready duration-ms=43
+2026-12-03T19:38:16.1392062Z close start
+2026-12-03T19:38:16.1412253Z print-preview cancelled duration-ms=47
+2026-12-03T19:38:16.2350601Z close completed duration-ms=94
+2026-12-03T19:38:16.2350601Z open start
+2026-12-03T19:38:16.4052242Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,150
+2026-12-03T19:38:16.4115694Z open completed duration-ms=177
+2026-12-03T19:38:16.4115694Z print start
+2026-12-03T19:38:16.6006938Z print snapshot-ready duration-ms=189
+2026-12-03T19:38:16.6325802Z error PrinterUnavailable
+2026-12-03T19:38:16.6341067Z print failure duration-ms=222
+2026-12-03T19:38:16.6341067Z close start
+2026-12-03T19:38:16.7322967Z close completed duration-ms=97
+2026-12-03T19:38:26.9854773Z ui unresponsive
+--- session ---
+2026-12-03T19:38:08.8034180Z session start version=0.7.1 os-build=26100 cpu=Intel(R) Xeon(R) 6973P-C logical-cpus=4 total-MiB=16378 available-MiB=13050 shell-private-MiB=25
+2026-12-03T19:38:08.8034180Z memory-mode standard
+--- session ---
+2026-12-03T19:36:55.3211858Z previous-session abnormal-exit
+2026-12-03T19:36:55.3252305Z session start version=0.7.1 os-build=26100 cpu=Intel(R) Xeon(R) 6973P-C logical-cpus=4 total-MiB=16378 available-MiB=12651 shell-private-MiB=26
+2026-12-03T19:36:55.3252305Z memory-mode standard
+2026-12-03T19:36:55.5102641Z open start
+2026-12-03T19:36:59.2356816Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,26,3,182,2551,4,817
+2026-12-03T19:36:59.2655258Z open completed duration-ms=3755
+2026-12-03T19:37:00.1985236Z print start
+2026-12-03T19:37:00.7105510Z print snapshot-ready duration-ms=511
+2026-12-03T19:37:01.1411482Z print cancelled duration-ms=943
+2026-12-03T19:37:01.1639502Z print start
+2026-12-03T19:37:01.2059551Z print snapshot-ready duration-ms=43
+2026-12-03T19:37:01.5193868Z print cancelled duration-ms=356
+2026-12-03T19:37:01.5456126Z print start
+2026-12-03T19:37:01.5866911Z print snapshot-ready duration-ms=40
+2026-12-03T19:37:02.8191719Z print completed duration-ms=1273
+2026-12-03T19:37:02.8216475Z close start
+2026-12-03T19:37:02.8868471Z close completed duration-ms=64
+2026-12-03T19:37:02.8868471Z open start
+2026-12-03T19:37:03.0689723Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,160
+2026-12-03T19:37:03.0750321Z open completed duration-ms=187
+2026-12-03T19:37:03.0750321Z print start
+2026-12-03T19:37:03.2430136Z print snapshot-ready duration-ms=168
+2026-12-03T19:37:03.8585071Z error PrintTimeout
+2026-12-03T19:37:03.8585071Z print failure duration-ms=784
+2026-12-03T19:37:03.8601677Z print-preview start
+2026-12-03T19:37:03.9009719Z print-preview snapshot-ready duration-ms=40
+2026-12-03T19:37:03.9019824Z close start
+2026-12-03T19:37:03.9039993Z print-preview cancelled duration-ms=44
+2026-12-03T19:37:03.9538312Z close completed duration-ms=51
+2026-12-03T19:37:03.9538312Z open start
+2026-12-03T19:37:04.1274084Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,152
+2026-12-03T19:37:04.1334834Z open completed duration-ms=179
+2026-12-03T19:37:04.1334834Z print start
+2026-12-03T19:37:04.3219903Z print snapshot-ready duration-ms=188
+2026-12-03T19:37:04.3537586Z error PrinterUnavailable
+2026-12-03T19:37:04.3545243Z print failure duration-ms=220
+2026-12-03T19:37:04.3545243Z close start
+2026-12-03T19:37:04.4016307Z close completed duration-ms=46
+2026-12-03T19:37:16.3785130Z ui unresponsive
+2026-12-03T19:37:18.9061151Z ui responsive
+2026-12-03T19:37:19.0151446Z open start
+2026-12-03T19:37:19.2432958Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,0,208
+2026-12-03T19:37:19.2453227Z save start
+2026-12-03T19:37:19.2539059Z open completed duration-ms=238
+2026-12-03T19:37:19.2928027Z save completed duration-ms=46
+2026-12-03T19:37:19.2928027Z close start
+2026-12-03T19:37:19.3425928Z close completed duration-ms=50
+2026-12-03T19:37:19.3425928Z open start
+2026-12-03T19:37:19.6778547Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,315
+2026-12-03T19:37:19.6839251Z open completed duration-ms=340
+2026-12-03T19:37:19.6839251Z close start
+2026-12-03T19:37:19.7316390Z close completed duration-ms=48
+2026-12-03T19:37:19.7829626Z open start
+2026-12-03T19:37:19.9054541Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,0,107
+2026-12-03T19:37:19.9119310Z open completed duration-ms=128
+2026-12-03T19:37:19.9179636Z save start
+2026-12-03T19:37:19.9596465Z save completed duration-ms=41
+2026-12-03T19:37:19.9596465Z close start
+2026-12-03T19:37:20.0233283Z close completed duration-ms=64
+2026-12-03T19:37:20.0233283Z open start
+2026-12-03T19:37:20.1872273Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,142
+2026-12-03T19:37:20.1924732Z open completed duration-ms=169
+2026-12-03T19:37:20.1924732Z close start
+2026-12-03T19:37:20.2481586Z close completed duration-ms=55
+2026-12-03T19:37:20.3055159Z open start
+2026-12-03T19:37:20.5207497Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,0,199
+2026-12-03T19:37:20.5269319Z open completed duration-ms=221
+2026-12-03T19:37:20.5702555Z save start
+2026-12-03T19:37:20.6333909Z save completed duration-ms=63
+2026-12-03T19:37:20.6333909Z close start
+2026-12-03T19:37:20.7009142Z close completed duration-ms=67
+2026-12-03T19:37:20.7009142Z open start
+2026-12-03T19:37:20.8577526Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,136
+2026-12-03T19:37:20.8638631Z open completed duration-ms=163
+2026-12-03T19:37:20.8638631Z close start
+2026-12-03T19:37:20.9314858Z close completed duration-ms=68
+2026-12-03T19:37:20.9851707Z open start
+2026-12-03T19:37:21.1276364Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,0,125
+2026-12-03T19:37:21.1316789Z open completed duration-ms=147
+2026-12-03T19:37:21.1607106Z save start
+2026-12-03T19:37:21.1882849Z save completed duration-ms=27
+2026-12-03T19:37:21.1888168Z save start
+2026-12-03T19:37:21.2123674Z save completed duration-ms=24
+2026-12-03T19:37:21.2164175Z save start
+2026-12-03T19:37:21.2308625Z save completed duration-ms=14
+2026-12-03T19:37:21.2308625Z save start
+2026-12-03T19:37:21.2407485Z error FileExistsError@session_files.py/117
+2026-12-03T19:37:21.2407485Z save declined-or-failed duration-ms=9
+2026-12-03T19:37:21.2422400Z close start
+2026-12-03T19:37:21.2979209Z close completed duration-ms=55
+2026-12-03T19:37:21.2979209Z open start
+2026-12-03T19:37:21.4646583Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,148
+2026-12-03T19:37:21.4707504Z open completed duration-ms=172
+2026-12-03T19:37:21.4707504Z close start
+2026-12-03T19:37:21.5315562Z close completed duration-ms=61
+2026-12-03T19:37:21.6150975Z open start
+2026-12-03T19:37:22.3267558Z open completed duration-ms=712
+2026-12-03T19:37:22.6247879Z close start
+2026-12-03T19:37:22.6640802Z close completed duration-ms=38
+2026-12-03T19:37:22.6701418Z open start
+2026-12-03T19:37:23.0686074Z open completed duration-ms=398
+2026-12-03T19:37:24.4584143Z close start
+2026-12-03T19:37:24.5235549Z close completed duration-ms=64
+2026-12-03T19:37:24.5235549Z open start
+2026-12-03T19:37:25.3959216Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,847
+2026-12-03T19:37:25.4019798Z open completed duration-ms=878
+2026-12-03T19:37:25.4019798Z export-pdf start
+2026-12-03T19:37:25.4479665Z export-pdf completed duration-ms=45
+2026-12-03T19:37:25.4479665Z close start
+2026-12-03T19:37:25.5157482Z close completed duration-ms=68
+2026-12-03T19:37:25.5177692Z open start
+2026-12-03T19:37:25.8864019Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,344
+2026-12-03T19:37:25.8909447Z open completed duration-ms=373
+2026-12-03T19:37:25.8909447Z close start
+2026-12-03T19:37:25.9633172Z close completed duration-ms=71
+2026-12-03T19:37:25.9633172Z open start
+2026-12-03T19:37:26.1523628Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,166
+2026-12-03T19:37:26.1586750Z open completed duration-ms=194
+2026-12-03T19:37:26.1586750Z close start
+2026-12-03T19:37:26.2299093Z close completed duration-ms=71
+2026-12-03T19:37:26.2319398Z open start
+2026-12-03T19:37:26.6262049Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,4,374
+2026-12-03T19:37:26.6340490Z open completed duration-ms=402
+2026-12-03T19:37:26.6340490Z close start
+2026-12-03T19:37:26.7163882Z close completed duration-ms=81
+2026-12-03T19:37:26.7163882Z open start
+2026-12-03T19:37:26.9488877Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,212
+2026-12-03T19:37:26.9549657Z open completed duration-ms=237
+2026-12-03T19:37:26.9549657Z close start
+2026-12-03T19:37:27.0296499Z close completed duration-ms=74
+2026-12-03T19:37:27.0296499Z open start
+2026-12-03T19:37:27.3705845Z open completed duration-ms=340
+2026-12-03T19:37:27.4019030Z close start
+2026-12-03T19:37:27.4773370Z close completed duration-ms=76
+2026-12-03T19:37:27.4793596Z open start
+2026-12-03T19:37:27.5013989Z open completed duration-ms=22
+2026-12-03T19:37:27.5592946Z close start
+2026-12-03T19:37:27.6166711Z close completed duration-ms=57
+2026-12-03T19:37:27.6166711Z open start
+2026-12-03T19:37:27.6425013Z open completed duration-ms=24
+2026-12-03T19:37:27.6425013Z close start
+2026-12-03T19:37:27.7018751Z close completed duration-ms=58
+2026-12-03T19:37:27.7023751Z open start
+2026-12-03T19:37:27.7243803Z open completed duration-ms=22
+2026-12-03T19:37:27.7259078Z close start
+2026-12-03T19:37:27.7906646Z close completed duration-ms=64
+2026-12-03T19:37:27.7906646Z open start
+2026-12-03T19:37:28.1971833Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,385
+2026-12-03T19:37:28.2030508Z open completed duration-ms=412
+2026-12-03T19:37:28.2030508Z close start
+2026-12-03T19:37:28.2911641Z close completed duration-ms=88
+2026-12-03T19:37:28.2934303Z open start
+2026-12-03T19:37:28.4689840Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,153
+2026-12-03T19:37:28.4750127Z open completed duration-ms=181
+2026-12-03T19:37:28.4750127Z close start
+2026-12-03T19:37:28.5794701Z close completed duration-ms=105
+2026-12-03T19:37:28.5814931Z open start
+2026-12-03T19:37:28.9093747Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,4,305
+2026-12-03T19:37:28.9131854Z open completed duration-ms=332
+2026-12-03T19:37:28.9131854Z close start
+2026-12-03T19:37:29.0048415Z close completed duration-ms=91
+2026-12-03T19:37:29.0071244Z open start
+2026-12-03T19:37:29.1468387Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,119
+2026-12-03T19:37:29.1526711Z open completed duration-ms=145
+2026-12-03T19:37:29.1526711Z close start
+2026-12-03T19:37:29.2419105Z close completed duration-ms=88
+2026-12-03T19:37:29.2419105Z open start
+2026-12-03T19:37:29.5729104Z open completed duration-ms=330
+2026-12-03T19:37:29.5729104Z close start
+2026-12-03T19:37:29.6556748Z close completed duration-ms=83
+2026-12-03T19:37:29.6576960Z open start
+2026-12-03T19:37:29.6796725Z open completed duration-ms=22
+2026-12-03T19:37:29.6796725Z close start
+2026-12-03T19:37:29.7419667Z close completed duration-ms=62
+2026-12-03T19:37:29.7439928Z open start
+2026-12-03T19:37:29.7650875Z open completed duration-ms=21
+2026-12-03T19:37:29.7650875Z close start
+2026-12-03T19:37:29.8349243Z close completed duration-ms=69
+2026-12-03T19:37:29.8349243Z open start
+2026-12-03T19:37:29.8574633Z open completed duration-ms=22
+2026-12-03T19:37:29.8574633Z close start
+2026-12-03T19:37:29.9214452Z close completed duration-ms=63
+2026-12-03T19:37:29.9224961Z open start
+2026-12-03T19:37:30.3136371Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,370
+2026-12-03T19:37:30.3187426Z open completed duration-ms=397
+2026-12-03T19:37:30.3187426Z close start
+2026-12-03T19:37:30.4121741Z close completed duration-ms=93
+2026-12-03T19:37:30.4143035Z open start
+2026-12-03T19:37:30.5984450Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,164
+2026-12-03T19:37:30.6047693Z open completed duration-ms=190
+2026-12-03T19:37:30.6047693Z close start
+2026-12-03T19:37:30.6924799Z close completed duration-ms=87
+2026-12-03T19:37:30.6924799Z open start
+2026-12-03T19:37:31.0345956Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,4,317
+2026-12-03T19:37:31.0406802Z open completed duration-ms=346
+2026-12-03T19:37:31.0406802Z close start
+2026-12-03T19:37:31.1417483Z close completed duration-ms=101
+2026-12-03T19:37:31.1427869Z open start
+2026-12-03T19:37:31.2869927Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,121
+2026-12-03T19:37:31.2915700Z open completed duration-ms=149
+2026-12-03T19:37:31.2915700Z close start
+2026-12-03T19:37:31.3847454Z close completed duration-ms=92
+2026-12-03T19:37:31.3859867Z open start
+2026-12-03T19:37:31.7235112Z open completed duration-ms=337
+2026-12-03T19:37:31.7235112Z close start
+2026-12-03T19:37:31.8097537Z close completed duration-ms=86
+2026-12-03T19:37:31.8114054Z open start
+2026-12-03T19:37:31.8313781Z open completed duration-ms=21
+2026-12-03T19:37:31.8313781Z close start
+2026-12-03T19:37:31.8971993Z close completed duration-ms=64
+2026-12-03T19:37:31.8971993Z open start
+2026-12-03T19:37:31.9203563Z open completed duration-ms=22
+2026-12-03T19:37:31.9203563Z close start
+2026-12-03T19:37:31.9834097Z close completed duration-ms=63
+2026-12-03T19:37:31.9854325Z open start
+2026-12-03T19:37:32.0074041Z open completed duration-ms=22
+2026-12-03T19:37:32.0074041Z close start
+2026-12-03T19:37:32.0711019Z close completed duration-ms=63
+2026-12-03T19:37:32.0745612Z open start
+2026-12-03T19:37:32.4853113Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,389
+2026-12-03T19:37:32.4911598Z open completed duration-ms=416
+2026-12-03T19:37:32.4911598Z close start
+2026-12-03T19:37:32.5829138Z close completed duration-ms=91
+2026-12-03T19:37:32.5839441Z open start
+2026-12-03T19:37:32.7726340Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,166
+2026-12-03T19:37:32.7796993Z open completed duration-ms=195
+2026-12-03T19:37:32.7796993Z close start
+2026-12-03T19:37:32.8693830Z close completed duration-ms=90
+2026-12-03T19:37:32.8693830Z open start
+2026-12-03T19:37:33.2064671Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,4,314
+2026-12-03T19:37:33.2125195Z open completed duration-ms=343
+2026-12-03T19:37:33.2125195Z close start
+2026-12-03T19:37:33.3157768Z close completed duration-ms=101
+2026-12-03T19:37:33.3162901Z open start
+2026-12-03T19:37:33.4621289Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,123
+2026-12-03T19:37:33.4661733Z open completed duration-ms=150
+2026-12-03T19:37:33.4661733Z close start
+2026-12-03T19:37:33.5528730Z close completed duration-ms=86
+2026-12-03T19:37:33.5549060Z open start
+2026-12-03T19:37:33.8941419Z open completed duration-ms=339
+2026-12-03T19:37:33.8941419Z close start
+2026-12-03T19:37:33.9849004Z close completed duration-ms=90
+2026-12-03T19:37:33.9849004Z open start
+2026-12-03T19:37:34.0080705Z open completed duration-ms=21
+2026-12-03T19:37:34.0080705Z close start
+2026-12-03T19:37:34.0718019Z close completed duration-ms=63
+2026-12-03T19:37:34.0733398Z open start
+2026-12-03T19:37:34.0948804Z open completed duration-ms=22
+2026-12-03T19:37:34.0948804Z close start
+2026-12-03T19:37:34.1605779Z close completed duration-ms=64
+2026-12-03T19:37:34.1610388Z open start
+2026-12-03T19:37:34.1822746Z open completed duration-ms=22
+2026-12-03T19:37:34.1822746Z close start
+2026-12-03T19:37:34.2457346Z close completed duration-ms=62
+2026-12-03T19:37:34.2474728Z open start
+2026-12-03T19:37:34.6570091Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,388
+2026-12-03T19:37:34.6630946Z open completed duration-ms=415
+2026-12-03T19:37:34.6630946Z close start
+2026-12-03T19:37:34.7504828Z close completed duration-ms=88
+2026-12-03T19:37:34.7504828Z open start
+2026-12-03T19:37:34.9343858Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,163
+2026-12-03T19:37:34.9414002Z open completed duration-ms=189
+2026-12-03T19:37:34.9414002Z close start
+2026-12-03T19:37:35.0297903Z close completed duration-ms=89
+2026-12-03T19:37:35.0319119Z open start
+2026-12-03T19:37:35.3610737Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,4,306
+2026-12-03T19:37:35.3660349Z open completed duration-ms=335
+2026-12-03T19:37:35.3660349Z close start
+2026-12-03T19:37:35.4668627Z close completed duration-ms=100
+2026-12-03T19:37:35.4668627Z open start
+2026-12-03T19:37:35.6096127Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,121
+2026-12-03T19:37:35.6156955Z open completed duration-ms=148
+2026-12-03T19:37:35.6156955Z close start
+2026-12-03T19:37:35.7062441Z close completed duration-ms=89
+2026-12-03T19:37:35.7062441Z open start
+2026-12-03T19:37:36.0367082Z open completed duration-ms=330
+2026-12-03T19:37:36.0367082Z close start
+2026-12-03T19:37:36.1225187Z close completed duration-ms=85
+2026-12-03T19:37:36.1225187Z open start
+2026-12-03T19:37:36.1464510Z open completed duration-ms=22
+2026-12-03T19:37:36.1464510Z close start
+2026-12-03T19:37:36.2079638Z close completed duration-ms=63
+2026-12-03T19:37:36.2099862Z open start
+2026-12-03T19:37:36.2342686Z open completed duration-ms=24
+2026-12-03T19:37:36.2342686Z close start
+2026-12-03T19:37:36.2992589Z close completed duration-ms=63
+2026-12-03T19:37:36.2992589Z open start
+2026-12-03T19:37:36.3212443Z open completed duration-ms=21
+2026-12-03T19:37:36.3212443Z close start
+2026-12-03T19:37:36.3849315Z close completed duration-ms=62
+2026-12-03T19:37:36.3849315Z open start
+2026-12-03T19:37:36.7972446Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,390
+2026-12-03T19:37:36.8032984Z open completed duration-ms=418
+2026-12-03T19:37:36.8032984Z close start
+2026-12-03T19:37:36.8925526Z close completed duration-ms=88
+2026-12-03T19:37:36.8925526Z open start
+2026-12-03T19:37:37.0750686Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,161
+2026-12-03T19:37:37.0831460Z open completed duration-ms=189
+2026-12-03T19:37:37.0831460Z close start
+2026-12-03T19:37:37.1705351Z close completed duration-ms=88
+2026-12-03T19:37:37.1725753Z open start
+2026-12-03T19:37:37.5077813Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,4,312
+2026-12-03T19:37:37.5118607Z open completed duration-ms=340
+2026-12-03T19:37:37.5118607Z close start
+2026-12-03T19:37:37.6121427Z close completed duration-ms=98
+2026-12-03T19:37:37.6133886Z open start
+2026-12-03T19:37:37.7549127Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,121
+2026-12-03T19:37:37.7604918Z open completed duration-ms=147
+2026-12-03T19:37:37.7604918Z close start
+2026-12-03T19:37:37.8497035Z close completed duration-ms=88
+2026-12-03T19:37:37.8497035Z open start
+2026-12-03T19:37:38.1826662Z open completed duration-ms=331
+2026-12-03T19:37:38.1826662Z close start
+2026-12-03T19:37:38.2697847Z close completed duration-ms=88
+2026-12-03T19:37:38.2718230Z open start
+2026-12-03T19:37:38.2932454Z open completed duration-ms=21
+2026-12-03T19:37:38.2932454Z close start
+2026-12-03T19:37:38.3555063Z close completed duration-ms=63
+2026-12-03T19:37:38.3572873Z open start
+2026-12-03T19:37:38.3797754Z open completed duration-ms=22
+2026-12-03T19:37:38.3797754Z close start
+2026-12-03T19:37:38.4447256Z close completed duration-ms=64
+2026-12-03T19:37:38.4447256Z open start
+2026-12-03T19:37:38.4666446Z open completed duration-ms=21
+2026-12-03T19:37:38.4666446Z close start
+2026-12-03T19:37:38.5327312Z close completed duration-ms=65
+2026-12-03T19:37:38.5342522Z open start
+2026-12-03T19:37:38.9188822Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,363
+2026-12-03T19:37:38.9249751Z open completed duration-ms=390
+2026-12-03T19:37:38.9249751Z close start
+2026-12-03T19:37:39.0119655Z close completed duration-ms=87
+2026-12-03T19:37:39.0119655Z open start
+2026-12-03T19:37:39.1931610Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,161
+2026-12-03T19:37:39.2005420Z open completed duration-ms=187
+2026-12-03T19:37:39.2005420Z close start
+2026-12-03T19:37:39.2872233Z close completed duration-ms=87
+2026-12-03T19:37:39.2872233Z open start
+2026-12-03T19:37:39.6200161Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,4,309
+2026-12-03T19:37:39.6258115Z open completed duration-ms=337
+2026-12-03T19:37:39.6258115Z close start
+2026-12-03T19:37:39.7216410Z close completed duration-ms=95
+2026-12-03T19:37:39.7236525Z open start
+2026-12-03T19:37:39.8640113Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,120
+2026-12-03T19:37:39.8679664Z open completed duration-ms=145
+2026-12-03T19:37:39.8679664Z close start
+2026-12-03T19:37:39.9540446Z close completed duration-ms=84
+2026-12-03T19:37:39.9550352Z open start
+2026-12-03T19:37:40.2795887Z open completed duration-ms=325
+2026-12-03T19:37:40.2795887Z close start
+2026-12-03T19:37:40.3690892Z close completed duration-ms=89
+2026-12-03T19:37:40.3690892Z open start
+2026-12-03T19:37:40.3911254Z open completed duration-ms=21
+2026-12-03T19:37:40.3911254Z close start
+2026-12-03T19:37:40.4555123Z close completed duration-ms=64
+2026-12-03T19:37:40.4564607Z open start
+2026-12-03T19:37:40.4764570Z open completed duration-ms=20
+2026-12-03T19:37:40.4764570Z close start
+2026-12-03T19:37:40.5401972Z close completed duration-ms=62
+2026-12-03T19:37:40.5401972Z open start
+2026-12-03T19:37:40.5626332Z open completed duration-ms=21
+2026-12-03T19:37:40.5626332Z close start
+2026-12-03T19:37:40.6232987Z close completed duration-ms=60
+2026-12-03T19:37:40.6232987Z open start
+2026-12-03T19:37:41.0240274Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,378
+2026-12-03T19:37:41.0298334Z open completed duration-ms=405
+2026-12-03T19:37:41.0298334Z close start
+2026-12-03T19:37:41.1198808Z close completed duration-ms=89
+2026-12-03T19:37:41.1202830Z open start
+2026-12-03T19:37:41.2926145Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,152
+2026-12-03T19:37:41.2987262Z open completed duration-ms=178
+2026-12-03T19:37:41.2987262Z close start
+2026-12-03T19:37:41.3903501Z close completed duration-ms=92
+2026-12-03T19:37:41.3923722Z open start
+2026-12-03T19:37:41.7248108Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,5,309
+2026-12-03T19:37:41.7309177Z open completed duration-ms=338
+2026-12-03T19:37:41.7309177Z close start
+2026-12-03T19:37:41.8334092Z close completed duration-ms=102
+2026-12-03T19:37:41.8334092Z open start
+2026-12-03T19:37:41.9717589Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,117
+2026-12-03T19:37:41.9773522Z open completed duration-ms=143
+2026-12-03T19:37:41.9773522Z close start
+2026-12-03T19:37:42.0641033Z close completed duration-ms=86
+2026-12-03T19:37:42.0648675Z open start
+2026-12-03T19:37:42.3991164Z open completed duration-ms=335
+2026-12-03T19:37:42.3991164Z close start
+2026-12-03T19:37:42.4826947Z close completed duration-ms=82
+2026-12-03T19:37:42.4847285Z open start
+2026-12-03T19:37:42.5066882Z open completed duration-ms=22
+2026-12-03T19:37:42.5066882Z close start
+2026-12-03T19:37:42.5694449Z close completed duration-ms=62
+2026-12-03T19:37:42.5704465Z open start
+2026-12-03T19:37:42.5934820Z open completed duration-ms=24
+2026-12-03T19:37:42.5934820Z close start
+2026-12-03T19:37:42.6591729Z close completed duration-ms=64
+2026-12-03T19:37:42.6591729Z open start
+2026-12-03T19:37:42.6811478Z open completed duration-ms=21
+2026-12-03T19:37:42.6811478Z close start
+2026-12-03T19:37:42.7444683Z close completed duration-ms=63
+2026-12-03T19:37:42.7453000Z open start
+2026-12-03T19:37:43.1260219Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,360
+2026-12-03T19:37:43.1323952Z open completed duration-ms=387
+2026-12-03T19:37:43.1323952Z close start
+2026-12-03T19:37:43.2247935Z close completed duration-ms=91
+2026-12-03T19:37:43.2252024Z open start
+2026-12-03T19:37:43.4115001Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,166
+2026-12-03T19:37:43.4172804Z open completed duration-ms=192
+2026-12-03T19:37:43.4172804Z close start
+2026-12-03T19:37:43.5063620Z close completed duration-ms=88
+2026-12-03T19:37:43.5075922Z open start
+2026-12-03T19:37:43.8235373Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,5,292
+2026-12-03T19:37:43.8293618Z open completed duration-ms=321
+2026-12-03T19:37:43.8293618Z close start
+2026-12-03T19:37:43.9186619Z close completed duration-ms=90
+2026-12-03T19:37:43.9206825Z open start
+2026-12-03T19:37:44.0582309Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,119
+2026-12-03T19:37:44.0653043Z open completed duration-ms=143
+2026-12-03T19:37:44.0653043Z close start
+2026-12-03T19:37:44.1529361Z close completed duration-ms=88
+2026-12-03T19:37:44.1545019Z open start
+2026-12-03T19:37:44.4836858Z open completed duration-ms=329
+2026-12-03T19:37:44.4836858Z close start
+2026-12-03T19:37:44.5685212Z close completed duration-ms=84
+2026-12-03T19:37:44.5685212Z open start
+2026-12-03T19:37:44.5905037Z open completed duration-ms=21
+2026-12-03T19:37:44.5905037Z close start
+2026-12-03T19:37:44.6557365Z close completed duration-ms=63
+2026-12-03T19:37:44.6557365Z open start
+2026-12-03T19:37:44.6773540Z open completed duration-ms=22
+2026-12-03T19:37:44.6773540Z close start
+2026-12-03T19:37:44.7424037Z close completed duration-ms=63
+2026-12-03T19:37:44.7427282Z open start
+2026-12-03T19:37:44.7648004Z open completed duration-ms=22
+2026-12-03T19:37:44.7648004Z close start
+2026-12-03T19:37:44.8338114Z close completed duration-ms=68
+2026-12-03T19:37:44.8355284Z open start
+2026-12-03T19:37:45.2354393Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,381
+2026-12-03T19:37:45.2415059Z open completed duration-ms=407
+2026-12-03T19:37:45.2415059Z close start
+2026-12-03T19:37:45.3326314Z close completed duration-ms=89
+2026-12-03T19:37:45.3326314Z open start
+2026-12-03T19:37:45.5238541Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,170
+2026-12-03T19:37:45.5299555Z open completed duration-ms=197
+2026-12-03T19:37:45.5299555Z close start
+2026-12-03T19:37:45.6224414Z close completed duration-ms=92
+2026-12-03T19:37:45.6244735Z open start
+2026-12-03T19:37:45.9566441Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,311
+2026-12-03T19:37:45.9627207Z open completed duration-ms=338
+2026-12-03T19:37:45.9627207Z close start
+2026-12-03T19:37:46.0564265Z close completed duration-ms=93
+2026-12-03T19:37:46.0579748Z open start
+2026-12-03T19:37:46.2262350Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,149
+2026-12-03T19:37:46.2315552Z open completed duration-ms=174
+2026-12-03T19:37:46.2315552Z close start
+2026-12-03T19:37:46.3180073Z close completed duration-ms=85
+2026-12-03T19:37:46.3186027Z open start
+2026-12-03T19:37:46.6546788Z open completed duration-ms=335
+2026-12-03T19:37:46.6546788Z close start
+2026-12-03T19:37:46.7435513Z close completed duration-ms=88
+2026-12-03T19:37:46.7440162Z open start
+2026-12-03T19:37:46.7656248Z open completed duration-ms=21
+2026-12-03T19:37:46.7656248Z close start
+2026-12-03T19:37:46.8291821Z close completed duration-ms=63
+2026-12-03T19:37:46.8311924Z open start
+2026-12-03T19:37:46.8528835Z open completed duration-ms=21
+2026-12-03T19:37:46.8528835Z close start
+2026-12-03T19:37:46.9144162Z close completed duration-ms=62
+2026-12-03T19:37:46.9144162Z open start
+2026-12-03T19:37:46.9363535Z open completed duration-ms=21
+2026-12-03T19:37:46.9363535Z close start
+2026-12-03T19:37:47.0000739Z close completed duration-ms=64
+2026-12-03T19:37:47.0018439Z open start
+2026-12-03T19:37:47.3870783Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,364
+2026-12-03T19:37:47.3931674Z open completed duration-ms=391
+2026-12-03T19:37:47.3931674Z close start
+2026-12-03T19:37:47.4906807Z close completed duration-ms=96
+2026-12-03T19:37:47.4920755Z open start
+2026-12-03T19:37:47.6799294Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,167
+2026-12-03T19:37:47.6877771Z open completed duration-ms=195
+2026-12-03T19:37:47.6877771Z close start
+2026-12-03T19:37:47.7777459Z close completed duration-ms=91
+2026-12-03T19:37:47.7797729Z open start
+2026-12-03T19:37:48.1058119Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,306
+2026-12-03T19:37:48.1141523Z open completed duration-ms=334
+2026-12-03T19:37:48.1141523Z close start
+2026-12-03T19:37:48.2104169Z close completed duration-ms=96
+2026-12-03T19:37:48.2109365Z open start
+2026-12-03T19:37:48.3508530Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,119
+2026-12-03T19:37:48.3562347Z open completed duration-ms=145
+2026-12-03T19:37:48.3562347Z close start
+2026-12-03T19:37:48.4385686Z close completed duration-ms=82
+2026-12-03T19:37:48.4395989Z open start
+2026-12-03T19:37:48.7988323Z open completed duration-ms=358
+2026-12-03T19:37:48.7988323Z close start
+2026-12-03T19:37:48.8951428Z close completed duration-ms=97
+2026-12-03T19:37:48.8973644Z open start
+2026-12-03T19:37:48.9205999Z open completed duration-ms=23
+2026-12-03T19:37:48.9205999Z close start
+2026-12-03T19:37:48.9895993Z close completed duration-ms=68
+2026-12-03T19:37:48.9895993Z open start
+2026-12-03T19:37:49.0154773Z open completed duration-ms=25
+2026-12-03T19:37:49.0154773Z close start
+2026-12-03T19:37:49.0856053Z close completed duration-ms=69
+2026-12-03T19:37:49.0876159Z open start
+2026-12-03T19:37:49.1099960Z open completed duration-ms=23
+2026-12-03T19:37:49.1099960Z close start
+2026-12-03T19:37:49.1785943Z close completed duration-ms=69
+2026-12-03T19:37:49.1806104Z open start
+2026-12-03T19:37:49.6074074Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,404
+2026-12-03T19:37:49.6140046Z open completed duration-ms=433
+2026-12-03T19:37:49.6140046Z close start
+2026-12-03T19:37:49.7051434Z close completed duration-ms=92
+2026-12-03T19:37:49.7071622Z open start
+2026-12-03T19:37:49.8996461Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,174
+2026-12-03T19:37:49.9057063Z open completed duration-ms=199
+2026-12-03T19:37:49.9057063Z close start
+2026-12-03T19:37:49.9932823Z close completed duration-ms=88
+2026-12-03T19:37:49.9953004Z open start
+2026-12-03T19:37:50.3120627Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,5,295
+2026-12-03T19:37:50.3181812Z open completed duration-ms=323
+2026-12-03T19:37:50.3181812Z close start
+2026-12-03T19:37:50.4167124Z close completed duration-ms=98
+2026-12-03T19:37:50.4187395Z open start
+2026-12-03T19:37:50.5629104Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,123
+2026-12-03T19:37:50.5686933Z open completed duration-ms=150
+2026-12-03T19:37:50.5686933Z close start
+2026-12-03T19:37:50.6539525Z close completed duration-ms=85
+2026-12-03T19:37:50.6559168Z open start
+2026-12-03T19:37:50.9901708Z open completed duration-ms=334
+2026-12-03T19:37:50.9901708Z close start
+2026-12-03T19:37:51.0731690Z close completed duration-ms=82
+2026-12-03T19:37:51.0731690Z open start
+2026-12-03T19:37:51.0944168Z open completed duration-ms=21
+2026-12-03T19:37:51.0944168Z close start
+2026-12-03T19:37:51.1583579Z close completed duration-ms=62
+2026-12-03T19:37:51.1593870Z open start
+2026-12-03T19:37:51.1811711Z open completed duration-ms=21
+2026-12-03T19:37:51.1811711Z close start
+2026-12-03T19:37:51.2435074Z close completed duration-ms=63
+2026-12-03T19:37:51.2455231Z open start
+2026-12-03T19:37:51.2653288Z open completed duration-ms=20
+2026-12-03T19:37:51.2653288Z close start
+2026-12-03T19:37:51.3309622Z close completed duration-ms=65
+2026-12-03T19:37:51.3321944Z open start
+2026-12-03T19:37:51.7253534Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,372
+2026-12-03T19:37:51.7308545Z open completed duration-ms=399
+2026-12-03T19:37:51.7308545Z close start
+2026-12-03T19:37:51.8224002Z close completed duration-ms=90
+2026-12-03T19:37:51.8224002Z open start
+2026-12-03T19:37:52.0246459Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,180
+2026-12-03T19:37:52.0307340Z open completed duration-ms=207
+2026-12-03T19:37:52.0307340Z close start
+2026-12-03T19:37:52.1215673Z close completed duration-ms=90
+2026-12-03T19:37:52.1223589Z open start
+2026-12-03T19:37:52.4606602Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,317
+2026-12-03T19:37:52.4664683Z open completed duration-ms=344
+2026-12-03T19:37:52.4664683Z close start
+2026-12-03T19:37:52.5652840Z close completed duration-ms=98
+2026-12-03T19:37:52.5663139Z open start
+2026-12-03T19:37:52.7086816Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,123
+2026-12-03T19:37:52.7141258Z open completed duration-ms=147
+2026-12-03T19:37:52.7141258Z close start
+2026-12-03T19:37:52.7976387Z close completed duration-ms=84
+2026-12-03T19:37:52.7996701Z open start
+2026-12-03T19:37:52.8057572Z close start
+2026-12-03T19:37:54.9952812Z open declined-or-failed duration-ms=2197
+2026-12-03T19:37:54.9952812Z close completed duration-ms=2190
+2026-12-03T19:37:54.9952812Z open start
+2026-12-03T19:37:58.8709738Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,2,174,2338,4,1296
+2026-12-03T19:37:58.8785944Z open completed duration-ms=3881
+2026-12-03T19:37:58.8785944Z open start
+2026-12-03T19:38:02.0802660Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,2,193,2368,4,572
+2026-12-03T19:38:02.0913853Z open completed duration-ms=3213
+2026-12-03T19:38:02.1330330Z save start
+2026-12-03T19:38:02.1891450Z save completed duration-ms=56
+2026-12-03T19:38:02.1891450Z close start
+2026-12-03T19:38:04.4360394Z close completed duration-ms=2247
+2026-12-03T19:38:04.4360394Z close start
+2026-12-03T19:38:04.5317510Z close completed duration-ms=95
+2026-12-03T19:38:04.5317510Z open start
+2026-12-03T19:38:05.4907083Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,938
+2026-12-03T19:38:05.4967745Z open completed duration-ms=964
+2026-12-03T19:38:05.4967745Z close start
+2026-12-03T19:38:05.5959402Z close completed duration-ms=99
+2026-12-03T19:38:05.5963941Z open start
+2026-12-03T19:38:05.7790813Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,162
+2026-12-03T19:38:05.7848890Z open completed duration-ms=188
+2026-12-03T19:38:05.7848890Z print start
+2026-12-03T19:38:05.9497219Z print snapshot-ready duration-ms=165
+2026-12-03T19:38:05.9797912Z close start
+2026-12-03T19:38:05.9822659Z print cancelled duration-ms=198
+2026-12-03T19:38:08.2894883Z close completed duration-ms=2309
+2026-12-03T19:38:08.2920968Z session clean-exit
+--- session ---
+2026-12-03T19:36:55.1858524Z session start version=0.7.1 os-build=26100 cpu=Intel(R) Xeon(R) 6973P-C logical-cpus=4 total-MiB=16378 available-MiB=12631 shell-private-MiB=25
+2026-12-03T19:36:55.1878662Z memory-mode standard

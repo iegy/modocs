@@ -1,0 +1,53 @@
+version=0.7.1 os-build=26100 cpu=Intel(R) Xeon(R) 6973P-C logical-cpus=4 total-MiB=16378 available-MiB=12643 shell-private-MiB=40
+--- session ---
+2026-12-03T19:36:55.3211858Z previous-session abnormal-exit
+2026-12-03T19:36:55.3252305Z session start version=0.7.1 os-build=26100 cpu=Intel(R) Xeon(R) 6973P-C logical-cpus=4 total-MiB=16378 available-MiB=12651 shell-private-MiB=26
+2026-12-03T19:36:55.3252305Z memory-mode standard
+2026-12-03T19:36:55.5102641Z open start
+2026-12-03T19:36:59.2356816Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,26,3,182,2551,4,817
+2026-12-03T19:36:59.2655258Z open completed duration-ms=3755
+2026-12-03T19:37:00.1985236Z print start
+2026-12-03T19:37:00.7105510Z print snapshot-ready duration-ms=511
+2026-12-03T19:37:01.1411482Z print cancelled duration-ms=943
+2026-12-03T19:37:01.1639502Z print start
+2026-12-03T19:37:01.2059551Z print snapshot-ready duration-ms=43
+2026-12-03T19:37:01.5193868Z print cancelled duration-ms=356
+2026-12-03T19:37:01.5456126Z print start
+2026-12-03T19:37:01.5866911Z print snapshot-ready duration-ms=40
+2026-12-03T19:37:02.8191719Z print completed duration-ms=1273
+2026-12-03T19:37:02.8216475Z close start
+2026-12-03T19:37:02.8868471Z close completed duration-ms=64
+2026-12-03T19:37:02.8868471Z open start
+2026-12-03T19:37:03.0689723Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,160
+2026-12-03T19:37:03.0750321Z open completed duration-ms=187
+2026-12-03T19:37:03.0750321Z print start
+2026-12-03T19:37:03.2430136Z print snapshot-ready duration-ms=168
+2026-12-03T19:37:03.8585071Z error PrintTimeout
+2026-12-03T19:37:03.8585071Z print failure duration-ms=784
+2026-12-03T19:37:03.8601677Z print-preview start
+2026-12-03T19:37:03.9009719Z print-preview snapshot-ready duration-ms=40
+2026-12-03T19:37:03.9019824Z close start
+2026-12-03T19:37:03.9039993Z print-preview cancelled duration-ms=44
+2026-12-03T19:37:03.9538312Z close completed duration-ms=51
+2026-12-03T19:37:03.9538312Z open start
+2026-12-03T19:37:04.1274084Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,152
+2026-12-03T19:37:04.1334834Z open completed duration-ms=179
+2026-12-03T19:37:04.1334834Z print start
+2026-12-03T19:37:04.3219903Z print snapshot-ready duration-ms=188
+2026-12-03T19:37:04.3537586Z error PrinterUnavailable
+2026-12-03T19:37:04.3545243Z print failure duration-ms=220
+2026-12-03T19:37:04.3545243Z close start
+2026-12-03T19:37:04.4016307Z close completed duration-ms=46
+2026-12-03T19:37:16.3785130Z ui unresponsive
+2026-12-03T19:37:18.9061151Z ui responsive
+--- session ---
+2026-12-03T19:36:55.1858524Z session start version=0.7.1 os-build=26100 cpu=Intel(R) Xeon(R) 6973P-C logical-cpus=4 total-MiB=16378 available-MiB=12631 shell-private-MiB=25
+2026-12-03T19:36:55.1878662Z memory-mode standard
+--- session ---
+2026-12-03T19:36:45.7894583Z session start version=0.7.1 os-build=26100 cpu=Intel(R) Xeon(R) 6973P-C logical-cpus=4 total-MiB=16378 available-MiB=12466 shell-private-MiB=25
+2026-12-03T19:36:45.7894583Z memory-mode standard
+2026-12-03T19:36:46.1053500Z open start
+2026-12-03T19:36:50.8704987Z close start
+2026-12-03T19:36:53.1508840Z open declined-or-failed duration-ms=7044
+2026-12-03T19:36:53.1508840Z close completed duration-ms=2280
+2026-12-03T19:36:53.1534162Z session clean-exit
