@@ -1,0 +1,66 @@
+"""Private editable snapshots and same-volume, create-only publication."""
+import os
+from pathlib import Path
+import shutil
+import stat
+import tempfile
+
+from office_input import check_package
+
+FORMATS = {".docx": "Office Open XML Text", ".xlsx": "Calc MS Excel 2007 XML",
+           ".pptx": "Impress MS PowerPoint 2007 XML"}
+MAX_BYTES = 100 * 1024**2
+
+
+def local_path(value):
+    path = Path(value)
+    if not path.is_absolute() or ".." in path.parts or path.suffix.lower() not in FORMATS:
+        raise ValueError("Unsupported document path")
+    if os.name == "nt":
+        import ctypes
+        if len(path.drive) != 2 or ":" in str(path)[2:] or os.path.isreserved(path):
+            raise ValueError("Expected a local document")
+        if ctypes.windll.kernel32.GetDriveTypeW(path.anchor) not in (2, 3):
+            raise ValueError("Expected local storage")
+        for parent in path.parents:
+            if parent.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                raise ValueError("Redirected directory")
+    return path
+
+
+def snapshot(source, session):
+    source = local_path(source)
+    info = source.lstat()
+    if not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        raise ValueError("Expected a regular input")
+    if not 0 < info.st_size <= MAX_BYTES:
+        raise ValueError("Input outside size budget")
+    target = session / ("working" + source.suffix.lower())
+    with source.open("rb") as src, target.open("xb") as dst:
+        while chunk := src.read(1024**2):
+            if dst.tell() + len(chunk) > MAX_BYTES:
+                raise ValueError("Input exceeds size budget")
+            dst.write(chunk)
+    check_package(target)
+    return target
+
+
+def save_copy(destination, extension, write_document):
+    destination = local_path(destination)
+    if destination.suffix.lower() != extension or os.path.lexists(destination):
+        raise ValueError("Choose a new name with the same format")
+    stage = Path(tempfile.mkdtemp(prefix=".modocs-save-", dir=destination.parent))
+    try:
+        output = stage / ("document" + extension)
+        write_document(output)
+        if not 0 < output.stat().st_size <= MAX_BYTES:
+            raise ValueError("Output outside size budget")
+        check_package(output)
+        with output.open("rb+") as stream:
+            os.fsync(stream.fileno())
+        if os.name == "nt":
+            os.rename(output, destination)
+        else:
+            os.link(output, destination)
+    finally:
+        shutil.rmtree(stage)
