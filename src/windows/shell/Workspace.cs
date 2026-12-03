@@ -65,6 +65,7 @@ internal sealed partial class Shell
         foreach (var pair in icons) SetGlyph(buttons[pair.Key],pair.Value,BrandBlue);
         SetGlyph(homeLink,"\uE80F",Color.White); SetGlyph(findLink,"\uE721",Color.White);
         SetGlyph(settingsLink,"\uE713",Color.White); SetGlyph(star,"\uE734",BrandBlue);
+        InitArabic();
         header.AccessibleRole = tools.AccessibleRole = AccessibleRole.ToolBar;
         home.AccessibleRole = AccessibleRole.Pane;
     }
@@ -101,6 +102,9 @@ internal sealed partial class Shell
         section.ForeColor=dark ? Color.LightSkyBlue : BrandBlue;
         tools.AccessibleName=L("Contextual ribbon","شريط الأدوات السياقي");
         foreach (string id in new[]{"save","close"}) buttons[id].Visible=!showHome;
+        arabicMenu.Visible=!showHome && tab!=null && !tab.ReadOnly;
+        arabicMenu.Enabled=tab!=null && !tab.Busy && !bridge.IsDisconnected;
+        arabicMenu.AccessibleName=L("Mo Arabic text tools","أدوات Mo Arabic للنص");
         star.Visible=!showHome && tab!=null && tab.FilePath!=null;
         if (star.Visible) {
             star.Checked = WorkspaceSettings.Paths("Favorites").Contains(tab.FilePath,StringComparer.OrdinalIgnoreCase);

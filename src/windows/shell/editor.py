@@ -16,6 +16,7 @@ from com.sun.star.connection import NoConnectException
 from com.sun.star.lang import DisposedException
 from com.sun.star.util import XModifyListener
 
+from arabic_tools import edit as edit_arabic
 from session_files import FORMATS, VIEW_ONLY, save_copy, snapshot
 from worker import contain_process_tree
 
@@ -185,6 +186,12 @@ class Editor:
         if cmd == "focus":
             frame.activate()
             frame.getComponentWindow().setFocus()
+        elif cmd == "arabic":
+            if ext in VIEW_ONLY:
+                raise ValueError("Read-only")
+            self.toolkit.reschedule()
+            self.toolkit.waitUntilAllIdlesDispatched()
+            return edit_arabic(doc, events, req)
         elif cmd == "dirty":
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()

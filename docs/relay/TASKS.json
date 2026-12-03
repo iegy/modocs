@@ -144,7 +144,8 @@
       "status": "in_progress",
       "evidence": [
         "R07 started from approved develop 9937e5d on feature/r07-workspace. Issue #5 scope is recorded in the master plan, acceptance gates and operation matrix. Next implement and exercise the Windows shell and Mo Arabic on the real embedded editor. Native R23 and release gates remain open.",
-        "PR #14 implements the branded home, contextual file commands, command finder (Ctrl+K), local recents/favorites, settings and three editable UNO starter templates. The interactive engine still starts on document open. Python compilation and all 19 regressions passed locally. Windows build, screenshots, RTL and Mo Arabic interaction are the next checks. https://github.com/iegy/modocs/pull/14"
+        "PR #14 implements the branded home, contextual file commands, command finder (Ctrl+K), local recents/favorites, settings and three editable UNO starter templates. The interactive engine still starts on document open. Python compilation and all 19 regressions passed locally. Windows build, screenshots, RTL and Mo Arabic interaction are the next checks. https://github.com/iegy/modocs/pull/14",
+        "Mo Arabic is wired to the native UNO selection with an enumerated character palette, nine harakat, a confirmed and range-checked clear command, and grouped undo/redo. Whole-cell, whole-shape and read-only inputs are guarded. The GUI gate now saves marked, cleared, undo and redo DOCX copies and checks their OOXML after a real reopen. This checkpoint awaits the Windows result; no cell, slide or PDF editing claim. https://github.com/iegy/modocs/pull/14"
       ],
       "blocker": null
     },

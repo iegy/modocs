@@ -101,8 +101,80 @@ internal static class GuiSmoke
         Require(SendInput(4, inputs, Marshal.SizeOf(typeof(Input))) == 4, "Shortcut input");
     }
 
+    [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr hwnd, int id);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd,uint msg,IntPtr w,IntPtr l);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd,StringBuilder title,int size);
+
+    static async Task<bool> ConfirmClear(Shell shell, bool confirm)
+    {
+        bool answered=false;
+        using (var timer=new Timer { Interval=40 }) {
+            timer.Tick+=delegate {
+                IntPtr dialog=GetForegroundWindow();
+                var title=new StringBuilder(80);
+                GetWindowText(dialog,title,title.Capacity);
+                if(!SaveDialogFocused() || title.ToString()!="Mo Arabic") return;
+                timer.Stop();
+                answered=PostMessage(GetDlgItem(dialog,confirm?1:2),0x00F5,IntPtr.Zero,IntPtr.Zero);
+            };
+            timer.Start();
+            bool edited=await shell.ArabicEdit("clear",null);
+            Require(answered,"Mo Arabic selection confirmation was not shown: "+shell.LastError);
+            return edited;
+        }
+    }
+    static void Screenshot(Shell shell,string path) {
+        using(var image=new Bitmap(shell.Width,shell.Height))
+        using(var g=Graphics.FromImage(image)) {g.CopyFromScreen(shell.Location,Point.Empty,image.Size);image.Save(path);}
+    }
+    static string DocumentText(string path) {
+        using(var zip=ZipFile.OpenRead(path))
+        using(var xml=zip.GetEntry("word/document.xml").Open())
+            return String.Concat(XDocument.Load(xml).Descendants().Where(x=>x.Name.LocalName=="t").Select(x=>x.Value));
+    }
+    static async Task ArabicRoundTrip(Shell shell,string evidence)
+    {
+        Require(await shell.OpenDocument(null),"Create Writer document");
+        var tab=shell.Current;
+        await ClickEditor(shell,tab);
+        await TypeText("Keep بَ"); SendKeys.SendWait("{ENTER}");
+        await TypeText("q\u0301 س");
+        await Task.Delay(150);
+        foreach(char mark in "ًٌٍَُِّْٰ")
+            Require(await shell.ArabicEdit("insert",mark.ToString()),"Insert Arabic mark "+shell.LastError);
+        Require(EditorFocused(tab),"Mo Arabic returned editor focus");
+        string marked=Path.Combine(evidence,"arabic-marked.docx");
+        Require(await shell.SaveDocument(tab,marked),"Save Arabic marks");
+        string original=DocumentText(marked);
+        foreach(char mark in "ًٌٍَُِّْٰ") Require(original.Contains(mark),"Missing mark in OOXML");
+        Require(original.Contains("q\u0301") && original.Contains("Keep بَ"),"Mixed text or outside mark changed");
+        Require(await shell.CloseDocument(tab) && await shell.OpenDocument(marked),"Reopen marked document");
+        tab=shell.Current;
+        await shell.FocusTab(tab);
+        SendKeys.SendWait("^{END}"); SendKeys.SendWait("+{HOME}"); await Task.Delay(200);
+        Require(!await ConfirmClear(shell,false),"Cancel modified the selection");
+        Require(await ConfirmClear(shell,true),"Remove selected Arabic marks "+shell.LastError);
+        string cleared=Path.Combine(evidence,"arabic-cleared.docx");
+        Require(await shell.SaveDocument(tab,cleared),"Save cleared copy");
+        string clean=DocumentText(cleared);
+        Require(clean=="Keep بَq\u0301 س","Selection-only removal including unrelated mark");
+        Require(await shell.ArabicEdit("undo",null),"Undo removal");
+        string undone=Path.Combine(evidence,"arabic-undo.docx");
+        Require(await shell.SaveDocument(tab,undone) && DocumentText(undone)==original,"Undo restored original text");
+        Require(await shell.ArabicEdit("redo",null),"Redo removal");
+        string redone=Path.Combine(evidence,"arabic-redo.docx");
+        Require(await shell.SaveDocument(tab,redone) && DocumentText(redone)==clean,"Redo restored cleared text");
+        shell.arabicMenu.ShowDropDown();
+        ((ToolStripMenuItem)shell.arabicMenu.DropDownItems[0]).ShowDropDown();
+        await Task.Delay(200);Screenshot(shell,Path.Combine(evidence,"mo-arabic.png"));
+        shell.arabicMenu.HideDropDown();
+        Require(await shell.CloseDocument(tab),"Close Arabic document");
+        Console.WriteLine("PASS: Mo Arabic nine marks, retained focus, reopen, confirmation/cancel, selected removal, undo/redo.");
+    }
+
     static async Task Run(Shell shell, string fixtures, string evidence)
     {
+        await Task.Delay(250); Screenshot(shell,Path.Combine(evidence,"home.png"));
         string original = Path.Combine(fixtures, "writer.docx");
         string digest = Hash(original);
         var ticks = new Timer { Interval = 50 };
@@ -178,6 +250,7 @@ internal static class GuiSmoke
         string textCopy = Path.Combine(evidence, "text-copy.txt");
         Require(await shell.SaveDocument(shell.Current, textCopy) && File.ReadAllText(textCopy).Contains(marker), "UTF-8 copy");
         Require(await shell.CloseDocument(shell.Current), "Close text " + shell.LastError);
+        await ArabicRoundTrip(shell,evidence);
         ticks.Dispose();
         Console.WriteLine("PASS: embedded Writer/Calc, resize, tabs, bilingual keyboard input, save-copy, conflict and reopen.");
     }
