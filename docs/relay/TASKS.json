@@ -301,7 +301,8 @@
         "Native Linux Mo Arabic selection, undo/redo, save/reopen and independent PDF markers across DOCX, ODT, DOC and RTF. Compound DOCX independently checked against its OOXML parts at evidence/r08/linux-writer/formats.",
         "Added a dedicated R08 Windows pointer gate for four Arabic native toolbar fallbacks using the accepted R07.2 geometry and capture harness. Inspect the four tooltip crops before marking visual verification.",
         "Native review navigation, accept/reject, undo/redo and independently parsed DOCX/ODT outputs at evidence/r08/linux-writer/replay-review.py. Windows app-owned review menu verification pending.",
-        "d957083 installed and portable verified RTF and DOC keyboard round trips, DOTX/OTT creation and original preservation; advanced ODT stalled at native picker. The exact package evidence with screenshots and saved inputs is at evidence/r08/d957083."
+        "d957083 installed and portable verified RTF and DOC keyboard round trips, DOTX/OTT creation and original preservation; advanced ODT stalled at native picker. The exact package evidence with screenshots and saved inputs is at evidence/r08/d957083.",
+        "The draft Windows path now isolates the advanced ODT case while the ready-for-review and client paths retain all four eligible Writer format scenarios."
       ],
       "blocker": null
     },

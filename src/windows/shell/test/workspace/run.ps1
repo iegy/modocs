@@ -27,7 +27,18 @@ $runner = Join-Path $App 'MoDocs.GuiSmoke.exe'
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 & $csc /nologo /platform:x64 /codepage:65001 /target:exe "/out:$runner" "/r:$App\MoDocs.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Accessibility.dll /r:System.Security.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Xml.Linq.dll "$PSScriptRoot\WorkspaceSmoke.cs" "$PSScriptRoot\..\NativeKeyboard.cs"
 $fixtures = (Resolve-Path "$PSScriptRoot/../../../../../tests/fixtures/windows-engine").Path
-$phases = if ($WriterOnly) { 'writer-odt','writer-rtf','writer-doc','writer-templates' } elseif ($MixedOnly) { "mixed" } elseif ($TemplateOnly) { 'immediate-close','template-close' } else { 'workspace','restart' }
+$phases = if ($WriterOnly -and $env:MODOCS_R08_SCOPED -ceq 'true') {
+    # The draft is isolating advanced ODT. The release and review paths run all four formats.
+    'writer-odt'
+} elseif ($WriterOnly) {
+    'writer-odt','writer-rtf','writer-doc','writer-templates'
+} elseif ($MixedOnly) {
+    'mixed'
+} elseif ($TemplateOnly) {
+    'immediate-close','template-close'
+} else {
+    'workspace','restart'
+}
 $previousTrace = $env:MODOCS_GUI_DIAGNOSTICS
 $failed = @()
 try {
