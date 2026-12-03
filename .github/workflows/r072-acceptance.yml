@@ -1,0 +1,45 @@
+name: R07.2 targeted desktop acceptance
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'src/windows/r072-acceptance/**'
+      - '.github/workflows/r072-acceptance.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: r072-acceptance-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  desktop:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Match the verified package input revision
+        shell: bash
+        env:
+          SOURCE: 3d24f41d5d0c97a9278286ed4a81a11ea59d795e
+        run: |
+          git merge-base --is-ancestor "$SOURCE" HEAD
+          git diff --exit-code "$SOURCE" HEAD -- . ':!docs/relay/**' ':!src/windows/r072-acceptance/**' \
+            ':!src/windows/shell/test/workspace/WorkspaceSmoke.cs' ':!.github/workflows/r072-acceptance.yml'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: 15763183560
+          github-token: ${{ github.token }}
+          run-id: 47182854967
+          path: ${{ runner.temp }}/r072/packages
+      - name: Test the verified packages on an isolated input desktop
+        run: ./src/windows/r072-acceptance/run.ps1 -ServerSmoke -Work "$env:RUNNER_TEMP/r072"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: R07.2-targeted-desktop
+          path: ${{ runner.temp }}/r072/evidence/
+          retention-days: 14
+          if-no-files-found: error
