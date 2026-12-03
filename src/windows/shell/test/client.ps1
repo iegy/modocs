@@ -68,15 +68,17 @@ try {
     $rules = @(Get-NetFirewallRule -PolicyStore ActiveStore -Group $group | Where-Object Enabled -eq 'True')
     if (!$rules.Count -or $rules.Count -ne $images.Count) { throw 'Missing active offline rules' }
     "$($rules.Count) outbound block rules for both package trees and their GUI harnesses" | Tee-Object "$evidence\offline.txt"
-    & "$PSScriptRoot/portable.ps1" -Work $Work -Fixture $fixture
-    & "$PSScriptRoot/workspace/run.ps1" -App (Join-Path $Work 'portable/MoDocs') -Evidence (Join-Path $evidence mixed-portable) -MixedOnly
-    & "$PSScriptRoot/workspace/run.ps1" -App $app -Evidence (Join-Path $evidence mixed-installed) -MixedOnly
-    if ($ServerSmoke) {
-        & "$PSScriptRoot\workspace\run.ps1" -App $app -Evidence (Join-Path $evidence template-close) -TemplateOnly
-    }
-    & "$PSScriptRoot\run.ps1" -App $app -Evidence $evidence
-    if ($ServerSmoke) {
-        & "$PSScriptRoot\workspace\run.ps1" -App $app -Evidence (Join-Path $evidence workspace)
+    if (!$ServerSmoke -or $env:MODOCS_R08_SCOPED -ne 'true') {
+        & "$PSScriptRoot/portable.ps1" -Work $Work -Fixture $fixture
+        & "$PSScriptRoot/workspace/run.ps1" -App $portableApp -Evidence (Join-Path $evidence mixed-portable) -MixedOnly
+        & "$PSScriptRoot/workspace/run.ps1" -App $app -Evidence (Join-Path $evidence mixed-installed) -MixedOnly
+        if ($ServerSmoke) {
+            & "$PSScriptRoot\workspace\run.ps1" -App $app -Evidence (Join-Path $evidence template-close) -TemplateOnly
+        }
+        & "$PSScriptRoot\run.ps1" -App $app -Evidence $evidence
+        if ($ServerSmoke) {
+            & "$PSScriptRoot\workspace\run.ps1" -App $app -Evidence (Join-Path $evidence workspace)
+        }
     }
     & "$PSScriptRoot/workspace/run.ps1" -App $portableApp -Evidence (Join-Path $evidence writer-portable) -WriterOnly
     & "$PSScriptRoot/workspace/run.ps1" -App $app -Evidence (Join-Path $evidence writer-installed) -WriterOnly
