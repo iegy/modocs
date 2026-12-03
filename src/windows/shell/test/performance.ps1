@@ -9,10 +9,10 @@ Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogic
 Get-FileHash $fixture,$Baseline,$Candidate | Select-Object Path,Hash | ConvertTo-Json > "$evidence/inputs.json"
 foreach ($version in 'R07','R07.1') {
     $archive = if ($version -eq 'R07') { $Baseline } else { $Candidate }
-    $dir = "$Work/$version"
+    $dir = [IO.Path]::GetFullPath((Join-Path $Work $version))
     7z x $archive "-o$dir" -bso0 -bsp0
-    $app = "$dir/MoDocs"
-    & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /platform:x64 "/r:$app/MoDocs.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll "/out:$app/MoDocs.GuiSmoke.exe" "$PSScriptRoot/Performance.cs"
+    $app = Join-Path $dir MoDocs
+    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 "/r:$app\MoDocs.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll "/out:$app\MoDocs.GuiSmoke.exe" "$PSScriptRoot\Performance.cs"
     'scenario,elapsed_ms,tree_private_bytes,tree_cpu_ms,process_count' > "$evidence/$version.csv"
 }
 for ($i = 0; $i -lt 10; $i++) {

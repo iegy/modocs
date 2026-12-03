@@ -278,8 +278,8 @@ internal static class WorkspaceSmoke
     }
 
     static async Task CheckBilingual(Shell shell, string evidence, string fixtures) {
-        string folder = Path.Combine(fixtures, "..", "pdf");
-        Require(await shell.OpenDocument(Path.Combine(folder, "bilingual.pdf")), "Open embedded-font bilingual PDF");
+        string folder = Path.GetFullPath(Path.Combine(fixtures, "..", "pdf"));
+        Require(await shell.OpenDocument(Path.Combine(folder, "bilingual.pdf")), "Open embedded-font bilingual PDF " + shell.LastError);
         var viewer = shell.Current.PdfView;
         var text = Children(viewer).OfType<RichTextBox>().Single();
         Require(text.Text.Contains("مرحبا بالعالم") && text.Text.Contains("MoDocs PDF"), "Logical bilingual page text");
