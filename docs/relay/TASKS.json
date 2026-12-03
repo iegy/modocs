@@ -171,7 +171,7 @@
       ],
       "work": "Stabilize document lifecycle, recovery, create/save/export/print, specialized PDF and image handling, macro safety, packaging protection, accessible bilingual UI and credit. Preserve R12/R13 advanced scope.",
       "acceptance": "Both packages, prior regressions, 100 mixed close cycles, forced engine failure, offline round trips, independent bilingual rendering/output checks, original and edit protection, process cleanup, comparable timings and resources, real screenshots and hashes. Owner workstation validation and R23 remain required.",
-      "status": "in_progress",
+      "status": "blocked",
       "evidence": [
         "Baseline confirmed at a46bd42. Owner reported PDF freeze, disposed UNO objects, blank loading and unclosable image/document tabs in Portable.",
         "Draft PR #15: verified teardown checks for an already disposed model, view-only close and new document chooser; Windows package evidence pending.",
@@ -189,9 +189,10 @@
         "Extended packaged tests for exact scratch ACL, DPAPI image recovery, JPEG encoding and offline standalone first open. Added same-host installed R07/R07.1 benchmark and separate verified artifact downloads. Windows execution pending.",
         "1009671 passed both 100-cycle suites and engine loss. Fixed Favorite label and command search when the expanded ribbon overflows. Retain full R07 workspace regression. https://github.com/iegy/modocs/actions/runs/47128311458/job/144336260285",
         "bf2bb8a built both distributions and passed staged GUI plus independent live export/recovery. Added pinned native owner-test instructions. Full Server job and final measurements pending. https://github.com/iegy/modocs/actions/runs/47132374005",
-        "bf2bb8a passed packaged Server desktop acceptance for Setup and Portable. Verified standalone digests, 200 mixed cycles, restart and cleanup. Screenshots and raw lifecycle logs preserved under docs/relay/evidence/r07.1. Owner workstation results pending. https://github.com/iegy/modocs/actions/runs/47132374005/job/144349860651"
+        "bf2bb8a passed packaged Server desktop acceptance for Setup and Portable. Verified standalone digests, 200 mixed cycles, restart and cleanup. Screenshots and raw lifecycle logs preserved under docs/relay/evidence/r07.1. Owner workstation results pending. https://github.com/iegy/modocs/actions/runs/47132374005/job/144349860651",
+        "All five Windows Shell jobs passed for bf2bb8a. Ten paired measurements per version and distribution plus hashes and screenshots are archived in docs/relay/evidence/r07.1. Full acceptance still requires owner evidence. https://github.com/iegy/modocs/actions/runs/47132374005"
       ],
-      "blocker": null
+      "blocker": "Awaiting native Windows 10/11 owner-test evidence, the original Portable reproduction, physical printing and owner review. The tested Server candidate is ready for the local owner test."
     },
     {
       "id": "R08",

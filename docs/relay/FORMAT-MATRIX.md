@@ -7,8 +7,9 @@ This matrix distinguishes the shell from engine-only round trips. “Pending” 
 | DOCX | Server GUI verified | Blank Writer, bilingual edit and create-only save/reopen verified | Verified | Pending |
 | XLSX, PPTX | Server GUI verified | Editable engine sessions; fixture edits/save verified in R02, per-format GUI fidelity pending | Verified | Pending |
 | UTF-8 TXT | Server GUI verified | Edit/save-copy verified | Pending | Pending |
-| PDF, PNG | Server GUI verified, view-only | Pending | Pending | Pending |
-| JPG, JPEG | Routed to view-only; fixture verification pending | Pending | Pending | Pending |
+| PDF | Dedicated PDFium viewer, bilingual fixture raster and logical text verified on Server | Read-only. PDF editing is R12 | — | Bilingual print-preview raster verified on Server |
+| PNG | WIC viewer verified on Server | Rotate, flip, undo/redo, PNG and white-background JPEG copy verified | — | Pending |
+| JPG, JPEG | WIC viewer verified in 100-cycle packaged tests | JPEG encoding independently decoded after editing a PNG. JPEG-source edit fidelity remains open | — | Pending |
 | DOC, ODT, RTF, DOTX, OTT | Pending R08 | Pending | Pending | Pending |
 | XLS, ODS, CSV, TSV, XLTX, OTS | Pending R09 | Pending | Pending | Pending |
 | PPT, ODP, POTX, OTP | Pending R10 | Pending | Pending | Pending |
