@@ -30,6 +30,13 @@ async def smoke(program, evidence):
             start = time.perf_counter_ns()
             job = queue.export_pdf(source, target)
             submit_ms = (time.perf_counter_ns() - start) / 1e6
+            ticks = []
+            last = time.monotonic()
+            while job.state not in ("completed", "failed", "cancelled"):
+                await asyncio.sleep(0.025)
+                now = time.monotonic()
+                ticks.append((now - last) * 1000)
+                last = now
             await job.result()
             assert job.state == "completed" and adapter.process.returncode is None
             if pid is None:
@@ -40,6 +47,7 @@ async def smoke(program, evidence):
             assert "".join(marker.split()) in "".join(text.split()), name
             assert hashlib.sha256(source.read_bytes()).hexdigest() == before
             samples.append(dict(format=source.suffix, submit_ms=submit_ms, **job.timings_ms,
+                                heartbeat_max_interval_ms=max(ticks), heartbeat_ticks=len(ticks),
                                 worker_pid=pid, pages=len(reader.pages), input_sha256=before,
                                 output_sha256=hashlib.sha256(target.read_bytes()).hexdigest()))
         process = adapter.process
@@ -52,6 +60,28 @@ async def smoke(program, evidence):
         await queue.close()
     assert process.returncode is not None and not profile.exists()
     assert not list(evidence.glob(".modocs-*"))
+    # Cancel a fresh worker during cold start and await process/profile cleanup.
+    cold = LibreOfficeAdapter(program)
+    cancelled_queue = OfficeQueue(cold)
+    try:
+        pending = cancelled_queue.export_pdf(fixtures / "writer.docx", evidence / "cancelled.pdf")
+        async with asyncio.timeout(10):
+            while cold.process is None:
+                if pending.state == "failed":
+                    await pending.result()
+                await asyncio.sleep(0.005)
+        child, scratch = cold.process, cold.profile
+        start = time.monotonic()
+        assert pending.cancel()
+        try:
+            await pending.result()
+        except asyncio.CancelledError:
+            pass
+        assert pending.state == "cancelled" and child.returncode is not None
+        assert not scratch.exists() and not (evidence / "cancelled.pdf").exists()
+        print(f"Cold-start cancellation and cleanup {(time.monotonic()-start)*1000:.1f} ms")
+    finally:
+        await cancelled_queue.close()
     report = json.dumps(samples, indent=2)
     (evidence / "export-samples.json").write_text(report)
     print(report)

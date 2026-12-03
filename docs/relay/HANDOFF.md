@@ -11,3 +11,5 @@ Next shift: R04, Windows architecture and reusable foundation. Read all relay fi
 Owner also approved all ten signature differentiators; see WINDOWS-QUALITY.md. R04 must design responsive architecture and instrument benchmarks; R22 integrates all ten, then R17/R18 enforce measured quality. These are targets, not implemented yet.
 
 R04 active on `feature/r04-windows-foundation`, based on the approved 2843276. This shift is implementing a bounded local office worker and verifying it on the existing Windows engine proof runner. R05 awaits review of the foundation.
+
+PR #12 runs the production v1 PDF export queue against all three R02 fixtures. The initial Windows smoke passed on 75f9033. The follow-up adds bounded input snapshots, package preflight, orderly shutdown, heartbeat samples and cold-start cancellation. Its Windows result is pending. [Initial Windows job](https://github.com/iegy/modocs/actions/runs/47055492214)

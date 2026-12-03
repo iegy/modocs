@@ -1,12 +1,20 @@
 """MoDocs v1 office operations. Own this queue on one asyncio event loop."""
 import asyncio
 from dataclasses import dataclass, field
-import json
+import stat
+
+from office_input import check_package
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import shutil
 import tempfile
 import time
+
+
+def _reserved(path):
+    if hasattr(os.path, "isreserved"):
+        return os.path.isreserved(path)
+    return any(PureWindowsPath(part).is_reserved() for part in path.parts[1:])
 
 
 @dataclass
@@ -62,8 +70,10 @@ class OfficeQueue:
 
     async def _run(self):
         try:
-            while not self._closed:
+            while True:
                 job = await self._queue.get()
+                if job is None:
+                    break
                 if job.state == "cancelled":
                     continue
                 self._current = job
@@ -78,7 +88,7 @@ class OfficeQueue:
                     job._future.cancel()
                 except Exception as error:
                     job.state = "failed"
-                    job._future.set_exception(error)
+                    job._future.set_exception(error.with_traceback(None))
                 else:
                     job.state = "completed"
                     job._future.set_result(job.destination)
@@ -102,7 +112,7 @@ class OfficeQueue:
         try:
             temp = stage / "export.pdf"
             async with asyncio.timeout(self._timeout):
-                await self._adapter.export(job.source, temp)
+                await self._adapter.export(stage / ("input" + job.source.suffix.lower()), temp)
             job.state = "committing"
             await asyncio.to_thread(self._publish, temp, job.destination)
         finally:
@@ -111,13 +121,34 @@ class OfficeQueue:
     @staticmethod
     def _stage(job):
         for path in (job.source, job.destination):
-            if os.name == "nt" and (len(path.drive) != 2 or ":" in str(path)[2:]):
-                raise ValueError("Expected a local drive file")
+            if os.name == "nt":
+                import ctypes
+                if len(path.drive) != 2 or ":" in str(path)[2:] or _reserved(path):
+                    raise ValueError("Expected a local drive file")
+                if ctypes.windll.kernel32.GetDriveTypeW(str(path.anchor)) not in (2, 3):
+                    raise ValueError("Expected fixed or removable local storage")
+                for directory in path.parents:
+                    if directory.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                        raise ValueError("Redirected directories are unsupported")
+                if path == job.source and path.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                    raise ValueError("Redirected input is unsupported")
         if job.destination.exists():
             raise FileExistsError("Destination already exists")
         if not job.source.is_file() or not 0 < job.source.stat().st_size <= 100 * 1024**2:
             raise ValueError("Input missing, empty or exceeds 100 MiB")
-        return Path(tempfile.mkdtemp(prefix=".modocs-", dir=job.destination.parent))
+        stage = Path(tempfile.mkdtemp(prefix=".modocs-", dir=job.destination.parent))
+        snapshot = stage / ("input" + job.source.suffix.lower())
+        try:
+            with job.source.open("rb") as src, snapshot.open("xb") as dst:
+                while block := src.read(1024**2):
+                    if dst.tell() + len(block) > 100 * 1024**2:
+                        raise ValueError("Input exceeds 100 MiB")
+                    dst.write(block)
+            check_package(snapshot)
+        except BaseException:
+            shutil.rmtree(stage)
+            raise
+        return stage
 
     @staticmethod
     def _publish(temp, destination):
@@ -130,16 +161,13 @@ class OfficeQueue:
             os.link(temp, destination)
 
     async def close(self):
-        self._closed = True
-        while not self._queue.empty():
-            self._queue.get_nowait().cancel()
-        if self._current:
-            self._current.cancel()
-        elif self._consumer and not self._consumer.done():
-            self._consumer.cancel()
+        if not self._closed:
+            self._closed = True
+            while not self._queue.empty():
+                self._queue.get_nowait().cancel()
+            if self._current:
+                self._current.cancel()
+            if self._consumer:
+                self._queue.put_nowait(None)
         if self._consumer:
-            try:
-                await self._consumer
-            except asyncio.CancelledError:
-                pass
-        await self._adapter.close()
+            await asyncio.shield(self._consumer)

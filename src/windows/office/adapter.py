@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import tempfile
+import time
 
 
 class LibreOfficeAdapter:
@@ -46,11 +47,20 @@ class LibreOfficeAdapter:
             if not response or json.loads(response) != {"v": 1, "ok": True}:
                 raise RuntimeError("Office export failed")
         except (Exception, asyncio.CancelledError):
-            await self.close()
+            await self._stop(graceful=False)
             raise
 
     async def close(self):
+        await self._stop(graceful=True)
+
+    async def _stop(self, graceful):
         if self.process:
+            if graceful and self.process.stdin:
+                self.process.stdin.close()
+                try:
+                    await asyncio.wait_for(self.process.wait(), 3)
+                except TimeoutError:
+                    pass
             if self.process.returncode is None:
                 try:
                     self.process.kill()
@@ -59,5 +69,17 @@ class LibreOfficeAdapter:
             await self.process.wait()
             self.process = None
         if self.profile:
-            await asyncio.to_thread(shutil.rmtree, self.profile)
+            await asyncio.to_thread(self._remove_profile, self.profile)
             self.profile = None
+
+    @staticmethod
+    def _remove_profile(profile):
+        # Windows releases descendant handles asynchronously on job termination.
+        for attempt in range(20):
+            try:
+                shutil.rmtree(profile)
+                return
+            except PermissionError:
+                if attempt == 19:
+                    raise
+                time.sleep(0.1)

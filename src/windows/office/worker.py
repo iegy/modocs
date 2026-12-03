@@ -85,6 +85,8 @@ def main():
         finally:
             doc.close(True)
         print('{"v":1,"ok":true}', flush=True)
+    desktop.terminate()
+    process.wait(timeout=2)
 
 
 if __name__ == "__main__":
