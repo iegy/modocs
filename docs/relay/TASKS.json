@@ -164,16 +164,31 @@
       "blocker": null
     },
     {
-      "id": "R08",
-      "title": "Word and ODF text documents",
+      "id": "R07.1",
+      "title": "Real Windows stabilization",
       "deps": [
         "R07"
       ],
+      "work": "Stabilize document lifecycle, recovery, create/save/export/print, specialized PDF and image handling, macro safety, packaging protection, accessible bilingual UI and credit. Preserve R12/R13 advanced scope.",
+      "acceptance": "Both packages, prior regressions, 100 mixed close cycles, forced engine failure, offline round trips, independent bilingual rendering/output checks, original and edit protection, process cleanup, comparable timings and resources, real screenshots and hashes. Owner workstation validation and R23 remain required.",
+      "status": "in_progress",
+      "evidence": [
+        "Baseline confirmed at a46bd42. Owner reported PDF freeze, disposed UNO objects, blank loading and unclosable image/document tabs in Portable."
+      ],
+      "blocker": null
+    },
+    {
+      "id": "R08",
+      "title": "Word and ODF text documents",
+      "deps": [
+        "R07",
+        "R07.1"
+      ],
       "work": "DOCX/ODT create/edit/save; DOC/RTF fidelity; text/paragraph/table/image formatting, page layout, headers/footer, search/replace, print/export, comments, track changes, spelling and TOC where supported. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Round-trip and fidelity fixture matrix including Arabic; explicit unsupported gaps.",
-      "status": "pending",
+      "status": "blocked",
       "evidence": [],
-      "blocker": null
+      "blocker": "Owner approval required after R07.1 packaged stabilization and review."
     },
     {
       "id": "R09",
