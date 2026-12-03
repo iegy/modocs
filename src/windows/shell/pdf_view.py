@@ -15,29 +15,71 @@ from session_files import snapshot
 from worker import contain_process_tree
 
 
-def page_text(text):
+def logical_text(text):
     value = text.get_text_range()
-    if len(value) != text.count_chars():
-        return value
-    # Some PDFs emit each RTL word logically but place words on the line in
-    # left-to-right order. Use glyph coordinates only on unambiguous Arabic lines.
-    lines = []
+    count = text.count_chars()
+    if count > 60000:
+        raise ValueError("Page text exceeds budget")
+    if len(value) != count:
+        # PDFium may expose a different native character count for ligatures
+        # or surrogate pairs. Keep each extracted scalar tied to its source.
+        chunks = [text.get_text_range(i, 1) for i in range(count)]
+        value = "".join(chunks)
+        native = [i for i, chunk in enumerate(chunks) for _ in chunk]
+    else:
+        native = list(range(count))
+    order = []
     offset = 0
     for line in value.splitlines(keepends=True):
         words = list(re.finditer(r"\S+", line))
         if len(words) > 1 and all(unicodedata.bidirectional(c) in ("AL", "NSM")
                                   for word in words for c in word.group()):
-            positions = [text.get_charbox(offset + word.start()) for word in words]
+            positions = [text.get_charbox(native[offset + word.start()]) for word in words]
             if max(box[1] for box in positions) - min(box[1] for box in positions) < 8:
-                order = sorted(zip(positions, words), key=lambda pair: -pair[0][0])
-                ending = line[len(line.rstrip("\r\n")):]
-                lines.append(" ".join(word.group() for _, word in order) + ending)
-            else:
-                lines.append(line)
-        else:
-            lines.append(line)
+                # Reorder the word runs; keep every original whitespace scalar.
+                last = 0
+                indices = []
+                for slot, (_, word) in zip(words, sorted(zip(positions, words), key=lambda pair: -pair[0][0])):
+                    indices.extend(range(last, slot.start()))
+                    indices.extend(range(word.start(), word.end()))
+                    last = slot.end()
+                indices.extend(range(last, len(line)))
+                order.extend(offset + i for i in indices)
+                offset += len(line)
+                continue
+        order.extend(range(offset, offset + len(line)))
         offset += len(line)
-    return "".join(lines)
+    return "".join(value[i] for i in order), [native[i] for i in order]
+
+
+def page_text(text):
+    return logical_text(text)[0]
+
+
+def glyph_layout(document, index, width, height, target):
+    if not 0 <= index < len(document) or min(width, height) < 1 or width * height > 12000000:
+        raise ValueError("Invalid glyph viewport")
+    page = document[index]
+    try:
+        text = page.get_textpage()
+        try:
+            value, indices = logical_text(text)
+            offset = 0
+            with target.open("wb") as output:
+                for char, native in zip(value, indices):
+                    length = 2 if ord(char) > 0xffff else 1
+                    if not char.isspace():
+                        left, bottom, right, top = text.get_charbox(native)
+                        x1, y1, x2, y2 = (ctypes.c_int() for _ in range(4))
+                        if (raw.FPDF_PageToDevice(page, 0, 0, width, height, 0, left, top, x1, y1)
+                            and raw.FPDF_PageToDevice(page, 0, 0, width, height, 0, right, bottom, x2, y2)):
+                            output.write(struct.pack("<6i", offset, length, min(x1.value, x2.value), min(y1.value, y2.value),
+                                                     max(x1.value, x2.value), max(y1.value, y2.value)))
+                    offset += length
+        finally:
+            text.close()
+    finally:
+        page.close()
 
 
 def read_text(page):
@@ -101,6 +143,9 @@ def main():
                     doc = pdfium.PdfDocument(snapshot(req["path"], session))
                 if req.get("cmd") == "find":
                     result = {"match": find_page(doc, req["page"], req["count"], req["query"])}
+                elif req.get("cmd") == "glyphs":
+                    glyph_layout(doc, req["page"], req["width"], req["height"], session / "glyphs.bin")
+                    result = {}
                 else:
                     result = render(doc, req["page"], req["zoom"], session / "page.bmp")
                 print(json.dumps(dict(ok=True, **result)), flush=True)
