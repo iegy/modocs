@@ -23,3 +23,5 @@ The offline Windows workspace includes a contextual ribbon, branded home screen,
 
 ## R07.1 Real Windows stabilization
 Gate R08 on corrective work and explicit owner approval. Diagnose the Portable freeze and disposed frames, isolate faults and protect recoverable edits. Separate active document export from external conversion, provide format-aware creation, assess dedicated PDF rendering and introduce a lightweight image engine. Preserve R12/R13 advanced editing, macro restrictions, third-party rights and the R23 native client gate. Measure both packages against R07 with synthetic fixtures on identical hardware. Verify keyboard-accessible credit and offline operation.
+
+Preserve the fully clickable “Mohammed Hussein | iegy.net” attribution in future Android and Web interfaces. It targets https://iegy.net only on activation and must support keyboard and screen-reader use.

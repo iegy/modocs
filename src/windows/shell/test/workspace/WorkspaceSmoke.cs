@@ -322,6 +322,18 @@ internal static class WorkspaceSmoke
             var tab = shell.Current;
             string dest = Path.Combine(evidence, "created" + format[1]);
             Require(tab.Extension == format[1] && await shell.SaveDocument(tab,dest), "Save correct new format");
+            if (format[0] == "text") {
+                var prior = File.ReadAllBytes(dest);
+                Require(await shell.SaveDocument(tab, dest, "update"), "Update this tab's published file");
+                var previous = Directory.GetFiles(evidence, "created.previous-*.txt").Single();
+                Require(prior.SequenceEqual(File.ReadAllBytes(previous)), "Exact previous version retained");
+                string copy = Path.Combine(evidence, "independent-copy.txt");
+                Require(await shell.SaveDocument(tab, copy, "save_copy") && tab.FilePath == dest, "Copy preserves editing target");
+                File.AppendAllText(dest, "independent change");
+                Require(!await shell.SaveDocument(tab, dest, "update") && File.ReadAllText(dest).Contains("independent change"),
+                    "External edit protected from Save");
+                Require(Directory.GetAccessControl(tab.Editor.Session).AreAccessRulesProtected, "Private session access list");
+            }
             Require(await shell.CloseDocument(tab), "Close created file");
             Require(await shell.OpenDocument(dest) && await shell.CloseDocument(shell.Current), "Reopen " + format[1]);
         }

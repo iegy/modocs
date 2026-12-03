@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
@@ -22,10 +24,25 @@ internal sealed class EditorBridge : IDisposable
     readonly object replies = new object();
     TaskCompletionSource<Dictionary<string, object>> waiting;
     bool disconnected, aborted;
+    internal static string PrivateFolder(string prefix) {
+        string path = Path.Combine(Path.GetTempPath(), prefix + Guid.NewGuid().ToString("N"));
+        var security = new DirectorySecurity();
+        security.SetAccessRuleProtection(true, false);
+        using (var identity = WindowsIdentity.GetCurrent()) {
+            security.AddAccessRule(new FileSystemAccessRule(identity.User, FileSystemRights.FullControl,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        }
+        Directory.CreateDirectory(path, security);
+        return path;
+    }
+
     internal void CancelLoading() {
         lock (replies) {
             aborted = true;
-            if (process != null && !process.HasExited) process.Kill();
+            if (process != null && !process.HasExited) {
+                try { process.Kill(); }
+                catch (InvalidOperationException) { if (!process.HasExited) throw; }
+            }
         }
     }
     public event Action<string, int> Shortcut;
@@ -51,8 +68,7 @@ internal sealed class EditorBridge : IDisposable
         string program = Path.Combine(root, "runtime", "program");
         string[] homes = Directory.GetDirectories(program, "python-core-*");
         if (homes.Length != 1) throw new IOException("Runtime");
-        session = Path.Combine(Path.GetTempPath(), "modocs-edit-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(session);
+        session = PrivateFolder("modocs-edit-");
         var start = new ProcessStartInfo(Path.Combine(homes[0], "bin", "python.exe"));
         start.Arguments = "-B -s \"" + Path.Combine(root, "controller", controller + "c") +
             "\" \"" + program + "\" \"" + session + "\"";

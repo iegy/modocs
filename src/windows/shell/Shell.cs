@@ -364,7 +364,23 @@ internal sealed partial class Shell : Form
                     await tab.Editor.Call(new { cmd = "save", tab = tab.Id, path });
                 }
             }
-            await tab.Editor.Call(new { cmd = "close", tab = tab.Id });
+            bool force = false;
+            try { await tab.Editor.Call(new { cmd = "close", tab = tab.Id }); }
+            catch (IOException ex) {
+                RecordError(ex);
+                var choice = MessageBox.Show(this,
+                    L("The document's frame could not close. Stop its isolated editor? Changes since the last recovery copy may be lost.",
+                      "تعذر إغلاق إطار المستند. هل تريد إنهاء محرره المعزول؟ قد تفقد التعديلات اللاحقة لآخر نسخة استرداد."),
+                    tab.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                if (choice != DialogResult.Yes) return false;
+                force = true;
+            }
+            if (force) {
+                tab.Editor.CancelLoading();
+                await ReleaseEditor(tab, false);
+                RemoveTab(tab);
+                return true;
+            }
             ClearRecovery(tab);
             await ReleaseEditor(tab, true);
             RemoveTab(tab);

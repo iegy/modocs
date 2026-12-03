@@ -103,3 +103,5 @@ At b960fa9 the Windows package job and independent live PDF/recovery inspection 
 b960fa9 package and independent export checks passed. Packaged mixed testing stopped at the first bilingual PDF because the harness passed a path containing a literal parent segment, which the app correctly rejects. Performance stopped at CS1504 before measuring: Framework csc misresolved mixed path separators. Correct the harness paths, retain strict input validation and rerun the same checks. Performance-only test edits may reuse the identical verified candidate package.
 
 e17a1fc compiled the shell, but the Windows fixture harness failed CS0136 because its preview bitmap reused the name of the PDF PictureBox variable. Renamed the local in the test. The earlier frame assertions and print checks remain enabled.
+
+The hardened candidate prompts before terminating only a refusing tab's own controller, retains its recovery data, and creates print/controller scratch with explicit current-user ACLs. Mixed acceptance also checks safe repeat-save backups and modified destination conflicts. Verify the new Windows candidate before recommending it to the owner.

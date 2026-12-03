@@ -49,12 +49,12 @@ internal sealed partial class Shell
 
     async Task PrintTab(DocumentTab tab, bool preview) {
         if (tab == null || tab.Busy || tab.ImageView != null) return;
-        string folder = Path.Combine(Path.GetTempPath(), "modocs-print-" + Guid.NewGuid().ToString("N"));
+        string folder = null;
         tab.Busy = true;
         tab.Surface.Enabled = false;
         RefreshUI();
         try {
-            Directory.CreateDirectory(folder);
+            folder = EditorBridge.PrivateFolder("modocs-print-");
             string path = Path.Combine(folder, "print.pdf");
             if (tab.PdfView != null) await Task.Run(() => File.Copy(tab.PdfView.Snapshot, path));
             else await tab.Editor.Call(new { cmd = "export_pdf", tab = tab.Id, path });
