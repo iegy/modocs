@@ -1,4 +1,5 @@
 """Private editable snapshots and same-volume, create-only publication."""
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -81,10 +82,25 @@ def save_copy(destination, extension, write_document):
         shutil.rmtree(stage)
 
 
+def digest_file(path):
+    digest = hashlib.sha256()
+    total = 0
+    with path.open("rb") as stream:
+        while chunk := stream.read(1024**2):
+            total += len(chunk)
+            if total > MAX_BYTES:
+                raise ValueError("File exceeds size budget")
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+class ConcurrentSaveError(ValueError):
+    """The conflicting version was retained in the unique previous-version backup."""
+
+
 def update_owned_copy(destination, extension, expected_digest, write_document):
     """Replace an app-published copy, retaining the exact previous bytes on Windows."""
     import ctypes
-    import hashlib
     import uuid
 
     path = local_path(destination)
@@ -93,9 +109,8 @@ def update_owned_copy(destination, extension, expected_digest, write_document):
     info = path.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
         raise ValueError("Unsafe destination")
-    with path.open("rb") as stream:
-        if info.st_size > MAX_BYTES or hashlib.sha256(stream.read(MAX_BYTES + 1)).hexdigest() != expected_digest:
-            raise ValueError("Destination changed")
+    if info.st_size > MAX_BYTES or digest_file(path) != expected_digest:
+        raise FileExistsError("Destination changed")
     with tempfile.TemporaryDirectory(prefix=".modocs-update-", dir=path.parent) as work:
         staged = Path(work) / ("document" + extension)
         save_copy(staged, extension, write_document)
@@ -105,4 +120,6 @@ def update_owned_copy(destination, extension, expected_digest, write_document):
                             ctypes.c_uint32, ctypes.c_void_p, ctypes.c_void_p)
         if not replace(str(path), str(staged), str(backup), 0, None, None):
             raise ctypes.WinError(ctypes.get_last_error())
+        if digest_file(backup) != expected_digest:
+            raise ConcurrentSaveError("Changed destination retained in previous-version backup")
         return backup

@@ -15,3 +15,11 @@ Get-ChildItem $out -File | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.T
 Copy-Item "$Work\SHA256SUMS" $out
 Get-Content "$Work\SHA256SUMS"
 if (Test-Path "$Work\gui") { Copy-Item "$Work\SHA256SUMS" "$Work\gui" }
+if (Test-Path "$Work/gui") {
+    Get-AuthenticodeSignature -LiteralPath "$out/MoDocs-setup-x64.exe","$app/MoDocs.exe","$app/controller/pypdfium2_raw/pdfium.dll" |
+        Select-Object @{n='File';e={Split-Path $_.Path -Leaf}},Status,@{n='Signer';e={$_.SignerCertificate.Subject}} |
+        ConvertTo-Json > "$Work/gui/signatures.json"
+    Get-ChildItem $app -Recurse -File | Where-Object { $_.Name -match '(?i)license|copying|notice|copyright' } |
+        ForEach-Object { [pscustomobject]@{Path=[IO.Path]::GetRelativePath($app,$_.FullName); SHA256=(Get-FileHash -LiteralPath $_.FullName).Hash} } |
+        Export-Csv -NoTypeInformation "$Work/gui/third-party-notices.csv"
+}

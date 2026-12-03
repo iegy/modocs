@@ -1,6 +1,5 @@
 """Interactive UNO controller. One isolated GUI engine serves a shell's tabs."""
 import ctypes
-import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -19,7 +18,7 @@ from com.sun.star.util import XModifyListener
 
 from editor_trace import ENABLED, trace
 from arabic_tools import edit as edit_arabic
-from session_files import FORMATS, VIEW_ONLY, save_copy, snapshot, update_owned_copy
+from session_files import FORMATS, VIEW_ONLY, digest_file, save_copy, snapshot, update_owned_copy
 from worker import contain_process_tree
 
 PRINT_LOCK = threading.Lock()
@@ -179,11 +178,15 @@ class Editor:
             self.tabs[tab] = (doc, frame, events, ext, folder, hwnd)
             return {"hwnd": hwnd}
         except Exception:
-            if frame is not None:
-                frame.dispose()
-            elif peer is not None:
-                peer.dispose()
-            shutil.rmtree(folder)
+            try:
+                if frame is not None:
+                    frame.dispose()
+                elif peer is not None:
+                    peer.dispose()
+            except DisposedException:
+                pass
+            finally:
+                shutil.rmtree(folder, ignore_errors=True)
             raise
 
     def dispatch(self, req):
@@ -195,6 +198,15 @@ class Editor:
             if ENABLED:
                 trace(stage, tab=tab, generation=events.generation, saved=events.saved,
                       modified=bool(doc.isModified()))
+        def preserve_dirty_state(was_dirty):
+            # The interactive surface is disabled for an explicit copy/export.
+            self.toolkit.reschedule()
+            self.toolkit.waitUntilAllIdlesDispatched()
+            doc.setModified(bool(was_dirty))
+            if not was_dirty:
+                events.saved = events.generation
+                send(event="clean", tab=tab)
+
         if cmd == "focus":
             frame.activate()
             frame.getComponentWindow().setFocus()
@@ -212,20 +224,25 @@ class Editor:
             model("dirty-query")
             return {"dirty": events.generation != events.saved or doc.isModified()}
         elif cmd == "recovery":
+            generation = events.generation
+            if generation == req.get("generation"):
+                return {"changed": False}
             target = folder / ("recovery" + ext)
             target.unlink(missing_ok=True)
             options = (prop("FilterName", FORMATS[ext]), prop("Overwrite", False))
             if ext == ".txt":
                 options += (prop("FilterOptions", "UTF8"),)
             save_copy(str(target), ext, lambda staged: doc.storeToURL(staged.as_uri(), options))
-            return {"changed": True}
+            return {"changed": True, "generation": generation}
         elif cmd == "export_pdf":
             filters = {".docx": "writer_pdf_Export", ".txt": "writer_pdf_Export",
                        ".xlsx": "calc_pdf_Export", ".pptx": "impress_pdf_Export"}
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
+            was_dirty = events.generation != events.saved or doc.isModified()
             options = (prop("FilterName", filters[ext]), prop("Overwrite", False))
             save_copy(req["path"], ".pdf", lambda target: doc.storeToURL(target.as_uri(), options))
+            preserve_dirty_state(was_dirty)
         elif cmd in ("save", "save_copy", "update"):
             # Let native keystrokes already delivered to the frame reach the model.
             self.toolkit.reschedule()
@@ -234,6 +251,7 @@ class Editor:
             if ext == ".txt":
                 options += (prop("FilterOptions", "UTF8"),)
             model("before-store")
+            was_dirty = events.generation != events.saved or doc.isModified()
             target = Path(req["path"])
             def write(staged):
                 doc.storeToURL(staged.as_uri(), options)
@@ -244,9 +262,9 @@ class Editor:
             else:
                 save_copy(target, ext, write)
             if cmd == "save_copy":
+                preserve_dirty_state(was_dirty)
                 return {}
-            with target.open("rb") as saved:
-                events.published = (target, hashlib.sha256(saved.read()).hexdigest())
+            events.published = (target, digest_file(target))
             model("after-store")
             # Both SaveDocument and the dirty-close path disable this tab's
             # native input until publication completes. storeToURL can emit

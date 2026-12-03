@@ -36,7 +36,6 @@ foreach ($line in Get-Content "$packages\SHA256SUMS") {
 }
 $fixture = (Resolve-Path "$PSScriptRoot/../../../../tests/fixtures/windows-engine/writer.docx").Path
 & "$PSScriptRoot\portable.ps1" -Archive "$packages\MoDocs-portable-x64.zip" -Work $Work -Fixture $fixture
-& "$PSScriptRoot/workspace/run.ps1" -App (Join-Path $Work 'portable/MoDocs') -Evidence (Join-Path $evidence mixed-portable) -MixedOnly
 $association = 'HKCU:\Software\Classes\iegy.MoDocs.Document\shell\open\command'
 $userChoice = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.docx\UserChoice'
 $priorChoice = (Get-ItemProperty $userChoice -ErrorAction SilentlyContinue).ProgId
@@ -53,16 +52,19 @@ try {
         'Opt-in application registered; existing Windows user choice preserved.' | Tee-Object "$evidence/associations.txt"
     }
     if ($disabled) { Set-NetFirewallProfile -Profile $disabled -Enabled True }
-    $binaries = @(Get-ChildItem -LiteralPath $app -Recurse -File | Where-Object {
+    $portableApp = Join-Path $Work 'portable/MoDocs'
+    $binaries = @(Get-ChildItem -LiteralPath $app,$portableApp -Recurse -File | Where-Object {
         $_.Extension -eq '.exe' -or $_.Name -eq 'soffice.bin'
     })
-    foreach ($binary in $binaries) {
-        New-NetFirewallRule -DisplayName "$group $($binary.Name)" -Group $group -Program $binary.FullName `
+    $images = @($binaries.FullName) + @((Join-Path $app 'MoDocs.GuiSmoke.exe'), (Join-Path $portableApp 'MoDocs.GuiSmoke.exe'))
+    foreach ($binary in $images) {
+        New-NetFirewallRule -DisplayName "$group $binary" -Group $group -Program $binary `
             -Profile Any -Direction Outbound -Action Block | Out-Null
     }
     $rules = @(Get-NetFirewallRule -PolicyStore ActiveStore -Group $group | Where-Object Enabled -eq 'True')
-    if (!$rules.Count -or $rules.Count -ne $binaries.Count) { throw 'Missing active offline rules' }
-    "$($rules.Count) outbound block rules for installed executable images" | Tee-Object "$evidence\offline.txt"
+    if (!$rules.Count -or $rules.Count -ne $images.Count) { throw 'Missing active offline rules' }
+    "$($rules.Count) outbound block rules for both package trees and their GUI harnesses" | Tee-Object "$evidence\offline.txt"
+    & "$PSScriptRoot/workspace/run.ps1" -App (Join-Path $Work 'portable/MoDocs') -Evidence (Join-Path $evidence mixed-portable) -MixedOnly
     & "$PSScriptRoot/workspace/run.ps1" -App $app -Evidence (Join-Path $evidence mixed-installed) -MixedOnly
     if ($ServerSmoke) {
         & "$PSScriptRoot\workspace\run.ps1" -App $app -Evidence (Join-Path $evidence template-close) -TemplateOnly

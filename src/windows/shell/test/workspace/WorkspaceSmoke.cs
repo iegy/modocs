@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Printing;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -293,11 +294,69 @@ internal static class WorkspaceSmoke
             actual.Save(Path.Combine(evidence, "bilingual-render.png"));
         }
         Capture(shell,evidence,"bilingual-pdf");
+        // Exercise the same print pages as the preview dialog without sending a physical print.
+        using (var renderer = new EditorBridge("pdf_view.py"))
+        using (var print = Shell.CreatePrintDocument(renderer, viewer.Snapshot, "MoDocs synthetic")) {
+            if (print.PrinterSettings.IsValid) {
+                var controller = new PreviewPrintController();
+                print.PrintController = controller;
+                await Task.Run((Action)print.Print);
+                var output = controller.GetPreviewPageInfo();
+                Require(output.Length == 1 && output[0].Image.Width > 0, "Print preview contains bilingual page");
+                using (var image = output[0].Image)
+                using (var raster = new Bitmap(image, new Size(612,792))) raster.Save(Path.Combine(evidence,"print-preview.png"));
+            } else Console.WriteLine("Physical/driver preview untested: no default printer on this Windows host");
+        }
         Require(await shell.CloseDocument(shell.Current), "Close bilingual PDF");
+    }
+
+    static async Task CheckNew(Shell shell, string evidence) {
+        foreach (var format in new[] { new[] {"blank",".docx"}, new[] {"sheet",".xlsx"}, new[] {"presentation",".pptx"}, new[] {"text",".txt"} }) {
+            shell.Activate();
+            shell.BeginInvoke((Action)delegate { Key(Keys.N, true); });
+            await Wait(() => Application.OpenForms["NewDocument"] != null, "Ctrl+N opened creation chooser");
+            var box = Application.OpenForms["NewDocument"];
+            var choice = (Button)box.Controls.Find(format[0], true).Single();
+            choice.PerformClick();
+            await Wait(() => shell.Current != null && !shell.Current.Busy, "New " + format[0], 45000);
+            var tab = shell.Current;
+            string dest = Path.Combine(evidence, "created" + format[1]);
+            Require(tab.Extension == format[1] && await shell.SaveDocument(tab,dest), "Save correct new format");
+            Require(await shell.CloseDocument(tab), "Close created file");
+            Require(await shell.OpenDocument(dest) && await shell.CloseDocument(shell.Current), "Reopen " + format[1]);
+        }
+    }
+
+    static async Task CheckImage(Shell shell, string evidence) {
+        var source = Path.Combine(evidence,"transparent.png");
+        using (var bmp = new Bitmap(20,12)) {
+            bmp.SetPixel(4,5,Color.FromArgb(128,255,0,0));
+            bmp.Save(source,System.Drawing.Imaging.ImageFormat.Png);
+        }
+        Require(await shell.OpenDocument(source), "Open transparent PNG");
+        var tab = shell.Current;
+        var bar = Children(tab.ImageView).OfType<ToolStrip>().Single();
+        var rotate = bar.Items.Cast<ToolStripItem>().Single(i => i.Text == "Rotate 90°" || i.Text == "تدوير");
+        rotate.PerformClick();
+        await Wait(() => !tab.Busy && tab.Dirty,"Rotate image");
+        var undo = bar.Items.Cast<ToolStripItem>().Single(i => i.Text == "Undo" || i.Text == "تراجع");
+        undo.PerformClick(); await Wait(() => !tab.Busy && !tab.Dirty,"Undo image edit");
+        var redo = bar.Items.Cast<ToolStripItem>().Single(i => i.Text == "Redo" || i.Text == "إعادة");
+        redo.PerformClick(); await Wait(() => !tab.Busy && tab.Dirty,"Redo image edit");
+        var output = Path.Combine(evidence,"rotated.png");
+        await tab.ImageView.PublishImage(output,false,false);
+        Require(await shell.CloseDocument(tab),"Close saved image");
+        using (var original = new Bitmap(source))
+        using (var result = new Bitmap(output)) {
+            Require(original.Size == new Size(20,12) && original.GetPixel(4,5).A == 128,"Source pixel preserved");
+            Require(result.Size == new Size(12,20) && result.GetPixel(6,4).A == 128 && result.GetPixel(0,0).A == 0,"Rotated alpha");
+        }
     }
 
     static async Task Mixed(Shell shell, string evidence, string fixtures)
     {
+        await CheckNew(shell,evidence);
+        await CheckImage(shell,evidence);
         await CheckBilingual(shell,evidence,fixtures);
         var pdf = Path.Combine(evidence, "mixed.pdf");
         string writer = Path.Combine(fixtures, "writer.docx");

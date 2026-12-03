@@ -30,13 +30,38 @@ def page_text(text):
             positions = [text.get_charbox(offset + word.start()) for word in words]
             if max(box[1] for box in positions) - min(box[1] for box in positions) < 8:
                 order = sorted(zip(positions, words), key=lambda pair: -pair[0][0])
-                lines.append(" ".join(word.group() for _, word in order) + line[len(line.rstrip(chr(13) + chr(10))):])
+                ending = line[len(line.rstrip("\r\n")):]
+                lines.append(" ".join(word.group() for _, word in order) + ending)
             else:
                 lines.append(line)
         else:
             lines.append(line)
         offset += len(line)
     return "".join(lines)
+
+
+def read_text(page):
+    text = page.get_textpage()
+    try:
+        if text.count_chars() > 60000:
+            raise ValueError("Page text exceeds budget")
+        return page_text(text)
+    finally:
+        text.close()
+
+
+def find_page(document, start, count, query):
+    if not 0 <= start < len(document) or not 1 <= count <= 8 or not 1 <= len(query) <= 256:
+        raise ValueError("Invalid search")
+    for offset in range(count):
+        index = (start + offset) % len(document)
+        page = document[index]
+        try:
+            if query.casefold() in read_text(page).casefold():
+                return index
+        finally:
+            page.close()
+    return -1
 
 
 def render(document, index, zoom, target):
@@ -59,13 +84,7 @@ def render(document, index, zoom, target):
                     stream.write(ctypes.string_at(ctypes.addressof(image.buffer) + row * image.stride, width * 4))
         finally:
             image.close()
-        text = page.get_textpage()
-        try:
-            if text.count_chars() > 60000:
-                raise ValueError("Page text exceeds budget")
-            return dict(pages=len(document), text=page_text(text))
-        finally:
-            text.close()
+        return dict(pages=len(document), text=read_text(page))
     finally:
         page.close()
 
@@ -80,7 +99,10 @@ def main():
                 req = json.loads(line)
                 if doc is None:
                     doc = pdfium.PdfDocument(snapshot(req["path"], session))
-                result = render(doc, req["page"], req["zoom"], session / "page.bmp")
+                if req.get("cmd") == "find":
+                    result = {"match": find_page(doc, req["page"], req["count"], req["query"])}
+                else:
+                    result = render(doc, req["page"], req["zoom"], session / "page.bmp")
                 print(json.dumps(dict(ok=True, **result)), flush=True)
             except Exception as exc:
                 print(json.dumps(dict(ok=False, error=type(exc).__name__)), flush=True)

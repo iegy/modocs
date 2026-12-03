@@ -11,7 +11,8 @@ permissions:
   contents: read
 concurrency:
   group: windows-shell-${{ github.ref }}
-  cancel-in-progress: true
+  # Preserve the running packaged acceptance and matched-host measurements during relay pushes.
+  cancel-in-progress: false
 jobs:
   inputs:
     runs-on: ubuntu-latest

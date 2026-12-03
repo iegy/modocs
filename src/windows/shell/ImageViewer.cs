@@ -2,7 +2,6 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Windows.Media.Imaging;
@@ -16,7 +15,9 @@ internal sealed class ImageViewer : Panel
     readonly Action refresh;
     readonly List<RotateFlipType> history = new List<RotateFlipType>();
     int position, saved;
+    internal int Revision { get; private set; }
     ToolStripItem indicator;
+    internal Bitmap CloneImage() { return (Bitmap)bitmap.Clone(); }
     internal bool Dirty { get { return saved != position; } }
     readonly PictureBox picture;
     int zoom = 100;
@@ -59,6 +60,7 @@ internal sealed class ImageViewer : Panel
         picture = new PictureBox { SizeMode = PictureBoxSizeMode.StretchImage, Image = image, Size = image.Size };
         scroll.Controls.Add(picture);
         var bar = new ToolStrip { Dock = DockStyle.Top, TabStop = true };
+        bar.Items.Add(new ToolStripLabel(image.Width + " × " + image.Height));
         var minus = bar.Items.Add(arabic ? "تصغير" : "Zoom out");
         var plus = bar.Items.Add(arabic ? "تكبير" : "Zoom in");
         var size = bar.Items.Add("100%");
@@ -95,13 +97,14 @@ internal sealed class ImageViewer : Panel
                 history.Add(transform);
             }
             position += direction < 0 ? -1 : 1;
+            Revision++;
             tab.Dirty = Dirty;
             SetZoom(zoom, indicator);
         } catch (Exception) { MessageBox.Show(this, rtl ? "تعذر تعديل الصورة." : "Could not edit this image."); }
         finally { tab.Busy = false; Enabled = true; refresh(); }
     }
 
-    internal async Task<bool> SaveImage() {
+    internal async Task<bool> SaveImage(bool copy = false) {
         if (tab.Busy) return false;
         using (var dialog = new SaveFileDialog { Filter = "PNG|*.png|JPEG|*.jpg", AddExtension = true }) {
             if (dialog.ShowDialog(this) != DialogResult.OK) return false;
@@ -111,6 +114,16 @@ internal sealed class ImageViewer : Panel
             if ((jpeg && ext != ".jpg" && ext != ".jpeg") || (!jpeg && ext != ".png")) return false;
             if (jpeg && MessageBox.Show(this, rtl ? "سيضغط JPEG الصورة ويستبدل الشفافية بخلفية بيضاء. هل تريد المتابعة؟" :
                 "JPEG uses lossy compression and replaces transparency with white. Continue?", "MoDocs", MessageBoxButtons.OKCancel) != DialogResult.OK) return false;
+            try { await PublishImage(path, jpeg, copy); return true; }
+            catch (Exception) {
+                MessageBox.Show(this, rtl ? "تعذر الحفظ. اختر اسم ملف جديدًا." : "Could not save. Choose a new filename.");
+                return false;
+            }
+        }
+    }
+
+    internal async Task PublishImage(string path, bool jpeg, bool copy) {
+        if (tab.Busy) throw new InvalidOperationException("ImageBusy");
             tab.Busy = true; Enabled = false; refresh();
             try {
                 using (var snapshot = (Bitmap)bitmap.Clone()) await Task.Run(delegate {
@@ -127,12 +140,14 @@ internal sealed class ImageViewer : Panel
                         File.Move(temp, path);
                     } finally { File.Delete(temp); }
                 });
-                saved = position; tab.Dirty = false; return true;
-            } catch (Exception) {
-                MessageBox.Show(this, rtl ? "تعذر الحفظ. اختر اسم ملف جديدًا." : "Could not save. Choose a new filename.");
-                return false;
+                if (!copy) {
+                    saved = position;
+                    tab.Dirty = false;
+                    tab.FilePath = path;
+                    tab.Title = Path.GetFileName(path);
+                    tab.Extension = Path.GetExtension(path).ToLowerInvariant();
+                }
             } finally { tab.Busy = false; Enabled = true; refresh(); }
-        }
     }
 
     void SetZoom(int value, ToolStripItem indicator) {

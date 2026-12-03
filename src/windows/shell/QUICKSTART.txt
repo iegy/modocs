@@ -1,4 +1,4 @@
-MoDocs · Windows x64 · R07
+MoDocs · Windows x64 · R07.1
 Mohammed Hussein | iegy.net
 
 English
@@ -6,11 +6,15 @@ Run MoDocs-setup-x64.exe for a per-user installation, or extract the whole
 portable ZIP and launch MoDocs.exe. Leave the runtime and controller folders
 beside the EXE. The bundled editor opens locally, including on first launch.
 
-Open or drop a DOCX, XLSX, PPTX or UTF-8 TXT file. New creates a Writer
-document. PDF, PNG and JPEG open as view-only tabs. Use Ctrl+Tab to switch.
-Save copy (Ctrl+S) writes a new file. Choose a new name. Your source stays
-intact. Close tab (Ctrl+W) asks about unsaved changes. Export file to PDF
-converts a saved Office file separately; Cancel export leaves the editor open.
+Ctrl+N opens the document chooser for DOCX, XLSX, PPTX, UTF-8 TXT or a starter template.
+Open or drop a supported document and use Ctrl+Tab to switch tabs. Save (Ctrl+S)
+writes a new working copy the first time. Later saves update that copy and retain
+its previous version alongside it. Save As changes the current target; Save a Copy
+leaves the current target active. Export document to PDF uses the live edits.
+Convert external file uses a separately selected Office file. Print and Print Preview
+use the current document. PDF opens in a read-only viewer with zoom, navigation,
+search and selectable page text. Images support rotate, flip and PNG/JPEG copies.
+Home > Recover a document restores an available checkpoint to an unused filename.
 Use the language button to switch the shell between English and Arabic.
 
 العربية
@@ -18,12 +22,13 @@ Use the language button to switch the shell between English and Arabic.
 شغّل MoDocs.exe. احتفظ بمجلدي runtime وcontroller بجانب الملف التنفيذي.
 يفتح المحرر المرفق محليًا منذ التشغيل الأول.
 
-افتح أو اسحب مستند Word أو Excel أو PowerPoint بصيغة DOCX أو XLSX أو PPTX،
-أو ملف نص بترميز UTF-8. ينشئ زر «جديد» مستند كتابة. تُفتح ملفات PDF وصور
-PNG وJPEG للعرض. استخدم Ctrl+Tab للتنقل بين التبويبات، وCtrl+S لحفظ نسخة
-باسم جديد يحافظ على الملف الأصلي. عند إغلاق تبويب بـ Ctrl+W تظهر مطالبة
-إذا كانت فيه تعديلات. يصدّر زر PDF ملف أوفيس محفوظًا في عملية مستقلة،
-ويمكنك إلغاء التصدير ومواصلة التحرير. يبدّل زر اللغة لغة واجهة MoDocs.
+يفتح Ctrl+N نافذة لإنشاء مستند DOCX أو جدول XLSX أو عرض PPTX أو نص UTF-8 أو قالب.
+تنقّل بين التبويبات باستخدام Ctrl+Tab. يحفظ Ctrl+S نسخة عمل عند الحفظ الأول.
+عند تحديثها يحتفظ البرنامج بإصدارها السابق بجانبها. يغيّر «حفظ باسم» وجهة الحفظ،
+ويُبقي «حفظ نسخة» وجهة المستند الحالي. يصدّر زر تصدير المستند التعديلات الحالية
+إلى PDF، ويطلب زر تحويل ملف خارجي اختيار ملف Office منفصل. تتوفر الطباعة والمعاينة.
+يتيح عارض PDF التكبير والتنقل والبحث وتحديد نص الصفحة. يمكن تدوير صور PNG وJPEG
+وعكسها وحفظ نسخة جديدة. لاستعادة نسخة متاحة اختر «استرداد مستند» من الرئيسية.
 
 Workspace · مساحة العمل
 Ctrl+K searches workspace commands. Home opens recent and favorite files or
