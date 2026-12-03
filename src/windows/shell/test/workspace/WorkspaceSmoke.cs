@@ -7,6 +7,9 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml.Linq;
@@ -332,7 +335,14 @@ internal static class WorkspaceSmoke
                 File.AppendAllText(dest, "independent change");
                 Require(!await shell.SaveDocument(tab, dest, "update") && File.ReadAllText(dest).Contains("independent change"),
                     "External edit protected from Save");
-                Require(Directory.GetAccessControl(tab.Editor.Session).AreAccessRulesProtected, "Private session access list");
+                var acl = Directory.GetAccessControl(tab.Editor.Session);
+                var rules = acl.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().ToArray();
+                using (var identity = WindowsIdentity.GetCurrent()) {
+                    Require(acl.AreAccessRulesProtected && rules.Length == 1 && rules[0].IdentityReference.Equals(identity.User)
+                        && rules[0].AccessControlType == AccessControlType.Allow && rules[0].FileSystemRights == FileSystemRights.FullControl
+                        && rules[0].InheritanceFlags == (InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit),
+                        "Only the current user has inheritable access to controller scratch");
+                }
             }
             Require(await shell.CloseDocument(tab), "Close created file");
             Require(await shell.OpenDocument(dest) && await shell.CloseDocument(shell.Current), "Reopen " + format[1]);
@@ -355,9 +365,32 @@ internal static class WorkspaceSmoke
         undo.PerformClick(); await Wait(() => !tab.Busy && !tab.Dirty,"Undo image edit");
         var redo = bar.Items.Cast<ToolStripItem>().Single(i => i.Text == "Redo" || i.Text == "إعادة");
         redo.PerformClick(); await Wait(() => !tab.Busy && tab.Dirty,"Redo image edit");
+        var flip = bar.Items.Cast<ToolStripItem>().Single(i => i.Text == "Flip horizontally" || i.Text == "انعكاس");
+        flip.PerformClick();
+        await Wait(() => !tab.Busy && tab.ImageView.Revision == 4, "Flip rotated image");
+        await shell.CheckpointEdits();
+        string recovery = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "MoDocs", "Recovery", tab.RecoveryId + ".png.recovery");
+        byte[] encrypted = File.ReadAllBytes(recovery);
+        byte[] plain = ProtectedData.Unprotect(encrypted, null, DataProtectionScope.CurrentUser);
+        using (var stream = new MemoryStream(plain))
+        using (var restored = new Bitmap(stream)) {
+            Require(!encrypted.SequenceEqual(plain) && restored.RawFormat.Guid == System.Drawing.Imaging.ImageFormat.Png.Guid
+                && restored.Size == new Size(12,20) && restored.GetPixel(5,4).A == 128, "Protected edited image recovery");
+        }
+        var jpeg = Path.Combine(evidence, "edited-copy.jpeg");
+        await tab.ImageView.PublishImage(jpeg, true, true);
+        using (var converted = new Bitmap(jpeg)) {
+            var white = converted.GetPixel(0,19);
+            Require(tab.FilePath == source && tab.Dirty && converted.RawFormat.Guid == System.Drawing.Imaging.ImageFormat.Jpeg.Guid
+                && converted.Size == new Size(12,20) && white.A == 255 && Math.Min(white.R, Math.Min(white.G, white.B)) >= 245,
+                "JPEG copy flattens onto white and preserves editing target");
+        }
+        undo.PerformClick(); await Wait(() => !tab.Busy && tab.ImageView.Revision == 5, "Undo flip");
         var output = Path.Combine(evidence,"rotated.png");
         await tab.ImageView.PublishImage(output,false,false);
         Require(await shell.CloseDocument(tab),"Close saved image");
+        Require(!File.Exists(recovery), "Clean close removed image recovery");
         using (var original = new Bitmap(source))
         using (var result = new Bitmap(output)) {
             Require(original.Size == new Size(20,12) && original.GetPixel(4,5).A == 128,"Source pixel preserved");

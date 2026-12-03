@@ -25,7 +25,7 @@ if ($TemplateOnly) {
 }
 $runner = Join-Path $App 'MoDocs.GuiSmoke.exe'
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-& $csc /nologo /platform:x64 /codepage:65001 /target:exe "/out:$runner" "/r:$App\MoDocs.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Accessibility.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Xml.Linq.dll "$PSScriptRoot\WorkspaceSmoke.cs"
+& $csc /nologo /platform:x64 /codepage:65001 /target:exe "/out:$runner" "/r:$App\MoDocs.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Accessibility.dll /r:System.Security.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Xml.Linq.dll "$PSScriptRoot\WorkspaceSmoke.cs"
 $fixtures = (Resolve-Path "$PSScriptRoot/../../../../../tests/fixtures/windows-engine").Path
 $phases = if ($MixedOnly) { "mixed" } elseif ($TemplateOnly) { 'immediate-close','template-close' } else { 'workspace','restart' }
 $previousTrace = $env:MODOCS_GUI_DIAGNOSTICS

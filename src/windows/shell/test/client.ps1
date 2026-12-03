@@ -30,12 +30,16 @@ if (!$OnTestDesktop) {
 $packages = Join-Path $Work 'packages'
 $app = Join-Path $Work 'installed'
 $evidence = Join-Path $Work 'gui'
-foreach ($line in Get-Content "$packages\SHA256SUMS") {
-    $digest, $name = $line -split '  ', 2
-    if ((Get-FileHash -LiteralPath (Join-Path $packages $name)).Hash -ne $digest) { throw 'Package digest mismatch' }
+$manifest = Get-Content "$packages/SHA256SUMS"
+foreach ($name in 'MoDocs-portable-x64.zip','MoDocs-setup-x64.exe') {
+    $digest = (Get-FileHash -LiteralPath (Join-Path $packages $name)).Hash.ToLowerInvariant()
+    if (@($manifest | Where-Object { $_ -ceq "$digest  $name" }).Count -ne 1) { throw "Package digest mismatch: $name" }
+    "$digest  $name" | Out-File -Encoding ascii -Append "$evidence/verified-SHA256SUMS"
 }
 $fixture = (Resolve-Path "$PSScriptRoot/../../../../tests/fixtures/windows-engine/writer.docx").Path
-& "$PSScriptRoot\portable.ps1" -Archive "$packages\MoDocs-portable-x64.zip" -Work $Work -Fixture $fixture
+$portableDir = Join-Path $Work portable
+7z x "$packages/MoDocs-portable-x64.zip" "-o$portableDir" -bso0 -bsp0
+if ($LASTEXITCODE) { throw 'Portable extraction failed' }
 $association = 'HKCU:\Software\Classes\iegy.MoDocs.Document\shell\open\command'
 $userChoice = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.docx\UserChoice'
 $priorChoice = (Get-ItemProperty $userChoice -ErrorAction SilentlyContinue).ProgId
@@ -64,6 +68,7 @@ try {
     $rules = @(Get-NetFirewallRule -PolicyStore ActiveStore -Group $group | Where-Object Enabled -eq 'True')
     if (!$rules.Count -or $rules.Count -ne $images.Count) { throw 'Missing active offline rules' }
     "$($rules.Count) outbound block rules for both package trees and their GUI harnesses" | Tee-Object "$evidence\offline.txt"
+    & "$PSScriptRoot/portable.ps1" -Work $Work -Fixture $fixture
     & "$PSScriptRoot/workspace/run.ps1" -App (Join-Path $Work 'portable/MoDocs') -Evidence (Join-Path $evidence mixed-portable) -MixedOnly
     & "$PSScriptRoot/workspace/run.ps1" -App $app -Evidence (Join-Path $evidence mixed-installed) -MixedOnly
     if ($ServerSmoke) {
