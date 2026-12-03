@@ -5,20 +5,19 @@ using Microsoft.Win32;
 internal sealed class WorkspaceTheme
 {
     internal static readonly WorkspaceTheme[] Choices = {
-        new WorkspaceTheme("ocean", "Mo Ocean", "مو أوشن", 0x15243B, 0x347BD5, 0xE9EDF3),
-        new WorkspaceTheme("graphite", "Mo Graphite", "مو غرافيت", 0x20292F, 0x0D9488, 0xE5E7EB),
-        new WorkspaceTheme("violet", "Mo Violet", "مو بنفسجي", 0x29213F, 0x8B5CF6, 0xF0EBFA),
-        new WorkspaceTheme("amber", "Mo Amber", "مو كهرماني", 0x30343B, 0xEA8A32, 0xF1F2F4)
+        new WorkspaceTheme("ocean", "Mo Ocean", 0x15243B, 0x347BD5, 0xE9EDF3),
+        new WorkspaceTheme("graphite", "Mo Graphite", 0x20292F, 0x0D9488, 0xE5E7EB),
+        new WorkspaceTheme("violet", "Mo Violet", 0x29213F, 0x8B5CF6, 0xF0EBFA),
+        new WorkspaceTheme("amber", "Mo Amber", 0x30343B, 0xEA8A32, 0xF1F2F4)
     };
 
-    internal readonly string Id, EnglishName, ArabicName;
+    internal readonly string Id, Name;
     internal readonly Color Primary, Accent, LightWorkspace;
 
-    WorkspaceTheme(string id, string english, string arabic, int primary, int accent, int lightWorkspace)
+    WorkspaceTheme(string id, string name, int primary, int accent, int lightWorkspace)
     {
         Id = id;
-        EnglishName = english;
-        ArabicName = arabic;
+        Name = name;
         Primary = Rgb(primary);
         Accent = Rgb(accent);
         LightWorkspace = Rgb(lightWorkspace);

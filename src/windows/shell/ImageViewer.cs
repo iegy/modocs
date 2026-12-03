@@ -10,7 +10,8 @@ using System.Windows.Media.Imaging;
 internal sealed class ImageViewer : Panel
 {
     Bitmap bitmap;
-    readonly bool rtl;
+    bool rtl;
+    readonly ToolStrip bar = new ToolStrip { Dock = DockStyle.Top, TabStop = true };
     readonly DocumentTab tab;
     readonly Action refresh;
     readonly List<RotateFlipType> history = new List<RotateFlipType>();
@@ -60,35 +61,41 @@ internal sealed class ImageViewer : Panel
 
     internal ImageViewer(Bitmap image, bool arabic, DocumentTab ownerTab, Action update)
     {
-        bitmap = image; rtl = arabic; tab = ownerTab; refresh = update;
+        bitmap = image; tab = ownerTab; refresh = update;
         Dock = DockStyle.Fill;
         picture = new PictureBox { SizeMode = PictureBoxSizeMode.StretchImage, Image = image, Size = image.Size };
         canvas = new DocumentCanvas(picture);
-        var bar = new ToolStrip { Dock = DockStyle.Top, TabStop = true };
         imageState = bar.Items.Add("");
-        var minus = bar.Items.Add(arabic ? "تصغير" : "Zoom out");
-        var plus = bar.Items.Add(arabic ? "تكبير" : "Zoom in");
+        var minus = WorkspaceText.AddCommand(bar,"Zoom out");
+        var plus = WorkspaceText.AddCommand(bar,"Zoom in");
         var size = bar.Items.Add("100%");
         minus.Click += delegate { SetZoom(Math.Max(25, zoom / 2), size); };
         plus.Click += delegate { SetZoom(Math.Min(400, zoom * 2), size); };
         size.Click += delegate { SetZoom(100, size); };
         indicator = size;
-        bar.Items.Add(arabic ? "ملاءمة للنافذة" : "Fit to window").Click += delegate { canvas.SetView(DocumentCanvas.Fit.Page, 1); };
-        bar.Items.Add(arabic ? "الحجم الفعلي" : "Actual size").Click += delegate { SetZoom(100, size); };
+        WorkspaceText.AddCommand(bar,"Fit to window").Click += delegate { canvas.SetView(DocumentCanvas.Fit.Page, 1); };
+        WorkspaceText.AddCommand(bar,"Actual size").Click += delegate { SetZoom(100, size); };
         canvas.Scaled += delegate { zoom = Math.Max(1,canvas.Percent); indicator.Text = zoom + "%"; };
-        bar.Items.Add(arabic ? "تدوير" : "Rotate 90°").Click += async delegate { await Edit(RotateFlipType.Rotate90FlipNone, 1); };
-        bar.Items.Add(arabic ? "انعكاس" : "Flip horizontally").Click += async delegate { await Edit(RotateFlipType.RotateNoneFlipX, 1); };
-        bar.Items.Add(arabic ? "تراجع" : "Undo").Click += async delegate {
+        WorkspaceText.AddCommand(bar,"Rotate 90°").Click += async delegate { await Edit(RotateFlipType.Rotate90FlipNone, 1); };
+        WorkspaceText.AddCommand(bar,"Flip horizontally").Click += async delegate { await Edit(RotateFlipType.RotateNoneFlipX, 1); };
+        WorkspaceText.AddCommand(bar,"Undo").Click += async delegate {
             if (position == 0) return;
             var op = history[position - 1];
             await Edit(op == RotateFlipType.Rotate90FlipNone ? RotateFlipType.Rotate270FlipNone : op, -1);
         };
-        bar.Items.Add(arabic ? "إعادة" : "Redo").Click += async delegate {
+        WorkspaceText.AddCommand(bar,"Redo").Click += async delegate {
             if (position < history.Count) await Edit(history[position], 0);
         };
-        bar.Items.Add(arabic ? "حفظ صورة باسم…" : "Save image as…").Click += async delegate { await SaveImage(); };
+        WorkspaceText.AddCommand(bar,"Save image as…").Click += async delegate { await SaveImage(); };
         Controls.Add(canvas);
         Controls.Add(bar);
+        SetLanguage(arabic);
+    }
+
+    internal void SetLanguage(bool arabic)
+    {
+        rtl=arabic;
+        WorkspaceText.SetLanguage(bar,rtl);
         UpdateState();
     }
 
@@ -109,7 +116,7 @@ internal sealed class ImageViewer : Panel
             Revision++;
             tab.Dirty = Dirty;
             canvas.Arrange(); UpdateState();
-        } catch (Exception) { MessageBox.Show(this, rtl ? "تعذر تعديل الصورة." : "Could not edit this image."); }
+        } catch (Exception) { MessageBox.Show(this, WorkspaceText.Get("Could not edit this image.",rtl)); }
         finally { tab.Busy = false; Enabled = true; refresh(); }
     }
 
@@ -121,11 +128,10 @@ internal sealed class ImageViewer : Panel
             string path = dialog.FileName;
             string ext = Path.GetExtension(path).ToLowerInvariant();
             if ((jpeg && ext != ".jpg" && ext != ".jpeg") || (!jpeg && ext != ".png")) return false;
-            if (jpeg && MessageBox.Show(this, rtl ? "سيضغط JPEG الصورة ويستبدل الشفافية بخلفية بيضاء. هل تريد المتابعة؟" :
-                "JPEG uses lossy compression and replaces transparency with white. Continue?", "MoDocs", MessageBoxButtons.OKCancel) != DialogResult.OK) return false;
+            if (jpeg && MessageBox.Show(this, WorkspaceText.Get("JPEG uses lossy compression and replaces transparency with white. Continue?",rtl), "MoDocs", MessageBoxButtons.OKCancel) != DialogResult.OK) return false;
             try { await PublishImage(path, jpeg, copy); return true; }
             catch (Exception) {
-                MessageBox.Show(this, rtl ? "تعذر الحفظ. اختر اسم ملف جديدًا." : "Could not save. Choose a new filename.");
+                MessageBox.Show(this, WorkspaceText.Get("Could not save. Choose a new filename.",rtl));
                 return false;
             }
         }
@@ -164,7 +170,7 @@ internal sealed class ImageViewer : Panel
         canvas.SetView(DocumentCanvas.Fit.Zoom, value / 100f);
     }
     void UpdateState() {
-        imageState.Text = bitmap.Width + " × " + bitmap.Height + "  " + (Dirty ? (rtl ? "تعديلات غير محفوظة" : "Unsaved edits") : (rtl ? "محفوظ" : "Saved"));
+        imageState.Text = bitmap.Width + " × " + bitmap.Height + "  " + (Dirty ? (WorkspaceText.Get("Unsaved edits",rtl)) : (WorkspaceText.Get("Saved",rtl)));
     }
 
     protected override void Dispose(bool disposing) {

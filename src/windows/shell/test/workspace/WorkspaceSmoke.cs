@@ -338,7 +338,7 @@ internal static class WorkspaceSmoke
     static void TabMenu(Shell shell,string action)
     {
         var menu=Children(shell).OfType<ToolStrip>().SelectMany(strip=>strip.Items.OfType<ToolStripDropDownButton>())
-            .Single(item=>item.Text=="Tabs" || item.Text=="التبويبات");
+            .Single(button=>button.Text=="Tabs" || button.Text=="التبويبات");
         menu.ShowDropDown();
         var item=menu.DropDownItems.Find(action,false).Single();
         Require(item.Enabled,"Available tab action " + action);

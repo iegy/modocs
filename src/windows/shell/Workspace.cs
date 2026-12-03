@@ -208,36 +208,44 @@ internal sealed partial class Shell
         tools.ForeColor=status.ForeColor=Ink;
         tabs.BackColor=Canvas;
         foreach (var page in tabs.Pages) page.BackColor=page.Surface.BackColor=Canvas;
-        tabs.UpdateHeaders(dir,Card,Ink,L("Open documents","المستندات المفتوحة"),verticalTabs,TabLabel("pinned"));
-        header.AccessibleName=L("Workspace navigation","التنقل في مساحة العمل");
-        home.AccessibleName=homeLink.Text=L("Home","الرئيسية");
-        findLink.Text=L("Find a tool","بحث عن أداة");
+        tabs.UpdateHeaders(dir,Card,Ink,L("Open documents"),verticalTabs,TabLabel("pinned"));
+        header.AccessibleName=L("Workspace navigation");
+        home.AccessibleName=homeLink.Text=L("Home");
+        findLink.Text=L("Find a tool");
         findLink.ToolTipText=findLink.Text+" (Ctrl+K)";
-        settingsLink.Text=L("Settings","الإعدادات");
+        settingsLink.Text=L("Settings");
         tabsLink.Text=tabsLink.AccessibleName=TabLabel("tabs");
         foreach (ToolStripItem item in header.Items) item.ForeColor=HeaderInk;
         var tab=Current;
-        section.Text=showHome ? L("Workspace","مساحة العمل") : tab == null ? "" : tab.Extension.Substring(1).ToUpperInvariant();
+        section.Text=showHome ? L("Workspace") : tab == null ? "" : tab.Extension.Substring(1).ToUpperInvariant();
         section.ForeColor=AccentInk(Card);
-        tools.AccessibleName=L("Contextual ribbon","شريط الأدوات السياقي");
+        tools.AccessibleName=L("Contextual ribbon");
         foreach (string id in new[]{"save","saveAs","copy","print","preview","close","export"}) buttons[id].Visible=!showHome;
         arabicMenu.Visible=!showHome && tab!=null && !tab.ReadOnly;
         arabicMenu.Enabled=tab!=null && !tab.Busy && tab.Editor != null && !tab.Editor.IsDisconnected;
-        arabicMenu.AccessibleName=L("Mo Arabic text tools","أدوات Mo Arabic للنص");
+        arabicMenu.AccessibleName=L("Mo Arabic text tools");
         star.Visible=!showHome && tab!=null && tab.FilePath!=null;
         if (star.Available) {
             star.Checked = WorkspaceSettings.Paths("Favorites").Contains(tab.FilePath,StringComparer.OrdinalIgnoreCase);
-            star.Text=star.Checked ? L("Unfavorite","إزالة من المفضلة") : L("Favorite","إضافة للمفضلة");
+            star.Text=star.Checked ? L("Unfavorite") : L("Favorite");
         }
         if (showHome && homeDirty) { BuildHome(); homeDirty=false; }
         RefreshWorkspaceView(showHome);
     }
     void NewHome() { homeDirty=true; RefreshUI(); }
+    void SetWorkspaceLanguage(bool ar) {
+        arabic=ar;
+        foreach(var page in tabs.Pages) {
+            if(page.ImageView!=null) page.ImageView.SetLanguage(ar);
+            if(page.PdfView!=null) page.PdfView.SetLanguage(ar);
+        }
+        WorkspaceSettings.Write("Language",ar ? "ar" : "en");
+    }
     const string Credit = "Mohammed Hussein | iegy.net";
 
     void OpenCredit() {
         try { launchPublisher(new Uri("https://iegy.net")); }
-        catch (System.ComponentModel.Win32Exception) { message.Text = L("Could not open the default browser.", "تعذر فتح المتصفح الافتراضي."); }
+        catch (System.ComponentModel.Win32Exception) { message.Text = L("Could not open the default browser."); }
     }
 
     LinkLabel CreditLink() {
@@ -254,8 +262,8 @@ internal sealed partial class Shell
         var stack=new TableLayoutPanel { Dock=DockStyle.Top, AutoSize=true, ColumnCount=1, GrowStyle=TableLayoutPanelGrowStyle.AddRows };
         stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         home.Controls.Add(stack);
-        AddHeading(stack,L("Document workspace","مساحة المستندات"),21);
-        AddHeading(stack,L("Start from a template","إنشاء من قالب"),12);
+        AddHeading(stack,L("Document workspace"),21);
+        AddHeading(stack,L("Start from a template"),12);
         var cards=new FlowLayoutPanel { AutoSize=true,Dock=DockStyle.Fill,WrapContents=true };
         stack.Controls.Add(cards);
         foreach (string key in new[]{"blank","minutes","budget","slides"}) {
@@ -264,26 +272,26 @@ internal sealed partial class Shell
             card.Click+=async delegate { await OpenDocument(null,template); };
             cards.Controls.Add(card);
         }
-        AddHeading(stack,L("Favorites","المفضلة"),13);
-        AddFiles(stack,"Favorites",L("Star an open document to keep it here.","أضف المستند المفتوح إلى المفضلة ليظهر هنا."));
-        AddHeading(stack,L("Recent files","الملفات الأخيرة"),13);
-        AddFiles(stack,"Recent",L("Files you open will appear here.","ستظهر هنا الملفات التي تفتحها."));
+        AddHeading(stack,L("Favorites"),13);
+        AddFiles(stack,"Favorites",L("Star an open document to keep it here."));
+        AddHeading(stack,L("Recent files"),13);
+        AddFiles(stack,"Recent",L("Files you open will appear here."));
         if (tabs.Pages.Count>0) {
-            var back=HomeButton(L("Return to document","العودة إلى المستند"),false);
+            var back=HomeButton(L("Return to document"),false);
             back.Click+=async delegate { homeSelected=false; RefreshUI(); await FocusTab(Current); };
             stack.Controls.Add(back);
         }
-        var recover = HomeButton(L("Recover a document…","استرداد مستند…"), false);
+        var recover = HomeButton(L("Recover a document…"), false);
         recover.Click += async delegate { await RestoreCopy(); };
         stack.Controls.Add(recover);
         stack.Controls.Add(CreditLink());
-        var about = HomeButton(L("About MoDocs", "حول MoDocs"), false);
+        var about = HomeButton(L("About MoDocs"), false);
         about.Click += delegate {
             using (var box = Dialog(about.Text)) {
                 var layout = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Padding = new Padding(12) };
                 layout.Controls.Add(new Label { Text = "MoDocs", AutoSize = true });
                 layout.Controls.Add(CreditLink());
-                var logs = HomeButton(L("Export error log…", "تصدير سجل الأخطاء…"), false);
+                var logs = HomeButton(L("Export error log…"), false);
                 logs.Click += delegate { ExportErrorLog(); };
                 layout.Controls.Add(logs);
                 box.Controls.Add(layout);
@@ -295,13 +303,13 @@ internal sealed partial class Shell
     }
     string TemplateLabel(string key) {
         switch(key) {
-            case "sheet": return L("Spreadsheet (.xlsx)","جدول بيانات (.xlsx)");
-            case "presentation": return L("Presentation (.pptx)","عرض تقديمي (.pptx)");
-            case "text": return L("Plain text (.txt)","ملف نصي (.txt)");
-            case "minutes": return L("Meeting notes","محضر اجتماع");
-            case "budget": return L("Expense sheet","جدول المصروفات");
-            case "slides": return L("Title slide","شريحة عنوان");
-            default: return L("Blank document","مستند فارغ");
+            case "sheet": return L("Spreadsheet (.xlsx)");
+            case "presentation": return L("Presentation (.pptx)");
+            case "text": return L("Plain text (.txt)");
+            case "minutes": return L("Meeting notes");
+            case "budget": return L("Expense sheet");
+            case "slides": return L("Title slide");
+            default: return L("Blank document");
         }
     }
     void AddHeading(TableLayoutPanel panel,string text,float size) {
@@ -326,33 +334,32 @@ internal sealed partial class Shell
     }
     void Settings()
     {
-        using(var box=Dialog(L("Settings","الإعدادات"))) {
+        using(var box=Dialog(L("Settings"))) {
             box.Name="WorkspaceSettings";
             var savedTheme=theme;
             string savedAppearance=appearance;
             var layout=new FlowLayoutPanel {Dock=DockStyle.Fill, FlowDirection=FlowDirection.TopDown,Padding=new Padding(14),WrapContents=false,AutoScroll=true};
-            var palette=SettingsChoice("themePalette",L("Theme","السمة"),
-                WorkspaceTheme.Choices.Select(choice => (object)L(choice.EnglishName,choice.ArabicName)).ToArray());
+            var palette=SettingsChoice("themePalette",L("Theme"),
+                WorkspaceTheme.Choices.Select(choice => (object)L(choice.Name)).ToArray());
             string[] modes={"light","dark","auto"};
-            var mode=SettingsChoice("theme",L("Appearance","المظهر"),
-                new object[]{L("Light","فاتح"),L("Dark","داكن"),L("Automatic (system)","تلقائي (حسب النظام)")});
+            var mode=SettingsChoice("theme",L("Appearance"),
+                new object[]{L("Light"),L("Dark"),L("Automatic (system)")});
             palette.SelectedIndex=Array.IndexOf(WorkspaceTheme.Choices,savedTheme);
             mode.SelectedIndex=Array.IndexOf(modes,savedAppearance);
-            var reset=HomeButton(L("Reset appearance","استعادة المظهر الافتراضي"),false);reset.Name="resetTheme";
+            var reset=HomeButton(L("Reset appearance"),false);reset.Name="resetTheme";
             var rtl=new CheckBox {Name="language",Text="العربية",Checked=arabic,AutoSize=true};
-            var officeLanguage=new Label {Text=L("Close open Office tabs to apply the interface language to their native controls.",
-                "أغلق تبويبات أوفيس المفتوحة لتطبيق لغة الواجهة على أدوات المحرر الأصلية."),AutoSize=true,MaximumSize=new Size(360,0)};
-            var remember=new CheckBox {Name="remember",Text=L("Remember recent paths on this PC","تذكر مسارات الملفات الأخيرة على هذا الجهاز"),Checked=WorkspaceSettings.Read("History","on")=="on",AutoSize=true};
-            var saveTabs=new CheckBox {Name="saveTabs",Text=L("Remember workspace paths for manual restore","تذكر مسارات مساحة العمل لاستعادتها يدويًا"),Checked=rememberWorkspace,AutoSize=true};
-            var clear=new CheckBox {Name="clearRecent",Text=L("Clear recent paths on save","مسح قائمة الملفات الأخيرة عند الحفظ"),AutoSize=true};
+            var officeLanguage=new Label {Text=L("Close open Office tabs to apply the interface language to their native controls."),AutoSize=true,MaximumSize=new Size(360,0)};
+            var remember=new CheckBox {Name="remember",Text=L("Remember recent paths on this PC"),Checked=WorkspaceSettings.Read("History","on")=="on",AutoSize=true};
+            var saveTabs=new CheckBox {Name="saveTabs",Text=L("Remember workspace paths for manual restore"),Checked=rememberWorkspace,AutoSize=true};
+            var clear=new CheckBox {Name="clearRecent",Text=L("Clear recent paths on save"),AutoSize=true};
             var memory = new ComboBox { Name="memoryMode", DropDownStyle=ComboBoxStyle.DropDownList, Width=330,
-                AccessibleName=L("Office memory mode (next launch)", "نمط ذاكرة أوفيس (التشغيل القادم)") };
-            memory.Items.AddRange(new object[] { L("Automatic (low on 4 GB or less)", "تلقائي (اقتصادي عند ٤ غيغابايت أو أقل)"),
-                L("Low memory — shared Office engine", "ذاكرة منخفضة — محرك أوفيس مشترك"), L("Standard — isolated Office engines", "قياسي — محركات أوفيس معزولة") });
+                AccessibleName=L("Office memory mode (next launch)") };
+            memory.Items.AddRange(new object[] { L("Automatic (low on 4 GB or less)"),
+                L("Low memory — shared Office engine"), L("Standard — isolated Office engines") });
             memory.SelectedIndex = memoryPreference == "low" ? 1 : memoryPreference == "standard" ? 2 : 0;
             var memoryLabel = new Label { Text=memory.AccessibleName, AutoSize=true };
-            var ok=HomeButton(L("Apply","تطبيق"),false); ok.Name="apply"; ok.DialogResult=DialogResult.OK;
-            var cancel=HomeButton(L("Cancel","إلغاء"),false);cancel.DialogResult=DialogResult.Cancel;
+            var ok=HomeButton(L("Apply"),false); ok.Name="apply"; ok.DialogResult=DialogResult.OK;
+            var cancel=HomeButton(L("Cancel"),false);cancel.DialogResult=DialogResult.Cancel;
             var actions=new FlowLayoutPanel {AutoSize=true};
             actions.Controls.AddRange(new Control[]{ok,cancel});
             layout.Controls.AddRange(new Control[]{new Label {Text=palette.AccessibleName,AutoSize=true},palette,
@@ -372,9 +379,8 @@ internal sealed partial class Shell
             }
             memoryPreference = new[] { "auto", "low", "standard" }[memory.SelectedIndex];
             WorkspaceSettings.Write("MemoryMode", memoryPreference);
-            arabic=rtl.Checked;
+            SetWorkspaceLanguage(rtl.Checked);
             WorkspaceSettings.Write("ThemePalette",theme.Id);WorkspaceSettings.Write("Theme",appearance);
-            WorkspaceSettings.Write("Language",arabic?"ar":"en");
             WorkspaceSettings.Write("History",remember.Checked?"on":"off");if(clear.Checked) WorkspaceSettings.ClearRecent();
             rememberWorkspace=saveTabs.Checked;
             WorkspaceSettings.Write("RememberWorkspace",rememberWorkspace ? "on" : "off");
@@ -421,11 +427,11 @@ internal sealed partial class Shell
             .Select(x=>new KeyValuePair<string,string>(x.Key,x.Value.Text)).ToList();
         items.Add(new KeyValuePair<string,string>("settings",settingsLink.Text));
         items.Add(new KeyValuePair<string,string>("home",homeLink.Text));
-        if(arabicMenu.Available && arabicMenu.Enabled) items.Add(new KeyValuePair<string,string>("arabic","Mo Arabic · "+L("Text tools","أدوات النص")));
+        if(arabicMenu.Available && arabicMenu.Enabled) items.Add(new KeyValuePair<string,string>("arabic","Mo Arabic · "+L("Text tools")));
         if(star.Available) items.Add(new KeyValuePair<string,string>("star",star.Text));
         if(tabs.Pages.Count>0) items.Add(new KeyValuePair<string,string>("findTab",TabLabel("findTab")));
         if(recentlyClosed.Count>0) items.Add(new KeyValuePair<string,string>("reopenTab",TabLabel("reopenTab")));
-        string action=FindChoice(findLink.Text,L("Matching commands","الأوامر المطابقة"),items);
+        string action=FindChoice(findLink.Text,L("Matching commands"),items);
         if(action!=null) await Command(action);
         else await FocusTab(Current);
     }

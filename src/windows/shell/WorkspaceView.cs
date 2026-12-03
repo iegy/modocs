@@ -40,11 +40,11 @@ internal sealed partial class Shell
         };
         viewLink.DropDownOpening+=delegate {
             while(viewLink.DropDownItems.Count!=0) viewLink.DropDownItems[0].Dispose();
-            AddViewAction("compactRibbon",L("Compact ribbon","شريط أدوات مضغوط"),compactRibbon);
-            AddViewAction("navigationPanel",L("Navigation panel","لوحة التنقل"),showNavigation);
-            AddViewAction("propertiesPanel",L("Document properties","خصائص المستند"),showProperties);
-            AddViewAction("fullScreen",L("Full screen","ملء الشاشة"),fullScreen,"Ctrl+Alt+Shift+F11");
-            AddViewAction("distractionFree",L("Distraction-free editing","تحرير بلا تشتيت"),distractionFree,"Ctrl+Alt+Shift+F12");
+            AddViewAction("compactRibbon",L("Compact ribbon"),compactRibbon);
+            AddViewAction("navigationPanel",L("Navigation panel"),showNavigation);
+            AddViewAction("propertiesPanel",L("Document properties"),showProperties);
+            AddViewAction("fullScreen",L("Full screen"),fullScreen,"Ctrl+Alt+Shift+F11");
+            AddViewAction("distractionFree",L("Distraction-free editing"),distractionFree,"Ctrl+Alt+Shift+F12");
         };
     }
 
@@ -98,7 +98,7 @@ internal sealed partial class Shell
 
     void RefreshWorkspaceView(bool showHome)
     {
-        viewLink.Text=viewLink.AccessibleName=L("View","عرض");
+        viewLink.Text=viewLink.AccessibleName=L("View");
         bool showChrome=!distractionFree || showHome;
         header.Visible=tools.Visible=status.Visible=showChrome;
         tabs.ShowTabStrip(showChrome);
@@ -110,16 +110,16 @@ internal sealed partial class Shell
         navigator.Dock=arabic ? DockStyle.Right : DockStyle.Left;
         properties.Dock=arabic ? DockStyle.Left : DockStyle.Right;
         navigator.RightToLeft=properties.RightToLeft=arabic ? RightToLeft.Yes : RightToLeft.No;
-        navigationList.AccessibleName=navigator.AccessibleName=L("Open document navigation","التنقل في المستندات المفتوحة");
-        properties.AccessibleName=L("Document properties","خصائص المستند");
-        propertiesPath.AccessibleName=L("Document path","مسار المستند");
+        navigationList.AccessibleName=navigator.AccessibleName=L("Open document navigation");
+        properties.AccessibleName=L("Document properties");
+        propertiesPath.AccessibleName=L("Document path");
         if(navigator.Visible) UpdateNavigator();
         var tab=Current;
         if(properties.Visible && tab!=null) {
             propertiesName.Text=tab.Title;
-            propertiesPath.Text=tab.FilePath??L("Unsaved document","مستند غير محفوظ");
-            propertiesState.Text=tab.Extension.TrimStart('.').ToUpperInvariant()+" · "+(tab.Dirty ? L("Unsaved changes","تعديلات غير محفوظة") :
-                tab.ReadOnly ? L("View only","للعرض فقط") : L("Editable","قابل للتحرير"));
+            propertiesPath.Text=tab.FilePath??L("Unsaved document");
+            propertiesState.Text=tab.Extension.TrimStart('.').ToUpperInvariant()+" · "+(tab.Dirty ? L("Unsaved changes") :
+                tab.ReadOnly ? L("View only") : L("Editable"));
         }
         foreach(var panel in new[]{navigator,properties}) if(panel.Visible) Colorize(panel);
     }

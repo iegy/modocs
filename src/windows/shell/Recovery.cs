@@ -65,7 +65,7 @@ internal sealed partial class Shell
                         tab.RecoveryGeneration = Convert.ToInt32(reply["generation"]);
                     }
                 } catch (Exception) {
-                    message.Text = L("Recovery copy unavailable. Save a copy now.", "تعذر إنشاء نسخة استرداد. احفظ نسخة الآن.");
+                    message.Text = L("Recovery copy unavailable. Save a copy now.");
                 } finally { tab.Busy = false; }
             }
         } finally { recovering = false; }
@@ -73,13 +73,13 @@ internal sealed partial class Shell
 
     async Task RestoreCopy() {
         if (!Directory.Exists(recoveryRoot) || Directory.GetFiles(recoveryRoot, "*.recovery").Length == 0) {
-            message.Text = L("No recovery copies available.", "لا توجد نسخ للاسترداد."); return;
+            message.Text = L("No recovery copies available."); return;
         }
-        using (var source = new OpenFileDialog { InitialDirectory = recoveryRoot, Filter = "MoDocs|*.recovery" }) {
+        using (var source = new OpenFileDialog { InitialDirectory = recoveryRoot, Filter = L("Recovery copies")+"|*.recovery" }) {
             if (source.ShowDialog(this) != DialogResult.OK) return;
             string ext = Path.GetExtension(Path.GetFileNameWithoutExtension(source.FileName));
             if (!new[] { ".docx", ".xlsx", ".pptx", ".txt", ".png" }.Contains(ext)) return;
-            using (var output = new SaveFileDialog { Title = L("Restore to a new file", "استرداد في ملف جديد"), Filter = "*" + ext + "|*" + ext, DefaultExt = ext.Substring(1) }) {
+            using (var output = new SaveFileDialog { Title = L("Restore to a new file"), Filter = "*" + ext + "|*" + ext, DefaultExt = ext.Substring(1) }) {
                 if (output.ShowDialog(this) != DialogResult.OK) return;
                 string selected = source.FileName, dest = output.FileName;
                 try {
@@ -93,7 +93,7 @@ internal sealed partial class Shell
                         } finally { File.Delete(temp); }
                     });
                     await OpenDocument(dest);
-                } catch (Exception) { message.Text = L("Could not restore to that file.", "تعذر الاسترداد إلى ذلك الملف."); }
+                } catch (Exception) { message.Text = L("Could not restore to that file."); }
             }
         }
     }

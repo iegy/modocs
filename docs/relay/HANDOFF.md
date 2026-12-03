@@ -219,3 +219,6 @@ Browser-style document tabs now support pin/unpin, drag reordering within pin gr
 
 
 Added an expandable/compact contextual ribbon, independently collapsible navigation and document properties panels, fullscreen and distraction-free mode. Fullscreen updates the existing Windows frame without replacing its HWND. Added Windows checks for the selected document, attached editor, panel collapse and restored window bounds. Windows execution pending. [Draft PR #16](https://github.com/iegy/modocs/pull/16)
+
+
+Centralized Windows shell, workspace, dialog, PDF/image viewer and Mo Arabic strings in a single English-to-Arabic catalog with automated key and format-slot checks. Open application-owned viewers relocalize without resetting their document state. The installer uses the compiler-provided Arabic RTL catalog and localized MoDocs task messages. Added the terminology glossary. The shell and Windows workspace harness compiled locally as C# 5 against .NET Framework 4.8 reference assemblies. All 26 Python regressions passed. The combined Windows candidate still needs runtime and installer evidence. [Draft PR #16](https://github.com/iegy/modocs/pull/16)

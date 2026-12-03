@@ -18,7 +18,7 @@ internal sealed class PdfViewer : Panel
     readonly ToolStripLabel state = new ToolStripLabel();
     internal string Snapshot { get { return Path.Combine(worker.Session, "working.pdf"); } }
     readonly string path;
-    readonly bool arabic;
+    bool arabic;
     int page, pages, zoom = 100;
     bool rendering, stopping, searching, cancelSearch;
     struct Glyph {
@@ -31,7 +31,7 @@ internal sealed class PdfViewer : Panel
     string pageText = "";
     Point anchor, pointer;
     bool dragging;
-    ToolStripItem copy;
+    ToolStripItem copy, find;
     internal string SelectedText { get { return pageText.Substring(selectionStart, selectionEnd-selectionStart); } }
 
     async Task<List<Glyph>> LoadGlyphs(int version) {
@@ -87,7 +87,7 @@ internal sealed class PdfViewer : Panel
     void CopyText() {
         if (!copy.Enabled) return;
         try { Clipboard.SetText(SelectedText); }
-        catch (ExternalException) { state.Text = arabic ? "الحافظة مشغولة" : "Clipboard busy"; }
+        catch (ExternalException) { state.Text = WorkspaceText.Get("Clipboard busy",arabic); }
     }
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData) {
         if (!query.Focused && !text.Focused && keyData == (Keys.Control | Keys.C)) { CopyText(); return true; }
@@ -107,18 +107,18 @@ internal sealed class PdfViewer : Panel
             }
     }
     internal PdfViewer(string file, bool rtl) {
-        path = file; arabic = rtl;
+        path = file;
         Dock = DockStyle.Fill;
         canvas = new DocumentCanvas(picture);
         canvas.Scaled += UpdatePageIndicator;
         Controls.Add(canvas); Controls.Add(text); Controls.Add(bar);
-        bar.Items.Add(rtl ? "السابق" : "Previous").Click += async delegate { if (page > 0) await Change(page - 1, zoom); };
-        bar.Items.Add(rtl ? "التالي" : "Next").Click += async delegate { if (page + 1 < pages) await Change(page + 1, zoom); };
-        bar.Items.Add("−").Click += async delegate { await Change(page, zoom == 200 ? 150 : Math.Max(50, zoom - 25)); };
-        bar.Items.Add("+").Click += async delegate { await Change(page, zoom >= 150 ? 200 : zoom + 25); };
-        bar.Items.Add(rtl ? "ملاءمة للعرض" : "Fit width").Click += delegate { canvas.SetView(DocumentCanvas.Fit.Width, 1); };
-        bar.Items.Add(rtl ? "ملاءمة للصفحة" : "Fit page").Click += delegate { canvas.SetView(DocumentCanvas.Fit.Page, 1); };
-        copy = bar.Items.Add(rtl ? "نسخ" : "Copy");
+        WorkspaceText.AddCommand(bar,"Previous").Click += async delegate { if (page > 0) await Change(page - 1, zoom); };
+        WorkspaceText.AddCommand(bar,"Next").Click += async delegate { if (page + 1 < pages) await Change(page + 1, zoom); };
+        WorkspaceText.AddCommand(bar,"Zoom out").Click += async delegate { await Change(page, zoom == 200 ? 150 : Math.Max(50, zoom - 25)); };
+        WorkspaceText.AddCommand(bar,"Zoom in").Click += async delegate { await Change(page, zoom >= 150 ? 200 : zoom + 25); };
+        WorkspaceText.AddCommand(bar,"Fit width").Click += delegate { canvas.SetView(DocumentCanvas.Fit.Width, 1); };
+        WorkspaceText.AddCommand(bar,"Fit page").Click += delegate { canvas.SetView(DocumentCanvas.Fit.Page, 1); };
+        copy = WorkspaceText.AddCommand(bar,"Copy");
         copy.Enabled = false; copy.Click += delegate { CopyText(); };
         picture.Cursor = Cursors.IBeam;
         picture.Paint += PaintSelection;
@@ -127,21 +127,30 @@ internal sealed class PdfViewer : Panel
             int current = ++gesture;
             anchor = pointer = e.Location; dragging = true; picture.Capture = true; canvas.Focus();
             try { await GetGlyphs(); if (current == gesture && !stopping) SelectDrag(); }
-            catch (Exception) { if (!stopping) state.Text = rtl ? "تعذر تحديد النص" : "Text selection unavailable"; }
+            catch (Exception) { if (!stopping) state.Text = WorkspaceText.Get("Text selection unavailable",arabic); }
         };
         picture.MouseMove += delegate(object sender, MouseEventArgs e) { if (dragging) { pointer=e.Location; SelectDrag(); } };
         picture.MouseUp += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left && dragging) { pointer=e.Location; dragging=false; picture.Capture=false; SelectDrag(); }
         };
-        text.AccessibleName = rtl ? "نص الصفحة" : "Page text";
-        bar.Items.Add(text.AccessibleName).Click += delegate { text.Visible = !text.Visible; if (text.Visible) text.Focus(); };
-        query.MaxLength = 256; query.AccessibleName = rtl ? "بحث في الملف" : "Find in PDF"; bar.Items.Add(query);
-        var find = bar.Items.Add(query.AccessibleName);
+        WorkspaceText.AddCommand(bar,"Page text").Click += delegate { text.Visible = !text.Visible; if (text.Visible) text.Focus(); };
+        query.MaxLength = 256; bar.Items.Add(query);
+        find = WorkspaceText.AddCommand(bar,"Find in PDF");
         find.Click += async delegate { await Find(find); };
         query.KeyDown += async delegate(object sender, KeyEventArgs args) {
             if (args.KeyCode == Keys.Enter) { args.SuppressKeyPress = true; await Find(find); }
         };
         bar.Items.Add(state);
+        SetLanguage(rtl);
+    }
+
+    internal void SetLanguage(bool rtl)
+    {
+        arabic=rtl;
+        WorkspaceText.SetLanguage(bar,rtl);
+        text.AccessibleName=WorkspaceText.Get("Page text",rtl);
+        query.AccessibleName=WorkspaceText.Get("Find in PDF",rtl);
+        if(searching) find.Text=find.AccessibleName=WorkspaceText.Get("Cancel search",rtl);
     }
 
     async Task Find(ToolStripItem action) {
@@ -149,7 +158,7 @@ internal sealed class PdfViewer : Panel
         string needle = query.Text;
         if (rendering || stopping || needle.Length == 0) return;
         searching = true; cancelSearch = false;
-        action.Text = arabic ? "إلغاء البحث" : "Cancel search";
+        action.Text = action.AccessibleName = WorkspaceText.Get("Cancel search",arabic);
         try {
             int index = pageText.IndexOf(needle, selectionEnd, StringComparison.OrdinalIgnoreCase);
             for (int checkedPages = 0; index < 0 && checkedPages < pages - 1; ) {
@@ -175,15 +184,15 @@ internal sealed class PdfViewer : Panel
                 if (first.Length > 0 && picture.Height > canvas.Height)
                     canvas.AutoScrollPosition = new Point(-canvas.AutoScrollPosition.X,Math.Max(0,first.Box.Top * picture.Height/picture.Image.Height - canvas.ClientSize.Height/2));
             }
-            else state.Text = arabic ? "لا توجد نتائج" : "No match";
-        } catch (Exception) { if (!stopping) state.Text = arabic ? "تعذر البحث" : "Search failed"; }
-        finally { searching = false; if (!IsDisposed) action.Text = query.AccessibleName; }
+            else state.Text = WorkspaceText.Get("No match",arabic);
+        } catch (Exception) { if (!stopping) state.Text = WorkspaceText.Get("Search failed",arabic); }
+        finally { searching = false; if (!IsDisposed) action.Text = action.AccessibleName = query.AccessibleName; }
     }
 
     async Task Change(int index, int percent) {
         if (searching) return;
         try { if (percent != zoom) canvas.SetView(DocumentCanvas.Fit.Zoom, 1); await Render(index, percent); }
-        catch (Exception) { if (!IsDisposed) state.Text = arabic ? "تعذر عرض الصفحة" : "Could not display page"; }
+        catch (Exception) { if (!IsDisposed) state.Text = WorkspaceText.Get("Could not display page",arabic); }
     }
 
     internal async Task Render(int index, int percent) {

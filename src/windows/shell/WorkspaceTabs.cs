@@ -15,23 +15,23 @@ internal sealed partial class Shell
     string[] restoreEntries = new string[0];
 
     // Keep the searchable labels, menus, and shortcuts on the same bilingual entries.
-    static readonly Dictionary<string,string[]> TabLabels = new Dictionary<string,string[]> {
-        { "tabs", new[] { "Tabs", "التبويبات" } },
-        { "findTab", new[] { "Search open tabs", "بحث في التبويبات المفتوحة" } },
-        { "reopenTab", new[] { "Reopen closed tab", "إعادة فتح التبويب المغلق" } },
-        { "restoreTabs", new[] { "Restore last workspace", "استعادة مساحة العمل السابقة" } },
-        { "pinTab", new[] { "Pin tab", "تثبيت التبويب" } },
-        { "unpinTab", new[] { "Unpin tab", "إلغاء تثبيت التبويب" } },
-        { "pinned", new[] { "Pinned", "مثبّت" } },
-        { "closeTab", new[] { "Close tab", "إغلاق التبويب" } },
-        { "closeOthers", new[] { "Close other tabs", "إغلاق التبويبات الأخرى" } },
-        { "closeAll", new[] { "Close all tabs", "إغلاق كل التبويبات" } },
-        { "vertical", new[] { "Vertical tabs", "تبويبات عمودية" } },
-        { "horizontal", new[] { "Horizontal tabs", "تبويبات أفقية" } },
-        { "matchingTabs", new[] { "Matching tabs", "التبويبات المطابقة" } }
+    static readonly Dictionary<string,string> TabLabels = new Dictionary<string,string> {
+        { "tabs", "Tabs" },
+        { "findTab", "Search open tabs" },
+        { "reopenTab", "Reopen closed tab" },
+        { "restoreTabs", "Restore last workspace" },
+        { "pinTab", "Pin tab" },
+        { "unpinTab", "Unpin tab" },
+        { "pinned", "Pinned" },
+        { "closeTab", "Close tab" },
+        { "closeOthers", "Close other tabs" },
+        { "closeAll", "Close all tabs" },
+        { "vertical", "Vertical tabs" },
+        { "horizontal", "Horizontal tabs" },
+        { "matchingTabs", "Matching tabs" }
     };
 
-    string TabLabel(string key) { return TabLabels[key][arabic ? 1 : 0]; }
+    string TabLabel(string key) { return L(TabLabels[key]); }
 
     void InitTabs()
     {
@@ -92,10 +92,10 @@ internal sealed partial class Shell
     async Task FindTab()
     {
         if(tabs.Pages.Count==0) return;
-        var options=tabs.Pages.Select(p=>new KeyValuePair<string,string>(p.Id.ToString(CultureInfo.InvariantCulture),
+        var options=tabs.Pages.Select(p=>new KeyValuePair<string,string>(Convert.ToString(p.Id,CultureInfo.InvariantCulture),
             (p.Dirty ? "* " : "")+(p.FilePath??p.Title))).ToList();
         string selected=FindChoice(TabLabel("findTab"),TabLabel("matchingTabs"),options,"TabSearch");
-        var target=tabs.Pages.FirstOrDefault(p=>p.Id.ToString(CultureInfo.InvariantCulture)==selected);
+        var target=tabs.Pages.FirstOrDefault(p=>Convert.ToString(p.Id,CultureInfo.InvariantCulture)==selected);
         if(target==null) { await FocusTab(Current);return; }
         homeSelected=false;
         tabs.SelectPage(target);
@@ -168,7 +168,7 @@ internal sealed partial class Shell
             }
             if(selected!=null && !selected.IsDisposed) tabs.SelectPage(selected);
             RefreshUI();
-            if(skipped>0) message.Text=L("Some files could not be restored.","تعذرت استعادة بعض الملفات.");
+            if(skipped>0) message.Text=L("Some files could not be restored.");
         } finally { restoringWorkspace=false; }
     }
 

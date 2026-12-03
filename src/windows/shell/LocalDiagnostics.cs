@@ -30,11 +30,11 @@ internal sealed partial class Shell
     }
 
     void ExportErrorLog() {
-        using (var dialog = new SaveFileDialog { Filter = "Log|*.log", FileName = "MoDocs-errors.log" }) {
+        using (var dialog = new SaveFileDialog { Filter = L("Diagnostic log")+"|*.log", FileName = "MoDocs-errors.log" }) {
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
             try { ExportDiagnosticReport(dialog.FileName); }
-            catch (IOException) { message.Text = L("Choose a new writable file.", "اختر ملفًا جديدًا قابلاً للكتابة."); }
-            catch (UnauthorizedAccessException) { message.Text = L("Access denied.", "رُفض الوصول."); }
+            catch (IOException) { message.Text = L("Choose a new writable file."); }
+            catch (UnauthorizedAccessException) { message.Text = L("Access denied."); }
         }
     }
 }
