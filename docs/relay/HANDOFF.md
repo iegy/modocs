@@ -286,6 +286,12 @@ The 4725284 mouse rerun exposed the real 44×35 Arabic Line Spacing button. The 
 
 The e1ba2de standalone Setup and Portable digests match the original Windows desktop manifest. The archived 900 MiB-capped samples record 5800.5 ms median cold Writer and 406.3 MiB tree private. The owner’s low-spec targets remain open. [Package links and raw benchmark](R07.2-HYBRID-DESIGN.md#responsive-and-arabic-setup-candidate-downloads)
 
-The owner requested mandatory Mo Drop — Powered by Jisr integration during R16. The master plan, task graph, acceptance, quality matrix and ADR 0003 record the approved scope, source and licensing review, offline browser workflows and security requirements. R07.2 remains active. [Jisr](https://github.com/iegy/Jisr)
+The owner requested mandatory Mo Drop — Powered by Jisr integration during R16. The master plan, task graph, acceptance and quality matrix record the approved scope, offline browser workflows and security requirements. ADR 0003 provides the source and licensing review boundary. R07.2 remains active. [Jisr](https://github.com/iegy/Jisr)
 
 The companion ADR wording change made the conservative package matcher reject reuse. The unnecessary full Windows run was canceled, and the ADR remains the reviewed reference. The required Jisr scope is in the relay files. The hover retest also confirms the OS cursor position after movement and can reuse the exact e1ba2de package. [Canceled build](https://github.com/iegy/modocs/actions/runs/47204009667)
+
+Keep pushing meaningful changes within the owner’s five-minute remote checkpoint interval when connectivity permits. Verify the remote SHA after every push and update this handoff, TASKS.json and the active PR. [Current exact-package hover run](https://github.com/iegy/modocs/actions/runs/47204138520)
+
+Windows Server hover acceptance passed at 7a182b5 on the exact e1ba2de application bundle. The physical cursor at (330, 146) highlighted the real Writer Line Spacing button. The native popup at (576, 167) showed “اضبط تباعد الأسطر”, confirmed by visual inspection and Arabic OCR of the captured pixels. The popup disappeared when the pointer left. The archive SHA-256 and package manifest matched GitHub and the original desktop evidence. No product binaries changed. [Windows hover artifact](https://github.com/iegy/modocs/actions/runs/47204138520/artifacts/15773863929) · [Archived crop and logs](evidence/r07.2/7a182b5/native-hover)
+
+R07.2 is ready for owner review of draft PR #16. On approval, record it, integrate via the existing PR, verify the exact develop SHA and start R08 from that integrated revision. Full native localization, native Windows 10/11 x64, physical print, reference performance and security remain later gates.
