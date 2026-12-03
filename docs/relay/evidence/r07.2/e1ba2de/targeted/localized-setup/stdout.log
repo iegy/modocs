@@ -1,0 +1,2 @@
+Arabic setup bounds: cancel={X=224,Y=554,Width=75,Height=23} next={X=309,Y=554,Width=75,Height=23} credit={X=632,Y=554,Width=170,Height=23}
+PASS Arabic wizard pointer navigation, mirrored controls, localized registration, unchanged default choice and uninstall.

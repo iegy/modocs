@@ -79,7 +79,7 @@ internal static partial class HybridAcceptance
 
     static void CheckLocalizedSetup(string evidence,string package)
     {
-        string destination=Path.Combine(evidence,"installed");
+        string destination=Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(evidence)),"localized-install");
         string log=Path.Combine(evidence,"setup-ar.log");
         var previous=Registry.GetValue(UserChoice,"ProgId",null);
         bool rtlSeen=false, installedPage=false, finishedPage=false;

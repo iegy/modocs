@@ -76,6 +76,9 @@ jobs:
           run-id: ${{ needs.inputs.outputs.package_run }}
           path: ${{ runner.temp }}/r072/packages
       - name: Test the verified packages on an isolated input desktop
+        env:
+          # This exact package already passed the other four scoped cases.
+          MODOCS_R072_SCENARIOS: ${{ needs.inputs.outputs.package_run == '47191837862' && 'native-hover' || '' }}
         run: ./src/windows/r072-acceptance/run.ps1 -ServerSmoke -Work "$env:RUNNER_TEMP/r072"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()

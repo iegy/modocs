@@ -31,7 +31,6 @@ internal static partial class HybridAcceptance
         WorkspaceSettings.Write("RememberWorkspace","off");
         if(scenario=="protected-restore") PrepareProtectedRestore(evidence,fixtures);
         using(var shell=new Shell(uri=>{},"low")) {
-            int result=0;
             shell.Shown+=async delegate {
                 try {
                     if(scenario=="protected-restore") await CheckProtectedRestore(shell,evidence);
@@ -39,15 +38,16 @@ internal static partial class HybridAcceptance
                         await CheckHybridLayout(shell,evidence,fixtures,scenario=="scaled-layout");
                     else if(scenario=="native-hover") await CheckNativeHover(shell,evidence,fixtures,args[3]);
                     else throw new ArgumentException(scenario);
+                    await CloseSyntheticTabs(shell,evidence);
                 } catch(Exception error) {
                     Console.Error.WriteLine(error);
                     Capture(shell,evidence,scenario+"-failure");
-                    result=1;
+                    Environment.Exit(1);
                 }
                 shell.Close();
             };
             Application.Run(shell);
-            return result;
+            return 0;
         }
     }
 
@@ -80,6 +80,28 @@ internal static partial class HybridAcceptance
     }
 
     [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
+    [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr window);
+    [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr window,int item);
+
+    static async Task CloseSyntheticTabs(Shell shell,string evidence) {
+        var host=Children(shell).OfType<DocumentHost>().Single();
+        foreach(var document in host.Pages.ToArray()) {
+            var closing=shell.CloseDocument(document);
+            IntPtr popup=IntPtr.Zero;
+            await Wait(()=> {
+                popup=GetLastActivePopup(shell.Handle);
+                return closing.IsCompleted || popup!=IntPtr.Zero && popup!=shell.Handle && IsWindowVisible(popup);
+            },"Close the synthetic editor fixture",18000);
+            if(!closing.IsCompleted) {
+                var text=VisibleChildren(popup).Select(WindowText);
+                Require(text.Contains("حفظ نسخة قبل الإغلاق؟"),"Only the expected Arabic save-copy prompt can be dismissed");
+                SaveScreen(WindowBounds(popup),Path.Combine(evidence,"ar-discard-synthetic-tab-"+document.Id+".png"));
+                ClickWindow(GetDlgItem(popup,7));
+                await Wait(()=>closing.IsCompleted,"Close synthetic fixture after choosing No",18000);
+            }
+            Require(await closing,"Synthetic fixture closed through the normal workspace action");
+        }
+    }
 
     static void PrepareProtectedRestore(string evidence,string fixtures)
     {
@@ -211,11 +233,12 @@ internal static partial class HybridAcceptance
         Console.WriteLine("Compact frame {0} preserves editor viewport {1}",shell.Size,editor.Surface.ClientSize);
         Require(editor.Child==handle && Shell.IsChild(host.Handle,handle) && strip.Visible,"Compact layout preserves native attachment and tab access");
         var dialog=await OpenArabicSettings(shell);
-        Require(dialog.RightToLeft==RightToLeft.Yes && dialog.RightToLeftLayout && Screen.FromHandle(dialog.Handle).WorkingArea.Contains(dialog.Bounds),
-            "Arabic settings fits its screen and mirrors its layout");
         Capture(dialog,evidence,"ar-compact-settings");
+        bool mirroredAndContained=dialog.RightToLeft==RightToLeft.Yes && dialog.RightToLeftLayout
+            && Screen.FromHandle(dialog.Handle).WorkingArea.Contains(dialog.Bounds);
         keybd_event((byte)Keys.Escape,0,0,UIntPtr.Zero);
         keybd_event((byte)Keys.Escape,0,2,UIntPtr.Zero);
         await Wait(()=>Application.OpenForms["WorkspaceSettings"]==null,"Close compact settings with Escape");
+        Require(mirroredAndContained,"Arabic settings fits its screen and mirrors its layout");
     }
 }

@@ -24,7 +24,11 @@ def locate(pipe, tab):
     element = frame.LayoutManager.getElement("private:resource/toolbar/textobjectbar")
     if element is None:
         raise RuntimeError("The native formatting toolbar was not loaded")
-    toolbar = element.getRealInterface()
+    # The pinned VCL window peer exposes its underlying XAccessible through
+    # this test property, as used by LibreOffice's own accessibility tests.
+    toolbar = element.getRealInterface().getProperty("XAccessible")
+    if toolbar is None:
+        raise RuntimeError("The embedded formatting toolbar has no accessibility peer")
     found = []
     for node in access_tree(toolbar):
         try:

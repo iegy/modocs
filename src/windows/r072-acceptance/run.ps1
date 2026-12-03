@@ -30,8 +30,12 @@ $runner = Join-Path $app 'MoDocs.GuiSmoke.exe'
 $fixtures = (Resolve-Path "$PSScriptRoot/../../../tests/fixtures/windows-engine").Path
 $nativeProbe = Join-Path $PSScriptRoot native_toolbar.py
 Add-Type -Path "$PSScriptRoot/DisplayScale.cs"
+$allScenarios = 'protected-restore','hybrid-layout','localized-setup','native-hover','scaled-layout'
+$scenarios = if ($env:MODOCS_R072_SCENARIOS) { $env:MODOCS_R072_SCENARIOS.Split(',') } else { $allScenarios }
+if (@($scenarios | Where-Object { $_ -cnotin $allScenarios }).Count) { throw 'Unknown R07.2 desktop scenario' }
 $failures = @()
-foreach ($scenario in 'protected-restore','hybrid-layout','localized-setup','native-hover','scaled-layout') {
+foreach ($scenario in $scenarios) {
+    Write-Output "Starting isolated R07.2 scenario: $scenario"
     $folder = (New-Item -ItemType Directory -Path "$evidence/$scenario").FullName
     if ($scenario -eq 'protected-restore') {
         New-Item -ItemType Junction -Path "$folder/redirected" -Target $fixtures | Out-Null
@@ -40,11 +44,13 @@ foreach ($scenario in 'protected-restore','hybrid-layout','localized-setup','nat
     $source = if ($scenario -eq 'localized-setup') { $setup } else { $fixtures }
     $process = $null
     $scale = $null
+    $scaleChanged = $false
     try {
         if ($scenario -eq 'scaled-layout') {
             $scale = [DisplayScale]::Get()
             "Original display scale override: $scale" | Set-Content "$folder/display-scale.txt"
             [DisplayScale]::Increase()
+            $scaleChanged = $true
             Start-Sleep -Seconds 2
             "Active display scale override: $([DisplayScale]::Get())" | Add-Content "$folder/display-scale.txt"
         }
@@ -58,7 +64,7 @@ foreach ($scenario in 'protected-restore','hybrid-layout','localized-setup','nat
         $failures += "$scenario harness failure"
     } finally {
         if ($null -ne $process) { $process.Dispose() }
-        if ($null -ne $scale) { [DisplayScale]::Set($scale) }
+        if ($scaleChanged) { [DisplayScale]::Set($scale) }
         if ($scenario -eq 'protected-restore') { [IO.Directory]::Delete("$folder/redirected") }
     }
 }
