@@ -13,3 +13,5 @@ finally { Pop-Location }
 Get-ChildItem $out -File | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLower())  $($_.Name)" } |
     Set-Content -Encoding ascii "$Work\SHA256SUMS"
 Copy-Item "$Work\SHA256SUMS" $out
+Get-Content "$Work\SHA256SUMS"
+if (Test-Path "$Work\gui") { Copy-Item "$Work\SHA256SUMS" "$Work\gui" }

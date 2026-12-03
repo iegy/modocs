@@ -16,7 +16,23 @@ internal sealed class DocumentTab : TabPage
     public int Id;
     public string Extension, Title;
     public IntPtr Child;
-    public bool Busy, ReadOnly, Dirty;
+    public bool ReadOnly, Dirty;
+    TaskCompletionSource<bool> operation;
+    public Task WhenIdle { get { return operation == null ? Task.FromResult(true) : operation.Task; } }
+    public bool Busy
+    {
+        get { return operation != null; }
+        set
+        {
+            if (value && operation == null)
+                operation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            else if (!value && operation != null) {
+                var done = operation;
+                operation = null;
+                done.TrySetResult(true);
+            }
+        }
+    }
     public DocumentTab() { Controls.Add(Surface); }
 }
 
@@ -64,6 +80,18 @@ internal sealed class Shell : Form
                 if (exportResult != null) exportResult.TrySetResult(state);
             });
         };
+        exports.Lost += delegate {
+            if (!IsDisposed && IsHandleCreated) BeginInvoke((Action)delegate {
+                if (exportResult != null) exportResult.TrySetResult("failed");
+            });
+        };
+        bridge.Lost += delegate {
+            if (!IsDisposed && IsHandleCreated) BeginInvoke((Action)delegate {
+                if (closing) return;
+                RefreshUI();
+                message.Text = L("Editor stopped. Reopen MoDocs to edit again.", "توقف المحرر. أعد فتح MoDocs لمتابعة التحرير.");
+            });
+        };
         status.Items.Add(message);
         status.Items.Add(exportStatus);
         status.Items.Add(new ToolStripStatusLabel("Mohammed Hussein | iegy.net"));
@@ -84,13 +112,17 @@ internal sealed class Shell : Form
                 else if (Current == page) await Command(action);
             }));
         };
-        DragEnter += delegate(object sender, DragEventArgs e) {
-            if (e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effect = DragDropEffects.Copy;
-        };
-        DragDrop += async delegate(object sender, DragEventArgs e) {
-            var paths = e.Data.GetData(DataFormats.FileDrop) as string[];
-            if (paths != null) foreach (string path in paths) await OpenDocument(path);
-        };
+        foreach (Control target in new Control[] { this, empty, tabs, tools })
+        {
+            target.AllowDrop = true;
+            target.DragEnter += delegate(object sender, DragEventArgs e) {
+                if (e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effect = DragDropEffects.Copy;
+            };
+            target.DragDrop += async delegate(object sender, DragEventArgs e) {
+                var paths = e.Data.GetData(DataFormats.FileDrop) as string[];
+                if (paths != null) foreach (string path in paths) await OpenDocument(path);
+            };
+        }
         FormClosing += OnClosing;
         RefreshUI();
     }
@@ -99,6 +131,8 @@ internal sealed class Shell : Form
     void RefreshUI()
     {
         tools.RightToLeft = arabic ? RightToLeft.Yes : RightToLeft.No;
+        empty.RightToLeft = status.RightToLeft = tools.RightToLeft;
+        buttons["new"].Enabled = buttons["open"].Enabled = !bridge.IsDisconnected;
         buttons["new"].Text = L("New", "جديد");
         buttons["open"].Text = L("Open…", "فتح…");
         buttons["save"].Text = L("Save copy…", "حفظ نسخة…");
@@ -109,7 +143,7 @@ internal sealed class Shell : Form
         empty.Visible = tabs.TabCount == 0;
         tabs.Visible = !empty.Visible;
         var tab = Current;
-        buttons["save"].Enabled = tab != null && !tab.Busy && !tab.ReadOnly;
+        buttons["save"].Enabled = tab != null && !tab.Busy && !tab.ReadOnly && !bridge.IsDisconnected;
         buttons["close"].Enabled = tab != null && !tab.Busy;
         foreach (DocumentTab page in tabs.TabPages)
             page.Text = (page.Dirty && !page.ReadOnly ? "* " : "") + page.Title + (page.ReadOnly ? L(" (view)", " (عرض)") : "");
@@ -119,7 +153,7 @@ internal sealed class Shell : Form
 
     internal async Task<bool> OpenDocument(string path)
     {
-        if (closing) return false;
+        if (closing || bridge.IsDisconnected) return false;
         if (tabs.TabCount >= 5) { message.Text = L("Close a tab to open another.", "أغلق تبويبًا لفتح مستند آخر."); return false; }
         string ext = path == null ? ".docx" : Path.GetExtension(path).ToLowerInvariant();
         if (!new[] { ".docx", ".xlsx", ".pptx", ".txt", ".pdf", ".png", ".jpg", ".jpeg" }.Contains(ext))
@@ -166,7 +200,6 @@ internal sealed class Shell : Form
     {
         if (tab == null || tab.Busy || tab.ReadOnly) return false;
         tab.Busy = true;
-        tab.Surface.Enabled = false;
         RefreshUI();
         try
         {
@@ -175,7 +208,7 @@ internal sealed class Shell : Form
             return true;
         }
         catch (Exception ex) { Error(ex); return false; }
-        finally { tab.Surface.Enabled = true; tab.Busy = false; RefreshUI(); ShowLastError(); }
+        finally { tab.Busy = false; RefreshUI(); ShowLastError(); }
     }
 
     string ChooseDestination(DocumentTab tab)
@@ -197,6 +230,14 @@ internal sealed class Shell : Form
     internal async Task<bool> CloseDocument(DocumentTab tab)
     {
         if (tab == null || tab.Busy) return false;
+        if (bridge.IsDisconnected) {
+            var discard = MessageBox.Show(this, L("The editor stopped. Close this tab? Unsaved edits may be lost.",
+                "توقف المحرر. هل تريد إغلاق التبويب؟ قد تفقد التعديلات غير المحفوظة."), tab.Title,
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            if (discard != DialogResult.Yes) return false;
+            RemoveTab(tab);
+            return true;
+        }
         tab.Busy = true;
         tab.Surface.Enabled = false;
         RefreshUI();
@@ -222,7 +263,7 @@ internal sealed class Shell : Form
         finally { if (!tab.IsDisposed) { tab.Busy = false; tab.Surface.Enabled = true; } RefreshUI(); ShowLastError(); }
     }
 
-    void RemoveTab(DocumentTab tab) { tabs.TabPages.Remove(tab); tab.Dispose(); RefreshUI(); }
+    void RemoveTab(DocumentTab tab) { tab.Busy = false; tabs.TabPages.Remove(tab); tab.Dispose(); RefreshUI(); }
     void Error(Exception ex) { LastError = ex.Message; ShowLastError(); }
     void ShowLastError() { if (LastError != null) message.Text = L("Operation failed", "تعذرت العملية") + " · " + LastError; }
 
@@ -302,7 +343,10 @@ internal sealed class Shell : Form
         try
         {
             foreach (DocumentTab tab in tabs.TabPages.Cast<DocumentTab>().ToArray())
-                if (!await CloseDocument(tab)) return;
+            {
+                await tab.WhenIdle;
+                if (!tab.IsDisposed && !await CloseDocument(tab)) return;
+            }
             if (exportResult != null) {
                 Task<string> end = exportResult.Task;
                 await exports.Call(new { cmd = "cancel" });

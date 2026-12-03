@@ -21,15 +21,23 @@ internal static class GuiSmoke
 
     static void Require(bool value, string reason) { if (!value) throw new Exception(reason); }
     static string Hash(string path) { using (var hash = SHA256.Create()) using (var s = File.OpenRead(path)) return BitConverter.ToString(hash.ComputeHash(s)); }
-    static async Task TypeText(string text)
+    static async Task TypeText(string text, int delayMs = 100)
     {
         foreach (char c in text)
         {
             var down = new Input { type = 1, data = new InputData { key = new Keyboard { scan = c, flags = 4 } } };
             var up = down; up.data.key.flags = 6;
             Require(SendInput(2, new[] { down, up }, Marshal.SizeOf(typeof(Input))) == 2, "SendInput");
-            await Task.Delay(100);
+            if (delayMs > 0) await Task.Delay(delayMs);
         }
+    }
+
+    static void SwitchTabShortcut()
+    {
+        var keys = new[] { new Keyboard { virtualKey = 0x11 }, new Keyboard { virtualKey = 9 },
+            new Keyboard { virtualKey = 9, flags = 2 }, new Keyboard { virtualKey = 0x11, flags = 2 } };
+        var inputs = keys.Select(k => new Input { type = 1, data = new InputData { key = k } }).ToArray();
+        Require(SendInput(4, inputs, Marshal.SizeOf(typeof(Input))) == 4, "Ctrl+Tab input");
     }
 
     static async Task Run(Shell shell, string fixtures, string evidence)
@@ -53,8 +61,12 @@ internal static class GuiSmoke
         Require(await shell.OpenDocument(Path.Combine(fixtures, "calc.xlsx")), "Open Calc " + shell.LastError);
         var sheet = shell.Current;
         Require(sheet != first && Shell.IsChild(sheet.Surface.Handle, sheet.Child), "Second tab");
-        await shell.Command("next");
-        Require(shell.Current == first, "Tab state lost");
+        SetForegroundWindow(shell.Handle);
+        await shell.FocusTab(sheet);
+        SwitchTabShortcut();
+        var switchTime = Stopwatch.StartNew();
+        while (shell.Current != first && switchTime.ElapsedMilliseconds < 3000) await Task.Delay(25);
+        Require(shell.Current == first, "Ctrl+Tab failed inside native editor");
         SetForegroundWindow(shell.Handle);
         await shell.FocusTab(first);
         await Task.Delay(350);
@@ -67,12 +79,15 @@ internal static class GuiSmoke
         await shell.Command("export");
         Require(await conversion == "cancelled" && !File.Exists(cancelled), "Background cancellation");
         Require(Shell.IsChild(shell.Handle, first.Child), "Export cancelled the editor");
+        await shell.FocusTab(first);
+        const string burst = " Quick1234";
+        await TypeText(burst, 0);
         string copy = Path.Combine(evidence, "نسخة.docx");
         Require(await shell.SaveDocument(first, copy), "Save " + shell.LastError);
         using (var zip = ZipFile.OpenRead(copy))
         using (var xml = zip.GetEntry("word/document.xml").Open()) {
             string value = String.Concat(XDocument.Load(xml).Descendants().Where(x => x.Name.LocalName == "t").Select(x => x.Value));
-            Require(value.Contains(marker), "Keyboard edit missing from independently parsed OOXML");
+            Require(value.Contains(marker + burst), "Keyboard edit missing from independently parsed OOXML");
         }
         Require(Hash(original) == digest, "Original changed");
         Require(!await shell.SaveDocument(first, copy), "Overwrote an existing document");

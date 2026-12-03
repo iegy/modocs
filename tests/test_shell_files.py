@@ -37,6 +37,14 @@ class ShellFilesTest(unittest.TestCase):
         self.assertEqual(target.read_bytes(), b"winner")
         self.assertFalse(list(self.directory.glob(".modocs-save-*")))
 
+    def test_empty_utf8_document_round_trip(self):
+        source = self.directory / "empty.txt"
+        source.touch()
+        working = snapshot(source, self.session)
+        target = self.directory / "copy.txt"
+        save_copy(target, ".txt", lambda output: shutil.copyfile(working, output))
+        self.assertEqual(target.read_bytes(), b"")
+
     def test_partial_save_is_discarded(self):
         target = self.directory / "copy.docx"
         def fail(staged):

@@ -157,8 +157,11 @@ class Editor:
             frame.activate()
             frame.getComponentWindow().setFocus()
         elif cmd == "dirty":
+            self.toolkit.waitUntilAllIdlesDispatched()
             return {"dirty": events.generation != events.saved or doc.isModified()}
         elif cmd == "save":
+            # Let native keystrokes already delivered to the frame reach the model.
+            self.toolkit.waitUntilAllIdlesDispatched()
             before = events.generation
             options = (prop("FilterName", FORMATS[ext]), prop("Overwrite", False))
             if ext == ".txt":

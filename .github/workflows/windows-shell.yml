@@ -13,7 +13,39 @@ concurrency:
   group: windows-shell-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  inputs:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: check
+        name: Reuse a passing package for a relay-only handoff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          build=true
+          if [[ -n "$BEFORE" ]] && git cat-file -e "$BEFORE^{commit}" && git diff --quiet "$BEFORE" "$HEAD_SHA" -- . ':!docs/relay/**'; then
+            runs=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/windows-shell.yml/runs" -f head_sha="$BEFORE" -f status=success -f event=pull_request || echo '{}')
+            previous=$(jq -r --arg base "$BASE_SHA" '[.workflow_runs[]? | select(any(.pull_requests[]?; .base.sha == $base))][0].id // empty' <<< "$runs")
+            if [[ -n "$previous" ]]; then
+              echo "Verified application inputs match successful run $previous." >> "$GITHUB_STEP_SUMMARY"
+              build=false
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
   package:
+    needs: inputs
+    if: needs.inputs.outputs.build == 'true'
     runs-on: windows-2025
     timeout-minutes: 25
     steps:

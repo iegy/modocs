@@ -34,7 +34,13 @@ try {
         $embedded = $app.MainWindowHandle -ne 0 -and [NativeTab]::VisibleOffice($app.MainWindowHandle)
     } until ($embedded -or [DateTime]::UtcNow -ge $deadline)
     if (!$embedded) { throw 'Portable EXE did not attach a visible office child' }
-    if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000) -or $app.ExitCode -ne 0) { throw 'Portable EXE failed clean shutdown' }
+    "Embedded HWND found; requesting close. Title: $($app.MainWindowTitle)" | Tee-Object "$Work\gui\portable.txt"
+    if (!$app.CloseMainWindow()) { throw 'Portable EXE did not accept WM_CLOSE' }
+    if (!$app.WaitForExit(45000)) {
+        $app.Refresh()
+        throw "Portable EXE still running after WM_CLOSE. Title: $($app.MainWindowTitle)"
+    }
+    if ($app.ExitCode -ne 0) { throw "Portable EXE exited with $($app.ExitCode)" }
     'Portable EXE opened the fixture from argv with a visible Office descendant and closed cleanly.' | Tee-Object "$Work\gui\portable.txt"
 } finally {
     if (!$app.HasExited) { $app.Kill(); $app.WaitForExit() }

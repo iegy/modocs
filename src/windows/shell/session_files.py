@@ -8,9 +8,8 @@ import tempfile
 from office_input import check_package
 
 FORMATS = {".docx": "Office Open XML Text", ".xlsx": "Calc MS Excel 2007 XML",
-           ".pptx": "Impress MS PowerPoint 2007 XML"}
+           ".pptx": "Impress MS PowerPoint 2007 XML", ".txt": "Text (encoded)"}
 VIEW_ONLY = {".pdf", ".png", ".jpg", ".jpeg"}
-FORMATS[".txt"] = "Text (encoded)"
 MAX_BYTES = 100 * 1024**2
 
 
@@ -35,7 +34,7 @@ def snapshot(source, session):
     info = source.lstat()
     if not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
         raise ValueError("Expected a regular input")
-    if not 0 < info.st_size <= MAX_BYTES:
+    if info.st_size > MAX_BYTES or (not info.st_size and source.suffix.lower() != ".txt"):
         raise ValueError("Input outside size budget")
     target = session / ("working" + source.suffix.lower())
     with source.open("rb") as src, target.open("xb") as dst:
@@ -60,7 +59,8 @@ def save_copy(destination, extension, write_document):
     try:
         output = stage / ("document" + extension)
         write_document(output)
-        if not 0 < output.stat().st_size <= MAX_BYTES:
+        size = output.stat().st_size
+        if size > MAX_BYTES or (not size and extension != ".txt"):
             raise ValueError("Output outside size budget")
         if extension != ".txt":
             check_package(output)

@@ -22,6 +22,8 @@ internal sealed class EditorBridge : IDisposable
     TaskCompletionSource<Dictionary<string, object>> waiting;
     bool disconnected;
     public event Action<string, int> Shortcut;
+    public event Action Lost;
+    public bool IsDisconnected { get { lock (replies) return disconnected; } }
 
     void Start()
     {
@@ -67,6 +69,7 @@ internal sealed class EditorBridge : IDisposable
                 }
             }
         }
+        catch (IOException) { /* Report the closed pipe to every outstanding caller below. */ }
         finally
         {
             lock (replies)
@@ -74,6 +77,7 @@ internal sealed class EditorBridge : IDisposable
                 disconnected = true;
                 if (waiting != null) waiting.TrySetException(new IOException("EditorExit"));
             }
+            if (Lost != null) Lost();
         }
     }
 
