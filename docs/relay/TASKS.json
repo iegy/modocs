@@ -170,8 +170,8 @@
         "R07"
       ],
       "work": "Stabilize document lifecycle, recovery, create/save/export/print, specialized PDF and image handling, macro safety, packaging protection, accessible bilingual UI and credit. Preserve R12/R13 advanced scope.",
-      "acceptance": "Both packages, prior regressions, 100 mixed close cycles, forced engine failure, offline round trips, independent bilingual rendering/output checks, original and edit protection, process cleanup, comparable timings and resources, real screenshots and hashes. Owner workstation validation and R23 remain required.",
-      "status": "in_progress",
+      "acceptance": "Both packages, prior regressions, 100 mixed close cycles, forced engine failure, offline round trips, independent bilingual rendering/output checks, original and edit protection, process cleanup, comparable timings and resources, real screenshots and hashes. Owner approval for development integration. Full R23 and release gates remain required.",
+      "status": "done",
       "evidence": [
         "Baseline confirmed at a46bd42. Owner reported PDF freeze, disposed UNO objects, blank loading and unclosable image/document tabs in Portable.",
         "Draft PR #15: verified teardown checks for an already disposed model, view-only close and new document chooser; Windows package evidence pending.",
@@ -222,22 +222,34 @@
         "Windows Shell completed at 1737d2b using the exact 691c830 application bytes. Both standalone unsigned development artifacts matched the file SHA-256 values measured by the isolated Windows desktop. This rerun measured a 10538.0 ms median cold Writer open and 402.3 MiB median process-tree private memory under the Server 900 MiB application cap. Warm Writer measured 486.0 ms. The run used the same executable SHA-256 as the earlier 7823.5 ms constrained sample. Windows Server cold-open times varied across hosts and runs. The optimized Windows Shell build started separately at 40ba6ec. https://github.com/iegy/modocs/actions/runs/47163420058",
         "At 40ba6ec the optimized Windows build compiled, generated the bundled Office cache, and produced fresh Setup and Portable packages. Staged native tests passed 64 immediate and 12 traced reopen/close cycles, and isolated close, insertion, selected removal and undo. Standalone Poppler and OOXML checks passed for the unsaved PDF export and DPAPI recovery. The staged artifact digest was verified and its logs, screenshots and build hashes are preserved. Packaged Windows Server regression and performance jobs are running for these distinct artifacts. https://github.com/iegy/modocs/actions/runs/47164027096",
         "Both optimized 40ba6ec packages passed the isolated Windows Server desktop gate and 100 mixed-format cycles per distribution. The actual XLSX virtual print completed in 1272 ms on Portable and 766 ms on Setup. The immediate tab close took 63 ms and 117 ms respectively. Both packages also passed native dialog cancellation, helper-parent exit, bounded timeout, immediate close during a stalled preview and shutdown during a stalled print. The stalled-print shutdown took 2298 ms on Portable and 2375 ms on Setup. The journal captured abnormal exit, UI stall and recovery, timeout and unavailable-printer reasons, direct page selection copied logical Arabic, and no installed or portable process survived cleanup. Independent Poppler inspection passed both bilingual PDF and Calc virtual prints for physical scale and glyph-region coverage. The desktop job's file hashes match the staged build. Standalone upload still depends on the performance job. https://github.com/iegy/modocs/actions/runs/47164027096/artifacts/15757825455",
-        "All Windows Shell jobs passed for 40ba6ec. GitHub's standalone Setup and Portable artifact digests match the hashes measured on the isolated Windows desktop. CI, Windows Engine Proof and all 24 local Python regressions passed. The paired Server benchmark used the same host and synthetic Writer fixture for ten interleaved launches per version and distribution. Median first Writer open fell from 10090.0 to 6187.5 ms in Portable and from 10100.0 to 6184.5 ms in Setup. Under the separate 900 MiB application cap, ten runs measured 6019.0 ms median cold Writer open, 405.3 MiB process-tree private memory and 496.0 ms warm Writer open. The active two-tab tree measured 452.3 MiB, and the median after closing Calc and reaping its controller was 420.0 MiB with Writer still active. The 4 GiB owner cold-open and memory targets remain open. Native Windows 10, native Windows 11, physical print fidelity and owner sign-off remain acceptance gates. R07.1 remains in progress and R08 remains blocked. PR #15 remains draft. R12 advanced PDF and R13 advanced image editing remain mandatory. https://github.com/iegy/modocs/actions/runs/47164027096"
+        "All Windows Shell jobs passed for 40ba6ec. GitHub's standalone Setup and Portable artifact digests match the hashes measured on the isolated Windows desktop. CI, Windows Engine Proof and all 24 local Python regressions passed. The paired Server benchmark used the same host and synthetic Writer fixture for ten interleaved launches per version and distribution. Median first Writer open fell from 10090.0 to 6187.5 ms in Portable and from 10100.0 to 6184.5 ms in Setup. Under the separate 900 MiB application cap, ten runs measured 6019.0 ms median cold Writer open, 405.3 MiB process-tree private memory and 496.0 ms warm Writer open. The active two-tab tree measured 452.3 MiB, and the median after closing Calc and reaping its controller was 420.0 MiB with Writer still active. The 4 GiB owner cold-open and memory targets remain open. Native Windows 10, native Windows 11, physical print fidelity and owner sign-off remain acceptance gates. R07.1 remains in progress and R08 remains blocked. PR #15 remains draft. R12 advanced PDF and R13 advanced image editing remain mandatory. https://github.com/iegy/modocs/actions/runs/47164027096",
+        "The owner tested the latest optimized 40ba6ec package on his native Windows 10 reference PC. He reported that the functionality he tested worked correctly and performance improved, with Office document opening still slower than desired. The owner supplied qualitative feedback and approved R07.1 development integration into develop and continuation to R07.2. Full R23 native Windows 10/11 validation, physical print fidelity, low-spec performance targets, security and final release approval remain required. https://github.com/iegy/modocs/pull/15"
       ],
+      "blocker": null
+    },
+    {
+      "id": "R07.2",
+      "title": "Final design system and Arabic First foundation",
+      "deps": [
+        "R07.1"
+      ],
+      "work": "Implement the owner-approved MoDocs Hybrid workspace and browser-style tab management, including compact and expanded ribbon, navigation and properties panels, responsive DPI-aware layout, keyboard access, fullscreen and distraction-free editing. Add centralized Mo Ocean, Graphite, Violet and Amber tokens with persistent light/dark/system appearance, live preview and reset. Centralize Arabic and English translations, glossary and missing-key checks. Configure and verify supported embedded Office UI locale and RTL without changing document direction or rebuilding live editors on theme change.",
+      "acceptance": "Test actual accessible Arabic and English UI in both distributions, all theme and appearance modes, preference migration/persistence, RTL/LTR tabs and panels, live editor state retention, safe session restore, low-memory behavior, and matched screenshots, timings, and package hashes. Demonstrate native toolbar and tooltip localization or supported accessible equivalents. Keep application-owned strings localized and record third-party limitations. All R22/R23 and release targets remain mandatory.",
+      "status": "pending",
+      "evidence": [],
       "blocker": null
     },
     {
       "id": "R08",
       "title": "Word and ODF text documents",
       "deps": [
-        "R07",
-        "R07.1"
+        "R07.2"
       ],
       "work": "DOCX/ODT create/edit/save; DOC/RTF fidelity; text/paragraph/table/image formatting, page layout, headers/footer, search/replace, print/export, comments, track changes, spelling and TOC where supported. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Round-trip and fidelity fixture matrix including Arabic; explicit unsupported gaps.",
-      "status": "blocked",
+      "status": "pending",
       "evidence": [],
-      "blocker": "Owner approval required after R07.1 packaged stabilization and review."
+      "blocker": null
     },
     {
       "id": "R09",

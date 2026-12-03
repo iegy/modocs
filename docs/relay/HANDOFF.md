@@ -198,3 +198,10 @@ All Windows Shell jobs passed for 40ba6ec. GitHub's standalone Setup and Portabl
 |---|---|
 | [Setup EXE](https://github.com/iegy/modocs/actions/runs/47164027096/artifacts/15758721464) | `7a934d7424ce9003e40223d5f17e15cf78d18b972f2f7b8fa496a469defc340b` |
 | [Portable ZIP](https://github.com/iegy/modocs/actions/runs/47164027096/artifacts/15759156017) | `eabfe90df1a8b161783b5d4bcc9584edc20f9d343de9a57f14e79227104cfd2c` |
+
+
+## Owner development acceptance
+
+The owner tested the latest optimized 40ba6ec package on his native Windows 10 reference PC. He reported that the functionality he tested worked correctly and performance improved, with Office document opening still slower than desired. The owner supplied qualitative feedback and approved R07.1 development integration into develop and continuation to R07.2. Full R23 native Windows 10/11 validation, physical print fidelity, low-spec performance targets, security and final release approval remain required. [PR #15](https://github.com/iegy/modocs/pull/15) · [Verified Windows evidence](https://github.com/iegy/modocs/actions/runs/47164027096)
+
+Merge the approved development checkpoint into develop, then begin R07.2 in its own PR. R08 depends on R07.2. The owner reported English native editor tooltips such as “Set Line Spacing” inside the Arabic workspace. Track the native UI locale and complete Arabic First coverage in R07.2.
