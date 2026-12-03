@@ -235,8 +235,10 @@
       ],
       "work": "Implement the owner-approved MoDocs Hybrid workspace and browser-style tab management, including compact and expanded ribbon, navigation and properties panels, responsive DPI-aware layout, keyboard access, fullscreen and distraction-free editing. Add centralized Mo Ocean, Graphite, Violet and Amber tokens with persistent light/dark/system appearance, live preview and reset. Centralize Arabic and English translations, glossary and missing-key checks. Configure and verify supported embedded Office UI locale and RTL without changing document direction or rebuilding live editors on theme change.",
       "acceptance": "Test actual accessible Arabic and English UI in both distributions, all theme and appearance modes, preference migration/persistence, RTL/LTR tabs and panels, live editor state retention, safe session restore, low-memory behavior, and matched screenshots, timings, and package hashes. Demonstrate native toolbar and tooltip localization or supported accessible equivalents. Keep application-owned strings localized and record third-party limitations. All R22/R23 and release targets remain mandatory.",
-      "status": "pending",
-      "evidence": [],
+      "status": "in_progress",
+      "evidence": [
+        "Integrated owner-approved R07.1 via PR #15 at develop 9f0c514. Implemented four workspace palettes, persisted Light/Dark/Automatic, live settings preview, cancel, reset and shared application-owned viewer colors. The new Windows regression exercises every palette and appearance, contrast, preview rollback, persisted selection and live HWND retention. Windows execution pending."
+      ],
       "blocker": null
     },
     {

@@ -131,15 +131,24 @@ internal static class WorkspaceSmoke
         }
     }
 
-    static async Task SetOptions(Shell shell, bool dark, bool arabic, bool remember, bool clear)
+    static async Task<Form> OpenSettings(Shell shell)
     {
         shell.BeginInvoke((Action)delegate { Children(shell).OfType<ToolStrip>().SelectMany(strip => strip.Items.OfType<ToolStripButton>())
             .Single(item => item.Text == "Settings" || item.Text == "الإعدادات").PerformClick(); });
         await Wait(() => Application.OpenForms["WorkspaceSettings"] != null, "Open settings");
-        var dialog = Application.OpenForms["WorkspaceSettings"];
+        return Application.OpenForms["WorkspaceSettings"];
+    }
+
+    static ComboBox Choice(Form dialog,string name) { return (ComboBox)dialog.Controls.Find(name,true).Single(); }
+
+    static async Task SetOptions(Shell shell, bool dark, bool arabic, bool remember, bool clear)
+    {
+        var dialog = await OpenSettings(shell);
         var boxes = Children(dialog).OfType<CheckBox>().ToArray();
-        Require(boxes.Length == 4 && boxes.All(c => c.AccessibilityObject.Name.Length > 0), "Settings accessible names");
-        boxes.Single(c => c.Name == "theme").Checked = dark;
+        Require(boxes.Length == 3 && boxes.All(c => c.AccessibilityObject.Name.Length > 0), "Settings accessible names");
+        var appearance=Choice(dialog,"theme");
+        Require(appearance.AccessibilityObject.Name.Length > 0 && Choice(dialog,"themePalette").AccessibilityObject.Name.Length > 0,"Appearance accessible names");
+        appearance.SelectedIndex = dark ? 1 : 0;
         boxes.Single(c => c.Name == "language").Checked = arabic;
         boxes.Single(c => c.Text.StartsWith("Remember") || c.Text.StartsWith("تذكر")).Checked = remember;
         boxes.Single(c => c.Text.StartsWith("Clear") || c.Text.StartsWith("مسح")).Checked = clear;
@@ -217,14 +226,54 @@ internal static class WorkspaceSmoke
         await Wait(() => Application.OpenForms["CommandSearch"] != null, "Open search for Escape");
         Key(Keys.Escape);
         await Wait(() => Application.OpenForms["CommandSearch"] == null, "Escape dismissed search");
-        shell.BeginInvoke((Action)delegate { Item(shell, "الإعدادات").PerformClick(); });
-        await Wait(() => Application.OpenForms["WorkspaceSettings"] != null, "Open settings for Escape");
-        var dialog = Application.OpenForms["WorkspaceSettings"];
-        ((CheckBox)dialog.Controls.Find("theme", true).Single()).Checked = false;
+        var dialog = await OpenSettings(shell);
+        Choice(dialog,"theme").SelectedIndex = 0;
+        Require(shell.BackColor.GetBrightness() >= 0.4, "Preview changed the active workspace before saving");
         Key(Keys.Escape);
         await Wait(() => Application.OpenForms["WorkspaceSettings"] == null, "Escape cancelled settings");
         CheckHome(shell, true, true);
         Require(WorkspaceSettings.Read("Theme", "") == "dark", "Cancelled theme kept saved preference");
+    }
+
+    static async Task CheckThemePalettes(Shell shell,string evidence)
+    {
+        var tab=shell.Current;
+        IntPtr handle=tab.Child;
+        var editor=tab.Editor;
+        var prior=shell.BackColor;
+        var dialog=await OpenSettings(shell);
+        var palette=Choice(dialog,"themePalette");
+        var appearance=Choice(dialog,"theme");
+        var workspaceColors=new HashSet<Color>();
+        for (int each=0;each<WorkspaceTheme.Choices.Length;each++) {
+            palette.SelectedIndex=each;
+            var selected=WorkspaceTheme.Choices[each];
+            for (int mode=0;mode<3;mode++) {
+                appearance.SelectedIndex=mode;
+                bool dim=mode==1 || (mode==2 && WorkspaceTheme.IsDark("auto"));
+                Require(shell.BackColor==selected.Canvas(dim),"Live theme canvas " + selected.Id);
+                Require(WorkspaceTheme.Contrast(selected.AccentText(selected.Card(dim)),selected.Card(dim))>=4.5,
+                    "Readable accent for " + selected.Id);
+                Require(shell.Current==tab && tab.Child==handle && tab.Editor==editor && Shell.IsChild(shell.Handle,handle),
+                    "Theme preview preserves the live editor");
+                if(mode==0) workspaceColors.Add(shell.BackColor);
+            }
+        }
+        Require(workspaceColors.Count==4,"Four distinct light workspaces");
+        ((Button)dialog.Controls.Find("resetTheme",true).Single()).PerformClick();
+        Require(palette.SelectedIndex==0 && appearance.SelectedIndex==2,"Appearance resets to Ocean Automatic");
+        Key(Keys.Escape);
+        await Wait(()=>Application.OpenForms["WorkspaceSettings"]==null,"Close preview without persisting");
+        Require(shell.BackColor==prior,"Preview cancellation restored workspace color");
+        dialog=await OpenSettings(shell);
+        Choice(dialog,"themePalette").SelectedIndex=2;
+        Choice(dialog,"theme").SelectedIndex=0;
+        ((Button)dialog.Controls.Find("apply",true).Single()).PerformClick();
+        await Wait(()=>Application.OpenForms["WorkspaceSettings"]==null,"Apply Violet");
+        Require(WorkspaceSettings.Read("ThemePalette","")=="violet" && shell.BackColor==WorkspaceTheme.Find("violet").LightWorkspace,
+            "Theme is stored and applied");
+        Capture(shell,evidence,"violet-live-editor");
+        Require(tab.Child==handle && tab.Editor==editor,"Apply preserves the editor");
     }
 
     static bool ShowsFile(Button button, string path)
@@ -263,6 +312,7 @@ internal static class WorkspaceSmoke
         recent.PerformClick();
         await Wait(() => shell.Current != null && shell.Current.FilePath == notes && !shell.Current.Busy, "Open recent");
         var handle = shell.Current.Child;
+        await CheckThemePalettes(shell,evidence);
         Item(shell, "Favorite").PerformClick();
         await SetOptions(shell, true, true, false, true);
         Require(shell.Current.Child == handle && Shell.IsChild(shell.Handle, handle), "Editor survived theme and RTL change");

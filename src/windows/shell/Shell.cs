@@ -321,6 +321,7 @@ internal sealed partial class Shell : Form
             surface.Controls.Add(loading);
             if (ext == ".pdf") {
                 tab.PdfView = new PdfViewer(path, arabic);
+                Colorize(tab.PdfView);
                 await tab.PdfView.Render(0, 100);
                 if (tab.CancelOpen) throw new OperationCanceledException();
                 loading.Dispose();
@@ -334,6 +335,7 @@ internal sealed partial class Shell : Form
                 if (tab.CancelOpen) { bitmap.Dispose(); throw new OperationCanceledException(); }
                 loading.Dispose();
                 tab.ImageView = new ImageViewer(bitmap, arabic, tab, RefreshUI);
+                Colorize(tab.ImageView);
                 surface.Controls.Add(tab.ImageView);
                 tab.Child = tab.ImageView.Handle;
                 tab.Opening = false; tab.Busy = false;
@@ -595,16 +597,19 @@ internal sealed partial class Shell : Form
                         await ExportFile(src.FileName, dst.FileName);
                 break;
             case "new":
-                using (var box = new Form { Name = "NewDocument", Text = L("Create a document", "إنشاء مستند"), StartPosition = FormStartPosition.CenterParent, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, RightToLeft = arabic ? RightToLeft.Yes : RightToLeft.No, RightToLeftLayout = arabic }) {
+                using (var box = Dialog(L("Create a document", "إنشاء مستند"))) {
+                    box.Name="NewDocument";
+                    box.AutoSize=true;box.AutoSizeMode=AutoSizeMode.GrowAndShrink;
                     var choices = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(12) };
                     box.Controls.Add(choices);
                     foreach (string type in new[] { "blank", "sheet", "presentation", "text", "minutes", "budget", "slides" }) {
-                        var choice = new Button { Name = type, Text = TemplateLabel(type), AutoSize = true, DialogResult = DialogResult.OK };
+                        var choice = HomeButton(TemplateLabel(type),false);
+                        choice.Name=type;choice.DialogResult=DialogResult.OK;
                         string selected = type;
                         choice.Click += delegate { box.Tag = selected; };
                         choices.Controls.Add(choice);
                     }
-                    var cancel = new Button { Text = L("Cancel", "إلغاء"), DialogResult = DialogResult.Cancel };
+                    var cancel = HomeButton(L("Cancel", "إلغاء"),false);cancel.DialogResult=DialogResult.Cancel;
                     choices.Controls.Add(cancel); box.CancelButton = cancel;
                     if (box.ShowDialog(this) == DialogResult.OK && box.Tag != null) await OpenDocument(null, (string)box.Tag);
                 }

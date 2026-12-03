@@ -46,8 +46,9 @@ internal sealed class TemplateButton : Button
         format=type=="budget"?"XLSX":type=="slides"?"PPTX":"DOCX";
         AccessibleDescription=format; surface=BackColor=background;ink=ForeColor=foreground;
         AccessibleRole=AccessibleRole.PushButton;
-        accent=type=="budget"?(dark?Color.MediumAquamarine:Color.SeaGreen):
+        var formatInk=type=="budget"?(dark?Color.MediumAquamarine:Color.SeaGreen):
             type=="slides"?(dark?Color.LightSalmon:Color.Sienna):(dark?Color.LightSkyBlue:Color.FromArgb(35,60,156));
+        accent=WorkspaceTheme.Contrast(formatInk,surface)>=4.5 ? formatInk : ink;
         FlatStyle=FlatStyle.Flat;Margin=new Padding(4);Size=new Size(164,110);
         SetStyle(ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint,true);
     }
@@ -108,17 +109,22 @@ internal sealed partial class Shell
     readonly ToolStripLabel section = new ToolStripLabel();
     readonly ToolStripButton homeLink = new ToolStripButton(), findLink = new ToolStripButton(), settingsLink = new ToolStripButton();
     readonly ToolStripButton star = new ToolStripButton();
-    bool dark, homeSelected, homeDirty = true;
-    Color Canvas { get { return dark ? Color.FromArgb(26,32,47) : Color.FromArgb(243,246,251); } }
-    Color Card { get { return dark ? Color.FromArgb(40,49,67) : Color.White; } }
-    Color Ink { get { return dark ? Color.WhiteSmoke : Color.FromArgb(24,38,72); } }
-    static readonly Color BrandBlue = Color.FromArgb(35,60,156);
-    static readonly Color Navy = Color.FromArgb(18,30,80);
+    bool dark, highContrast, homeSelected, homeDirty = true;
+    WorkspaceTheme theme;
+    string appearance;
+    Color Canvas { get { return highContrast ? SystemColors.Window : theme.Canvas(dark); } }
+    Color Card { get { return highContrast ? SystemColors.Window : theme.Card(dark); } }
+    Color Ink { get { return highContrast ? SystemColors.WindowText : dark ? Color.WhiteSmoke : theme.Primary; } }
+    Color HeaderInk { get { return highContrast ? SystemColors.WindowText : Color.White; } }
+    Color AccentInk(Color background) { return highContrast ? SystemColors.HotTrack : theme.AccentText(background); }
 
     void InitWorkspace()
     {
         arabic = WorkspaceSettings.Read("Language", arabic ? "ar" : "en") == "ar";
-        dark = WorkspaceSettings.Read("Theme","light") == "dark";
+        theme = WorkspaceTheme.Find(WorkspaceSettings.Read("ThemePalette", "ocean"));
+        appearance = WorkspaceTheme.NormalizeMode(WorkspaceSettings.Read("Theme", "auto"));
+        dark = WorkspaceTheme.IsDark(appearance);
+        highContrast = SystemInformation.HighContrast;
         wordmark.Font = new Font("Segoe UI", 15, FontStyle.Bold);
         wordmark.Image = Icon.ToBitmap(); wordmark.Margin = new Padding(5,0,18,0);
         section.Margin = new Padding(6,0,12,0);
@@ -128,8 +134,8 @@ internal sealed partial class Shell
         tools.Items.Insert(tools.Items.IndexOf(buttons["language"]),star);
         Bind(homeLink,"home"); Bind(findLink,"search"); Bind(settingsLink,"settings"); Bind(star,"star");
         RefreshGlyphs();
-        SetGlyph(homeLink,"\uE80F",Color.White); SetGlyph(findLink,"\uE721",Color.White);
-        SetGlyph(settingsLink,"\uE713",Color.White);
+        SystemEvents.UserPreferenceChanged += SystemAppearanceChanged;
+        Disposed += delegate { SystemEvents.UserPreferenceChanged -= SystemAppearanceChanged; };
         InitArabic();
         header.TabStop = tools.TabStop = true;
         header.AccessibleRole = tools.AccessibleRole = AccessibleRole.ToolBar;
@@ -138,11 +144,38 @@ internal sealed partial class Shell
 
     void RefreshGlyphs()
     {
-        var ink = dark ? Color.LightSkyBlue : BrandBlue;
+        var ink = AccentInk(Card);
         var icons = new Dictionary<string,string> {{"new","\uE710"},{"open","\uE8E5"},{"save","\uE74E"},
             {"close","\uE711"},{"export","\uE72D"},{"language","\uE774"}};
         foreach (var pair in icons) SetGlyph(buttons[pair.Key],pair.Value,ink);
         SetGlyph(star,"\uE734",ink);
+        SetGlyph(homeLink,"\uE80F",HeaderInk);
+        SetGlyph(findLink,"\uE721",HeaderInk);
+        SetGlyph(settingsLink,"\uE713",HeaderInk);
+    }
+
+    void SystemAppearanceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (!IsHandleCreated || IsDisposed) return;
+        try { BeginInvoke((Action)delegate { ApplyAppearance(theme, appearance); }); }
+        catch (InvalidOperationException) { /* The window closed before the notification arrived. */ }
+    }
+
+    void ApplyAppearance(WorkspaceTheme next, string mode)
+    {
+        bool nextDark = WorkspaceTheme.IsDark(mode), nextHighContrast = SystemInformation.HighContrast;
+        bool changed = theme != next || dark != nextDark || highContrast != nextHighContrast;
+        theme = next;
+        appearance = mode;
+        dark = nextDark;
+        highContrast = nextHighContrast;
+        if (!changed) return;
+        RefreshGlyphs();
+        foreach (var page in tabs.Pages) {
+            if (page.ImageView != null) Colorize(page.ImageView);
+            if (page.PdfView != null) Colorize(page.PdfView);
+        }
+        NewHome();
     }
 
     static void SetGlyph(ToolStripButton button, string glyph, Color color) {
@@ -165,19 +198,21 @@ internal sealed partial class Shell
         home.Visible = showHome; tabs.Visible = !showHome;
         var dir = arabic ? RightToLeft.Yes : RightToLeft.No;
         header.RightToLeft = home.RightToLeft = dir;
-        header.BackColor=Navy; header.ForeColor=Color.White;
+        header.BackColor=highContrast ? SystemColors.Window : theme.Primary; header.ForeColor=HeaderInk;
         home.BackColor=BackColor=Canvas; tools.BackColor=status.BackColor=Card;
         tools.ForeColor=status.ForeColor=Ink;
+        tabs.BackColor=Canvas;
+        foreach (var page in tabs.Pages) page.BackColor=page.Surface.BackColor=Canvas;
         tabs.UpdateHeaders(dir,Card,Ink,L("Open documents","المستندات المفتوحة"));
         header.AccessibleName=L("Workspace navigation","التنقل في مساحة العمل");
         home.AccessibleName=homeLink.Text=L("Home","الرئيسية");
         findLink.Text=L("Find a tool","بحث عن أداة");
         findLink.ToolTipText=findLink.Text+" (Ctrl+K)";
         settingsLink.Text=L("Settings","الإعدادات");
-        foreach (ToolStripItem item in header.Items) item.ForeColor=Color.White;
+        foreach (ToolStripItem item in header.Items) item.ForeColor=HeaderInk;
         var tab=Current;
         section.Text=showHome ? L("Workspace","مساحة العمل") : tab == null ? "" : tab.Extension.Substring(1).ToUpperInvariant();
-        section.ForeColor=dark ? Color.LightSkyBlue : BrandBlue;
+        section.ForeColor=AccentInk(Card);
         tools.AccessibleName=L("Contextual ribbon","شريط الأدوات السياقي");
         foreach (string id in new[]{"save","saveAs","copy","print","preview","close","export"}) buttons[id].Visible=!showHome;
         arabicMenu.Visible=!showHome && tab!=null && !tab.ReadOnly;
@@ -200,7 +235,7 @@ internal sealed partial class Shell
 
     LinkLabel CreditLink() {
         var link = new LinkLabel { Text = Credit, AccessibleName = Credit, AutoSize = true, TabStop = true,
-            LinkColor = dark ? Color.LightSkyBlue : BrandBlue, Margin = new Padding(4, 8, 4, 8) };
+            LinkColor = AccentInk(Canvas), VisitedLinkColor = AccentInk(Canvas), Margin = new Padding(4, 8, 4, 8) };
         link.LinkClicked += delegate { OpenCredit(); };
         return link;
     }
@@ -269,7 +304,7 @@ internal sealed partial class Shell
     Button HomeButton(string text,bool tile) {
         var button=new Button {Text=text,AccessibleName=text,AutoSize=true,FlatStyle=FlatStyle.Flat,BackColor=Card,ForeColor=Ink,
             AutoSizeMode=AutoSizeMode.GrowAndShrink,Padding=new Padding(12,tile?14:5,12,tile?14:5),Margin=new Padding(3)};
-        button.FlatAppearance.BorderColor=dark ? Color.SlateGray : Color.LightSteelBlue;
+        button.FlatAppearance.BorderColor=AccentInk(Card);
         return button;
     }
     void AddFiles(TableLayoutPanel stack,string name,string hint) {
@@ -286,8 +321,17 @@ internal sealed partial class Shell
     {
         using(var box=Dialog(L("Settings","الإعدادات"))) {
             box.Name="WorkspaceSettings";
-            var layout=new FlowLayoutPanel {Dock=DockStyle.Fill, FlowDirection=FlowDirection.TopDown,Padding=new Padding(14),WrapContents=false};
-            var night=new CheckBox {Name="theme",Text=L("Dark workspace","مساحة عمل داكنة"),Checked=dark,AutoSize=true};
+            var savedTheme=theme;
+            string savedAppearance=appearance;
+            var layout=new FlowLayoutPanel {Dock=DockStyle.Fill, FlowDirection=FlowDirection.TopDown,Padding=new Padding(14),WrapContents=false,AutoScroll=true};
+            var palette=SettingsChoice("themePalette",L("Theme","السمة"),
+                WorkspaceTheme.Choices.Select(choice => (object)L(choice.EnglishName,choice.ArabicName)).ToArray());
+            string[] modes={"light","dark","auto"};
+            var mode=SettingsChoice("theme",L("Appearance","المظهر"),
+                new object[]{L("Light","فاتح"),L("Dark","داكن"),L("Automatic (system)","تلقائي (حسب النظام)")});
+            palette.SelectedIndex=Array.IndexOf(WorkspaceTheme.Choices,savedTheme);
+            mode.SelectedIndex=Array.IndexOf(modes,savedAppearance);
+            var reset=HomeButton(L("Reset appearance","استعادة المظهر الافتراضي"),false);reset.Name="resetTheme";
             var rtl=new CheckBox {Name="language",Text="العربية",Checked=arabic,AutoSize=true};
             var remember=new CheckBox {Name="remember",Text=L("Remember recent paths on this PC","تذكر مسارات الملفات الأخيرة على هذا الجهاز"),Checked=WorkspaceSettings.Read("History","on")=="on",AutoSize=true};
             var clear=new CheckBox {Name="clearRecent",Text=L("Clear recent paths on save","مسح قائمة الملفات الأخيرة عند الحفظ"),AutoSize=true};
@@ -301,20 +345,58 @@ internal sealed partial class Shell
             var cancel=HomeButton(L("Cancel","إلغاء"),false);cancel.DialogResult=DialogResult.Cancel;
             var actions=new FlowLayoutPanel {AutoSize=true};
             actions.Controls.AddRange(new Control[]{ok,cancel});
-            layout.Controls.AddRange(new Control[]{night,rtl,remember,clear,memoryLabel,memory,actions});
-            box.Height = 380;
-            box.Controls.Add(layout); box.AcceptButton=ok; box.CancelButton=cancel;
-            if(box.ShowDialog(this)!=DialogResult.OK) return;
+            layout.Controls.AddRange(new Control[]{new Label {Text=palette.AccessibleName,AutoSize=true},palette,
+                new Label {Text=mode.AccessibleName,AutoSize=true},mode,reset,rtl,remember,clear,memoryLabel,memory,actions});
+            box.Height = 465;
+            box.Controls.Add(layout); box.AcceptButton=ok; box.CancelButton=cancel;Colorize(box);
+            EventHandler preview=delegate {
+                ApplyAppearance(WorkspaceTheme.Choices[palette.SelectedIndex],modes[mode.SelectedIndex]);
+                Colorize(box);
+            };
+            palette.SelectedIndexChanged+=preview;
+            mode.SelectedIndexChanged+=preview;
+            reset.Click+=delegate {palette.SelectedIndex=0;mode.SelectedIndex=2;};
+            if(box.ShowDialog(this)!=DialogResult.OK) {
+                ApplyAppearance(savedTheme,savedAppearance);
+                return;
+            }
             memoryPreference = new[] { "auto", "low", "standard" }[memory.SelectedIndex];
             WorkspaceSettings.Write("MemoryMode", memoryPreference);
-            bool themeChanged = dark != night.Checked;
-            dark=night.Checked;arabic=rtl.Checked;
-            if(themeChanged) RefreshGlyphs();
-            WorkspaceSettings.Write("Theme",dark?"dark":"light");WorkspaceSettings.Write("Language",arabic?"ar":"en");
+            arabic=rtl.Checked;
+            WorkspaceSettings.Write("ThemePalette",theme.Id);WorkspaceSettings.Write("Theme",appearance);
+            WorkspaceSettings.Write("Language",arabic?"ar":"en");
             WorkspaceSettings.Write("History",remember.Checked?"on":"off");if(clear.Checked) WorkspaceSettings.ClearRecent();
             NewHome();
         }
     }
+
+    ComboBox SettingsChoice(string id,string label,object[] choices) {
+        var field=new ComboBox {Name=id,AccessibleName=label,DropDownStyle=ComboBoxStyle.DropDownList,Width=330};
+        field.Items.AddRange(choices);
+        return field;
+    }
+
+    void Colorize(Control control) {
+        if (control is PictureBox) return;
+        var strip=control as ToolStrip;
+        if (strip != null) {
+            strip.Renderer=tools.Renderer;
+            foreach (ToolStripItem item in strip.Items) {
+                item.ForeColor=Ink;
+                var field=item as ToolStripTextBox;
+                if (field != null) field.BackColor=Card;
+            }
+        }
+        var button=control as Button;
+        if (button != null) {
+            button.FlatStyle=FlatStyle.Flat;
+            button.FlatAppearance.BorderColor=AccentInk(Card);
+        }
+        control.BackColor=button!=null || strip!=null || control is TextBoxBase || control is ComboBox || control is ListBox ? Card : Canvas;
+        control.ForeColor=Ink;
+        foreach (Control child in control.Controls) Colorize(child);
+    }
+
     Form Dialog(string title) { return new Form { Text=title,Font=Font,StartPosition=FormStartPosition.CenterParent,
         BackColor=Canvas,ForeColor=Ink,RightToLeft=arabic?RightToLeft.Yes:RightToLeft.No, RightToLeftLayout=arabic,
         MinimizeBox=false,MaximizeBox=false,Size=new Size(460,300),ShowInTaskbar=false }; }
