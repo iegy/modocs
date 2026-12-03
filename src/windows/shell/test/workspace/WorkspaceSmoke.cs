@@ -26,6 +26,8 @@ internal static class WorkspaceSmoke
     [DllImport("user32.dll")]
     static extern bool SetCursorPos(int x,int y);
     [DllImport("user32.dll")]
+    static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")]
     static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
 
     // Queue hardware-style keys and let the normal UI loop open/close modal
@@ -646,12 +648,22 @@ internal static class WorkspaceSmoke
     }
 
     static async Task PasteWriter(Shell shell,DocumentTab tab,string value,bool append=false) {
-        Clipboard.SetText(value);
         await shell.FocusTab(tab);
         if(append) {
+            // The reopened document can retain focus in an annotation or a
+            // table control. Click the document area before sending body keys.
+            var point=tab.Surface.PointToScreen(new Point(tab.Surface.ClientSize.Width*2/5,
+                tab.Surface.ClientSize.Height*2/3));
+            Require(Shell.IsChild(tab.Surface.Handle,WindowFromPoint(point)),"Writer document area is visible and hit-testable");
+            Require(SetCursorPos(point.X,point.Y),"Move the real pointer into the Writer page");
+            mouse_event(2,0,0,0,UIntPtr.Zero);
+            mouse_event(4,0,0,0,UIntPtr.Zero);
+            await Task.Delay(120);
             Key(Keys.End,true);
+            await Task.Delay(50);
             Key(Keys.Enter);
         }
+        Clipboard.SetText(value);
         Key(Keys.V,true);
         await Wait(()=>tab.Dirty,"Keyboard paste reached the native Writer model");
     }
@@ -696,6 +708,26 @@ internal static class WorkspaceSmoke
         await Wait(()=>Application.OpenForms["WriterComment"]==null && !tab.Busy && shell.LastError==null,"Insert Writer comment");
     }
 
+    static async Task CorrectWriterSpelling(Shell shell,DocumentTab tab,string misspelling,string correct) {
+        await PasteWriter(shell,tab,misspelling,true);
+        var selected=await tab.Editor.Call(new {cmd="writer_search",tab=tab.Id,query=misspelling,
+            replacement=(string)null,match_case=true,undo_label=""});
+        Require((string)selected["state"]=="found","Select a real spelling fixture in the Writer body");
+        await shell.FocusTab(tab);
+        Key(Keys.F7,true);
+        await Wait(()=>Application.OpenForms["WriterSpell"]!=null,"Ctrl+F7 opens native dictionary suggestions");
+        var dialog=Application.OpenForms["WriterSpell"];
+        Require(dialog.RightToLeft==RightToLeft.Yes,"Arabic RTL spelling suggestions dialog");
+        var input=Children(dialog).OfType<TextBox>().Single();
+        var list=Children(dialog).OfType<ListBox>().Single();
+        input.Text=correct;
+        await Wait(()=>list.Items.Count>0 && list.GetItemText(list.SelectedItem)==correct,"Select the native spelling suggestion");
+        Key(Keys.Down);
+        await Wait(()=>list.Focused,"Keyboard focus reaches spelling suggestions");
+        Key(Keys.Enter);
+        await Wait(()=>Application.OpenForms["WriterSpell"]==null && !tab.Busy,"Apply the spelling correction to the native selection");
+    }
+
     static async Task CheckOdt(Shell shell, string evidence) {
         var tab=await CreateWriter(shell,"odt","مستند نصي مفتوح (.odt)");
         await PasteWriter(shell,tab,"Mo Writer 2026\r\nمُستند عربي مع التشكيل");
@@ -731,12 +763,17 @@ internal static class WorkspaceSmoke
         Require(!tab.ReadOnly && Shell.IsChild(tab.Surface.Handle,tab.Child),"Reopened ODT remains editable in Writer");
         const string second="مراجعة ثانية";
         await PasteWriter(shell,tab,second,true);
+        string beforeSearch=Path.Combine(evidence,"writer-before-search.odt");
+        Require(await shell.SaveDocument(tab,beforeSearch,"save_copy"),"Capture the live body before searching");
+        Require(WriterParagraphs(Part(beforeSearch,"content.xml"),text,office).Contains(second),
+            "Physical keyboard edit placed the search marker in the Writer body");
         const string edited="مراجعة نهائية";
         await ReplaceWriterText(shell,tab,second,edited);
         var tracking=(ToolStripButton)Item(shell,"تعقّب التغييرات");
         tracking.PerformClick();
         await Wait(()=>tracking.Checked && !tab.Busy,"Turn on editable Writer tracking");
         await PasteWriter(shell,tab,"تغيير متعقّب",true);
+        await CorrectWriterSpelling(shell,tab,"العرببية","العربية");
         await shell.CheckpointEdits();
         string recovery=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "MoDocs","Recovery",tab.RecoveryId+".odt.recovery");
@@ -752,6 +789,7 @@ internal static class WorkspaceSmoke
             before.SequenceEqual(File.ReadAllBytes(source)),"Edited ODT copy preserves both Arabic paragraphs and the original bytes");
         Require(copiedXml.Descendants(text+"changed-region").Any(revision=>revision.Element(text+"insertion")!=null) &&
             paragraphs.Contains("تغيير متعقّب"),"ODF preserves the visible Arabic insertion and tracks it");
+        Require(paragraphs.Contains("العربية") && !paragraphs.Contains("العرببية"),"Saved Writer body contains the applied Arabic spelling correction");
         await CloseTemplate(shell,tab,"Close edited ODT");
         Console.WriteLine("PASS Arabic Writer ODT creation, keyboard edit, reopen, protected recovery, export and package inspection");
     }
@@ -759,6 +797,7 @@ internal static class WorkspaceSmoke
     static string[] WriterParagraphs(XDocument document,XNamespace text,XNamespace office) {
         var body=new XDocument(document);
         body.Descendants(office+"annotation").Remove();
+        body.Descendants(text+"tracked-changes").Remove();
         return body.Descendants(text+"p").Select(p=>p.Value).ToArray();
     }
 
@@ -1100,11 +1139,12 @@ internal static class WorkspaceSmoke
                         await CloseTemplate(shell, shell.Current, "Immediate close " + (i + 1));
                     }
                     Console.WriteLine("PASS {0} immediate reopen/close cycles in {1}", cycles, args[0]);
-                } else if (args[0] == "writer") {
+                } else if (args[0].StartsWith("writer-",StringComparison.Ordinal)) {
                     await SetOptions(shell,false,true,false,false);
-                    await CheckOdt(shell,args[1]);
-                    await CheckRtf(shell,args[1]);
-                    await CheckDoc(shell,args[1]);
+                    if(args[0]=="writer-odt") await CheckOdt(shell,args[1]);
+                    else if(args[0]=="writer-rtf") await CheckRtf(shell,args[1]);
+                    else if(args[0]=="writer-doc") await CheckDoc(shell,args[1]);
+                    else throw new ArgumentException("Unknown Writer scenario");
                 }
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);
                 else if (args[0] == "restart") await Restart(shell, args[1]);

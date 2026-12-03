@@ -480,7 +480,10 @@ class Editor:
         elif cmd == "writer_spell":
             if ext not in WRITER_FORMATS:
                 raise ValueError("Expected an editable Writer format")
-            checker = self.service("com.sun.star.linguistic2.LinguServiceManager").getSpellChecker()
+            # The manager exposes both XSpellChecker and the older numeric
+            # XSpellChecker1 overloads. The bundled Hunspell implementation
+            # exposes the Locale-based interface directly.
+            checker = self.service("org.openoffice.lingu.MySpellSpellChecker")
             return {"state": "dictionary"} if checker is None else writer_spell(doc, checker)
         elif cmd == "dirty":
             self.toolkit.reschedule()

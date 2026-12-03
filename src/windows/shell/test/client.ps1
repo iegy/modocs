@@ -80,8 +80,12 @@ try {
             & "$PSScriptRoot\workspace\run.ps1" -App $app -Evidence (Join-Path $evidence workspace)
         }
     }
-    & "$PSScriptRoot/workspace/run.ps1" -App $portableApp -Evidence (Join-Path $evidence writer-portable) -WriterOnly
-    & "$PSScriptRoot/workspace/run.ps1" -App $app -Evidence (Join-Path $evidence writer-installed) -WriterOnly
+    $writerFailures = @()
+    foreach ($writer in @(@{App = $portableApp; Kind = 'portable'}, @{App = $app; Kind = 'installed'})) {
+        try { & "$PSScriptRoot/workspace/run.ps1" -App $writer.App -Evidence (Join-Path $evidence "writer-$($writer.Kind)") -WriterOnly }
+        catch { $writerFailures += "$($writer.Kind) Writer tests: $_" }
+    }
+    if ($writerFailures.Count) { throw ($writerFailures -join '; ') }
     $prefixes = @((Join-Path $Work 'portable/MoDocs'), $app) | ForEach-Object { [IO.Path]::GetFullPath($_) + '\' }
     $deadline = [DateTime]::UtcNow.AddSeconds(10)
     do {
