@@ -208,7 +208,8 @@ jobs:
   hybrid-acceptance:
     needs: [inputs, package]
     if: >-
-      always() && !cancelled() && github.head_ref == 'feature/r07-2-hybrid-design' &&
+      always() && !cancelled() &&
+      (github.head_ref == 'feature/r07-2-hybrid-design' || github.head_ref == 'feature/r08-mo-writer') &&
       needs.inputs.result == 'success' && (needs.package.result == 'success' || needs.inputs.outputs.package_run != '')
     permissions:
       contents: read
@@ -225,7 +226,9 @@ jobs:
           path: ${{ runner.temp }}/r072/packages
           github-token: ${{ github.token }}
           run-id: ${{ needs.inputs.outputs.package_run || github.run_id }}
-      - name: Exercise R07.2 desktop gates on the matching Windows package
+      - name: Exercise the matching Windows package with a real desktop pointer
+        env:
+          MODOCS_R072_SCENARIOS: ${{ github.head_ref == 'feature/r08-mo-writer' && 'writer-toolbar' || '' }}
         run: ./src/windows/r072-acceptance/run.ps1 -ServerSmoke -Work "$env:RUNNER_TEMP/r072"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
