@@ -1,5 +1,13 @@
 name: Windows engine proof
 on:
+  push:
+    # A source push to a dedicated diagnostic branch runs the pair once.
+    # Documentation-only pushes do not rebuild the diagnostic package.
+    branches: ['feature/r02-msix-**']
+    paths:
+      - '.github/workflows/windows-engine-proof.yml'
+      - 'src/windows/engine-probe/**'
+      - 'tools/build_msix.ps1'
   pull_request:
     branches: [develop]
     paths:
@@ -10,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       test_msix:
-        description: Also run the MSIX startup diagnostic
+        description: Also compare WindowsApps and writable MSIX layouts
         type: boolean
         default: false
 
@@ -33,10 +41,10 @@ jobs:
           python-version: '3.12'
       - name: Install independent verifier dependency
         run: python -m pip install Pillow==13.0.0
-      - name: Exercise app-local LibreOffice with outbound access blocked
+      - name: Exercise offline LibreOffice and requested MSIX comparisons
         shell: pwsh
         env:
-          R02_TEST_MSIX: ${{ inputs.test_msix }}
+          R02_TEST_MSIX: ${{ github.event_name == 'push' || inputs.test_msix }}
         run: >
           ./src/windows/engine-probe/run.ps1
           -Work "$env:RUNNER_TEMP/r02-engine"
