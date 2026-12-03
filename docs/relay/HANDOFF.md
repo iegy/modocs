@@ -329,3 +329,5 @@ The 07d592c scoped Windows candidate compiled and saved a real Arabic comment an
 Resolved spelling by using the bundled Locale-based Hunspell implementation rather than the overloaded manager. Native LibreOffice suggested and applied Arabic and English corrections that were independently verified from saved ODF. Windows now exercises the real Ctrl+F7 suggestion path.
 
 [Archived Windows failure](evidence/r08/07d592c) · [Headless spelling replay and output](evidence/r08/linux-writer)
+
+WIP: protected DOTX and OTT template loads create new DOCX and ODT documents. Native LibreOffice replay verified an untitled model, exact bilingual saved content and unchanged template bytes. Added isolated Windows template, image and Writer preview/virtual-print checks. The next packaged run exercises Portable in low-memory mode and Setup in standard mode. Review Windows run 47215945525 on the prior exact 5197d66 app before starting the next build. [Headless template outputs](evidence/r08/linux-writer) · [Current Windows run](https://github.com/iegy/modocs/actions/runs/47215945525)

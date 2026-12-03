@@ -298,6 +298,8 @@ internal sealed partial class Shell : Form
         if (closing) return false;
         if (tabs.Pages.Count >= 5) { message.Text = L("Close a tab to open another."); return false; }
         string ext = path == null ? NewDocumentExtension(template) : Path.GetExtension(path).ToLowerInvariant();
+        if (ext == ".dotx") ext = ".docx";
+        else if (ext == ".ott") ext = ".odt";
         if (!WriterFormat(ext) && !new[] { ".xlsx", ".pptx", ".txt", ".pdf", ".png", ".jpg", ".jpeg" }.Contains(ext))
         { message.Text = L("Unsupported file type."); return false; }
         if (lowMemory) {
@@ -632,7 +634,7 @@ internal sealed partial class Shell : Form
                 break;
             case "open":
                 using (var dialog = new OpenFileDialog { Multiselect = true,
-                    Filter = L("Supported files") + "|*.docx;*.odt;*.rtf;*.doc;*.xlsx;*.pptx;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
+                    Filter = L("Supported files") + "|*.docx;*.odt;*.rtf;*.doc;*.dotx;*.ott;*.xlsx;*.pptx;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
                     if (dialog.ShowDialog(this) == DialogResult.OK)
                         foreach (string file in dialog.FileNames) await OpenDocument(file);
                 break;

@@ -81,10 +81,14 @@ try {
         }
     }
     $writerFailures = @()
-    foreach ($writer in @(@{App = $portableApp; Kind = 'portable'}, @{App = $app; Kind = 'installed'})) {
-        try { & "$PSScriptRoot/workspace/run.ps1" -App $writer.App -Evidence (Join-Path $evidence "writer-$($writer.Kind)") -WriterOnly }
-        catch { $writerFailures += "$($writer.Kind) Writer tests: $_" }
-    }
+    $previousWriterMemory = $env:MODOCS_WRITER_TEST_MEMORY
+    try {
+        foreach ($writer in @(@{App = $portableApp; Kind = 'portable'; Memory = 'low'}, @{App = $app; Kind = 'installed'; Memory = 'standard'})) {
+            $env:MODOCS_WRITER_TEST_MEMORY = $writer.Memory
+            try { & "$PSScriptRoot/workspace/run.ps1" -App $writer.App -Evidence (Join-Path $evidence "writer-$($writer.Kind)") -WriterOnly }
+            catch { $writerFailures += "$($writer.Kind) Writer tests: $_" }
+        }
+    } finally { $env:MODOCS_WRITER_TEST_MEMORY = $previousWriterMemory }
     if ($writerFailures.Count) { throw ($writerFailures -join '; ') }
     $prefixes = @((Join-Path $Work 'portable/MoDocs'), $app) | ForEach-Object { [IO.Path]::GetFullPath($_) + '\' }
     $deadline = [DateTime]::UtcNow.AddSeconds(10)

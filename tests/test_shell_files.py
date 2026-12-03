@@ -163,6 +163,17 @@ class ShellFilesTest(unittest.TestCase):
         with self.assertRaises(ExternalLinkError):
             check_doc_associations(head + pack("<HHH", 0, 1, ord("x")) + bytes(32))
 
+    def test_native_writer_templates_require_real_template_media_types(self):
+        for extension in (".ott", ".dotx"):
+            with self.subTest(extension=extension):
+                fixture = ROOT / "tests/fixtures/windows-writer" / ("bilingual" + extension)
+                self.assertEqual(snapshot(fixture, self.session).read_bytes(), fixture.read_bytes())
+                mislabeled = self.directory / ("mislabeled" + extension)
+                source = self.make_odt() if extension == ".ott" else self.original
+                shutil.copyfile(source, mislabeled)
+                with tempfile.TemporaryDirectory(dir=self.directory) as folder, self.assertRaises(ValueError):
+                    snapshot(mislabeled, Path(folder))
+
     def test_active_content_declaration_is_refused_without_modifying_source(self):
         source = self.directory / "declared.docx"
         with ZipFile(source, "w") as package:

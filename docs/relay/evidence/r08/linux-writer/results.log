@@ -18,3 +18,5 @@ ar.dic SHA-256 2a3e5367f61c1583734db9d66734f5603e6be5c2d227cf5c5cd7e4ca586e34fe
 PASS native spelling finds and applies العربية
 PASS native spelling finds and applies document
 PASS independent ODF readback contains the applied Arabic and English spelling corrections
+PASS native .dotx created an untitled editable .docx without modifying the template
+PASS native .ott created an untitled editable .odt without modifying the template

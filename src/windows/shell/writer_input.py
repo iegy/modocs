@@ -11,6 +11,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 from office_input import ActiveContentError, ExternalLinkError, package_entries
 
 ODT_MIME = "application/vnd.oasis.opendocument.text"
+OTT_MIME = "application/vnd.oasis.opendocument.text-template"
 OFFICE = "{urn:oasis:names:tc:opendocument:xmlns:office:1.0}"
 MANIFEST = "{urn:oasis:names:tc:opendocument:xmlns:manifest:1.0}"
 SCRIPT = "{urn:oasis:names:tc:opendocument:xmlns:script:1.0}"
@@ -78,13 +79,14 @@ class OdtXml:
 
 
 def check_odt(path):
+    mime = OTT_MIME if path.suffix.lower() == ".ott" else ODT_MIME
     with ZipFile(path) as package:
         entries = package_entries(package)
         if (not entries or entries[0].filename != "mimetype" or entries[0].header_offset != 0
                 or entries[0].compress_type != ZIP_STORED):
             raise ValueError("ODF package is missing its leading media type")
-        if entries[0].file_size != len(ODT_MIME) or package.read(entries[0]) != ODT_MIME.encode("ascii"):
-            raise ValueError("Expected an ODF text document")
+        if entries[0].file_size != len(mime) or package.read(entries[0]) != mime.encode("ascii"):
+            raise ValueError("Unexpected ODF text document or template media type")
         members = {entry.filename for entry in entries}
         for name in tuple(members):
             # ODF manifests can declare a directory implied by its descendants.
@@ -121,7 +123,7 @@ def check_odt(path):
                 raise ValueError("Unexpected ODF XML root")
             if entry.filename == "content.xml" and not target.text_body:
                 raise ValueError("ODF package does not contain a Writer body")
-            if entry.filename == "META-INF/manifest.xml" and target.manifest_type != ODT_MIME:
+            if entry.filename == "META-INF/manifest.xml" and target.manifest_type != mime:
                 raise ValueError("ODF manifest media type does not match Writer")
 
 

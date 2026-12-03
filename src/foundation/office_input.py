@@ -30,9 +30,11 @@ def package_entries(package):
 
 
 def check_package(path):
-    main = {".docx": "word/document.xml", ".xlsx": "xl/workbook.xml",
-            ".pptx": "ppt/presentation.xml"}[path.suffix.lower()]
+    extension = path.suffix.lower()
+    main = {".docx": "word/document.xml", ".dotx": "word/document.xml", ".xlsx": "xl/workbook.xml",
+            ".pptx": "ppt/presentation.xml"}[extension]
     with ZipFile(path) as package:
+        template_main = False
         for entry in package_entries(package):
             key = entry.filename.casefold()
             if key.endswith("/vbaproject.bin") or "/activex/" in key or "/embeddings/" in key:
@@ -44,6 +46,9 @@ def check_package(path):
                     content_type = declaration.get("ContentType", "").casefold()
                     if any(kind in content_type for kind in ("macroenabled", "vbaproject", "activex", "oleobject")):
                         raise ActiveContentError("Unsupported active content type")
+                    if declaration.get("PartName") == "/word/document.xml" and content_type == (
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml"):
+                        template_main = True
             if key.endswith(".rels"):
                 if entry.file_size > 1024**2:
                     raise ValueError("Relationship part exceeds budget")
@@ -56,3 +61,5 @@ def check_package(path):
                         raise ActiveContentError("Unsupported active relationship")
         if main not in package.namelist() or "[Content_Types].xml" not in package.namelist():
             raise ValueError("Missing Office package part")
+        if extension == ".dotx" and not template_main:
+            raise ValueError("Expected a Word template")

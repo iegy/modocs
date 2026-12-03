@@ -14,7 +14,7 @@ This matrix distinguishes the shell from engine-only round trips. “Pending” 
 | ODT | Installed and portable Arabic Writer reopen verified on Windows Server at 70c03c8 | Bilingual creation, keyboard edit, protected save and recovery verified at 70c03c8. Advanced formatting and fidelity remain in R08 | Live PDF and independent content markers verified in both distributions | Uses the live PDF snapshot path. ODT-specific printer evidence pending |
 | RTF | Writer integration WIP | Create, edit, protected save and recovery implemented. Packaged verification pending | Live export WIP | Pending |
 | DOC (Word 97–2003 subset) | Bounded compound-file preflight WIP | Protected native open/create/edit/save/recovery wired. Fields, linked objects, attached templates and unverified binary content excluded pending review | Live export WIP | Pending |
-| DOTX, OTT | Pending R08 | Pending | Pending | Pending |
+| DOTX, OTT | Native headless template load verified. Windows packaged verification pending | Generates a new DOCX or ODT copy. Native headless results preserved both bilingual content and template source bytes | Uses the generated document path | Pending |
 | XLS, ODS, CSV, TSV, XLTX, OTS | Pending R09 | Pending | Pending | Pending |
 | PPT, ODP, POTX, OTP | Pending R10 | Pending | Pending | Pending |
 | LOG, Markdown, HTML, XML, JSON, EPUB, XPS | Pending R15 | Pending per format | Pending | Pending |

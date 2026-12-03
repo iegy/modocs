@@ -11,13 +11,15 @@ from office_input import check_package
 FORMATS = {".docx": "Office Open XML Text", ".xlsx": "Calc MS Excel 2007 XML",
            ".pptx": "Impress MS PowerPoint 2007 XML", ".txt": "Text (encoded)",
            ".odt": "writer8", ".rtf": "Rich Text Format", ".doc": "MS Word 97"}
+WRITER_TEMPLATES = {".dotx": ("Office Open XML Text Template", ".docx"), ".ott": ("writer8_template", ".odt")}
 VIEW_ONLY = {".pdf", ".png", ".jpg", ".jpeg"}
+DOCUMENT_PATHS = FORMATS.keys() | WRITER_TEMPLATES.keys() | VIEW_ONLY
 MAX_BYTES = 100 * 1024**2
 
 
 def local_path(value):
     path = Path(value)
-    if not path.is_absolute() or ".." in path.parts or path.suffix.lower() not in FORMATS.keys() | VIEW_ONLY:
+    if not path.is_absolute() or ".." in path.parts or path.suffix.lower() not in DOCUMENT_PATHS:
         raise ValueError("Unsupported document path")
     if os.name == "nt":
         import ctypes
@@ -44,7 +46,7 @@ def snapshot(source, session):
             if dst.tell() + len(chunk) > MAX_BYTES:
                 raise ValueError("Input exceeds size budget")
             dst.write(chunk)
-    if target.suffix in FORMATS and target.suffix != ".txt":
+    if target.suffix in FORMATS.keys() | WRITER_TEMPLATES.keys() and target.suffix != ".txt":
         validate_editable(target)
     elif target.suffix == ".txt":
         with target.open(encoding="utf-8-sig") as text:
@@ -54,7 +56,7 @@ def snapshot(source, session):
 
 
 def validate_editable(path):
-    if path.suffix == ".odt":
+    if path.suffix in (".odt", ".ott"):
         from writer_input import check_odt
         check_odt(path)
     elif path.suffix == ".rtf":

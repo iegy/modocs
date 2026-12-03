@@ -728,11 +728,65 @@ internal static class WorkspaceSmoke
         await Wait(()=>Application.OpenForms["WriterSpell"]==null && !tab.Busy,"Apply the spelling correction to the native selection");
     }
 
+    static async Task CheckWriterPrint(Shell shell,DocumentTab tab,string evidence) {
+        if(!PrinterSettings.InstalledPrinters.Cast<string>().Contains("Microsoft Print to PDF")) {
+            Console.WriteLine("Writer preview and virtual printing unavailable on this host");
+            return;
+        }
+        var preview=shell.PrintTab(tab,true);
+        IntPtr window=IntPtr.Zero;
+        await Wait(()=>{
+            window=VisibleHelperWindow(tab.PrintProcess,null);
+            return window!=IntPtr.Zero || preview.IsCompleted;
+        },"Show actual Writer print preview",45000);
+        Require(window!=IntPtr.Zero,"Writer print preview is visible");
+        await Task.Delay(250);
+        Capture(shell,evidence,"writer-print-preview");
+        Require(PostMessage(window,0x0010,IntPtr.Zero,IntPtr.Zero),"Close the real print preview");
+        await Wait(()=>preview.IsCompleted,"Writer print preview dismissed");
+        await preview;
+        Require(shell.DiagnosticReport.Contains("print-preview completed") && !tab.Busy,"Writer preview leaves its editing tab available");
+        var original=shell.PrintLauncher;
+        try {
+            shell.PrintLauncher=(path,isPreview)=>new ProcessStartInfo(Application.ExecutablePath,"virtual-printer \""+path+"\" writer") {
+                WorkingDirectory=evidence,UseShellExecute=false,RedirectStandardInput=true
+            };
+            await shell.PrintTab(tab,false);
+            Require(File.Exists(Path.Combine(evidence,"writer-print-output.pdf")) && shell.DiagnosticReport.Contains("print completed"),
+                "Writer printed the live snapshot through the Windows virtual driver");
+        } finally {shell.PrintLauncher=original;}
+    }
+
+    static async Task AddWriterPicture(Shell shell,DocumentTab tab,string evidence) {
+        string picture=Path.Combine(evidence,"writer-source.png");
+        using(var image=new Bitmap(50,30)) {
+            using(var canvas=Graphics.FromImage(image)) canvas.Clear(Color.FromArgb(32,64,110));
+            image.SetPixel(8,8,Color.FromArgb(210,85,64));
+            image.Save(picture,System.Drawing.Imaging.ImageFormat.Png);
+        }
+        shell.BeginInvoke((Action)(async delegate {await shell.Command("writerPicture");}));
+        IntPtr picker=IntPtr.Zero;
+        await Wait(()=>{
+            picker=GetForegroundWindow();
+            var name=new System.Text.StringBuilder(64);
+            uint owner;
+            GetWindowThreadProcessId(picker,out owner);
+            GetClassName(picker,name,name.Capacity);
+            return owner==(uint)Process.GetCurrentProcess().Id && name.ToString()=="#32770";
+        },"Open the actual local image picker");
+        Clipboard.SetText(picture);
+        SendKeys.SendWait("^a");
+        SendKeys.SendWait("^v");
+        SendKeys.SendWait("{ENTER}");
+        await Wait(()=>!IsWindowVisible(picker) && !tab.Busy && shell.LastError==null,"Normalize and insert the selected image");
+    }
+
     static async Task CheckOdt(Shell shell, string evidence) {
         var tab=await CreateWriter(shell,"odt","مستند نصي مفتوح (.odt)");
         await PasteWriter(shell,tab,"Mo Writer 2026\r\nمُستند عربي مع التشكيل");
         const string comment="تعليق على المحتوى";
         await InsertWriterContent(shell,tab,comment);
+        await AddWriterPicture(shell,tab,evidence);
         var page=(ToolStripDropDownButton)Item(shell,"تخطيط الصفحة");
         page.ShowDropDown();
         Require(page.DropDown.RightToLeft==RightToLeft.Yes,"RTL Writer page menu");
@@ -752,6 +806,16 @@ internal static class WorkspaceSmoke
             grid.Descendants(table+"table-column").Sum(column=>(int?)column.Attribute(table+"number-columns-repeated")??1)==3,
             "Independent ODF inspection finds the 2 × 3 table");
         Require(sourceXml.Descendants(office+"annotation").Any(item=>item.Value.Contains(comment)),"ODF preserves the Arabic comment");
+        XNamespace drawing="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0";
+        XNamespace link="http://www.w3.org/1999/xlink";
+        string asset=(string)sourceXml.Descendants(drawing+"image").Single().Attribute(link+"href");
+        Require(asset.StartsWith("Pictures/",StringComparison.Ordinal),"Writer stores the image inside the ODT package");
+        using(var archive=ZipFile.OpenRead(source))
+        using(var stream=archive.GetEntry(asset).Open())
+        using(var image=new Bitmap(stream)) {
+            Require(image.Size==new Size(50,30) && image.GetPixel(8,8).ToArgb()==Color.FromArgb(210,85,64).ToArgb(),
+                "Independent image decode preserves the embedded pixels");
+        }
         var paragraphs=WriterParagraphs(sourceXml,text,office);
         Require(paragraphs.Contains("Mo Writer 2026") && paragraphs.Contains("مُستند عربي مع التشكيل"),
             "Independent ODF inspection preserves both logical paragraphs and Arabic marks");
@@ -781,6 +845,7 @@ internal static class WorkspaceSmoke
         Capture(shell,evidence,"writer-odt-ar");
         string pdf=Path.Combine(evidence,"writer-ar.pdf");
         Require(await shell.ExportDocument(tab,pdf) && tab.Dirty,"Export live ODT to PDF and retain the dirty state");
+        await CheckWriterPrint(shell,tab,evidence);
         string copy=Path.Combine(evidence,"writer-edited.odt");
         Require(await shell.SaveDocument(tab,copy),"Save reopened ODT to a new file " + shell.LastError);
         var copiedXml=Part(copy,"content.xml");
@@ -853,6 +918,25 @@ internal static class WorkspaceSmoke
         },"Reopened binary Word document retained all logical bilingual text");
         await CloseTemplate(shell,tab,"Close verified binary Word document");
         Console.WriteLine("PASS Arabic Writer DOC create, edit, protected copy and native round trip");
+    }
+
+    static async Task CheckWriterTemplates(Shell shell,string evidence,string fixtures) {
+        string folder=Path.GetFullPath(Path.Combine(fixtures,"..","windows-writer"));
+        foreach(var format in new[]{new[]{".ott",".odt","content.xml"},new[]{".dotx",".docx","word/document.xml"}}) {
+            string source=Path.Combine(folder,"bilingual"+format[0]);
+            byte[] original=File.ReadAllBytes(source);
+            Require(await shell.OpenDocument(source),"Load the protected Writer template " + format[0] + " " + shell.LastError);
+            var tab=shell.Current;
+            Require(tab.Extension==format[1] && !tab.HasSaveTarget && !tab.ReadOnly && Shell.IsChild(tab.Surface.Handle,tab.Child),
+                "Template creates an editable document of the matching format");
+            string output=Path.Combine(evidence,"created-from-template"+format[1]);
+            Require(await shell.SaveDocument(tab,output),"Save the new template-based document " + shell.LastError);
+            var text=Part(output,format[2]).Root.Value;
+            Require(text.Contains("Mo Writer bilingual document") && text.Contains("مُستند عربي تجريبي") &&
+                original.SequenceEqual(File.ReadAllBytes(source)),"Template creation preserves bilingual content and the original bytes");
+            await CloseTemplate(shell,tab,"Close the new template-based document");
+            Console.WriteLine("PASS Writer created {0} from protected {1} template",format[1],format[0]);
+        }
     }
 
     static async Task CheckImage(Shell shell, string evidence) {
@@ -1082,13 +1166,14 @@ internal static class WorkspaceSmoke
             }
         }
         if (args.Length == 1 && args[0] == "no-printer") return 3;
-        if (args.Length == 2 && args[0] == "virtual-printer") {
-            File.Copy(args[1], "calc-print-source.pdf");
+        if ((args.Length == 2 || args.Length == 3) && args[0] == "virtual-printer") {
+            string prefix=args.Length==3 && args[2]=="writer" ? "writer" : "calc";
+            File.Copy(args[1], prefix+"-print-source.pdf");
             using (var document = new PdfPrintDocument(args[1], "MoDocs synthetic")) {
                 document.PrintController = new StandardPrintController();
                 document.PrinterSettings.PrinterName = "Microsoft Print to PDF";
                 document.PrinterSettings.PrintToFile = true;
-                document.PrinterSettings.PrintFileName = Path.GetFullPath("calc-print-output.pdf");
+                document.PrinterSettings.PrintFileName = Path.GetFullPath(prefix+"-print-output.pdf");
                 document.Print();
             }
             return 0;
@@ -1105,7 +1190,9 @@ internal static class WorkspaceSmoke
                 Shell.UseLowMemory("low",16UL << 30) && !Shell.UseLowMemory("standard",3UL << 30),"Automatic RAM threshold and overrides");
         }
         var activated = new List<Uri>();
-        var shell = new Shell(uri => activated.Add(uri));
+        string writerMemory=args[0].StartsWith("writer-",StringComparison.Ordinal)
+            ? Environment.GetEnvironmentVariable("MODOCS_WRITER_TEST_MEMORY") : null;
+        var shell = new Shell(uri => activated.Add(uri),writerMemory);
         Process exitPrinter = null;
         Task exitPrint = null;
         var shutdown = new Stopwatch();
@@ -1144,6 +1231,7 @@ internal static class WorkspaceSmoke
                     if(args[0]=="writer-odt") await CheckOdt(shell,args[1]);
                     else if(args[0]=="writer-rtf") await CheckRtf(shell,args[1]);
                     else if(args[0]=="writer-doc") await CheckDoc(shell,args[1]);
+                    else if(args[0]=="writer-templates") await CheckWriterTemplates(shell,args[1],args[2]);
                     else throw new ArgumentException("Unknown Writer scenario");
                 }
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);
