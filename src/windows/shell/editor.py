@@ -16,6 +16,8 @@ from com.sun.star.connection import NoConnectException
 from com.sun.star.lang import DisposedException
 from com.sun.star.util import XModifyListener
 
+from editor_trace import ENABLED, trace
+from arabic_tools import edit as edit_arabic
 from session_files import FORMATS, VIEW_ONLY, save_copy, snapshot
 from worker import contain_process_tree
 
@@ -41,7 +43,7 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
         self.shortcuts = {
             uno.getConstantByName("com.sun.star.awt.Key." + key): command
             for key, command in [("O", "open"), ("N", "new"), ("S", "save"),
-                                 ("W", "close"), ("TAB", "next")]
+                                 ("W", "close"), ("TAB", "next"), ("K", "search")]
         }
 
     def modified(self, event):
@@ -95,6 +97,7 @@ class Editor:
                     raise RuntimeError("startup")
                 time.sleep(0.1)
         self.desktop = self.service("com.sun.star.frame.Desktop")
+        trace("engine-connected", launcher_pid=self.office.pid)
         self.toolkit = self.service("com.sun.star.awt.Toolkit")
 
     def service(self, name):
@@ -111,6 +114,14 @@ class Editor:
             if req.get("path"):
                 copy = snapshot(req["path"], folder)
                 url, ext = copy.as_uri(), copy.suffix
+            else:
+                template = req.get("template", "blank")
+                if template == "budget":
+                    url, ext = "private:factory/scalc", ".xlsx"
+                elif template == "slides":
+                    url, ext = "private:factory/simpress", ".pptx"
+                elif template not in ("blank", "minutes"):
+                    raise ValueError("Unknown template")
             parent = int(req["host"])
             system = uno.getConstantByName("com.sun.star.lang.SystemDependent.SYSTEM_WIN32")
             peer = uno.invoke(self.toolkit, "createSystemChild",
@@ -135,10 +146,31 @@ class Editor:
                 raise RuntimeError("embed")
             frame.LayoutManager.hideElement("private:resource/menubar/menubar")
             frame.LayoutManager.hideElement("private:resource/toolbar/standardbar")
+            if not req.get("path"):
+                arabic = req.get("arabic", False)
+                if template == "minutes":
+                    doc.Text.String = ("محضر اجتماع\n\nجدول الأعمال\n\nالقرارات\n\nالإجراءات التالية" if arabic
+                                       else "Meeting notes\n\nAgenda\n\nDecisions\n\nNext actions")
+                elif template == "budget":
+                    sheet = doc.Sheets.getByIndex(0)
+                    sheet.getCellRangeByName("A1:B1").setDataArray((("البند", "المبلغ") if arabic else ("Item", "Amount"),))
+                    sheet.getCellRangeByName("A12").String = "المجموع" if arabic else "Total"
+                    sheet.getCellRangeByName("B12").Formula = "=SUM(B2:B11)"
+                elif template == "slides":
+                    page = doc.DrawPages.getByIndex(0)
+                    shape = doc.createInstance("com.sun.star.drawing.TextShape")
+                    position = uno.createUnoStruct("com.sun.star.awt.Point")
+                    position.X, position.Y = 2000, 2000
+                    size = uno.createUnoStruct("com.sun.star.awt.Size")
+                    size.Width, size.Height = 19000, 3500
+                    shape.Size, shape.Position = size, position
+                    page.add(shape)
+                    shape.String = "عنوان العرض" if arabic else "Presentation title"
+                    shape.CharHeight = 32
             events = TabEvents(tab)
             doc.addModifyListener(events)
             doc.CurrentController.addKeyHandler(events)
-            self.tabs[tab] = (doc, frame, events, ext, folder)
+            self.tabs[tab] = (doc, frame, events, ext, folder, hwnd)
             return {"hwnd": hwnd}
         except Exception:
             if frame is not None:
@@ -152,33 +184,77 @@ class Editor:
         cmd, tab = req["cmd"], req["tab"]
         if cmd == "open":
             return self.open(req)
-        doc, frame, events, ext, folder = self.tabs[tab]
+        doc, frame, events, ext, folder, hwnd = self.tabs[tab]
+        def model(stage):
+            if ENABLED:
+                trace(stage, tab=tab, generation=events.generation, saved=events.saved,
+                      modified=bool(doc.isModified()))
         if cmd == "focus":
             frame.activate()
             frame.getComponentWindow().setFocus()
+        elif cmd == "arabic":
+            if ext in VIEW_ONLY:
+                raise ValueError("Read-only")
+            self.toolkit.reschedule()
+            self.toolkit.waitUntilAllIdlesDispatched()
+            result = edit_arabic(doc, events, req)
+            trace("arabic-" + req["action"], tab=tab, state=result["state"])
+            return result
         elif cmd == "dirty":
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
+            model("dirty-query")
             return {"dirty": events.generation != events.saved or doc.isModified()}
         elif cmd == "save":
             # Let native keystrokes already delivered to the frame reach the model.
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
-            before = events.generation
             options = (prop("FilterName", FORMATS[ext]), prop("Overwrite", False))
             if ext == ".txt":
                 options += (prop("FilterOptions", "UTF8"),)
+            model("before-store")
             save_copy(req["path"], ext, lambda target: doc.storeToURL(target.as_uri(), options))
-            if events.generation == before:
-                doc.setModified(False)
-                events.saved = events.generation
-                send(event="clean", tab=tab)
+            model("after-store")
+            # Both SaveDocument and the dirty-close path disable this tab's
+            # native input until publication completes. storeToURL can emit
+            # modify callbacks while serializing a previously untitled Writer
+            # document. Drain these before setting the clean baseline.
+            self.toolkit.reschedule()
+            self.toolkit.waitUntilAllIdlesDispatched()
+            model("store-idles-drained")
+            doc.setModified(False)
+            events.saved = events.generation
+            model("clean-baseline")
+            send(event="clean", tab=tab)
         elif cmd == "close":
-            if doc.isModified():
+            # The shell has completed the dirty/save/discard decision with input disabled.
+            # Keep the listeners attached until disposal so a veto leaves a working tab.
+            was_modified = doc.isModified()
+            if was_modified:
                 doc.setModified(False)
-            doc.CurrentController.removeKeyHandler(events)
-            doc.removeModifyListener(events)
-            frame.close(True)
+            try:
+                trace("frame-close-enter", tab=tab)
+                # Route native view teardown through LibreOffice's UI dispatcher.
+                # CloseFrame suspends this controller and honors close vetoes.
+                result = self.service("com.sun.star.frame.DispatchHelper").executeDispatch(
+                    frame, ".uno:CloseFrame", "_self", 0, (prop("OnMainThread", True),))
+                success = uno.getConstantByName("com.sun.star.frame.DispatchResultState.SUCCESS")
+                if result is None or result.State != success:
+                    raise RuntimeError("Frame close refused")
+                frames = self.desktop.getFrames()
+                registered = any(frames.getByIndex(i) == frame for i in range(frames.getCount()))
+                window_alive = bool(ctypes.windll.user32.IsWindow(ctypes.c_void_p(hwnd)))
+                trace("frame-close-verified", tab=tab, registered=registered, window_alive=window_alive)
+                if registered or window_alive:
+                    raise RuntimeError("Frame still attached")
+            except Exception:
+                if was_modified:
+                    try:
+                        doc.setModified(True)
+                    except DisposedException:
+                        pass  # Preserve the close error when the model has also gone.
+                raise
+            trace("frame-close-return", tab=tab)
             del self.tabs[tab]
             try:
                 shutil.rmtree(folder)
@@ -207,6 +283,12 @@ def main():
             import traceback
             site = traceback.extract_tb(error.__traceback__)[-1]
             send(ok=False, error=type(error).__name__ + "@" + Path(site.filename).name + "/" + str(site.lineno))
+            if isinstance(error, DisposedException) and editor is not None:
+                try:
+                    editor.desktop.getFrames()
+                except DisposedException:
+                    # EOF tells the shell to use its disconnected-editor confirmation.
+                    break
     if editor is not None:
         try:
             editor.desktop.terminate()

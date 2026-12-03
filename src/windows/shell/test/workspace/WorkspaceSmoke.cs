@@ -1,0 +1,291 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using System.Xml.Linq;
+
+internal static class WorkspaceSmoke
+{
+    static void Require(bool condition, string reason)
+    {
+        if (!condition) throw new InvalidOperationException(reason);
+    }
+
+    [DllImport("user32.dll")]
+    static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+
+    // Queue hardware-style keys and let the normal UI loop open/close modal
+    // dialogs. SendWait on this STA can wait inside the modal it just opened.
+    static void Key(Keys key, bool control = false)
+    {
+        if (control) keybd_event((byte)Keys.ControlKey, 0, 0, UIntPtr.Zero);
+        keybd_event((byte)key, 0, 0, UIntPtr.Zero);
+        keybd_event((byte)key, 0, 2, UIntPtr.Zero);
+        if (control) keybd_event((byte)Keys.ControlKey, 0, 2, UIntPtr.Zero);
+    }
+
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr owner);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+
+    static async Task CloseTemplate(Shell shell, DocumentTab tab, string stage)
+    {
+        var child = tab.Child;
+        uint enginePid;
+        GetWindowThreadProcessId(child, out enginePid);
+        if (Environment.GetEnvironmentVariable("MODOCS_GUI_DIAGNOSTICS") == null) {
+            // Keep this path as immediate as the original regression, without an extra UNO query.
+            bool wasBusy = tab.Busy;
+            using (var engine = Process.GetProcessById((int)enginePid)) {
+                // Retain the process handle through close to observe its real exit status on failure.
+                var processHandle = engine.Handle;
+                bool closedImmediately = await shell.CloseDocument(tab);
+                if (!closedImmediately) {
+                    bool exited = engine.WaitForExit(2000);
+                    Console.Error.WriteLine("{0}: engine={1} pid={2} exited={3} exitCode={4} nativeChild={5}",
+                        stage, "UNO", enginePid, exited, exited ? engine.ExitCode.ToString("X8") : "running",
+                        Shell.IsChild(shell.Handle, child));
+                }
+                Require(closedImmediately && tab.IsDisposed && shell.Current == null && !Shell.IsChild(shell.Handle, child),
+                    stage + " tab=" + tab.Id + " busyBefore=" + wasBusy + " error=" + shell.LastError);
+            }
+            return;
+        }
+        Console.WriteLine("{0}: tab={1} busy={2} dirty={3} selected={4} embedded={5} enginePID={6} foreground={7}",
+            stage, tab.Id, tab.Busy, tab.Dirty, shell.Current == tab,
+            Shell.IsChild(tab.Surface.Handle, tab.Child), enginePid, GetForegroundWindow());
+        using (var timer = new Timer { Interval = 100 }) {
+            timer.Tick += delegate {
+                var popup = GetLastActivePopup(shell.Handle);
+                if (popup != shell.Handle && popup != IntPtr.Zero) {
+                    timer.Stop();
+                    Console.WriteLine("{0}: popup={1} foreground={2}", stage, popup, GetForegroundWindow());
+                }
+            };
+            timer.Start();
+            bool closed = await shell.CloseDocument(tab);
+            Console.WriteLine("{0}: closed={1} error={2}", stage, closed, shell.LastError ?? "(none)");
+            Require(closed && tab.IsDisposed && shell.Current == null && !Shell.IsChild(shell.Handle, child), stage + " " + shell.LastError);
+        }
+    }
+
+    static IEnumerable<Control> Children(Control parent)
+    {
+        return parent.Controls.Cast<Control>().SelectMany(c => new[] { c }.Concat(Children(c)));
+    }
+
+    static async Task Wait(Func<bool> condition, string stage, int milliseconds = 10000)
+    {
+        var clock = Stopwatch.StartNew();
+        while (!condition() && clock.ElapsedMilliseconds < milliseconds) await Task.Delay(40);
+        Require(condition(), stage);
+    }
+
+    static ToolStripItem Item(Shell shell, string label)
+    {
+        return Children(shell).OfType<ToolStrip>().SelectMany(strip => strip.Items.Cast<ToolStripItem>())
+            .Single(item => item.Available && item.Text == label);
+    }
+
+    static void Capture(Shell shell, string evidence, string name)
+    {
+        using (var bitmap = new Bitmap(shell.Width, shell.Height))
+        using (var graphics = Graphics.FromImage(bitmap)) {
+            graphics.CopyFromScreen(shell.Location, Point.Empty, bitmap.Size);
+            bitmap.Save(Path.Combine(evidence, name + ".png"));
+        }
+    }
+
+    static async Task SetOptions(Shell shell, bool dark, bool arabic, bool remember, bool clear)
+    {
+        shell.BeginInvoke((Action)delegate { Children(shell).OfType<ToolStrip>().SelectMany(strip => strip.Items.OfType<ToolStripButton>())
+            .Single(item => item.Text == "Settings" || item.Text == "الإعدادات").PerformClick(); });
+        await Wait(() => Application.OpenForms["WorkspaceSettings"] != null, "Open settings");
+        var dialog = Application.OpenForms["WorkspaceSettings"];
+        var boxes = Children(dialog).OfType<CheckBox>().ToArray();
+        Require(boxes.Length == 4 && boxes.All(c => c.AccessibilityObject.Name.Length > 0), "Settings accessible names");
+        boxes.Single(c => c.Name == "theme").Checked = dark;
+        boxes.Single(c => c.Name == "language").Checked = arabic;
+        boxes.Single(c => c.Text.StartsWith("Remember") || c.Text.StartsWith("تذكر")).Checked = remember;
+        boxes.Single(c => c.Text.StartsWith("Clear") || c.Text.StartsWith("مسح")).Checked = clear;
+        ((Button)dialog.Controls.Find("apply", true).Single()).PerformClick();
+        await Wait(() => Application.OpenForms["WorkspaceSettings"] == null, "Apply settings");
+    }
+
+    static void CheckHome(Shell shell, bool dark, bool arabic)
+    {
+        var cards = Children(shell).OfType<TemplateButton>().Where(control => control.Visible).ToArray();
+        Require(cards.Length == 4, "Four visible creation choices");
+        var first = cards.Single(c => c.Text == (arabic ? "مستند فارغ" : "Blank document"));
+        var last = cards.Single(c => c.AccessibleDescription == "PPTX");
+        Require((first.Left > last.Left) == arabic && first.RightToLeft == (arabic ? RightToLeft.Yes : RightToLeft.No), "Physical template order and reading direction");
+        Require((shell.BackColor.GetBrightness() < 0.4) == dark, "Visible workspace theme");
+        foreach (var card in cards)
+            Require(card.CanSelect && card.AccessibilityObject.Name == card.Text &&
+                card.AccessibilityObject.Role == AccessibleRole.PushButton, "Keyboard-accessible template button " + card.Text);
+        Require(Item(shell, arabic ? "بحث عن أداة" : "Find a tool").AccessibilityObject.Name.Length > 0, "Accessible command finder");
+    }
+
+    static XDocument Part(string path, string name)
+    {
+        using (var zip = ZipFile.OpenRead(path))
+        using (var source = zip.GetEntry(name).Open()) return XDocument.Load(source);
+    }
+
+    static async Task Template(Shell shell, string label, string path)
+    {
+        Console.WriteLine("Open template " + label);
+        var tile = Children(shell).OfType<TemplateButton>().Single(b => b.Visible && b.Text == label);
+        tile.Focus();
+        Require(tile.Focused, "Template keyboard focus");
+        Key(Keys.Space);
+        await Wait(() => shell.Current != null && !shell.Current.Busy && shell.Current.Child != IntPtr.Zero,
+            "Create " + label, 45000);
+        var tab = shell.Current;
+        Require(Shell.IsChild(tab.Surface.Handle, tab.Child), "Embedded template");
+        Require(await shell.SaveDocument(tab, path), "Save template " + shell.LastError);
+        await CloseTemplate(shell, tab, "Close saved template");
+        Require(await shell.OpenDocument(path), "Reopen template");
+        var reopened = shell.Current;
+        Require(reopened != null && reopened.Id != tab.Id && reopened.FilePath == path, "Reopened file in a new tab");
+        await CloseTemplate(shell, reopened, "Close reopened template");
+        Console.WriteLine("Created, saved and reopened " + Path.GetFileName(path));
+    }
+
+    static async Task Search(Shell shell, string query, string result)
+    {
+        Console.WriteLine("Search for " + query);
+        shell.Activate();
+        var card = Children(shell).OfType<TemplateButton>().First(c => c.Visible);
+        card.Focus();
+        Key(Keys.K, true);
+        await Wait(() => Application.OpenForms["CommandSearch"] != null, "Ctrl+K opened search");
+        var dialog = Application.OpenForms["CommandSearch"];
+        var field = Children(dialog).OfType<TextBox>().Single();
+        var list = Children(dialog).OfType<ListBox>().Single();
+        Require(field.Focused && field.AccessibilityObject.Name.Length > 0, "Initial search focus and label");
+        field.Text = "zz-no-command";
+        Require(list.Items.Count == 0, "Unmatched command");
+        field.Text = query;
+        Require(list.Items.Count == 1 && list.GetItemText(list.SelectedItem) == result, "Filtered localized command");
+        Key(Keys.Down);
+        await Wait(() => list.Focused, "Keyboard result navigation");
+        Key(Keys.Enter);
+        await Wait(() => Application.OpenForms["CommandSearch"] == null, "Execute command");
+    }
+
+    static async Task CancelDialogs(Shell shell)
+    {
+        var card = Children(shell).OfType<TemplateButton>().First(c => c.Visible);
+        card.Focus();
+        Key(Keys.K, true);
+        await Wait(() => Application.OpenForms["CommandSearch"] != null, "Open search for Escape");
+        Key(Keys.Escape);
+        await Wait(() => Application.OpenForms["CommandSearch"] == null, "Escape dismissed search");
+        shell.BeginInvoke((Action)delegate { Item(shell, "الإعدادات").PerformClick(); });
+        await Wait(() => Application.OpenForms["WorkspaceSettings"] != null, "Open settings for Escape");
+        var dialog = Application.OpenForms["WorkspaceSettings"];
+        ((CheckBox)dialog.Controls.Find("theme", true).Single()).Checked = false;
+        Key(Keys.Escape);
+        await Wait(() => Application.OpenForms["WorkspaceSettings"] == null, "Escape cancelled settings");
+        CheckHome(shell, true, true);
+        Require(WorkspaceSettings.Read("Theme", "") == "dark", "Cancelled theme kept saved preference");
+    }
+
+    static bool ShowsFile(Button button, string path)
+    {
+        return button.Visible && button.Text == Path.GetFileName(path) + "     " + Path.GetDirectoryName(path);
+    }
+
+    static async Task Exercise(Shell shell, string evidence)
+    {
+        // The package job uses a disposable runner profile. Check all four combinations.
+        foreach (bool arabic in new[] { false, true }) {
+            foreach (bool dark in new[] { false, true }) {
+                Console.WriteLine("Apply settings dark={0} arabic={1}", dark, arabic);
+                await SetOptions(shell, dark, arabic, true, false);
+                CheckHome(shell, dark, arabic);
+                await Task.Delay(150);
+                Capture(shell, evidence, (arabic ? "ar" : "en") + (dark ? "-dark" : "-light"));
+            }
+        }
+        await CancelDialogs(shell);
+        await Search(shell, "الرئيسية", "الرئيسية");
+        string notes = Path.Combine(evidence, "minutes.docx");
+        string sheet = Path.Combine(evidence, "budget.xlsx");
+        string slide = Path.Combine(evidence, "title.pptx");
+        await Template(shell, "محضر اجتماع", notes);
+        var paragraphs = Part(notes, "word/document.xml").Descendants().Where(x => x.Name.LocalName == "t").Select(x => x.Value);
+        Require(new[] { "محضر اجتماع", "جدول الأعمال", "القرارات", "الإجراءات التالية" }.All(paragraphs.Contains), "Writer template contents");
+        await SetOptions(shell, false, false, true, false);
+        await Search(shell, "Home", "Home");
+        await Template(shell, "Expense sheet", sheet);
+        Require(Part(sheet, "xl/worksheets/sheet1.xml").Descendants().Any(x => x.Name.LocalName == "f" && x.Value == "SUM(B2:B11)"), "Saved expense formula");
+        await Template(shell, "Title slide", slide);
+        Require(Part(slide, "ppt/slides/slide1.xml").Descendants().Any(x => x.Name.LocalName == "t" && x.Value == "Presentation title"), "Saved slide title");
+
+        var recent = Children(shell).OfType<Button>().Single(b => ShowsFile(b, notes));
+        recent.PerformClick();
+        await Wait(() => shell.Current != null && shell.Current.FilePath == notes && !shell.Current.Busy, "Open recent");
+        var handle = shell.Current.Child;
+        Item(shell, "Favorite").PerformClick();
+        await SetOptions(shell, true, true, false, true);
+        Require(shell.Current.Child == handle && Shell.IsChild(shell.Handle, handle), "Editor survived theme and RTL change");
+        Require(WorkspaceSettings.Paths("Recent").Length == 0, "Clear history");
+        Require(await shell.CloseDocument(shell.Current), "Close favorite after changing settings " + shell.LastError);
+        Require(await shell.OpenDocument(sheet), "Open with disabled history");
+        Require(await shell.CloseDocument(shell.Current), "Close with disabled history");
+        Require(WorkspaceSettings.Paths("Recent").Length == 0, "Disabled history stayed empty");
+        Console.WriteLine("PASS themes, RTL, templates, search, recent files, favorite and settings.");
+    }
+
+    static async Task Restart(Shell shell, string evidence)
+    {
+        CheckHome(shell, true, true);
+        string notes = Path.Combine(evidence, "minutes.docx");
+        var button = Children(shell).OfType<Button>().Single(b => ShowsFile(b, notes));
+        button.PerformClick();
+        await Wait(() => shell.Current != null && !shell.Current.Busy && shell.Current.FilePath == Path.Combine(evidence,"minutes.docx"), "Reopen persisted favorite");
+        Item(shell, "إزالة من المفضلة").PerformClick();
+        Require(await shell.CloseDocument(shell.Current), "Close favorite");
+        Require(!Children(shell).OfType<Button>().Any(b => ShowsFile(b, notes)), "Removed favorite while history disabled");
+        Console.WriteLine("PASS fresh process restored theme, language, history policy and favorite.");
+    }
+
+    [STAThread] static int Main(string[] args)
+    {
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        var shell = new Shell();
+        shell.Shown += async delegate {
+            try {
+                if (args[0] == "template-close" || args[0] == "immediate-close") {
+                    await SetOptions(shell, true, true, true, false);
+                    var path = Path.Combine(args[1], args[0] + ".docx");
+                    await Template(shell, "محضر اجتماع", path);
+                    int cycles = args[0] == "immediate-close" ? 64 : 12;
+                    for (int i = 0; i < cycles; i++) {
+                        Require(await shell.OpenDocument(path), "Reopen saved meeting template " + shell.LastError);
+                        await CloseTemplate(shell, shell.Current, "Immediate close " + (i + 1));
+                    }
+                    Console.WriteLine("PASS {0} immediate reopen/close cycles in {1}", cycles, args[0]);
+                } else if (args[0] == "workspace") await Exercise(shell, args[1]);
+                else if (args[0] == "restart") await Restart(shell, args[1]);
+                else throw new ArgumentException("Unknown workspace scenario");
+                shell.Close();
+            } catch (Exception ex) {
+                Console.Error.WriteLine(ex);
+                Capture(shell, args[1], args[0] + "-failure");
+                Environment.Exit(1);
+            }
+        };
+        Application.Run(shell);
+        return 0;
+    }
+}

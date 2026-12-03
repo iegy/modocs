@@ -1,4 +1,4 @@
-MoDocs · Windows x64 · R05
+MoDocs · Windows x64 · R07
 Mohammed Hussein | iegy.net
 
 English
@@ -24,3 +24,18 @@ PNG وJPEG للعرض. استخدم Ctrl+Tab للتنقل بين التبويب�
 باسم جديد يحافظ على الملف الأصلي. عند إغلاق تبويب بـ Ctrl+W تظهر مطالبة
 إذا كانت فيه تعديلات. يصدّر زر PDF ملف أوفيس محفوظًا في عملية مستقلة،
 ويمكنك إلغاء التصدير ومواصلة التحرير. يبدّل زر اللغة لغة واجهة MoDocs.
+
+Workspace · مساحة العمل
+Ctrl+K searches workspace commands. Home opens recent and favorite files or
+creates editable meeting notes, an expense sheet or a title slide. Settings
+controls language, appearance and local history. Mo Arabic inserts individual
+characters at the native text caret. Select a passage to preview and confirm
+removal of its harakat. Undo and Redo use the document's edit history.
+The optional installer task lists MoDocs in Windows Settings > Default apps.
+Select the file types there. Portable installation does not register file types.
+
+يفتح Ctrl+K البحث عن الأوامر. تضم الرئيسية الملفات الأخيرة والمفضلة وقوالب
+محضر الاجتماع والمصروفات والعرض. اختر اللغة والمظهر وحفظ السجل من الإعدادات.
+تدرج لوحة Mo Arabic الحروف عند المؤشر. حدّد نصًا لمعاينة إزالة تشكيله وتأكيدها.
+يمكن التراجع والإعادة من سجل المستند. إذا اخترت تسجيل التطبيق أثناء التثبيت،
+يمكنك اختياره للصيغ المطلوبة من إعدادات Windows ضمن التطبيقات الافتراضية.

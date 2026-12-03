@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Work)
+param([Parameter(Mandatory)][string]$Work, [string]$VerifiedPortable)
 $ErrorActionPreference = 'Stop'
 $Work = [IO.Path]::GetFullPath($Work)
 $PSNativeCommandUseErrorActionPreference = $true
@@ -7,10 +7,22 @@ $app = Join-Path $Work 'MoDocs'
 $out = Join-Path $Work 'packages'
 New-Item -ItemType Directory -Path "$app\controller", $out | Out-Null
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-& $csc /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/win32icon:$repo\brand\modocs-icon.ico" "/win32manifest:$PSScriptRoot\shell.manifest" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll "/out:$app\MoDocs.exe" "$PSScriptRoot\Shell.cs" "$PSScriptRoot\EditorBridge.cs"
-Copy-Item "$PSScriptRoot\editor.py","$PSScriptRoot\export_service.py","$repo\src\windows\office\adapter.py","$repo\src\foundation\office_queue.py","$PSScriptRoot\session_files.py","$repo\src\windows\office\worker.py","$repo\src\foundation\office_input.py" "$app\controller\"
+& $csc /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/win32icon:$repo\brand\modocs-icon.ico" "/win32manifest:$PSScriptRoot\shell.manifest" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll "/out:$app\MoDocs.exe" "$PSScriptRoot\DocumentHost.cs" "$PSScriptRoot\ArabicRibbon.cs" "$PSScriptRoot\Workspace.cs" "$PSScriptRoot\Shell.cs" "$PSScriptRoot\EditorBridge.cs"
+Copy-Item "$PSScriptRoot\editor_trace.py","$PSScriptRoot\arabic_tools.py","$PSScriptRoot\editor.py","$PSScriptRoot\export_service.py","$repo\src\windows\office\adapter.py","$repo\src\foundation\office_queue.py","$PSScriptRoot\session_files.py","$repo\src\windows\office\worker.py","$repo\src\foundation\office_input.py" "$app\controller\"
 Copy-Item "$repo\LICENSE","$PSScriptRoot\NOTICE.txt","$PSScriptRoot\QUICKSTART.txt" $app
 
+if ($VerifiedPortable) {
+    # Only import the app-local runtime from the accepted R05 x64 producer.
+    # All shell/controller code above is compiled or copied from this checkout.
+    if ((Get-FileHash -LiteralPath $VerifiedPortable).Hash -ne '70f4e89745f446a872606b8f5b4f0ba30858083b5e874580149b798e4a33907f') {
+        throw 'Unexpected R05 portable SHA-256'
+    }
+    7z x $VerifiedPortable "-o$Work" 'MoDocs/runtime/*' -bso0 -bsp0
+    if (!(Test-Path "$app/runtime/program/soffice.exe") -or !(Test-Path "$app/runtime/LICENSE.html")) {
+        throw 'Incomplete verified runtime'
+    }
+    return
+}
 $msi = Join-Path $Work 'LibreOffice_26.8.3_Win_x86-64.msi'
 curl.exe --fail --location --silent --show-error --max-time 300 --output $msi "https://download.documentfoundation.org/libreoffice/stable/26.8.3/win/x86_64/LibreOffice_26.8.3_Win_x86-64.msi"
 if ((Get-FileHash $msi).Hash -ne '0e6918c273eabbdbbd800ee0dacbbf130a14c13c2e4cec861b06dd59e015bf94') { throw 'Unexpected MSI digest' }

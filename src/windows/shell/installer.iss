@@ -1,7 +1,8 @@
 [Setup]
 AppId=iegy.MoDocs.R05
 AppName=MoDocs
-AppVersion=0.5.0
+AppVersion=0.7.0
+ChangesAssociations=yes
 AppPublisher=Mohammed Hussein | iegy.net
 DefaultDirName={localappdata}\Programs\MoDocs-R05
 PrivilegesRequired=lowest
@@ -14,3 +15,22 @@ DisableProgramGroupPage=yes
 Source: "{#AppDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 [Icons]
 Name: "{userprograms}\MoDocs"; Filename: "{app}\MoDocs.exe"
+
+[Tasks]
+Name: "associations"; Description: "List MoDocs in Windows Default apps for supported documents"; Flags: unchecked
+
+[Registry]
+Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "MoDocs"; ValueData: "Software\iegy\MoDocs\Capabilities"; Tasks: associations; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "MoDocs"; Tasks: associations; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "MoDocs offline document workspace"; Tasks: associations
+Root: HKCU; Subkey: "Software\Classes\iegy.MoDocs.Document"; ValueType: string; ValueData: "MoDocs Document"; Tasks: associations; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\iegy.MoDocs.Document\DefaultIcon"; ValueType: string; ValueData: """{app}\MoDocs.exe"",0"; Tasks: associations
+Root: HKCU; Subkey: "Software\Classes\iegy.MoDocs.Document\shell\open\command"; ValueType: string; ValueData: """{app}\MoDocs.exe"" ""%1"""; Tasks: associations
+Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities\FileAssociations"; ValueType: string; ValueName: ".docx"; ValueData: "iegy.MoDocs.Document"; Tasks: associations
+Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xlsx"; ValueData: "iegy.MoDocs.Document"; Tasks: associations
+Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pptx"; ValueData: "iegy.MoDocs.Document"; Tasks: associations
+Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities\FileAssociations"; ValueType: string; ValueName: ".txt"; ValueData: "iegy.MoDocs.Document"; Tasks: associations
+Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pdf"; ValueData: "iegy.MoDocs.Document"; Tasks: associations
+Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities\FileAssociations"; ValueType: string; ValueName: ".png"; ValueData: "iegy.MoDocs.Document"; Tasks: associations
+Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpg"; ValueData: "iegy.MoDocs.Document"; Tasks: associations
+Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpeg"; ValueData: "iegy.MoDocs.Document"; Tasks: associations

@@ -101,8 +101,169 @@ internal static class GuiSmoke
         Require(SendInput(4, inputs, Marshal.SizeOf(typeof(Input))) == 4, "Shortcut input");
     }
 
+    static async Task<bool> ConfirmClear(Shell shell, bool confirm)
+    {
+        bool answered=false;
+        using (var timer=new Timer { Interval=40 }) {
+            timer.Tick+=delegate {
+                var preview=Application.OpenForms["ArabicPreview"];
+                if(preview==null || preview.Owner!=shell) return;
+                var button=(Button)preview.Controls.Find(confirm?"confirm":"cancel",true).Single();
+                timer.Stop();answered=true;button.PerformClick();
+            };
+            timer.Start();
+            bool edited=await shell.ArabicEdit("clear",null);
+            Require(answered,"Mo Arabic selection confirmation was not shown: "+shell.LastError);
+            return edited;
+        }
+    }
+    static void Screenshot(Shell shell,string path) {
+        using(var image=new Bitmap(shell.Width,shell.Height))
+        using(var g=Graphics.FromImage(image)) {g.CopyFromScreen(shell.Location,Point.Empty,image.Size);image.Save(path);}
+    }
+    static string DocumentText(string path) {
+        using(var zip=ZipFile.OpenRead(path))
+        using(var xml=zip.GetEntry("word/document.xml").Open())
+            return String.Concat(XDocument.Load(xml).Descendants().Where(x=>x.Name.LocalName=="t").Select(x=>x.Value));
+    }
+    [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr owner);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr hwnd,int id);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd,uint message,IntPtr wParam,IntPtr lParam);
+    static string WindowClass(IntPtr hwnd) {
+        var name=new StringBuilder(80); GetClassName(hwnd,name,name.Capacity); return name.ToString();
+    }
+    static void TraceWindow(Shell shell,DocumentTab tab,string stage) {
+        var foreground=GetForegroundWindow();var popup=GetLastActivePopup(shell.Handle);
+        int owner,engine;GetWindowThreadProcessId(foreground,out owner);
+        GetWindowThreadProcessId(tab.Child,out engine);
+        Console.WriteLine("{0} shellPID={1} enginePID={2} foregroundPID={3} foregroundClass={4} popupClass={5} nativeFocus={6} shellDirty={7}",
+            stage,Process.GetCurrentProcess().Id,engine,owner,WindowClass(foreground),WindowClass(popup),EditorFocused(tab),tab.Dirty);
+    }
+    static async Task CheckClose(Shell shell,DocumentTab tab,bool expectPrompt) {
+        bool prompted=false;
+        TraceWindow(shell,tab,"close-request");
+        using(var timer=new Timer {Interval=40}) {
+            timer.Tick+=delegate {
+                var dialog=GetLastActivePopup(shell.Handle);
+                if(dialog==shell.Handle || !IsWindowVisible(dialog) || WindowClass(dialog)!="#32770" ||
+                   GetDlgItem(dialog,6)==IntPtr.Zero || GetDlgItem(dialog,7)==IntPtr.Zero) return;
+                prompted=true;timer.Stop();
+                TraceWindow(shell,tab,"dirty-close-dialog");
+                PostMessage(dialog,0x0111,new IntPtr(2),GetDlgItem(dialog,2)); // IDCANCEL, keep the document.
+            };
+            timer.Start();
+            bool closed=await shell.CloseDocument(tab);
+            Require(prompted==expectPrompt && closed!=expectPrompt,"Unexpected close result or prompt");
+            Console.WriteLine("close-return closed={0} prompted={1}",closed,prompted);
+        }
+    }
+    static async Task SelectLastLine(Shell shell,DocumentTab tab) {
+        await ClickEditor(shell,tab);
+        // Navigation keys are extended keys; deliver both chords to the verified native HWND.
+        foreach(ushort[] chord in new[]{new ushort[]{0x11,0x23},new ushort[]{0x10,0x24}}) {
+            var keys=new[]{new Keyboard {virtualKey=chord[0]},new Keyboard {virtualKey=chord[1],flags=1},
+                new Keyboard {virtualKey=chord[1],flags=3},new Keyboard {virtualKey=chord[0],flags=2}};
+            var inputs=keys.Select(k=>new Input {type=1,data=new InputData {key=k}}).ToArray();
+            Require(SendInput(4,inputs,Marshal.SizeOf(typeof(Input)))==4,"Select text");
+            await Task.Delay(120);
+        }
+        TraceWindow(shell,tab,"selection-sent");
+    }
+    static async Task Isolated(Shell shell,string evidence,string scenario) {
+        Console.WriteLine("Isolated scenario "+scenario);
+        if(scenario=="clear") {
+            string source=Path.Combine(evidence,"source.txt");
+            File.WriteAllText(source,"Keep بَ\r\nq\u0301 سَِ",new UTF8Encoding(false));
+            string hash=Hash(source);
+            Require(await shell.OpenDocument(source),"Open selection fixture");
+            var text=shell.Current;
+            await SelectLastLine(shell,text);
+            Require(!await ConfirmClear(shell,false),"Cancel should preserve selection");
+            Require(await ConfirmClear(shell,true),"Confirm selected removal");
+            string dest=Path.Combine(evidence,"cleared.txt");
+            Require(await shell.SaveDocument(text,dest),"Save selected removal");
+            Require(File.ReadAllText(dest).TrimEnd('\r','\n')=="Keep بَ\r\nq\u0301 س" && hash==Hash(source),"Cleared fixture fidelity");
+            await CheckClose(shell,text,false);return;
+        }
+        Require(await shell.OpenDocument(null),"Open new Writer document");
+        var tab=shell.Current;
+        await ClickEditor(shell,tab);
+        await TypeText("Mixed س");
+        string expected=scenario=="insert"?"ًٌٍَُِّْٰ":"َ";
+        foreach(char mark in expected)
+            Require(await shell.ArabicEdit("insert",mark.ToString()),"Insert mark");
+        string saved=Path.Combine(evidence,"marked.docx");
+        Require(await shell.SaveDocument(tab,saved) && DocumentText(saved)=="Mixed س"+expected,"Saved mark fidelity");
+        TraceWindow(shell,tab,"after-save");
+        if(scenario=="history") {
+            Require(await shell.ArabicEdit("undo",null),"Undo insertion");
+            string undone=Path.Combine(evidence,"undo.docx");
+            Require(await shell.SaveDocument(tab,undone) && DocumentText(undone)=="Mixed س","Undo fidelity");
+            Require(await shell.ArabicEdit("redo",null),"Redo insertion");
+            string redone=Path.Combine(evidence,"redo.docx");
+            Require(await shell.SaveDocument(tab,redone) && DocumentText(redone)==DocumentText(saved),"Redo fidelity");
+        }
+        await CheckClose(shell,tab,false);
+        if(scenario=="close") {
+            Require(await shell.OpenDocument(saved),"Reopen saved document");
+            tab=shell.Current;
+            await ClickEditor(shell,tab);
+            await TypeText("x");
+            await CheckClose(shell,tab,true);
+            string later=Path.Combine(evidence,"later.docx");
+            Require(await shell.SaveDocument(tab,later) && DocumentText(later).Contains("x"),"Keep subsequent edit");
+            await CheckClose(shell,tab,false);
+        }
+        Console.WriteLine("PASS: "+scenario);
+    }
+
+    static async Task ArabicRoundTrip(Shell shell,string evidence)
+    {
+        Require(await shell.OpenDocument(null),"Create Writer document");
+        var tab=shell.Current;
+        await ClickEditor(shell,tab);
+        await TypeText("Keep بَ"); SendKeys.SendWait("{ENTER}");
+        await TypeText("q\u0301 س");
+        await Task.Delay(150);
+        foreach(char mark in "ًٌٍَُِّْٰ")
+            Require(await shell.ArabicEdit("insert",mark.ToString()),"Insert Arabic mark "+shell.LastError);
+        Require(EditorFocused(tab),"Mo Arabic returned editor focus");
+        string marked=Path.Combine(evidence,"arabic-marked.docx");
+        Require(await shell.SaveDocument(tab,marked),"Save Arabic marks");
+        string original=DocumentText(marked);
+        foreach(char mark in "ًٌٍَُِّْٰ") Require(original.Contains(mark),"Missing mark in OOXML");
+        Require(original.Contains("q\u0301") && original.Contains("Keep بَ"),"Mixed text or outside mark changed");
+        Console.WriteLine("Marked OOXML verified; closing marked document");
+        Require(await shell.CloseDocument(tab),"Close marked document");
+        Console.WriteLine("Reopening marked document");
+        Require(await shell.OpenDocument(marked),"Reopen marked document");
+        tab=shell.Current;
+        await SelectLastLine(shell,tab);
+        Console.WriteLine("Testing cancel and confirm in selection preview");
+        Require(!await ConfirmClear(shell,false),"Cancel modified the selection");
+        Require(await ConfirmClear(shell,true),"Remove selected Arabic marks "+shell.LastError);
+        string cleared=Path.Combine(evidence,"arabic-cleared.docx");
+        Require(await shell.SaveDocument(tab,cleared),"Save cleared copy");
+        string clean=DocumentText(cleared);
+        Require(clean=="Keep بَq\u0301 س","Selection-only removal including unrelated mark");
+        Require(await shell.ArabicEdit("undo",null),"Undo removal");
+        string undone=Path.Combine(evidence,"arabic-undo.docx");
+        Require(await shell.SaveDocument(tab,undone) && DocumentText(undone)==original,"Undo restored original text");
+        Require(await shell.ArabicEdit("redo",null),"Redo removal");
+        string redone=Path.Combine(evidence,"arabic-redo.docx");
+        Require(await shell.SaveDocument(tab,redone) && DocumentText(redone)==clean,"Redo restored cleared text");
+        shell.arabicMenu.ShowDropDown();
+        ((ToolStripMenuItem)shell.arabicMenu.DropDownItems[0]).ShowDropDown();
+        await Task.Delay(200);Screenshot(shell,Path.Combine(evidence,"mo-arabic.png"));
+        shell.arabicMenu.HideDropDown();
+        Require(await shell.CloseDocument(tab),"Close Arabic document");
+        Console.WriteLine("PASS: Mo Arabic nine marks, retained focus, reopen, confirmation/cancel, selected removal, undo/redo.");
+    }
+
     static async Task Run(Shell shell, string fixtures, string evidence)
     {
+        await Task.Delay(250); Screenshot(shell,Path.Combine(evidence,"home.png"));
         string original = Path.Combine(fixtures, "writer.docx");
         string digest = Hash(original);
         var ticks = new Timer { Interval = 50 };
@@ -178,6 +339,7 @@ internal static class GuiSmoke
         string textCopy = Path.Combine(evidence, "text-copy.txt");
         Require(await shell.SaveDocument(shell.Current, textCopy) && File.ReadAllText(textCopy).Contains(marker), "UTF-8 copy");
         Require(await shell.CloseDocument(shell.Current), "Close text " + shell.LastError);
+        await ArabicRoundTrip(shell,evidence);
         ticks.Dispose();
         Console.WriteLine("PASS: embedded Writer/Calc, resize, tabs, bilingual keyboard input, save-copy, conflict and reopen.");
     }
@@ -190,7 +352,11 @@ internal static class GuiSmoke
         var shell = new Shell();
         int result = 1;
         shell.Shown += async delegate {
-            try { await Run(shell, args[0], args[1]); result = 0; shell.Close(); }
+            try {
+                if(args.Length>2 && args[2]!="integrated") await Isolated(shell,args[1],args[2]);
+                else await Run(shell,args[0],args[1]);
+                result = 0; shell.Close();
+            }
             catch (Exception error) {
                 Console.Error.WriteLine(error);
                 using (var image = new Bitmap(shell.Width, shell.Height))

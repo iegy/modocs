@@ -1,0 +1,10 @@
+Isolated scenario close
+after-save shellPID=8660 enginePID=6696 foregroundPID=8660 foregroundClass=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 popupClass=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 nativeFocus=False shellDirty=False
+close-request shellPID=8660 enginePID=6696 foregroundPID=8660 foregroundClass=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 popupClass=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 nativeFocus=False shellDirty=False
+close-return closed=True prompted=False
+close-request shellPID=8660 enginePID=6696 foregroundPID=8660 foregroundClass=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 popupClass=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 nativeFocus=True shellDirty=True
+dirty-close-dialog shellPID=8660 enginePID=6696 foregroundPID=8660 foregroundClass=#32770 popupClass=#32770 nativeFocus=False shellDirty=True
+close-return closed=False prompted=True
+close-request shellPID=8660 enginePID=6696 foregroundPID=8660 foregroundClass=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 popupClass=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 nativeFocus=False shellDirty=False
+close-return closed=True prompted=False
+PASS: close
