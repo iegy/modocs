@@ -296,6 +296,24 @@ internal static class WorkspaceSmoke
             }
             actual.Save(Path.Combine(evidence, "bilingual-render.png"));
         }
+        var canvas = (DocumentCanvas)image.Parent;
+        var fit = Children(viewer).OfType<ToolStrip>().Single().Items.Cast<ToolStripItem>()
+            .Single(item => item.Text == "Fit page" || item.Text == "ملاءمة للصفحة");
+        fit.PerformClick();
+        Require(Math.Abs(image.Left*2+image.Width-canvas.ClientSize.Width) < 4 &&
+            Math.Abs(image.Top*2+image.Height-canvas.ClientSize.Height) < 4, "PDF centered in fit-page mode");
+        // Centers of the first and last logical glyphs in this RTL fixture at 96 DPI.
+        int startX = 528 * image.Width / 560, endX = 436 * image.Width / 560;
+        int startY = 78 * image.Height / 240, endY = 81 * image.Height / 240;
+        PostMessage(image.Handle,0x0201,new IntPtr(1),new IntPtr(startX | (startY << 16)));
+        PostMessage(image.Handle,0x0200,new IntPtr(1),new IntPtr(endX | (endY << 16)));
+        PostMessage(image.Handle,0x0202,IntPtr.Zero,new IntPtr(endX | (endY << 16)));
+        await Wait(() => viewer.SelectedText == "مرحبا بالعالم", "Direct RTL page selection");
+        Key(Keys.C,true);
+        await Wait(() => Clipboard.GetText() == "مرحبا بالعالم", "Ctrl+C copies logical page selection");
+        Children(viewer).OfType<ToolStrip>().Single().Items.Cast<ToolStripItem>()
+            .Single(item => item.Text == "Copy" || item.Text == "نسخ").PerformClick();
+        Require(Clipboard.GetText() == viewer.SelectedText, "Visible copy action");
         Capture(shell,evidence,"bilingual-pdf");
         // Exercise the same print pages as the preview dialog without sending a physical print.
         using (var print = new PdfPrintDocument(viewer.Snapshot, "MoDocs synthetic")) {
@@ -456,7 +474,10 @@ internal static class WorkspaceSmoke
             Require(shell.LastError == "PrinterUnavailable", "Unavailable printer is reported");
             Require(await shell.CloseDocument(shell.Current), "Close after unavailable printer");
         } finally { shell.PrintLauncher = realLauncher; shell.PrintDeadline = normalDeadline; }
+        System.Threading.Thread.Sleep(14500); // test-only UI stall, while the journal watchdog keeps running
+        await Wait(() => shell.DiagnosticReport.Contains("ui responsive"), "Watchdog recorded UI recovery");
         string report = shell.DiagnosticReport;
+        Require(report.Contains("ui unresponsive") && report.Contains("previous-session abnormal-exit"), "Unresponsive and terminated sessions reported");
         Require(report.Contains("print snapshot-ready") && report.Contains("print failure") &&
             report.Contains("print-preview cancelled") && report.Contains("available-MiB=") && !report.Contains(source), "Persistent private print diagnostics");
         File.WriteAllText(Path.Combine(evidence,"print-journal.txt"), report);
@@ -535,6 +556,15 @@ internal static class WorkspaceSmoke
         if (args.Length == 1 && args[0] == "no-printer") return 3;
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        if (args[0] == "abnormal-exit") {
+            using (var interrupted = new Shell()) Environment.Exit(17);
+        }
+        if (args[0] == "mixed") {
+            using (var interrupted = Process.Start(Application.ExecutablePath,"abnormal-exit"))
+                Require(interrupted.WaitForExit(15000) && interrupted.ExitCode == 17,"Abnormal startup marker fixture");
+            Require(Shell.UseLowMemory("auto",4UL << 30) && !Shell.UseLowMemory("auto",(4UL << 30)+1) &&
+                Shell.UseLowMemory("low",16UL << 30) && !Shell.UseLowMemory("standard",3UL << 30),"Automatic RAM threshold and overrides");
+        }
         var activated = new List<Uri>();
         var shell = new Shell(uri => activated.Add(uri));
         shell.Shown += async delegate {

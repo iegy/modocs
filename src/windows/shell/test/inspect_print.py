@@ -8,7 +8,7 @@ from PIL import Image, ImageChops, ImageFilter
 
 
 def raster(path, out):
-    subprocess.run(["pdftoppm", "-singlefile", "-scale-to", "-1", "-r", "96",
+    subprocess.run(["pdftoppm", "-singlefile", "-r", "96",
                     "-png", str(path), str(out)], check=True)
     with Image.open(out.with_suffix(".png")) as image:
         return image.convert("L")

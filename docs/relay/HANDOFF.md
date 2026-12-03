@@ -139,3 +139,5 @@ PDF pages and images now center within scrollable viewports. PDF adds fit-width 
 PDFium now builds glyph hit boxes on first selection/search, mapped back to the logical Unicode string. Dragging highlights actual glyphs on the rendered page; Copy and Ctrl+C publish the selected text. Search highlights its on-page result. The accessible text pane remains optional. The embedded-font fixture yielded the exact logical English/Arabic sequence and per-glyph coordinates on Linux.
 
 The acceptance workflow renders the virtual printer output from both packages with Poppler at matched physical DPI. It compares ink dimensions and bidirectional glyph-region coverage for the bilingual embedded-font PDF and live Calc snapshot. Blank pages or changed printable geometry fail the gate.
+
+Windows checks now drag across the actual fitted PDF page, verify logical Arabic Ctrl+C and the visible Copy action, and check page centering. Tests induce a bounded test-only UI stall and an abnormal prior shell exit, then require corresponding journal records. The independent print comparator passed a local Poppler self-check at fixed 96 DPI after correcting its renderer arguments.
