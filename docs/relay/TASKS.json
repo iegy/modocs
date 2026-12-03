@@ -65,7 +65,7 @@
       ],
       "work": "Prove embedded offline DOCX, XLSX, PPTX open-edit-save-reopen on ARM64. Investigate missing host tools via targeted tests or a legal alternative. Avoid identical full-build retries.",
       "acceptance": "Real build and round-trip tests on Android device/emulator, artifact, logs, license evidence.",
-      "status": "pending",
+      "status": "in_progress",
       "evidence": [],
       "blocker": null
     },
