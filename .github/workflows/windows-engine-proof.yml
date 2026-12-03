@@ -6,6 +6,7 @@ on:
       - '.github/workflows/windows-engine-proof.yml'
       - 'src/windows/engine-probe/**'
       - 'tests/fixtures/windows-engine/**'
+      - 'tools/build_msix.ps1'
   workflow_dispatch:
 
 permissions:
@@ -27,7 +28,7 @@ jobs:
           python-version: '3.12'
       - name: Install independent verifier dependency
         run: python -m pip install Pillow==13.0.0
-      - name: Exercise app-local LibreOffice with outbound access blocked
+      - name: Exercise app-local and MSIX LibreOffice with outbound access blocked
         shell: pwsh
         run: >
           ./src/windows/engine-probe/run.ps1

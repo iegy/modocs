@@ -1,0 +1,29 @@
+# R02 · Windows offline office engine
+
+## Runtime and provenance
+
+R02 started from `develop` at `2d75e380378753c0a72581d7b8e67cae187cb2cd` after PR #7. Collabora's Windows snapshot listing did not establish a stable binary with its matching source, checksum and redistribution evidence. This proof follows the R01 fallback using the official LibreOffice 26.8.3 x64 MSI. [R01 matrix](R01-ENGINE-FEASIBILITY.md) · [Collabora snapshot listing](https://pkgs.collaboraoffice.com/downloads/Collabora-Office-Windows-Snapshot/) · [Foundation MSI metadata](https://download.documentfoundation.org/libreoffice/stable/26.8.3/win/x86_64/LibreOffice_26.8.3_Win_x86-64.msi.mirrorlist)
+
+The Windows job verified Authenticode signed by The Document Foundation and SHA-256 `0e6918c273eabbdbbd800ee0dacbbf130a14c13c2e4cec861b06dd59e015bf94`. It extracted the installer administratively into a private directory and ran the bundled native engine from that layout. Source tag `libreoffice-26.8.3.1` peels to `861effc5289d539f15c4c18d1ba8579ffd78728b`. The upstream source archive checksum is `83006a81376988d04a73eaa4dcf44f6f12774a81fd763726406a831905a9de28`. [Source tag](https://github.com/LibreOffice/core/tree/libreoffice-26.8.3.1) · [Source archive checksum](https://download.documentfoundation.org/libreoffice/src/26.8.3/libreoffice-26.8.3.1.tar.xz.sha256)
+
+LibreOffice publishes under MPL-2.0 with component notices. The extracted root `LICENSE.html` hash was `b6bab46903cb571ed658514c28eb420aa4b398443d8f64a65a229157f51a0e6b`. The run also recorded notice hashes for Python components and dictionary extensions. The test package is confined to the ephemeral runner. The job uploads synthetic documents, hashes and logs. Any later distribution needs the corresponding-source offer, a per-component notice inventory and a trademark review under the MoDocs identity. [LibreOffice licenses and trademark policy](https://www.libreoffice.org/licenses/) · [Recorded notice inventory](https://github.com/iegy/modocs/actions/runs/47037407532/job/144016959738)
+
+## Verified offline round trips
+
+The free public `windows-2025` x64 runner reported Windows Server 2025 Datacenter 10.0.26100, image `20261123.321.1`. The engine ran in its own app-local Win32 process with an isolated profile. The controller used a unique local UNO named pipe. It opened files with macro execution and external document updates disabled. [Windows run](https://github.com/iegy/modocs/actions/runs/47037407532) · [Execution log](https://github.com/iegy/modocs/actions/runs/47037407532/job/144016959738)
+
+The control connected to a public TCP address before isolation. Windows then reported 45 active outbound block rules for the runtime executables, including `soffice.bin` and bundled Python. The same Python process image received Windows socket error 10013 before and after the document tests. The GitHub runner retained its network access to send logs and outputs.
+
+| Format | Save and reopen evidence | Independent OOXML check |
+| --- | --- | --- |
+| DOCX | Modified English and Arabic paragraphs and a table cell, retained a second cell and appended an image. | Verified saved paragraph text and RTL flag, table contents and the pixel data of both relationship-linked images. |
+| XLSX | Changed a formula to `=A2*B2`, calculated 42, applied bold and a background color. | Verified formula XML, cached value, input cells and label, and the font and fill selected by the cell style. |
+| PPTX | Edited slide text and added an image. | Verified slide count, edited text and exact pixel data for the original and inserted images. |
+
+All five input digests remained identical. The output hashes are in the run log and the test files are in the `r02-windows-evidence` artifact. The verifier also rejected the original fixture set when passed in as the supposed edited output. [Verifier](../../src/windows/engine-probe/verify.py) · [Artifacts](https://github.com/iegy/modocs/actions/runs/47037407532#artifacts)
+
+## Package and platform evidence
+
+The MSIX follow-up stages the same engine under the existing MoDocs Store identity, uses the existing test-signing and installation harness, and exercises an activated package entry point with Windows package identity. The package opens the same fixtures with outbound rules applied to the installed paths. The job checks the saved XML independently before uninstall. Executed MSIX evidence is pending.
+
+The Foundation lists Windows 10 and 11 for this release. This verification uses Windows Server CI with Win32 headless integration. Windows 10 and 11 client UI, visual fidelity beyond the checked document structures and pixels, and production Store certification need separate evidence. [Upstream system requirements](https://www.libreoffice.org/get-help/system-requirements/)

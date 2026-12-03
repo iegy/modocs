@@ -20,6 +20,37 @@ $layout = Join-Path $Work 'layout'
 $msiLog = Join-Path $Evidence 'msi-extract.log'
 $transcript = Join-Path $Evidence 'windows-engine.log'
 
+function Invoke-WithNetworkBlock {
+    param([string] $SourceRoot, [string] $RuleRoot, [scriptblock] $Action)
+
+    $ruleGroup = "MoDocs-R02-$([guid]::NewGuid())"
+    $disabled = @(Get-NetFirewallProfile | Where-Object Enabled -eq 'False' |
+        Select-Object -ExpandProperty Name)
+    try {
+        if ($disabled) { Set-NetFirewallProfile -Profile $disabled -Enabled True }
+        $executables = @(Get-ChildItem $SourceRoot -File -Recurse | Where-Object {
+            $_.Extension -ieq '.exe' -or $_.Name -ieq 'soffice.bin'
+        })
+        foreach ($binary in $executables) {
+            $relative = [IO.Path]::GetRelativePath($SourceRoot, $binary.FullName)
+            $programPath = Join-Path $RuleRoot $relative
+            New-NetFirewallRule -DisplayName "$ruleGroup $($binary.Name)" -Group $ruleGroup `
+                -Enabled True -Profile Any -Direction Outbound -Action Block -Program $programPath |
+                Out-Null
+        }
+        $active = @(Get-NetFirewallRule -PolicyStore ActiveStore -Group $ruleGroup)
+        if ($active.Count -ne $executables.Count -or $active.Count -eq 0) {
+            throw 'App-local firewall rules are missing or inactive'
+        }
+        Write-Host "Active outbound block rules for $($active.Count) executable images"
+        & $Action
+    }
+    finally {
+        Remove-NetFirewallRule -Group $ruleGroup -ErrorAction SilentlyContinue
+        if ($disabled) { Set-NetFirewallProfile -Profile $disabled -Enabled False }
+    }
+}
+
 Start-Transcript -Path $transcript
 try {
     $os = Get-CimInstance Win32_OperatingSystem
@@ -67,34 +98,56 @@ try {
     $previousPythonPath = $env:PYTHONPATH
     $env:PATH = "$program;$previousPath"
     $env:PYTHONPATH = $program
-    $ruleGroup = "MoDocs-R02-$([guid]::NewGuid())"
-    $disabled = @(Get-NetFirewallProfile | Where-Object Enabled -eq 'False' |
-        Select-Object -ExpandProperty Name)
     try {
         & $python "$PSScriptRoot/roundtrip.py" network $address allowed
-        if ($disabled) { Set-NetFirewallProfile -Profile $disabled -Enabled True }
-        $executables = @(Get-ChildItem $runtime -File -Recurse | Where-Object {
-            $_.Extension -ieq '.exe' -or $_.Name -ieq 'soffice.bin'
-        })
-        foreach ($binary in $executables) {
-            New-NetFirewallRule -DisplayName "$ruleGroup $($binary.Name)" -Group $ruleGroup `
-                -Enabled True -Profile Any -Direction Outbound -Action Block -Program $binary.FullName |
-                Out-Null
+        Invoke-WithNetworkBlock -SourceRoot $runtime -RuleRoot $runtime -Action {
+            & $python "$PSScriptRoot/roundtrip.py" network $address blocked
+            & $python "$PSScriptRoot/roundtrip.py" roundtrip $program $fixtures $outputs --version $version
+            & $python "$PSScriptRoot/roundtrip.py" network $address blocked
         }
-        $active = @(Get-NetFirewallRule -PolicyStore ActiveStore -Group $ruleGroup)
-        if ($active.Count -ne $executables.Count) { throw 'Some app-local firewall rules are inactive' }
-        Write-Host "Active outbound block rules for $($active.Count) app-local runtime executables"
-        & $python "$PSScriptRoot/roundtrip.py" network $address blocked
-        & $python "$PSScriptRoot/roundtrip.py" roundtrip $program $fixtures $outputs --version $version
-        & $python "$PSScriptRoot/roundtrip.py" network $address blocked
     }
     finally {
-        Remove-NetFirewallRule -Group $ruleGroup -ErrorAction SilentlyContinue
-        if ($disabled) { Set-NetFirewallProfile -Profile $disabled -Enabled False }
         $env:PATH = $previousPath
         $env:PYTHONPATH = $previousPythonPath
     }
     python "$PSScriptRoot/verify.py" $fixtures $manifest --outputs $outputs
+
+    $appDir = Join-Path $Work 'package-app'
+    $dist = Join-Path $Work 'package-dist'
+    $proof = Join-Path $appDir 'engine-proof'
+    $probeBuild = Join-Path $Work 'package-project'
+    New-Item -ItemType Directory -Path $probeBuild | Out-Null
+    Copy-Item "$PSScriptRoot/MoDocs.EngineProof.csproj", "$PSScriptRoot/Program.cs" $probeBuild
+    dotnet publish "$probeBuild/MoDocs.EngineProof.csproj" -c Release -r win-x64 `
+        --self-contained -p:PublishSingleFile=true -o $appDir
+    New-Item -ItemType Directory -Path $proof | Out-Null
+    Copy-Item -LiteralPath $runtime -Destination "$appDir/runtime" -Recurse
+    Copy-Item -LiteralPath $fixtures -Destination "$proof/fixtures" -Recurse
+    Copy-Item "$PSScriptRoot/roundtrip.py" $proof
+    @([IO.Path]::GetRelativePath($runtime, $python), $address, $version) |
+        Set-Content "$proof/test-settings.txt" -Encoding utf8NoBOM
+
+    & "$repo/tools/build_msix.ps1" -AppDir $appDir -Out $dist -Test `
+        -TestLaunchTimeoutSeconds 100 -TestLaunch {
+            param($Package, [scriptblock] $Launch)
+
+            $installed = Join-Path $env:LOCALAPPDATA "Packages/$($Package.PackageFamilyName)/LocalCache/Local/MoDocs/r02-engine"
+            try {
+                Invoke-WithNetworkBlock -SourceRoot $appDir -RuleRoot $Package.InstallLocation -Action $Launch
+                $packagedDocs = Join-Path $installed 'documents'
+                python "$PSScriptRoot/verify.py" "$installed/fixtures" $manifest --outputs $packagedDocs
+                Copy-Item -LiteralPath $packagedDocs -Destination "$Evidence/packaged-documents" -Recurse
+            }
+            finally {
+                if (Test-Path "$installed/packaged-engine.log") {
+                    Copy-Item "$installed/packaged-engine.log" $Evidence
+                    Get-Content "$Evidence/packaged-engine.log"
+                }
+            }
+        }
+    $signedPackage = Join-Path $dist 'MoDocs-Windows-TESTSIGNED.msix'
+    $packageInfo = Get-Item $signedPackage
+    Write-Host "Test-signed MSIX $($packageInfo.Length) bytes SHA-256 $((Get-FileHash $signedPackage).Hash)"
 }
 finally {
     Stop-Transcript
