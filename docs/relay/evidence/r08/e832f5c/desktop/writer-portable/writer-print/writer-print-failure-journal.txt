@@ -1,0 +1,31 @@
+version=0.7.1 os-build=26100 cpu=AMD EPYC 7763 64-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12511 shell-private-MiB=36
+--- session ---
+2026-12-03T23:13:20.7260839Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 7763 64-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12766 shell-private-MiB=25
+2026-12-03T23:13:20.7281029Z memory-mode low
+2026-12-03T23:13:21.1497529Z open start
+2026-12-03T23:13:21.1875884Z office shared-start
+2026-12-03T23:13:25.7890520Z office lease,integrity,launch,imports,uno,snapshot,model-ms=363,0,2,239,3238,0,693
+2026-12-03T23:13:25.8004070Z open completed duration-ms=4649
+2026-12-03T23:13:27.8503430Z print-preview start
+2026-12-03T23:13:27.9339379Z print-preview snapshot-ready duration-ms=84
+2026-12-03T23:13:29.5442470Z print-preview completed duration-ms=1693
+2026-12-03T23:13:29.5492513Z print start
+2026-12-03T23:13:29.5996077Z print snapshot-ready duration-ms=49
+2026-12-03T23:13:31.1089858Z print completed duration-ms=1558
+2026-12-03T23:13:33.5205963Z export-pdf start
+2026-12-03T23:13:33.5664880Z export-pdf completed duration-ms=45
+2026-12-03T23:13:33.5664880Z print-preview start
+2026-12-03T23:13:33.6180143Z print-preview snapshot-ready duration-ms=52
+--- session ---
+2026-12-03T23:13:05.3675872Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 7763 64-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12360 shell-private-MiB=25
+2026-12-03T23:13:05.3685127Z memory-mode low
+2026-12-03T23:13:06.3633531Z open start
+2026-12-03T23:13:06.4326328Z office shared-start
+2026-12-03T23:13:13.6918160Z office lease,integrity,launch,imports,uno,snapshot,model-ms=792,0,2,264,5050,0,1124
+2026-12-03T23:13:13.7016796Z open completed duration-ms=7338
+2026-12-03T23:13:18.1178127Z save start
+2026-12-03T23:13:18.2371821Z save completed duration-ms=120
+2026-12-03T23:13:18.3005925Z close start
+2026-12-03T23:13:18.3799517Z close completed duration-ms=81
+2026-12-03T23:13:18.3860037Z office idle-release
+2026-12-03T23:13:20.5476375Z session clean-exit
