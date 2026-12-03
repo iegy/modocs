@@ -8,8 +8,10 @@
       "deps": [],
       "work": "Verify develop checkout, GitHub write or PR delivery, inspect existing code, run existing unit tests; preserve baseline and report real results. Confirm automation and CI trigger behavior.",
       "acceptance": "A verified remote commit/merged PR containing baseline inventory and test evidence.",
-      "status": "pending",
-      "evidence": [],
+      "status": "in_progress",
+      "evidence": [
+        "docs/relay/R00-BASELINE.md records the develop SHA, six passing unit tests, workflow triggers and archived platform runs."
+      ],
       "blocker": null
     },
     {
