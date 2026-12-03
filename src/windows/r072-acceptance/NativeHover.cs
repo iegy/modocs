@@ -80,11 +80,12 @@ internal static partial class HybridAcceptance
             screen,WindowBounds(shell.Handle),toolbar,button);
         Require(button.Width>0 && button.Height>0 && toolbar.Contains(button),
             "Embedded formatting toolbar exposes the real line-spacing control");
-        // The VCL accessibility peer reports logical LTR coordinates even
-        // though the painted Arabic toolbar mirrors them within its bounds.
+        // VCL mirrors against the embedded frame. The accessibility toolbar
+        // reports the width occupied by its items, which can be narrower.
+        var frame=WindowBounds(document.Child);
         int center=button.Left+button.Width/2;
-        var point=new Point(toolbar.Right-1-(center-toolbar.Left),button.Top+button.Height/2);
-        Console.WriteLine("Mirrored line-spacing pointer target={0}",point);
+        var point=new Point(frame.Right-1-(center-frame.Left),button.Top+button.Height/2);
+        Console.WriteLine("Native frame={0}, mirrored line-spacing pointer target={1}",frame,point);
         Require(screen.Contains(point),"Real line-spacing target is on the input desktop");
         uint pid,pointPid;
         GetWindowThreadProcessId(document.Child,out pid);
@@ -96,22 +97,26 @@ internal static partial class HybridAcceptance
         var before=VisibleNativeWindows(pid);
         Require(SetCursorPos(point.X,point.Y),"Move the real pointer over the native line-spacing control");
         Rectangle tooltip=Rectangle.Empty;
+        IntPtr tooltipWindow=IntPtr.Zero;
         await Wait(()=> {
             foreach(var window in VisibleNativeWindows(pid).Except(before)) {
                 var bounds=WindowBounds(window);
                 // VCL creates a topmost floating window for actual quick help.
                 if((GetWindowLong(window,-20) & 0x08)==0) continue;
                 if(bounds.Width<35 || bounds.Width>450 || bounds.Height<12 || bounds.Height>110) continue;
-                var near=bounds;
-                near.Inflate(85,85);
-                if(!near.Contains(point)) continue;
+                // VCL can move the quick-help window horizontally when the RTL
+                // frame extends off-screen. It still appears by the toolbar row.
+                if(!screen.Contains(bounds) || Math.Abs(bounds.Top-point.Y)>85) continue;
                 tooltip=bounds;
+                tooltipWindow=window;
                 return true;
             }
             return false;
         },"Real pointer made a visible native Office tooltip appear",3500);
         SaveScreen(screen,Path.Combine(evidence,"ar-office-hover-desktop.png"));
-        SaveScreen(Rectangle.Intersect(screen,tooltip),Path.Combine(evidence,"ar-native-line-spacing-tooltip.png"));
+        SaveScreen(tooltip,Path.Combine(evidence,"ar-native-line-spacing-tooltip.png"));
+        Require(SetCursorPos(point.X,point.Y+70),"Move the pointer away from the native control");
+        await Wait(()=>!IsWindowVisible(tooltipWindow),"Native Office tooltip disappears when the pointer leaves",1500);
         Console.WriteLine("PASS pointer hover displayed the native Office tooltip at {0}. Inspect the crop for '{1}'.",tooltip,expected);
     }
 }

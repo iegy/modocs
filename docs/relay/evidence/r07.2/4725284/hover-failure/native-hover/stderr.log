@@ -1,0 +1,10 @@
+System.InvalidOperationException: Real pointer made a visible native Office tooltip appear
+   at HybridAcceptance.<Wait>d__d.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at HybridAcceptance.<CheckNativeHover>d__96.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at HybridAcceptance.<>c__DisplayClass6.<<Main>b__1>d__8.MoveNext()
