@@ -10,7 +10,7 @@ using System.Windows.Forms;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("MoDocs.GuiSmoke")]
 
-internal sealed class DocumentTab : TabPage
+internal sealed class DocumentTab : Panel
 {
     public readonly Panel Surface = new Panel { Dock = DockStyle.Fill };
     public int Id;
@@ -40,7 +40,7 @@ internal sealed partial class Shell : Form
 {
     [DllImport("user32.dll")] internal static extern bool IsChild(IntPtr parent, IntPtr child);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint flags);
-    readonly TabControl tabs = new TabControl { Dock = DockStyle.Fill };
+    readonly DocumentHost tabs = new DocumentHost();
     readonly ToolStrip tools = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(8, 4, 8, 4) };
     readonly StatusStrip status = new StatusStrip();
     readonly ToolStripStatusLabel message = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
@@ -52,7 +52,7 @@ internal sealed partial class Shell : Form
     bool arabic = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
     bool closing, finished;
     int sequence;
-    internal DocumentTab Current { get { return tabs.SelectedTab as DocumentTab; } }
+    internal DocumentTab Current { get { return tabs.Selected; } }
     internal string LastError { get; private set; }
 
     public Shell()
@@ -100,10 +100,10 @@ internal sealed partial class Shell : Form
         Controls.Add(tools);
         Controls.Add(header);
         Controls.Add(status);
-        tabs.SelectedIndexChanged += async delegate { RefreshUI(); await FocusTab(Current); };
+        tabs.SelectionChanged += async delegate { RefreshUI(); await FocusTab(Current); };
         bridge.Shortcut += (action, id) => {
             if (!IsDisposed && IsHandleCreated) BeginInvoke((Action)(async delegate {
-                DocumentTab page = tabs.TabPages.Cast<DocumentTab>().FirstOrDefault(item => item.Id == id);
+                DocumentTab page = tabs.Pages.FirstOrDefault(item => item.Id == id);
                 if (page == null) return;
                 if (action == "changed" || action == "clean")
                 {
@@ -143,7 +143,7 @@ internal sealed partial class Shell : Form
         var tab = Current;
         buttons["save"].Enabled = tab != null && !tab.Busy && !tab.ReadOnly && !bridge.IsDisconnected;
         buttons["close"].Enabled = tab != null && !tab.Busy;
-        foreach (DocumentTab page in tabs.TabPages)
+        foreach (DocumentTab page in tabs.Pages)
             page.Text = (page.Dirty && !page.ReadOnly ? "* " : "") + page.Title + (page.ReadOnly ? L(" (view)", " (عرض)") : "");
         Text = tab == null ? "MoDocs" : tab.Title + " — MoDocs";
         RefreshWorkspace();
@@ -153,7 +153,7 @@ internal sealed partial class Shell : Form
     internal async Task<bool> OpenDocument(string path, string template = "blank")
     {
         if (closing || bridge.IsDisconnected) return false;
-        if (tabs.TabCount >= 5) { message.Text = L("Close a tab to open another.", "أغلق تبويبًا لفتح مستند آخر."); return false; }
+        if (tabs.Pages.Count >= 5) { message.Text = L("Close a tab to open another.", "أغلق تبويبًا لفتح مستند آخر."); return false; }
         string ext = path == null ? (template == "budget" ? ".xlsx" : template == "slides" ? ".pptx" : ".docx") : Path.GetExtension(path).ToLowerInvariant();
         if (!new[] { ".docx", ".xlsx", ".pptx", ".txt", ".pdf", ".png", ".jpg", ".jpeg" }.Contains(ext))
         { message.Text = L("Unsupported file type.", "نوع ملف غير مدعوم."); return false; }
@@ -161,8 +161,7 @@ internal sealed partial class Shell : Form
             ReadOnly = new[] { ".pdf", ".jpg", ".jpeg", ".png" }.Contains(ext),
             Title = path == null ? TemplateLabel(template) : Path.GetFileName(path) };
         homeSelected = false; homeDirty = true;
-        tabs.TabPages.Add(tab);
-        tabs.SelectedTab = tab;
+        tabs.Add(tab);
         RefreshUI();
         var surface = tab.Surface;
         IntPtr parent = surface.Handle;
@@ -192,7 +191,7 @@ internal sealed partial class Shell : Form
 
     internal async Task FocusTab(DocumentTab tab)
     {
-        if (tab == null || tab.Busy || tab.Child == IntPtr.Zero || Current != tab || closing) return;
+        if (tab == null || tab.Busy || tab.Child == IntPtr.Zero || Current != tab || closing || homeSelected) return;
         try { await bridge.Call(new { cmd = "focus", tab = tab.Id }); }
         catch (Exception ex) { Error(ex); }
     }
@@ -201,6 +200,7 @@ internal sealed partial class Shell : Form
     {
         if (tab == null || tab.Busy || tab.ReadOnly) return false;
         tab.Busy = true;
+        tab.Surface.Enabled = false;
         RefreshUI();
         try
         {
@@ -210,7 +210,7 @@ internal sealed partial class Shell : Form
             return true;
         }
         catch (Exception ex) { Error(ex); return false; }
-        finally { tab.Busy = false; RefreshUI(); ShowLastError(); }
+        finally { tab.Surface.Enabled = true; tab.Busy = false; RefreshUI(); ShowLastError(); }
     }
 
     void Remember(string path)
@@ -271,7 +271,7 @@ internal sealed partial class Shell : Form
         finally { if (!tab.IsDisposed) { tab.Busy = false; tab.Surface.Enabled = true; } RefreshUI(); ShowLastError(); }
     }
 
-    void RemoveTab(DocumentTab tab) { tab.Busy = false; tabs.TabPages.Remove(tab); tab.Dispose(); RefreshUI(); }
+    void RemoveTab(DocumentTab tab) { tab.Busy = false; tabs.Remove(tab); tab.Dispose(); RefreshUI(); }
     void Error(Exception ex) { LastError = ex.Message; ShowLastError(); }
     void ShowLastError() { if (LastError != null) message.Text = L("Operation failed", "تعذرت العملية") + " · " + LastError; }
 
@@ -324,8 +324,10 @@ internal sealed partial class Shell : Form
                 }
                 break;
             case "close": await CloseDocument(tab); break;
+            case "arabic": if(arabicMenu.Visible && arabicMenu.Enabled) { tools.Focus(); arabicMenu.ShowDropDown(); } break;
             case "next":
-                if (tabs.TabCount > 1) tabs.SelectedIndex = (tabs.SelectedIndex + 1) % tabs.TabCount;
+                homeSelected=false; RefreshUI();
+                if (tabs.Pages.Count > 1) tabs.SelectPage(tabs.Pages[(tabs.Pages.IndexOf(Current) + 1) % tabs.Pages.Count]);
                 break;
             case "language": arabic = !arabic; WorkspaceSettings.Write("Language",arabic?"ar":"en"); NewHome(); break;
             case "home": homeSelected = true; NewHome(); break;
@@ -359,7 +361,7 @@ internal sealed partial class Shell : Form
         closing = true;
         try
         {
-            foreach (DocumentTab tab in tabs.TabPages.Cast<DocumentTab>().ToArray())
+            foreach (DocumentTab tab in tabs.Pages.ToArray())
             {
                 await tab.WhenIdle;
                 if (!tab.IsDisposed && !await CloseDocument(tab)) return;

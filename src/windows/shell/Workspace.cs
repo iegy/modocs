@@ -33,6 +33,50 @@ internal sealed class WorkspaceSettings
     }
 }
 
+// A focusable Windows button with a format preview. Native keyboard and
+// accessibility behavior comes from Button; the diagram is decorative.
+internal sealed class TemplateButton : Button
+{
+    readonly string format, kind;
+    readonly Color accent, surface, ink;
+    bool hover;
+    public TemplateButton(string name,string type,Color background,Color foreground,bool dark)
+    {
+        Text=AccessibleName=name; kind=type;
+        format=type=="budget"?"XLSX":type=="slides"?"PPTX":"DOCX";
+        AccessibleDescription=format; surface=background;ink=foreground;
+        accent=type=="budget"?(dark?Color.MediumAquamarine:Color.SeaGreen):
+            type=="slides"?(dark?Color.LightSalmon:Color.Sienna):(dark?Color.LightSkyBlue:Color.FromArgb(35,60,156));
+        FlatStyle=FlatStyle.Flat;Margin=new Padding(4);Size=new Size(164,110);
+        SetStyle(ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint,true);
+    }
+    protected override void OnMouseEnter(EventArgs e) {hover=true;Invalidate();base.OnMouseEnter(e);}
+    protected override void OnMouseLeave(EventArgs e) {hover=false;Invalidate();base.OnMouseLeave(e);}
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g=e.Graphics;g.Clear(surface);
+        bool rtl=RightToLeft==RightToLeft.Yes;
+        int x=rtl?Width-43:15;
+        using(var outline=new Pen(hover||Focused?accent:Color.FromArgb(150,155,170)))
+        using(var strokes=new Pen(accent,2)) {
+            g.DrawRectangle(outline,0,0,Width-1,Height-1);
+            g.DrawLine(strokes,1,1,Width-2,1);
+            if(kind=="slides") {
+                g.DrawRectangle(strokes,x,18,29,18);g.DrawLine(strokes,x+14,37,x+14,42);g.DrawLine(strokes,x+8,42,x+20,42);
+            } else {
+                g.DrawRectangle(strokes,x,14,24,28);
+                for(int i=0;i<3;i++) g.DrawLine(strokes,x+4,21+6*i,x+19,21+6*i);
+                if(kind=="budget") g.DrawLine(strokes,x+12,18,x+12,38);
+            }
+        }
+        var flags=TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix;
+        if(rtl) flags|=TextFormatFlags.RightToLeft|TextFormatFlags.Right;
+        TextRenderer.DrawText(g,Text,Font,new Rectangle(13,49,Width-26,30),ink,flags);
+        TextRenderer.DrawText(g,format,Font,new Rectangle(13,77,Width-26,24),accent,flags);
+        if(Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g,new Rectangle(4,4,Width-8,Height-8),ink,surface);
+    }
+}
+
 internal sealed partial class Shell
 {
     readonly Panel home = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(28,18,28,18) };
@@ -83,14 +127,14 @@ internal sealed partial class Shell
     }
     void RefreshWorkspace()
     {
-        bool showHome = tabs.TabCount == 0 || homeSelected;
+        bool showHome = tabs.Pages.Count == 0 || homeSelected;
         home.Visible = showHome; tabs.Visible = !showHome;
         var dir = arabic ? RightToLeft.Yes : RightToLeft.No;
         header.RightToLeft = home.RightToLeft = dir;
         header.BackColor=Navy; header.ForeColor=Color.White;
         home.BackColor=BackColor=Canvas; tools.BackColor=status.BackColor=Card;
         tools.ForeColor=status.ForeColor=Ink;
-        tabs.AccessibleName=L("Open documents","المستندات المفتوحة");
+        tabs.UpdateHeaders(dir,Card,Ink,L("Open documents","المستندات المفتوحة"));
         header.AccessibleName=L("Workspace navigation","التنقل في مساحة العمل");
         home.AccessibleName=homeLink.Text=L("Home","الرئيسية");
         findLink.Text=L("Find a tool","بحث عن أداة");
@@ -126,7 +170,7 @@ internal sealed partial class Shell
         stack.Controls.Add(cards);
         foreach (string key in new[]{"blank","minutes","budget","slides"}) {
             string template=key;
-            var card=HomeButton(TemplateLabel(key),true);
+            var card=new TemplateButton(TemplateLabel(key),key,Card,Ink,dark);
             card.Click+=async delegate { await OpenDocument(null,template); };
             cards.Controls.Add(card);
         }
@@ -134,7 +178,7 @@ internal sealed partial class Shell
         AddFiles(stack,"Favorites",L("Star an open document to keep it here.","أضف المستند المفتوح إلى المفضلة ليظهر هنا."));
         AddHeading(stack,L("Recent files","الملفات الأخيرة"),13);
         AddFiles(stack,"Recent",L("Files you open will appear here.","ستظهر هنا الملفات التي تفتحها."));
-        if (tabs.TabCount>0) {
+        if (tabs.Pages.Count>0) {
             var back=HomeButton(L("Return to document","العودة إلى المستند"),false);
             back.Click+=async delegate { homeSelected=false; RefreshUI(); await FocusTab(Current); };
             stack.Controls.Add(back);
@@ -172,12 +216,13 @@ internal sealed partial class Shell
     void Settings()
     {
         using(var box=Dialog(L("Settings","الإعدادات"))) {
+            box.Name="WorkspaceSettings";
             var layout=new FlowLayoutPanel {Dock=DockStyle.Fill, FlowDirection=FlowDirection.TopDown,Padding=new Padding(14),WrapContents=false};
-            var night=new CheckBox {Text=L("Dark workspace","مساحة عمل داكنة"),Checked=dark,AutoSize=true};
-            var rtl=new CheckBox {Text="العربية",Checked=arabic,AutoSize=true};
+            var night=new CheckBox {Name="theme",Text=L("Dark workspace","مساحة عمل داكنة"),Checked=dark,AutoSize=true};
+            var rtl=new CheckBox {Name="language",Text="العربية",Checked=arabic,AutoSize=true};
             var remember=new CheckBox {Text=L("Remember recent paths on this PC","تذكر مسارات الملفات الأخيرة على هذا الجهاز"),Checked=WorkspaceSettings.Read("History","on")=="on",AutoSize=true};
             var clear=new CheckBox {Text=L("Clear recent paths on save","مسح قائمة الملفات الأخيرة عند الحفظ"),AutoSize=true};
-            var ok=HomeButton(L("Apply","تطبيق"),false); ok.DialogResult=DialogResult.OK;
+            var ok=HomeButton(L("Apply","تطبيق"),false); ok.Name="apply"; ok.DialogResult=DialogResult.OK;
             layout.Controls.AddRange(new Control[]{night,rtl,remember,clear,ok});box.Controls.Add(layout);box.AcceptButton=ok;
             if(box.ShowDialog(this)!=DialogResult.OK) return;
             dark=night.Checked;arabic=rtl.Checked;
@@ -192,11 +237,15 @@ internal sealed partial class Shell
     async System.Threading.Tasks.Task FindTool() {
         string action=null;
         using(var box=Dialog(findLink.Text)) {
+            box.Name="CommandSearch";
             var field=new TextBox { Dock=DockStyle.Top,AccessibleName=findLink.Text };
             var list=new ListBox {Dock=DockStyle.Fill,AccessibleName=L("Matching commands","الأوامر المطابقة"),DisplayMember="Value"};
             var items=buttons.Where(x=>x.Value.Available && x.Value.Enabled)
                 .Select(x=>new KeyValuePair<string,string>(x.Key,x.Value.Text)).ToList();
             items.Add(new KeyValuePair<string,string>("settings",settingsLink.Text));
+            items.Add(new KeyValuePair<string,string>("home",homeLink.Text));
+            if(arabicMenu.Visible && arabicMenu.Enabled) items.Add(new KeyValuePair<string,string>("arabic","Mo Arabic · "+L("Text tools","أدوات النص")));
+            if(star.Visible) items.Add(new KeyValuePair<string,string>("star",star.Text));
             EventHandler filter=delegate {list.Items.Clear();foreach(var item in items)
                 if(item.Value.IndexOf(field.Text,StringComparison.CurrentCultureIgnoreCase)>=0) list.Items.Add(item);
                 if(list.Items.Count>0)list.SelectedIndex=0;};

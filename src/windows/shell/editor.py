@@ -200,15 +200,19 @@ class Editor:
             # Let native keystrokes already delivered to the frame reach the model.
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
-            before = events.generation
             options = (prop("FilterName", FORMATS[ext]), prop("Overwrite", False))
             if ext == ".txt":
                 options += (prop("FilterOptions", "UTF8"),)
             save_copy(req["path"], ext, lambda target: doc.storeToURL(target.as_uri(), options))
-            if events.generation == before:
-                doc.setModified(False)
-                events.saved = events.generation
-                send(event="clean", tab=tab)
+            # Both SaveDocument and the dirty-close path disable this tab's
+            # native input until publication completes. storeToURL can emit
+            # modify callbacks while serializing a previously untitled Writer
+            # document. Drain these before setting the clean baseline.
+            self.toolkit.reschedule()
+            self.toolkit.waitUntilAllIdlesDispatched()
+            doc.setModified(False)
+            events.saved = events.generation
+            send(event="clean", tab=tab)
         elif cmd == "close":
             if doc.isModified():
                 doc.setModified(False)

@@ -36,11 +36,21 @@ foreach ($line in Get-Content "$packages\SHA256SUMS") {
 }
 $fixture = (Resolve-Path "$PSScriptRoot/../../../../tests/fixtures/windows-engine/writer.docx").Path
 & "$PSScriptRoot\portable.ps1" -Archive "$packages\MoDocs-portable-x64.zip" -Work $Work -Fixture $fixture
-$setup = Start-Process "$packages\MoDocs-setup-x64.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$app`" /LOG=`"$evidence\installer.log`"" -Wait -PassThru
+$association = 'HKCU:\Software\Classes\iegy.MoDocs.Document\shell\open\command'
+$userChoice = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.docx\UserChoice'
+$priorChoice = (Get-ItemProperty $userChoice -ErrorAction SilentlyContinue).ProgId
+$tasks = if ($ServerSmoke) { '/TASKS=associations' } else { '' }
+$setup = Start-Process "$packages\MoDocs-setup-x64.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART $tasks /DIR=`"$app`" /LOG=`"$evidence\installer.log`"" -Wait -PassThru
 if ($setup.ExitCode -ne 0) { throw "Installer failed ($($setup.ExitCode))" }
 $group = "MoDocs-R05-$([guid]::NewGuid())"
 $disabled = @(Get-NetFirewallProfile | Where-Object Enabled -eq 'False' | Select-Object -ExpandProperty Name)
 try {
+    if ($ServerSmoke) {
+        $command = (Get-Item -LiteralPath $association).GetValue('')
+        if ($command -ne ('"' + $app + '\MoDocs.exe" "%1"')) { throw 'Incorrect Default apps command' }
+        if ((Get-ItemProperty $userChoice -ErrorAction SilentlyContinue).ProgId -ne $priorChoice) { throw 'Default app choice changed' }
+        'Opt-in application registered; existing Windows user choice preserved.' | Tee-Object "$evidence/associations.txt"
+    }
     if ($disabled) { Set-NetFirewallProfile -Profile $disabled -Enabled True }
     $binaries = @(Get-ChildItem -LiteralPath $app -Recurse -File | Where-Object {
         $_.Extension -eq '.exe' -or $_.Name -eq 'soffice.bin'
@@ -58,4 +68,5 @@ try {
     if ($disabled) { Set-NetFirewallProfile -Profile $disabled -Enabled False }
     $uninstall = Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
     if ($uninstall.ExitCode -ne 0 -or (Test-Path "$app\MoDocs.exe")) { throw 'Uninstall failed' }
+    if ($ServerSmoke -and (Test-Path $association)) { throw 'Association command survived uninstall' }
 }
