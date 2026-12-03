@@ -4,7 +4,7 @@ This matrix distinguishes the shell from engine-only round trips. “Pending” 
 
 | Formats | Open in shell | Create / edit / save copy | PDF conversion | Print / preview |
 |---|---|---|---|---|
-| DOCX | Server GUI verified | Blank Writer, bilingual edit and create-only save/reopen verified | Verified | Pending |
+| DOCX | Server GUI verified | Blank Writer, bilingual edit and create-only save/reopen verified on Server. Independently inspected native headless DOCX layout, comments, tracked changes, table, image and TOC | Verified | Pending |
 | XLSX | Server GUI verified | Editable engine sessions; fixture edits/save verified in R02, per-format GUI fidelity pending | Verified | Live XLSX virtual print and native dialog cancellation verified on Server. Physical printer acceptance pending |
 | PPTX | Server GUI verified | Editable engine sessions; fixture edits/save verified in R02, per-format GUI fidelity pending | Verified | Pending |
 | UTF-8 TXT | Server GUI verified | Edit/save-copy verified | Pending | Pending |
@@ -24,6 +24,8 @@ This matrix distinguishes the shell from engine-only round trips. “Pending” 
 R18 verifies associations, offline packaging and fidelity. Default applications must remain under Windows user control. R16 integrates Mo Drop — Powered by Jisr and verifies opening supported received files through the workspace's protected open path. [R02 engine evidence](R02-WINDOWS-ENGINE.md) · [R05 packaged GUI](https://github.com/iegy/modocs/actions/runs/47066008555/job/144113154020)
 
 R07 verified all nine Mo Arabic marks in a saved and reopened DOCX, selection-only removal in DOCX and UTF-8 TXT, and undo/redo in saved DOCX copies on Server x64. Native cell, slide and PDF text contexts still need their own evidence. [Interactive checks and independent output inspection](R07-ARABIC-CLOSE.md)
+
+R08's native LibreOffice replay verified selection-only removal, preservation of unrelated combining marks, caret insertion and undo/redo through save/reopen for DOCX, ODT, DOC and RTF on Linux. Independent Poppler extraction verified an English marker and the revised Arabic word in each one-page PDF. The installed and portable Windows workflows remain the desktop evidence for these formats. [Replays, saved documents and PDFs](evidence/r08/linux-writer/formats) · [Check logs](evidence/r08/linux-writer/results.log)
 
 R07.1 separates live Writer/Calc/Impress/TXT PDF export from saved-file conversion. The packaged staged Writer exported unsaved bilingual text verified with Poppler at 02708cc. PDFium implements a read-only page view; text extraction depends on Unicode mapping. WIC implements PNG/JPEG viewing, lossless rotation/flip of decoded pixels, undo/redo and create-only PNG/JPEG publication. JPEG encoding is lossy. R12 advanced PDF editing, R13 image adjustments and R23 native client gates remain open. See R07.1-STABILIZATION.md for artifact-specific results.
 

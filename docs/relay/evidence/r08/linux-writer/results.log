@@ -24,3 +24,13 @@ PASS .uno:StartPara البداية حاذِ إلى البداية
 PASS .uno:EndPara النهاية حاذِ إلى النهاية
 PASS .uno:SetOutline ~نسَق المخطط جدد نسَق المخطط
 PASS .uno:StyleNewByExample إنشاء طراز من التحديد [label fallback]
+PASS docx selection-only clear, unrelated marks, undo/redo, caret insertion and save/reopen
+PASS odt selection-only clear, unrelated marks, undo/redo, caret insertion and save/reopen
+PASS doc selection-only clear, unrelated marks, undo/redo, caret insertion and save/reopen
+PASS rtf selection-only clear, unrelated marks, undo/redo, caret insertion and save/reopen
+PASS native DOCX and independent OOXML inspection for layout, headers/footers, heading, bilingual table,
+comment, tracked Arabic insertion, embedded PNG, editable table of contents and unchanged template
+PASS Poppler mo-arabic-doc.pdf one page, English and the edited Arabic marker
+PASS Poppler mo-arabic-docx.pdf one page, English and the edited Arabic marker
+PASS Poppler mo-arabic-odt.pdf one page, English and the edited Arabic marker
+PASS Poppler mo-arabic-rtf.pdf one page, English and the edited Arabic marker
