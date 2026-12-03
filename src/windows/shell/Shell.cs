@@ -154,7 +154,7 @@ internal sealed partial class Shell : Form
     {
         if (closing || bridge.IsDisconnected) return false;
         if (tabs.Pages.Count >= 5) { message.Text = L("Close a tab to open another.", "أغلق تبويبًا لفتح مستند آخر."); return false; }
-        string ext = path == null ? (template == "budget" ? ".xlsx" : template == "slides" ? ".pptx" : ".docx") : Path.GetExtension(path).ToLowerInvariant();
+        string ext = path == null ? ((template == "budget" || template == "sheet") ? ".xlsx" : (template == "slides" || template == "presentation") ? ".pptx" : template == "text" ? ".txt" : ".docx") : Path.GetExtension(path).ToLowerInvariant();
         if (!new[] { ".docx", ".xlsx", ".pptx", ".txt", ".pdf", ".png", ".jpg", ".jpeg" }.Contains(ext))
         { message.Text = L("Unsupported file type.", "نوع ملف غير مدعوم."); return false; }
         var tab = new DocumentTab { Id = ++sequence, Busy = true, Extension = ext, FilePath = path,
@@ -251,8 +251,16 @@ internal sealed partial class Shell : Form
         RefreshUI();
         try
         {
-            var reply = await bridge.Call(new { cmd = "dirty", tab = tab.Id });
-            if (!tab.ReadOnly && (bool)reply["dirty"])
+            bool dirty = false;
+            if (!tab.ReadOnly) {
+                try { dirty = (bool)(await bridge.Call(new { cmd = "dirty", tab = tab.Id }))["dirty"]; }
+                catch (IOException ex) {
+                    if (!ex.Message.Contains("DisposedException@")) throw;
+                    var discard = MessageBox.Show(this, L("The editor lost this document. Close the tab and discard any unsaved changes?", "فقد المحرر اتصال المستند. هل تريد إغلاق التبويب وتجاهل أي تعديلات غير محفوظة؟"), tab.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                    if (discard != DialogResult.Yes) return false;
+                }
+            }
+            if (dirty)
             {
                 var choice = MessageBox.Show(this, L("Save a copy before closing?", "هل تريد حفظ نسخة قبل الإغلاق؟"),
                     tab.Title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
@@ -309,7 +317,21 @@ internal sealed partial class Shell : Form
                     if (src.ShowDialog(this) == DialogResult.OK && dst.ShowDialog(this) == DialogResult.OK)
                         await ExportFile(src.FileName, dst.FileName);
                 break;
-            case "new": await OpenDocument(null); break;
+            case "new":
+                using (var box = new Form { Text = L("Create a document", "إنشاء مستند"), StartPosition = FormStartPosition.CenterParent, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, RightToLeft = arabic ? RightToLeft.Yes : RightToLeft.No, RightToLeftLayout = arabic }) {
+                    var choices = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(12) };
+                    box.Controls.Add(choices);
+                    foreach (string type in new[] { "blank", "sheet", "presentation", "text", "minutes", "budget", "slides" }) {
+                        var choice = new Button { Text = TemplateLabel(type), AutoSize = true, DialogResult = DialogResult.OK };
+                        string selected = type;
+                        choice.Click += delegate { box.Tag = selected; };
+                        choices.Controls.Add(choice);
+                    }
+                    var cancel = new Button { Text = L("Cancel", "إلغاء"), DialogResult = DialogResult.Cancel };
+                    choices.Controls.Add(cancel); box.CancelButton = cancel;
+                    if (box.ShowDialog(this) == DialogResult.OK && box.Tag != null) await OpenDocument(null, (string)box.Tag);
+                }
+                break;
             case "open":
                 using (var dialog = new OpenFileDialog { Multiselect = true,
                     Filter = L("Supported files", "الملفات المدعومة") + "|*.docx;*.xlsx;*.pptx;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })

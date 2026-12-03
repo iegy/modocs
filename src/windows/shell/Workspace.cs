@@ -221,6 +221,9 @@ internal sealed partial class Shell
     }
     string TemplateLabel(string key) {
         switch(key) {
+            case "sheet": return L("Spreadsheet (.xlsx)","جدول بيانات (.xlsx)");
+            case "presentation": return L("Presentation (.pptx)","عرض تقديمي (.pptx)");
+            case "text": return L("Plain text (.txt)","ملف نصي (.txt)");
             case "minutes": return L("Meeting notes","محضر اجتماع");
             case "budget": return L("Expense sheet","جدول المصروفات");
             case "slides": return L("Title slide","شريحة عنوان");

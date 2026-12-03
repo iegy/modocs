@@ -173,7 +173,8 @@
       "acceptance": "Both packages, prior regressions, 100 mixed close cycles, forced engine failure, offline round trips, independent bilingual rendering/output checks, original and edit protection, process cleanup, comparable timings and resources, real screenshots and hashes. Owner workstation validation and R23 remain required.",
       "status": "in_progress",
       "evidence": [
-        "Baseline confirmed at a46bd42. Owner reported PDF freeze, disposed UNO objects, blank loading and unclosable image/document tabs in Portable."
+        "Baseline confirmed at a46bd42. Owner reported PDF freeze, disposed UNO objects, blank loading and unclosable image/document tabs in Portable.",
+        "Draft PR #15: verified teardown checks for an already disposed model, view-only close and new document chooser; Windows package evidence pending."
       ],
       "blocker": null
     },

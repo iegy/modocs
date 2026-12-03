@@ -83,3 +83,5 @@ R07 development acceptance passed at 4a344d97 on the staged and installed Window
 
 ## R07.1 active
 Resume feature/r07-1-stabilization from the approved R07 merge a46bd42. R08 requires owner approval. The owner reported a Portable PDF freeze, disposed frame, blank loading and tabs that would not close. Prior Server passes cover different scenarios. Capture mixed-format failures and protect edits before claiming recovery. No R07.1 package or Windows results yet.
+
+PR #15 now handles a disposed document during verified frame teardown, skips the irrelevant dirty query for view-only tabs and offers four blank formats plus existing templates through New. A lost editable model requires explicit discard. Two packaged controller regressions added. Full package acceptance pending.

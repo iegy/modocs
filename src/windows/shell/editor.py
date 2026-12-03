@@ -116,10 +116,12 @@ class Editor:
                 url, ext = copy.as_uri(), copy.suffix
             else:
                 template = req.get("template", "blank")
-                if template == "budget":
+                if template in ("sheet", "budget"):
                     url, ext = "private:factory/scalc", ".xlsx"
-                elif template == "slides":
+                elif template in ("presentation", "slides"):
                     url, ext = "private:factory/simpress", ".pptx"
+                elif template == "text":
+                    ext = ".txt"
                 elif template not in ("blank", "minutes"):
                     raise ValueError("Unknown template")
             parent = int(req["host"])
@@ -136,7 +138,7 @@ class Editor:
             options = (prop("MacroExecutionMode", uno.getConstantByName("com.sun.star.document.MacroExecMode.NEVER_EXECUTE")),
                        prop("UpdateDocMode", uno.getConstantByName("com.sun.star.document.UpdateDocMode.NO_UPDATE")),
                        prop("PickListEntry", False), prop("Silent", True), prop("ReadOnly", ext in VIEW_ONLY))
-            if ext == ".txt":
+            if ext == ".txt" and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]), prop("FilterOptions", "UTF8"),)
             doc = frame.loadComponentFromURL(url, "_self", 0, options)
             if doc is None or doc.CurrentController.Frame != frame:
@@ -229,10 +231,11 @@ class Editor:
         elif cmd == "close":
             # The shell has completed the dirty/save/discard decision with input disabled.
             # Keep the listeners attached until disposal so a veto leaves a working tab.
-            was_modified = doc.isModified()
-            if was_modified:
-                doc.setModified(False)
+            was_modified = False
             try:
+                was_modified = ext not in VIEW_ONLY and doc.isModified()
+                if was_modified:
+                    doc.setModified(False)
                 trace("frame-close-enter", tab=tab)
                 # Route native view teardown through LibreOffice's UI dispatcher.
                 # CloseFrame suspends this controller and honors close vetoes.
@@ -241,6 +244,18 @@ class Editor:
                 success = uno.getConstantByName("com.sun.star.frame.DispatchResultState.SUCCESS")
                 if result is None or result.State != success:
                     raise RuntimeError("Frame close refused")
+            except DisposedException:
+                # The peer can disappear before a second close reaches UNO.
+                # Verify both ownership indicators before acknowledging teardown.
+                pass
+            except Exception:
+                if was_modified:
+                    try:
+                        doc.setModified(True)
+                    except DisposedException:
+                        pass
+                raise
+            try:
                 frames = self.desktop.getFrames()
                 registered = any(frames.getByIndex(i) == frame for i in range(frames.getCount()))
                 window_alive = bool(ctypes.windll.user32.IsWindow(ctypes.c_void_p(hwnd)))

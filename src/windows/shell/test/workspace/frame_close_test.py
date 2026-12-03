@@ -53,6 +53,16 @@ class FrameCloseTest(unittest.TestCase):
         self.assertNotIn(1, self.editor.tabs)
         self.assertFalse(self.folder.exists())
 
+    def test_already_disposed_model_with_no_frame_or_window(self):
+        self.doc.isModified.side_effect = DisposedException()
+        self.assertEqual(self.close(), {})
+        self.assertNotIn(1, self.editor.tabs)
+
+    def test_read_only_pdf_does_not_query_dead_model(self):
+        self.editor.tabs[1] = (self.doc, self.frame, Mock(), ".pdf", self.folder, 0)
+        self.assertEqual(self.close(), {})
+        self.doc.isModified.assert_not_called()
+
     def test_registered_frame(self):
         self.frames.getCount.return_value = 1
         self.frames.getByIndex.return_value = self.frame
