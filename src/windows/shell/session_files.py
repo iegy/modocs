@@ -53,7 +53,7 @@ def snapshot(source, session):
 
 def save_copy(destination, extension, write_document):
     destination = local_path(destination)
-    if extension not in FORMATS or destination.suffix.lower() != extension or os.path.lexists(destination):
+    if extension not in FORMATS.keys() | {".pdf"} or destination.suffix.lower() != extension or os.path.lexists(destination):
         raise ValueError("Choose a new name with the same format")
     stage = Path(tempfile.mkdtemp(prefix=".modocs-save-", dir=destination.parent))
     try:
@@ -62,7 +62,14 @@ def save_copy(destination, extension, write_document):
         size = output.stat().st_size
         if size > MAX_BYTES or (not size and extension != ".txt"):
             raise ValueError("Output outside size budget")
-        if extension != ".txt":
+        if extension == ".pdf":
+            with output.open("rb") as pdf:
+                if pdf.read(5) != b"%PDF-":
+                    raise ValueError("Invalid PDF output")
+                pdf.seek(max(0, size - 1024))
+                if not pdf.read().rstrip().endswith(b"%%EOF"):
+                    raise ValueError("Incomplete PDF output")
+        elif extension != ".txt":
             check_package(output)
         with output.open("rb+") as stream:
             os.fsync(stream.fileno())

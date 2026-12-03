@@ -65,7 +65,7 @@ internal sealed partial class Shell : Form
         StartPosition = FormStartPosition.CenterScreen;
         AllowDrop = true;
         Icon = Icon.ExtractAssociatedIcon(typeof(Shell).Assembly.Location);
-        foreach (string id in new[] { "new", "open", "save", "close", "export", "language" })
+        foreach (string id in new[] { "new", "open", "save", "close", "export", "convert", "language" })
         {
             string action = id;
             var button = new ToolStripButton { DisplayStyle = ToolStripItemDisplayStyle.Text, Margin = new Padding(4, 1, 4, 1) };
@@ -138,10 +138,12 @@ internal sealed partial class Shell : Form
         buttons["open"].Text = L("Open…", "فتح…");
         buttons["save"].Text = L("Save copy…", "حفظ نسخة…");
         buttons["close"].Text = L("Close tab", "إغلاق التبويب");
-        buttons["export"].Text = exportResult == null ? L("Export file to PDF…", "تصدير ملف إلى PDF…") : L("Cancel export", "إلغاء التصدير");
+        buttons["export"].Text = L("Export document to PDF…", "تصدير المستند إلى PDF…");
+        buttons["convert"].Text = exportResult == null ? L("Convert external file…", "تحويل ملف خارجي…") : L("Cancel export", "إلغاء التصدير");
         buttons["language"].Text = L("العربية", "English");
         var tab = Current;
         buttons["save"].Enabled = tab != null && !tab.Busy && !tab.ReadOnly && !bridge.IsDisconnected;
+        buttons["export"].Enabled = buttons["save"].Enabled && !homeSelected;
         buttons["close"].Enabled = tab != null && !tab.Busy;
         foreach (DocumentTab page in tabs.Pages)
             page.Text = (page.Dirty && !page.ReadOnly ? "* " : "") + page.Title + (page.ReadOnly ? L(" (view)", " (عرض)") : "");
@@ -283,6 +285,20 @@ internal sealed partial class Shell : Form
     void Error(Exception ex) { LastError = ex.Message; ShowLastError(); }
     void ShowLastError() { if (LastError != null) message.Text = L("Operation failed", "تعذرت العملية") + " · " + LastError; }
 
+    internal async Task<bool> ExportDocument(DocumentTab tab, string path)
+    {
+        if (tab == null || tab.ReadOnly || tab.Busy) return false;
+        tab.Busy = true;
+        tab.Surface.Enabled = false;
+        RefreshUI();
+        try {
+            await bridge.Call(new { cmd = "export_pdf", tab = tab.Id, path });
+            return true;
+        }
+        catch (Exception ex) { Error(ex); return false; }
+        finally { tab.Surface.Enabled = true; tab.Busy = false; RefreshUI(); ShowLastError(); }
+    }
+
     internal async Task<string> ExportFile(string source, string destination)
     {
         if (exportResult != null) return "busy";
@@ -308,6 +324,12 @@ internal sealed partial class Shell : Form
         switch (action)
         {
             case "export":
+                if (tab == null || homeSelected || tab.ReadOnly || tab.Busy) break;
+                using (var dst = new SaveFileDialog { Title = buttons["export"].Text, Filter = "PDF|*.pdf", DefaultExt = "pdf" })
+                    if (dst.ShowDialog(this) == DialogResult.OK)
+                        await ExportDocument(tab, dst.FileName);
+                break;
+            case "convert":
                 if (exportResult != null) {
                     try { await exports.Call(new { cmd = "cancel" }); } catch (Exception ex) { Error(ex); }
                     break;

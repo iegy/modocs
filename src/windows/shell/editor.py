@@ -207,6 +207,13 @@ class Editor:
             self.toolkit.waitUntilAllIdlesDispatched()
             model("dirty-query")
             return {"dirty": events.generation != events.saved or doc.isModified()}
+        elif cmd == "export_pdf":
+            filters = {".docx": "writer_pdf_Export", ".txt": "writer_pdf_Export",
+                       ".xlsx": "calc_pdf_Export", ".pptx": "impress_pdf_Export"}
+            self.toolkit.reschedule()
+            self.toolkit.waitUntilAllIdlesDispatched()
+            options = (prop("FilterName", filters[ext]), prop("Overwrite", False))
+            save_copy(req["path"], ".pdf", lambda target: doc.storeToURL(target.as_uri(), options))
         elif cmd == "save":
             # Let native keystrokes already delivered to the frame reach the model.
             self.toolkit.reschedule()

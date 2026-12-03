@@ -193,6 +193,7 @@ internal static class GuiSmoke
         string expected=scenario=="insert"?"ًٌٍَُِّْٰ":"َ";
         foreach(char mark in expected)
             Require(await shell.ArabicEdit("insert",mark.ToString()),"Insert mark");
+        if (scenario == "insert") Require(await shell.ExportDocument(tab, Path.Combine(evidence, "unsaved.pdf")), "Export edited live Writer model");
         string saved=Path.Combine(evidence,"marked.docx");
         Require(await shell.SaveDocument(tab,saved) && DocumentText(saved)=="Mixed س"+expected,"Saved mark fidelity");
         TraceWindow(shell,tab,"after-save");

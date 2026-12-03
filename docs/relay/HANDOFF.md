@@ -85,3 +85,5 @@ R07 development acceptance passed at 4a344d97 on the staged and installed Window
 Resume feature/r07-1-stabilization from the approved R07 merge a46bd42. R08 requires owner approval. The owner reported a Portable PDF freeze, disposed frame, blank loading and tabs that would not close. Prior Server passes cover different scenarios. Capture mixed-format failures and protect edits before claiming recovery. No R07.1 package or Windows results yet.
 
 PR #15 now handles a disposed document during verified frame teardown, skips the irrelevant dirty query for view-only tabs and offers four blank formats plus existing templates through New. A lost editable model requires explicit discard. Two packaged controller regressions added. Full package acceptance pending.
+
+Active PDF export now calls storeToURL on the live tab using the Writer/Calc/Impress PDF filter, stages output create-only and keeps dirty state. External conversion is a separate command. The packaged insert scenario exports the unsaved marker to unsaved.pdf for independent inspection.
