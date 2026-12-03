@@ -1,0 +1,5 @@
+Close new ODT: tab=1 busy=False dirty=False selected=True embedded=True enginePID=6988 foreground=524354
+Close new ODT: closed=True error=(none)
+Close edited ODT: tab=2 busy=False dirty=False selected=True embedded=True enginePID=6988 foreground=524354
+Close edited ODT: closed=True error=(none)
+PASS Arabic Writer ODT creation, keyboard edit, reopen, protected recovery, export and package inspection

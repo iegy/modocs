@@ -308,7 +308,8 @@
         "Actual Windows pointer crops at 04c8a89 verify Arabic start/end alignment and outline-format tooltips. Style-from-selection hover reached font color after moving the frame. Archived the mismatch and corrected the relative coordinate calculation.",
         "Print Preview now emits only the selected page in its native render job and keeps all pages for real printing. C# 5 compile verified. Native multi-page interaction and measurement remain open.",
         "Added real two-page preview navigation assertions and separate screenshot content/Poppler checks. They require the page-on-demand candidate after the current f500ee0 run.",
-        "Four rendered Arabic native Writer tooltips independently verified after actual pointer interactions at f500ee0. The fourth crop now shows Style from Selection with Shift+F11. Archived exact digests, coordinates and crops at evidence/r08/f500ee0."
+        "Four rendered Arabic native Writer tooltips independently verified after actual pointer interactions at f500ee0. The fourth crop now shows Style from Selection with Shift+F11. Archived exact digests, coordinates and crops at evidence/r08/f500ee0.",
+        "f500ee0 Setup and Portable passed advanced Arabic ODT and independent Writer virtual printing. Setup showed a real rendered preview. Image picker and visible Portable preview remain open. The next harness uses real filename typing, a pointer click and a rendered-paper condition."
       ],
       "blocker": null
     },

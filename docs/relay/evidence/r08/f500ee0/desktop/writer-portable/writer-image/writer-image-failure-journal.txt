@@ -1,0 +1,32 @@
+version=0.7.1 os-build=26100 cpu=AMD EPYC 9V45 96-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12632 shell-private-MiB=43
+--- session ---
+2026-12-03T22:56:38.8085552Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 9V45 96-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12631 shell-private-MiB=25
+2026-12-03T22:56:38.8085552Z memory-mode low
+2026-12-03T22:56:39.1257403Z open start
+2026-12-03T22:56:39.1495819Z office shared-start
+2026-12-03T22:56:41.5907363Z office lease,integrity,launch,imports,uno,snapshot,model-ms=227,0,1,153,1620,0,400
+2026-12-03T22:56:41.5967780Z open completed duration-ms=2470
+--- session ---
+2026-12-03T22:56:23.3565133Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 9V45 96-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12195 shell-private-MiB=25
+2026-12-03T22:56:23.3585197Z memory-mode low
+2026-12-03T22:56:24.0874829Z open start
+2026-12-03T22:56:24.1338065Z office shared-start
+2026-12-03T22:56:28.8976870Z office lease,integrity,launch,imports,uno,snapshot,model-ms=646,0,1,158,3228,0,717
+2026-12-03T22:56:28.9014628Z open completed duration-ms=4815
+2026-12-03T22:56:31.2076654Z save start
+2026-12-03T22:56:31.3028406Z save completed duration-ms=96
+2026-12-03T22:56:31.3527640Z close start
+2026-12-03T22:56:31.4016012Z close completed duration-ms=49
+2026-12-03T22:56:31.4029461Z open start
+2026-12-03T22:56:31.5492344Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,4,128
+2026-12-03T22:56:31.5532619Z open completed duration-ms=151
+2026-12-03T22:56:32.2114541Z save start
+2026-12-03T22:56:32.2689814Z save completed duration-ms=58
+2026-12-03T22:56:36.1287108Z export-pdf start
+2026-12-03T22:56:36.3006871Z export-pdf completed duration-ms=173
+2026-12-03T22:56:36.3006871Z save start
+2026-12-03T22:56:36.3991080Z save completed duration-ms=97
+2026-12-03T22:56:36.4276454Z close start
+2026-12-03T22:56:36.5396229Z close completed duration-ms=113
+2026-12-03T22:56:36.5436636Z office idle-release
+2026-12-03T22:56:38.7159117Z session clean-exit

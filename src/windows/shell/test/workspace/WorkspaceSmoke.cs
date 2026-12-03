@@ -55,7 +55,9 @@ internal static class WorkspaceSmoke
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window, System.Text.StringBuilder buffer, int capacity);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr window, System.Text.StringBuilder buffer, int capacity);
-    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool SetWindowText(IntPtr window,string text);
+    [StructLayout(LayoutKind.Sequential)]
+    struct WindowRect { public int Left,Top,Right,Bottom; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out WindowRect bounds);
 
     static IntPtr VisibleHelperWindow(Process helper, string className,string caption=null) {
         if (helper == null || helper.HasExited) return IntPtr.Zero;
@@ -783,6 +785,21 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS localized Writer preview and Windows virtual print");
     }
 
+    static bool PreviewShowsPaper(IntPtr window) {
+        WindowRect bounds;
+        if(!GetWindowRect(window,out bounds) || !IsWindowVisible(window)) return false;
+        int width=bounds.Right-bounds.Left, y=(bounds.Top+bounds.Bottom)/2;
+        using(var sample=new Bitmap(2,1)) {
+            using(var paint=Graphics.FromImage(sample)) {
+                paint.CopyFromScreen(bounds.Left+width/2,y,0,0,new Size(1,1));
+                paint.CopyFromScreen(bounds.Left+width/8,y,1,0,new Size(1,1));
+            }
+            var paper=sample.GetPixel(0,0);
+            var canvas=sample.GetPixel(1,0);
+            return paper.R>=248 && paper.G>=248 && paper.B>=248 && paper.R-canvas.R>=12;
+        }
+    }
+
     static async Task CheckWriterPreview(Shell shell,DocumentTab tab,string evidence,bool multiPage) {
         var preview=shell.PrintTab(tab,true);
         IntPtr window=IntPtr.Zero;
@@ -791,15 +808,17 @@ internal static class WorkspaceSmoke
             return window!=IntPtr.Zero || preview.IsCompleted;
         },"Show actual Writer print preview",45000);
         Require(window!=IntPtr.Zero,"The actual Writer print preview displays the Arabic title");
-        await Task.Delay(250);
+        await Wait(()=>PreviewShowsPaper(window),"The visible preview contains a rendered paper surface",15000);
         Capture(shell,evidence,multiPage ? "writer-preview-page-one" : "writer-print-preview");
         if(multiPage) {
             await Wait(()=>GetForegroundWindow()==window,"Focus the actual preview window before paging");
             Key(Keys.PageDown);
             await Task.Delay(450);
+            await Wait(()=>PreviewShowsPaper(window),"Render the second preview page",15000);
             Capture(shell,evidence,"writer-preview-page-two");
             Key(Keys.PageUp);
             await Task.Delay(450);
+            await Wait(()=>PreviewShowsPaper(window),"Render the first preview page again",15000);
             Capture(shell,evidence,"writer-preview-page-one-return");
         }
         Require(PostMessage(window,0x0010,IntPtr.Zero,IntPtr.Zero),"Close the real print preview");
@@ -838,11 +857,22 @@ internal static class WorkspaceSmoke
             return Shell.IsChild(picker,filename) && name.ToString()=="Edit";
         },"The actual file name field owns the keyboard");
         picture=Path.GetFullPath(picture);
+        Require(File.Exists(picture),"The synthetic PNG exists at the full local path");
+        Key(Keys.A,true);
+        await NativeKeyboard.TypeText(picture,10);
         var filenameText=new System.Text.StringBuilder(picture.Length+16);
-        Require(File.Exists(picture) && SetWindowText(filename,picture),"Set the absolute image path on the file name field");
         GetWindowText(filename,filenameText,filenameText.Capacity);
-        Require(filenameText.ToString()==picture,"The native picker contains the full existing PNG path");
-        Key(Keys.Enter);
+        Require(filenameText.ToString()==picture,"The native picker contains the full typed PNG path");
+        Capture(shell,evidence,"writer-picker-ready");
+        var open=GetDlgItem(picker,1);
+        WindowRect button=default(WindowRect);
+        Require(open!=IntPtr.Zero && IsWindowVisible(open) && GetWindowRect(open,out button),
+            "Locate the actual Open button");
+        var point=new Point((button.Left+button.Right)/2,(button.Top+button.Bottom)/2);
+        Require(WindowFromPoint(point)==open && SetCursorPos(point.X,point.Y),
+            "The real Open button is visible to the pointer");
+        mouse_event(2,0,0,0,UIntPtr.Zero);
+        mouse_event(4,0,0,0,UIntPtr.Zero);
         await Wait(()=>finished.Task.IsCompleted,"Finish image normalization and insertion after the real picker closes",20000);
         await finished.Task;
         Require(!tab.Busy && shell.LastError==null,"Insert the image into Writer "+shell.LastError);
