@@ -447,7 +447,9 @@ internal static class WorkspaceSmoke
         var result=await tab.Editor.Call(new { cmd="ui_locale",tab=tab.Id });
         string actual=(string)result["locale"];
         Require(String.Equals(actual,expected,StringComparison.OrdinalIgnoreCase),"Native Office UI locale " + actual + " expected " + expected);
-        Console.WriteLine("PASS embedded Office interface locale " + actual);
+        string tooltip=(string)result["line_spacing_tooltip"];
+        Require(tooltip==(expected=="ar" ? "اضبط تباعد الأسطر" : "Set Line Spacing"),"Localized native line spacing tooltip metadata: " + tooltip);
+        Console.WriteLine("PASS embedded Office interface locale " + actual + " and line spacing tooltip metadata: " + tooltip);
     }
 
     static int CheckGlyphs(Bitmap reference, Bitmap actual, Rectangle region) {

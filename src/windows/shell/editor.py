@@ -235,7 +235,11 @@ class Editor:
             provider = self.service("com.sun.star.configuration.ConfigurationProvider")
             config = provider.createInstanceWithArguments("com.sun.star.configuration.ConfigurationAccess",
                                                           (prop("nodepath", "/org.openoffice.Setup/L10N"),))
-            return {"locale": config.getPropertyValue("ooLocale")}
+            descriptions = self.service("com.sun.star.frame.UICommandDescription")
+            writer_commands = descriptions.getByName("com.sun.star.text.TextDocument")
+            spacing = writer_commands.getByName(".uno:LineSpacing")
+            tooltip = next(value.Value for value in spacing if value.Name == "TooltipLabel")
+            return {"locale": config.getPropertyValue("ooLocale"), "line_spacing_tooltip": tooltip}
         elif cmd == "arabic":
             if ext in VIEW_ONLY:
                 raise ValueError("Read-only")
