@@ -39,6 +39,28 @@ internal static class WorkspaceSmoke
     [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr owner);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
 
+    delegate bool EnumWindow(IntPtr window, IntPtr context);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindow callback, IntPtr context);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window, System.Text.StringBuilder buffer, int capacity);
+
+    static IntPtr PrintDialogWindow(Process helper) {
+        if (helper == null || helper.HasExited) return IntPtr.Zero;
+        IntPtr dialog = IntPtr.Zero;
+        uint processId = (uint)helper.Id;
+        EnumWindows(delegate(IntPtr window, IntPtr context) {
+            uint pid;
+            GetWindowThreadProcessId(window, out pid);
+            if (pid != processId || !IsWindowVisible(window)) return true;
+            var name = new System.Text.StringBuilder(128);
+            GetClassName(window,name,name.Capacity);
+            if (name.ToString() != "#32770") return true;
+            dialog = window;
+            return false;
+        },IntPtr.Zero);
+        return dialog;
+    }
+
     static async Task CloseTemplate(Shell shell, DocumentTab tab, string stage)
     {
         var child = tab.Child;
@@ -436,15 +458,17 @@ internal static class WorkspaceSmoke
         if (new PrinterSettings().IsValid) {
             for (int attempt = 0; attempt < 2; attempt++) {
                 var printing = shell.PrintTab(tab,false);
+                IntPtr dialog = IntPtr.Zero;
                 await Wait(() => {
-                    var helper = tab.PrintProcess;
-                    if (helper == null || helper.HasExited) return false;
-                    helper.Refresh();
-                    return helper.MainWindowHandle != IntPtr.Zero;
+                    dialog = PrintDialogWindow(tab.PrintProcess);
+                    return dialog != IntPtr.Zero || printing.IsCompleted;
                 }, "Native print dialog opened for XLSX", 45000);
+                Require(dialog != IntPtr.Zero, "Print helper exited before displaying its dialog: " + shell.LastError);
                 Require(!tab.Busy, "The dialog released the editing tab");
-                PostMessage(tab.PrintProcess.MainWindowHandle, 0x0010, IntPtr.Zero, IntPtr.Zero);
+                Require(PostMessage(dialog, 0x0111, new IntPtr(2), IntPtr.Zero), "Cancel native print dialog");
+                await Wait(() => printing.IsCompleted, "Print dialog responded to Cancel", 10000);
                 await printing;
+                Require(shell.DiagnosticReport.Contains("print cancelled"), "Print cancellation recorded");
             }
         }
         var realLauncher = shell.PrintLauncher;
@@ -626,6 +650,7 @@ internal static class WorkspaceSmoke
                 shell.Close();
             } catch (Exception ex) {
                 Console.Error.WriteLine(ex);
+                shell.ExportDiagnosticReport(Path.Combine(args[1],args[0] + "-failure-journal.txt"));
                 Capture(shell, args[1], args[0] + "-failure");
                 Environment.Exit(1);
             }
