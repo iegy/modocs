@@ -13,7 +13,7 @@
         "Remote baseline inventory and test report: https://github.com/iegy/modocs/blob/87fc3608f3243febae2d5a3d98800db482767bee/docs/relay/R00-BASELINE.md",
         "python3 tools/relay.py validate: 20 tasks. python3 -I -m unittest discover -s tests -v: 6 passed. Two disposable negative checks stopped CI before package installation.",
         "PR CI on baseline commit 87fc360: graph valid, six tests passed, brand assets regenerated. https://github.com/iegy/modocs/actions/runs/47033522140",
-        "Owner merge into develop is pending: https://github.com/iegy/modocs/pull/6. Start R01 after merge verification per HANDOFF.md."
+        "PR #6 merged into develop at 6188158f89d420ea68ca993f873bddb573abcadb. Final PR CI passed: https://github.com/iegy/modocs/actions/runs/47033652315"
       ],
       "blocker": null
     },
@@ -25,8 +25,13 @@
       ],
       "work": "Investigate stable upstream Collabora/LibreOffice and viable alternatives for both targets; inspect previous upstream logs and official build scripts; check licensing, trademarks, pinned releases, offline editing, runner limits, maintenance and packaging. Do not repeat full failed builds.",
       "acceptance": "Evidence-based comparison with source links and targeted diagnostics; provisional ADR, no final selection based on theory.",
-      "status": "pending",
-      "evidence": [],
+      "status": "done",
+      "evidence": [
+        "Pinned three-candidate evidence matrix, runner and redistribution review, and platform proof steps: docs/relay/R01-ENGINE-FEASIBILITY.md.",
+        "Archived Linux native tools and Android config mismatch: https://github.com/iegy/modocs/blob/8e68049ca67bc48b9da2d8dfddfb77e52d3fe390/results/android-feasibility-diagnose/latest.md",
+        "GNU Make 4.4.1 expanded the archived paths for all three tools on three upstream revisions. The checker rejected the archived settings and passed the corrected replay. python3 -I -m unittest discover -s tests -v: 9 passed.",
+        "Provisional proof order, pending verified platform editing and artifact evidence in R02/R03: docs/adr/0002-engine-proof-order.md."
+      ],
       "blocker": null
     },
     {
