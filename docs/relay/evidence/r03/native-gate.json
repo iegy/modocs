@@ -1,0 +1,20 @@
+{
+  "native_tools": [
+    "/home/runner/work/modocs/modocs/collabora/engine/workdir_for_build/LinkTarget/Executable/concat-deps: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=342b8fe1e950bf4aa9f8c2e242c80bea5bf829ad, for GNU/Linux 3.2.0, stripped",
+    "  Machine:                           Advanced Micro Devices X86-64",
+    "a546e2a08aee8ec26c3eb4854d9cb2f2ce8c8126f9378aeb81c099ea2cbb35eb  /home/runner/work/modocs/modocs/collabora/engine/workdir_for_build/LinkTarget/Executable/concat-deps",
+    "/home/runner/work/modocs/modocs/collabora/engine/workdir_for_build/LinkTarget/Executable/svidl: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=3db552041521f1701fb18b4fd644d36f8bac1006, for GNU/Linux 3.2.0, stripped",
+    "  Machine:                           Advanced Micro Devices X86-64",
+    "8713f5b088aa1315b37dacce0e26200b1829bb0cc3912e800f122431c40e5715  /home/runner/work/modocs/modocs/collabora/engine/workdir_for_build/LinkTarget/Executable/svidl",
+    "/home/runner/work/modocs/modocs/collabora/engine/workdir_for_build/LinkTarget/Executable/unoidl-write: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=323c218755ce03ebdd18840e50ae245608111b2e, for GNU/Linux 3.2.0, stripped",
+    "  Machine:                           Advanced Micro Devices X86-64",
+    "383f03ef2b5cef2d90a2a1bfa30d90239793cbc7559994a2cd029c42ab6ad3d7  /home/runner/work/modocs/modocs/collabora/engine/workdir_for_build/LinkTarget/Executable/unoidl-write"
+  ],
+  "registry_bytes": 53548,
+  "registry_sha256": "aa14d7e5d7a8ee921a7e2f1ff95bdb6eddebdb5a481f2d0f69f1e1bbe7549976",
+  "registry_magic_hex": "554e4f49444cff00",
+  "matching_before_after_bindings": true,
+  "upstream_source": "8a967e9a09d7312ff56384f3e8ea24902dfab160",
+  "upstream_COPYING_sha256": "2bfdca60adf803108d4c7f009000bea76ad00e621e163197881b0eaae91b530e",
+  "zip_sha256": "dc334fde1dd6bafcbae8187a2f502be4a860db0fc2aeac80aabfbbfbe2faa9c3"
+}

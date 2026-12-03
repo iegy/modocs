@@ -1,0 +1,37 @@
+boot.log (full local log SHA-256 770f2c5f9df789158c443cd76b8ae12e34953e5062871ba010425c696ca8365d)
+INFO         | Android emulator version 37.3.10.0 (build_id 16970787) (CL:N/A)
+INFO         | Found systemPath /workspace/work/sdk/system-images/android-27/default/arm64-v8a/
+FATAL        | QEMU2 emulator does not support arm64 CPU architecture
+
+boot33b.log (full local log SHA-256 9c6d6f789ee5b716db2aa16f35aca596d04d61e56a78def2a68be9bbe3bd55d0)
+INFO    | Android emulator version 33.1.24.0 (build_id 11237101) (CL:N/A)
+I1203 08:28:30.932342    1771 FrameBuffer.cpp:487] Graphics Adapter Android Emulator OpenGL ES Translator (Google SwiftShader)
+WARNING: cannnot unmap ptr 0x7f0688201000 as it is in the protected range from 0x7f05c8200000 to 0x7f0688400000
+
+boot30.log (full local log SHA-256 4dca660d9cdc0af2a1f8157e4184588240d7ce46daf851ab2d66a1dd2a99e7fc)
+Linux version 3.18.94+ (emulator@emulator-ThinkPad-P50) (gcc version 4.9.x 20150123 (prerelease) (GCC) ) #17 SMP PREEMPT Mon May 1 07:31:27 PDT 2023
+Boot CPU: AArch64 Processor [411fd070]
+init: Service 'surfaceflinger' (pid 1198) killed by signal 6
+init: Service 'zygote' (pid 1172) killed by signal 9
+
+boot30gfx.log (full local log SHA-256 6b70236b0efb68e4d4ebf84c7dd0da8fc8610b9038ffced1b62e21a7d666e334)
+Boot CPU: AArch64 Processor [411fd070]
+init: Service 'bootanim' (pid 1290) exited with status 0
+init: Service 'audio-hal-2-0' (pid 1176) killed by signal 11
+init: Service 'audioserver' (pid 1203) killed by signal 6
+
+gfx-crash.log (full local log SHA-256 ef294fd6ee2bd7d543ff4b2abbce22f765e29c27b1a0c50f19b52afcf7fb0b74)
+01-01 00:00:38.168  1321  1321 F DEBUG   : Build fingerprint: 'Android/sdk_phone_arm64/generic_arm64:8.1.0/OSM1.180201.044.D2/10042287:userdebug/test-keys'
+01-01 00:00:38.169  1321  1321 F DEBUG   : ABI: 'arm64'
+01-01 00:00:38.169  1321  1321 F DEBUG   : pid: 1176, tid: 1310, name: HwBinder:1176_2  >>> /vendor/bin/hw/android.hardware.audio@2.0-service <<<
+01-01 00:00:38.272  1321  1321 F DEBUG   :     #00 pc 000000000002ac98  /vendor/lib64/hw/android.hardware.audio@2.0-impl.so (android::hardware::audio::V2_0::implementation::StreamOut::getPresentationPositionImpl(audio_stream_out*, unsigned long*, android::hardware::audio::V2_0::TimeSpec*)+132)
+
+boot30audio.log (full local log SHA-256 6187ce52071f878fa8a4b85b1c145ca127d003e0cca69595166b33950c3185d0)
+No soundcards found.
+init: Service 'audio-hal-2-0' (pid 1181) killed by signal 11
+
+boot30legacy.log (full local log SHA-256 4da94a4f24c1bde9d86449dbbcf79bdaa89b4ace74565825b23b3d29fd227f7d)
+Boot CPU: AArch64 Processor [411fd070]
+init: Service 'bootanim' (pid 1291) exited with status 0
+init: Service 'audio-hal-2-0' (pid 1181) killed by signal 11
+init: Service 'audioserver' (pid 1203) killed by signal 6

@@ -1,0 +1,90 @@
+{
+  "observed_at": "2026-12-03T06:39:35+00:00",
+  "runs": [
+    {
+      "run": 47045504188,
+      "head_sha": "f52b8cca41fab618d2b2105613871a1d5f79d321",
+      "url": "https://github.com/iegy/modocs/actions/runs/47045504188/job/144044152827",
+      "attempt": 1,
+      "status": "in_progress",
+      "conclusion": null,
+      "steps": [
+        {
+          "name": "Configure Android ARM64",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-03T05:51:38Z",
+          "completed_at": "2026-12-03T05:52:15Z"
+        },
+        {
+          "name": "Verify native tool paths and build the previously failing registry",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-03T05:52:15Z",
+          "completed_at": "2026-12-03T06:01:16Z"
+        },
+        {
+          "name": "Build the ARM64 engine from the verified tree",
+          "status": "in_progress",
+          "conclusion": null,
+          "started_at": "2026-12-03T06:01:16Z",
+          "completed_at": null
+        },
+        {
+          "name": "Upload build evidence",
+          "status": "pending",
+          "conclusion": null,
+          "started_at": null,
+          "completed_at": null
+        }
+      ],
+      "artifacts": []
+    },
+    {
+      "run": 47047908172,
+      "head_sha": "22bdcdb5dd0b17d0ee6a00ce01b97aadfd81554d",
+      "url": "https://github.com/iegy/modocs/actions/runs/47047908172/job/144052196889",
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Configure Android ARM64 with native build-host paths",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-03T06:12:09Z",
+          "completed_at": "2026-12-03T06:12:41Z"
+        },
+        {
+          "name": "Verify native tool paths and build the previously failing registry",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-03T06:12:41Z",
+          "completed_at": "2026-12-03T06:22:35Z"
+        },
+        {
+          "name": "Build the ARM64 engine from the verified tree",
+          "status": "completed",
+          "conclusion": "skipped",
+          "started_at": "2026-12-03T06:22:35Z",
+          "completed_at": "2026-12-03T06:22:35Z"
+        },
+        {
+          "name": "Upload build evidence",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-03T06:22:35Z",
+          "completed_at": "2026-12-03T06:22:38Z"
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 15692610784,
+          "name": "r03-android-engine-evidence",
+          "size_in_bytes": 55151,
+          "digest": "sha256:dc334fde1dd6bafcbae8187a2f502be4a860db0fc2aeac80aabfbbfbe2faa9c3"
+        }
+      ]
+    }
+  ]
+}
