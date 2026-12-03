@@ -1,4 +1,7 @@
 """Interactive UNO controller. One isolated GUI engine serves a shell's tabs."""
+import time
+
+IMPORT_START = time.monotonic()
 import ctypes
 import json
 from pathlib import Path
@@ -6,7 +9,6 @@ import shutil
 import subprocess
 import sys
 import threading
-import time
 import uuid
 
 import uno
@@ -77,10 +79,10 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
 
 class Editor:
     def __init__(self, program, session, shared_pipe=None):
+        started = time.monotonic()
         self.session = session
         self.tabs = {}
         pipe = shared_pipe or "modocs_edit_" + uuid.uuid4().hex
-        self.pipe = pipe
         address = "pipe,name=" + pipe + ";urp"
         profile = (session / "profile").as_uri()
         self.office = None if shared_pipe else subprocess.Popen(
@@ -103,11 +105,13 @@ class Editor:
         self.desktop = self.service("com.sun.star.frame.Desktop")
         trace("engine-connected", shared=bool(shared_pipe))
         self.toolkit = self.service("com.sun.star.awt.Toolkit")
+        self.connection_ms = int((time.monotonic() - started) * 1000)
 
     def service(self, name):
         return self.context.ServiceManager.createInstanceWithContext(name, self.context)
 
     def open(self, req):
+        opened = time.monotonic()
         tab = req["tab"]
         folder = self.session / str(int(tab))
         folder.mkdir()
@@ -128,6 +132,7 @@ class Editor:
                     ext = ".txt"
                 elif template not in ("blank", "minutes"):
                     raise ValueError("Unknown template")
+            snapshot_ms = int((time.monotonic() - opened) * 1000)
             parent = int(req["host"])
             system = uno.getConstantByName("com.sun.star.lang.SystemDependent.SYSTEM_WIN32")
             peer = uno.invoke(self.toolkit, "createSystemChild",
@@ -145,6 +150,7 @@ class Editor:
                        prop("PickListEntry", False), prop("Silent", True), prop("ReadOnly", ext in VIEW_ONLY))
             if ext == ".txt" and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]), prop("FilterOptions", "UTF8"),)
+            load_start = time.monotonic()
             doc = frame.loadComponentFromURL(url, "_self", 0, options)
             if doc is None or doc.CurrentController.Frame != frame:
                 raise RuntimeError("embed")
@@ -178,7 +184,8 @@ class Editor:
             doc.addModifyListener(events)
             doc.CurrentController.addKeyHandler(events)
             self.tabs[tab] = (doc, frame, events, ext, folder, hwnd)
-            return {"hwnd": hwnd}
+            return {"hwnd": hwnd, "snapshot_ms": snapshot_ms, "model_ms": int((time.monotonic() - load_start) * 1000),
+                    "uno_connect_ms": self.connection_ms, "import_ms": IMPORT_MS}
         except Exception:
             try:
                 if frame is not None:
@@ -192,20 +199,7 @@ class Editor:
             raise
 
     def dispatch(self, req):
-        cmd = req["cmd"]
-        if cmd == "shared_start":
-            return {"pipe": self.pipe}
-        tab = req["tab"]
-        if cmd == "release_frame":
-            # Issued only after cancel/discard of this specific tab. Other
-            # controllers can own dirty frames in the same desktop.
-            frames = self.desktop.getFrames()
-            for index in range(frames.getCount()):
-                frame = frames.getByIndex(index)
-                if frame.getName() == "MoDocsTab" + str(tab):
-                    frame.dispose()
-                    break
-            return {}
+        cmd, tab = req["cmd"], req["tab"]
         if cmd == "open":
             return self.open(req)
         doc, frame, events, ext, folder, hwnd = self.tabs[tab]
@@ -374,6 +368,8 @@ def main():
         except DisposedException:
             pass
 
+
+IMPORT_MS = int((time.monotonic() - IMPORT_START) * 1000)
 
 if __name__ == "__main__":
     main()

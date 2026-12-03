@@ -13,7 +13,7 @@ $wheel = Join-Path $Work 'pdfium.zip'
 curl.exe --fail --location --silent --show-error --max-time 120 --output $wheel 'https://files.pythonhosted.org/packages/5d/99/a37b6b902457569468ed5908c94e56cb6c4032541f02cf89f723d42a9148/pypdfium2-5.13.0-py3-none-win_amd64.whl'
 if ((Get-FileHash $wheel).Hash -ne '47dcca2a8d507b5fd24f94c3c9d48fb379430f097bc20f01beff6c963ffbcedb') { throw 'Unexpected PDFium wheel digest' }
 Expand-Archive $wheel "$app/controller"
-Copy-Item "$PSScriptRoot\pdf_view.py","$PSScriptRoot\editor_trace.py","$PSScriptRoot\arabic_tools.py","$PSScriptRoot\editor.py","$PSScriptRoot\export_service.py","$repo\src\windows\office\adapter.py","$repo\src\foundation\office_queue.py","$PSScriptRoot\session_files.py","$repo\src\windows\office\worker.py","$repo\src\foundation\office_input.py" "$app\controller\"
+Copy-Item "$PSScriptRoot\shared_office.py","$PSScriptRoot\pdf_view.py","$PSScriptRoot\editor_trace.py","$PSScriptRoot\arabic_tools.py","$PSScriptRoot\editor.py","$PSScriptRoot\export_service.py","$repo\src\windows\office\adapter.py","$repo\src\foundation\office_queue.py","$PSScriptRoot\session_files.py","$repo\src\windows\office\worker.py","$repo\src\foundation\office_input.py" "$app\controller\"
 Copy-Item "$repo\LICENSE","$PSScriptRoot\NOTICE.txt","$PSScriptRoot\QUICKSTART.txt" $app
 
 if ($VerifiedPortable) {

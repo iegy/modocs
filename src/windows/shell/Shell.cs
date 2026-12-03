@@ -80,7 +80,7 @@ internal sealed partial class Shell : Form
 
     async Task<string> LeaseSharedOffice(DocumentTab tab) {
         if (sharedOffice == null) {
-            sharedOffice = new EditorBridge("editor.py");
+            sharedOffice = new EditorBridge("shared_office.py");
             sharedStartup = sharedOffice.Call(new { cmd = "shared_start" });
             journal.Write("office shared-start");
         }
@@ -309,6 +309,8 @@ internal sealed partial class Shell : Form
             var result = await tab.Editor.Call(new { cmd = "open", tab = tab.Id, path, template, arabic, shared_pipe = pipe, host = parent.ToInt64(),
                                                    width = Math.Max(1, surface.Width), height = Math.Max(1, surface.Height) });
             if (tab.CancelOpen) throw new OperationCanceledException();
+            foreach (string timing in new[] { "snapshot_ms", "model_ms", "uno_connect_ms", "import_ms" })
+                journal.Write("office " + timing + "=" + Convert.ToInt32(result[timing]));
             loading.Dispose();
             tab.Child = new IntPtr(Convert.ToInt64(result["hwnd"]));
             if (!IsChild(parent, tab.Child)) throw new IOException("NativeParent");
