@@ -242,3 +242,6 @@ The combined 5d0d6d9 Windows package build validated and recorded both bundled A
 
 
 The 5d0d6d9 packaged desktop reached the final workspace suite after both mixed runs. It verified English Office tooltip metadata and tab controls, then timed out after the Writer dirty check reported modification callbacks with the native model flag clear. Diagnose the modal close path in the synthetic test and preserve all dirty/recovery safeguards. The qualified drag candidate cad1132 is queued independently. [Failed Windows desktop job](https://github.com/iegy/modocs/actions/runs/47179494701/job/144518678385) · [Failure log](evidence/r07.2/5d0d6d9/desktop-failure.log)
+
+
+Preserved the combined candidate’s actual workspace screenshots and logs. The GUI test now recognizes the native Writer save prompt if it appears after workspace changes, exercises Cancel, verifies the editor stays attached, saves a new protected fixture copy, compares document text and style elements and checks the original bytes before completing close. The production dirty-state and recovery checks are intact. Run the combined Windows desktop again, including the Arabic tooltip and genuine pointer-drag assertions. [Archived Windows evidence](evidence/r07.2/5d0d6d9) · [Original desktop artifact](https://github.com/iegy/modocs/actions/runs/47179494701/artifacts/15764530517)

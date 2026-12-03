@@ -43,6 +43,7 @@ internal static class WorkspaceSmoke
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr owner);
+    [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr dialog,int id);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool GetExitCodeProcess(IntPtr process, out uint exitCode);
@@ -327,7 +328,7 @@ internal static class WorkspaceSmoke
         Require(shell.Current.Child == handle && Shell.IsChild(shell.Handle, handle), "Editor survived theme and RTL change");
         await CheckOfficeLocale(shell.Current,"en-US");
         Require(WorkspaceSettings.Paths("Recent").Length == 0, "Clear history");
-        Require(await shell.CloseDocument(shell.Current), "Close favorite after changing settings " + shell.LastError);
+        await CloseFavoritePreservingChanges(shell,evidence,notes);
         Require(await shell.OpenDocument(sheet), "Open with disabled history");
         await CheckOfficeLocale(shell.Current,"ar");
         Require(await shell.CloseDocument(shell.Current), "Close with disabled history");
@@ -337,6 +338,38 @@ internal static class WorkspaceSmoke
         TabMenu(shell,"pinTab");
         Require(await shell.OpenDocument(notes),"Open session Writer");
         Console.WriteLine("PASS themes, RTL, templates, search, recent files, favorite and settings.");
+    }
+
+    static async Task CloseFavoritePreservingChanges(Shell shell,string evidence,string original)
+    {
+        var tab=shell.Current;
+        var sourceBytes=File.ReadAllBytes(original);
+        var close=shell.CloseDocument(tab);
+        IntPtr dialog=IntPtr.Zero;
+        await Wait(()=>{
+            dialog=GetLastActivePopup(shell.Handle);
+            return close.IsCompleted || (dialog!=IntPtr.Zero && dialog!=shell.Handle && IsWindowVisible(dialog));
+        },"The Writer close completed or displayed a prompt");
+        if(!close.IsCompleted) {
+            Capture(shell,evidence,"writer-close-prompt");
+            Require(GetDlgItem(dialog,2)!=IntPtr.Zero && PostMessage(dialog,0x0111,new IntPtr(2),IntPtr.Zero),
+                "Cancel the Writer save prompt");
+            await Wait(()=>close.IsCompleted,"The Writer close prompt accepted Cancel");
+            Require(!await close && shell.Current==tab && Shell.IsChild(shell.Handle,tab.Child),"Cancel kept Writer attached");
+            string saved=Path.Combine(evidence,"appearance-save.docx");
+            Require(await shell.SaveDocument(tab,saved),"Save protected copy after changing workspace settings " + shell.LastError);
+            var source=Part(original,"word/document.xml");
+            var output=Part(saved,"word/document.xml");
+            foreach(string element in new[]{"t","pStyle","rPr"}) {
+                var before=source.Descendants().Where(value=>value.Name.LocalName==element).Select(value=>value.ToString(SaveOptions.DisableFormatting));
+                var after=output.Descendants().Where(value=>value.Name.LocalName==element).Select(value=>value.ToString(SaveOptions.DisableFormatting));
+                Require(before.SequenceEqual(after),"Saved copy preserves Writer content and styles after workspace changes: " + element);
+            }
+            close=shell.CloseDocument(tab);
+            await Wait(()=>close.IsCompleted,"Close Writer after saving the protected copy");
+        }
+        Require(await close && tab.IsDisposed,"Close favorite after changing settings " + shell.LastError);
+        Require(sourceBytes.SequenceEqual(File.ReadAllBytes(original)),"Workspace changes and the save prompt preserved the original");
     }
 
     static void TabMenu(Shell shell,string action)
