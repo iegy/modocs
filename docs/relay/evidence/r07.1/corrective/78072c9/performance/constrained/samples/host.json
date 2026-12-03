@@ -1,0 +1,16 @@
+{
+  "mode": "constrained",
+  "os": "Microsoft Windows Server 2025 Datacenter",
+  "build": "26100",
+  "visibleKiB": 16771836,
+  "availableKiB": 13816004,
+  "applicationJobLimitMiB": 900,
+  "cpu": [
+    {
+      "Name": "AMD EPYC 9V45 96-Core Processor                ",
+      "NumberOfCores": 2,
+      "NumberOfLogicalProcessors": 4
+    }
+  ],
+  "exeSHA256": "FE46E52512CF9E165C03F789C4A4CA0D313260494AD88F6DDDE5C9122416206E"
+}
