@@ -34,3 +34,5 @@ PASS Poppler mo-arabic-doc.pdf one page, English and the edited Arabic marker
 PASS Poppler mo-arabic-docx.pdf one page, English and the edited Arabic marker
 PASS Poppler mo-arabic-odt.pdf one page, English and the edited Arabic marker
 PASS Poppler mo-arabic-rtf.pdf one page, English and the edited Arabic marker
+PASS docx native review navigation, accept/reject, undo/redo and independent XML readback
+PASS odt native review navigation, accept/reject, undo/redo and independent XML readback

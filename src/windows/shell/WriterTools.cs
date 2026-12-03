@@ -12,6 +12,7 @@ internal sealed partial class Shell
     readonly ToolStripDropDownButton writerInsert=new ToolStripDropDownButton();
     readonly ToolStripDropDownButton writerPage=new ToolStripDropDownButton();
     readonly ToolStripDropDownButton writerStyles=new ToolStripDropDownButton();
+    readonly ToolStripDropDownButton writerReview=new ToolStripDropDownButton();
 
     static bool WriterFormat(string extension) {
         return extension==".docx" || extension==".odt" || extension==".rtf" || extension==".doc";
@@ -35,6 +36,18 @@ internal sealed partial class Shell
         writerInsert.DropDown.Renderer=workspaceRenderer;
         writerPage.DropDown.Renderer=workspaceRenderer;
         writerStyles.DropDown.Renderer=workspaceRenderer;
+        tools.Items.Insert(tools.Items.IndexOf(buttons["writerTrack"])+1,writerReview);
+        writerReview.DropDown.Renderer=workspaceRenderer;
+        writerReview.DropDownOpening+=delegate {
+            while(writerReview.DropDownItems.Count>0) writerReview.DropDownItems[0].Dispose();
+            foreach(var entry in new[] {new[]{"next",L("Next tracked change")},new[]{"previous",L("Previous tracked change")},
+                new[]{"accept",L("Accept selected changes")},new[]{"reject",L("Reject selected changes")}}) {
+                string action=entry[0];
+                var item=new ToolStripMenuItem(entry[1]) {Name=action};
+                item.Click+=async delegate {await ReviewWriterChanges(Current,action);};
+                writerReview.DropDownItems.Add(item);
+            }
+        };
         writerInsert.DropDownOpening+=delegate {
             while(writerInsert.DropDownItems.Count>0) writerInsert.DropDownItems[0].Dispose();
             var table=new ToolStripMenuItem(L("Insert table…")) {Name="writerTable"};
@@ -105,6 +118,10 @@ internal sealed partial class Shell
         tracking.Enabled=WriterPackageFormat(tab) && CanUseWriterTools(tab);
         tracking.Checked=tab!=null && tab.TrackingChanges;
         tracking.ToolTipText=tracking.Text+" (Ctrl+Shift+E)";
+        writerReview.Text=writerReview.AccessibleName=L("Review changes");
+        writerReview.Visible=tracking.Visible;
+        writerReview.Enabled=tracking.Enabled;
+        writerReview.DropDown.RightToLeft=writerInsert.DropDown.RightToLeft;
     }
 
     async Task InsertWriterContents(DocumentTab tab) {
@@ -212,6 +229,15 @@ internal sealed partial class Shell
         } catch(Exception ex) {Error(ex);}
         finally {tab.Busy=false;RefreshUI();ShowLastError();}
         await FocusTab(tab);
+    }
+
+    async Task ReviewWriterChanges(DocumentTab tab,string action) {
+        if(!WriterPackageFormat(tab) || !CanUseWriterTools(tab)) return;
+        LastError=null;
+        var result=await ExecuteWriterCommand(tab,new {cmd="writer_review",tab=tab.Id,action});
+        await FocusTab(tab);
+        if(result!=null && !(bool)result["applied"])
+            message.Text=L("No tracked change at the current position.");
     }
 
     async Task InsertWriterPicture(DocumentTab tab) {

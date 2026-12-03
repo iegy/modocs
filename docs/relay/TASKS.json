@@ -299,7 +299,8 @@
         "The 5197d66 Windows Server candidate independently passed editable binary DOC create/reopen/save on Portable and Setup. ODT and RTF both saved their initial bilingual source but the second clipboard edit was absent from the saved bytes. The next harness uses the same paced native Unicode input as the accepted GUI smoke and checks actual keyboard focus. The current shell and both GUI runners compile locally as C# 5 x64 against .NET Framework 4.8. https://github.com/iegy/modocs/actions/runs/47215945525/artifacts/15780097939",
         "Pinned Arabic native command catalog replay for start/end alignment, outline format and style from selection at evidence/r08/linux-writer/replay-arabic-commands.py. Rendered controls still need Windows visual verification.",
         "Native Linux Mo Arabic selection, undo/redo, save/reopen and independent PDF markers across DOCX, ODT, DOC and RTF. Compound DOCX independently checked against its OOXML parts at evidence/r08/linux-writer/formats.",
-        "Added a dedicated R08 Windows pointer gate for four Arabic native toolbar fallbacks using the accepted R07.2 geometry and capture harness. Inspect the four tooltip crops before marking visual verification."
+        "Added a dedicated R08 Windows pointer gate for four Arabic native toolbar fallbacks using the accepted R07.2 geometry and capture harness. Inspect the four tooltip crops before marking visual verification.",
+        "Native review navigation, accept/reject, undo/redo and independently parsed DOCX/ODT outputs at evidence/r08/linux-writer/replay-review.py. Windows app-owned review menu verification pending."
       ],
       "blocker": null
     },

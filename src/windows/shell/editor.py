@@ -147,6 +147,20 @@ def writer_track(doc, enabled):
     return {"enabled": bool(doc.RecordChanges)}
 
 
+def writer_review(doc, action, dispatcher):
+    commands = {
+        "next": ".uno:NextTrackedChange",
+        "previous": ".uno:PreviousTrackedChange",
+        "accept": ".uno:AcceptTrackedChange",
+        "reject": ".uno:RejectTrackedChange",
+    }
+    if not doc.Redlines.createEnumeration().hasMoreElements():
+        return {"applied": False}
+    result = dispatcher.executeDispatch(doc.CurrentController.Frame, commands[action], "", 0, ())
+    success = uno.getConstantByName("com.sun.star.frame.DispatchResultState.SUCCESS")
+    return {"applied": result is not None and result.State == success}
+
+
 def writer_style(doc, request):
     names = {"body": "Text body", "title": "Title", "h1": "Heading 1", "h2": "Heading 2", "h3": "Heading 3"}
     style = names[request["style"]]
@@ -469,6 +483,10 @@ class Editor:
             if ext not in WRITER_PACKAGE_FORMATS:
                 raise ValueError("Expected a Writer format with tracked changes")
             return writer_track(doc, bool(req["enabled"]))
+        elif cmd == "writer_review":
+            if ext not in WRITER_PACKAGE_FORMATS:
+                raise ValueError("Expected a Writer format with tracked changes")
+            return writer_review(doc, req["action"], self.service("com.sun.star.frame.DispatchHelper"))
         elif cmd == "writer_picture":
             if ext not in WRITER_PACKAGE_FORMATS:
                 raise ValueError("Expected a Writer format with embedded picture support")
