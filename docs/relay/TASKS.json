@@ -65,8 +65,11 @@
       ],
       "work": "Prove embedded offline DOCX, XLSX, PPTX open-edit-save-reopen on ARM64. Investigate missing host tools via targeted tests or a legal alternative. Avoid identical full-build retries.",
       "acceptance": "Real build and round-trip tests on Android device/emulator, artifact, logs, license evidence.",
-      "status": "pending",
-      "evidence": [],
+      "status": "in_progress",
+      "evidence": [
+        "Android ARM64 native tools and the previously failing udkapi.rdb gbuild target passed on the pinned release. https://github.com/iegy/modocs/actions/runs/47045504188/job/144044152827",
+        "Clean CONFIG_SHELL=/bin/bash configure generated native lookup paths without editing config_host.mk. Verified evidence archive and 11 passing regression tests. docs/relay/R03-ANDROID-ENGINE.md"
+      ],
       "blocker": null
     },
     {
