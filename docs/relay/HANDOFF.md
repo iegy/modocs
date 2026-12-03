@@ -145,3 +145,5 @@ Windows checks now drag across the actual fitted PDF page, verify logical Arabic
 The mandatory 4 GiB Windows 10 targets now coexist with the existing release budgets. A local PDFium editing experiment created a two-page rotated, annotated PDF and exposed an independent reader interoperability limit. Crop/resize/color history costs and Office native versus snapshot printing are documented. R12/R13 scope and all owner approvals remain intact.
 
 At critical available RAM (<192 MiB), low-memory mode first reclaims idle resources and defers new opens if pressure persists. Active models and unsaved data are kept. WIC checks decoded working-space demand before allocating large images. The journal reuses a flushed append handle rather than reopening a file for every event.
+
+Reference samples retain cold/warm stage CSVs for service lease, bundle integrity, controller launch/imports, UNO connection, snapshot/preflight and model attachment. Warm reuse reports zero initialization cost. Controller queue waits and asynchronous pipe writes now have deadlines as well as replies, so a blocked writer cannot hold tab operations indefinitely.

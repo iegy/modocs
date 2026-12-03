@@ -17,6 +17,8 @@ internal sealed class EditorBridge : IDisposable
     readonly SemaphoreSlim serial = new SemaphoreSlim(1, 1);
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
     Process process;
+    internal long IntegrityMilliseconds { get; private set; }
+    internal long LaunchMilliseconds { get; private set; }
     readonly string controller;
     public EditorBridge(string script) { controller = script; }
     string session;
@@ -65,7 +67,10 @@ internal sealed class EditorBridge : IDisposable
 
     void Start()
     {
+        var timing = Stopwatch.StartNew();
         CheckIntegrity();
+        IntegrityMilliseconds = timing.ElapsedMilliseconds;
+        timing.Restart();
         string program = Path.Combine(root, "runtime", "program");
         string[] homes = Directory.GetDirectories(program, "python-core-*");
         if (homes.Length != 1) throw new IOException("Runtime");
@@ -87,6 +92,7 @@ internal sealed class EditorBridge : IDisposable
         lock (replies) {
             if (aborted) throw new OperationCanceledException();
             process = Process.Start(start);
+            LaunchMilliseconds = timing.ElapsedMilliseconds;
         }
     }
 
@@ -124,7 +130,7 @@ internal sealed class EditorBridge : IDisposable
 
     public async Task<Dictionary<string, object>> Call(object request)
     {
-        await serial.WaitAsync().ConfigureAwait(false);
+        if (!await serial.WaitAsync(TimeSpan.FromSeconds(65)).ConfigureAwait(false)) throw new IOException("EditorQueueTimeout");
         try
         {
             if (process == null)
@@ -142,13 +148,13 @@ internal sealed class EditorBridge : IDisposable
             foreach (char c in payload)
                 if (c > 127) wire.Append("\\u" + ((int)c).ToString("x4"));
                 else wire.Append(c);
-            await process.StandardInput.WriteLineAsync(wire.ToString()).ConfigureAwait(false);
-            var response = waiting.Task;
+            var response = SendAndReceive(wire.ToString(), waiting.Task);
             using (var deadline = new CancellationTokenSource()) {
                 var timeout = Task.Delay(TimeSpan.FromSeconds(60), deadline.Token);
                 if (await Task.WhenAny(response, timeout).ConfigureAwait(false) != response) {
                     lock (replies) disconnected = true;
-                    if (!process.HasExited) process.Kill();
+                    CancelLoading();
+                    ObserveFailure(response);
                     throw new IOException("EngineTimeout");
                 }
                 deadline.Cancel();
@@ -158,6 +164,15 @@ internal sealed class EditorBridge : IDisposable
             return result;
         }
         finally { lock (replies) waiting = null; serial.Release(); }
+    }
+
+    async Task<Dictionary<string, object>> SendAndReceive(string line, Task<Dictionary<string, object>> response) {
+        await process.StandardInput.WriteLineAsync(line).ConfigureAwait(false);
+        return await response.ConfigureAwait(false);
+    }
+
+    static void ObserveFailure(Task response) {
+        response.ContinueWith(t => { var ignored = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
     }
 
     Task reader;

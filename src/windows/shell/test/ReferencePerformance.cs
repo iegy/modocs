@@ -34,6 +34,8 @@ internal static class ReferencePerformance {
         var clock = Stopwatch.StartNew();
         Require(await shell.OpenDocument(path),scenario + " " + shell.LastError);
         Performance.Sample(csv,scenario,clock.ElapsedMilliseconds);
+        if (shell.Current.OpeningTimes != null) File.AppendAllText(Path.Combine(Path.GetDirectoryName(csv),"open-stages.csv"),
+            scenario + "," + shell.Current.OpeningTimes + Environment.NewLine);
     }
     [STAThread] static int Main(string[] args) {
         bool constrained = args[2] == "constrained";

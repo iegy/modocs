@@ -15,6 +15,7 @@ internal sealed class DocumentTab : Panel
     public readonly Panel Surface = new Panel { Dock = DockStyle.Fill };
     public int Id;
     public string Extension, Title, FilePath;
+    internal string OpeningTimes;
     public IntPtr Child;
     internal int RecoveryGeneration = -1;
     internal readonly string RecoveryId = Guid.NewGuid().ToString("N");
@@ -337,15 +338,20 @@ internal sealed partial class Shell : Form
                 RefreshUI();
                 return true;
             }
+            var leaseTime = System.Diagnostics.Stopwatch.StartNew();
             string pipe = lowMemory ? await LeaseSharedOffice(tab) : null;
+            leaseTime.Stop();
             if (tab.CancelOpen) throw new OperationCanceledException();
             tab.Editor = await AcquireEditor();
             if (tab.CancelOpen) throw new OperationCanceledException();
             var result = await tab.Editor.Call(new { cmd = "open", tab = tab.Id, path, template, arabic, shared_pipe = pipe, host = parent.ToInt64(),
                                                    width = Math.Max(1, surface.Width), height = Math.Max(1, surface.Height) });
             if (tab.CancelOpen) throw new OperationCanceledException();
-            foreach (string timing in new[] { "snapshot_ms", "model_ms", "uno_connect_ms", "import_ms" })
-                journal.Write("office " + timing + "=" + Convert.ToInt32(result[timing]));
+            bool freshController = Convert.ToInt32(result["import_ms"]) > 0 || Convert.ToInt32(result["uno_connect_ms"]) > 0;
+            tab.OpeningTimes = String.Format(CultureInfo.InvariantCulture,"{0},{1},{2},{3},{4},{5},{6}",leaseTime.ElapsedMilliseconds,
+                freshController ? tab.Editor.IntegrityMilliseconds : 0, freshController ? tab.Editor.LaunchMilliseconds : 0,
+                result["import_ms"],result["uno_connect_ms"],result["snapshot_ms"],result["model_ms"]);
+            journal.Write("office lease,integrity,launch,imports,uno,snapshot,model-ms=" + tab.OpeningTimes);
             loading.Dispose();
             tab.Child = new IntPtr(Convert.ToInt64(result["hwnd"]));
             if (!IsChild(parent, tab.Child)) throw new IOException("NativeParent");

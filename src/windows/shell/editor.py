@@ -347,9 +347,12 @@ def main():
     for line in sys.stdin.buffer:
         req = json.loads(line)
         try:
-            if editor is None:
+            fresh = editor is None
+            if fresh:
                 editor = Editor(program, session, req.get("shared_pipe"))
             info = editor.dispatch(req)
+            if req["cmd"] == "open" and not fresh:
+                info.update(uno_connect_ms=0, import_ms=0)
             send(ok=True, **info)
         except Exception as error:
             # Send type and code location only. Paths, user text and UNO error messages stay private.
