@@ -109,6 +109,7 @@ internal static class WorkspaceText
         { "Plain text (.txt)", "ملف نصي (.txt)" },
         { "OpenDocument Text (.odt)", "مستند نصي مفتوح (.odt)" },
         { "Rich Text Format (.rtf)", "تنسيق نص منسّق (.rtf)" },
+        { "Word 97–2003 document (.doc)", "مستند وورد ٩٧–٢٠٠٣ (.doc)" },
         { "Find and replace…", "بحث واستبدال…" },
         { "Find next", "البحث عن التالي" },
         { "Find text", "النص المطلوب" },

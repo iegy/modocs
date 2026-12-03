@@ -10,7 +10,7 @@ from office_input import check_package
 
 FORMATS = {".docx": "Office Open XML Text", ".xlsx": "Calc MS Excel 2007 XML",
            ".pptx": "Impress MS PowerPoint 2007 XML", ".txt": "Text (encoded)",
-           ".odt": "writer8", ".rtf": "Rich Text Format"}
+           ".odt": "writer8", ".rtf": "Rich Text Format", ".doc": "MS Word 97"}
 VIEW_ONLY = {".pdf", ".png", ".jpg", ".jpeg"}
 MAX_BYTES = 100 * 1024**2
 
@@ -60,6 +60,9 @@ def validate_editable(path):
     elif path.suffix == ".rtf":
         from writer_input import check_rtf
         check_rtf(path)
+    elif path.suffix == ".doc":
+        from writer_input import check_doc
+        check_doc(path)
     else:
         check_package(path)
 

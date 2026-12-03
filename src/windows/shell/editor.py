@@ -25,7 +25,7 @@ from session_files import FORMATS, VIEW_ONLY, save_copy, snapshot, update_owned_
 from worker import contain_process_tree
 
 PRINT_LOCK = threading.Lock()
-WRITER_FORMATS = {".docx", ".odt", ".rtf"}
+WRITER_FORMATS = {".docx", ".odt", ".rtf", ".doc"}
 
 
 def send(**fields):
@@ -178,6 +178,8 @@ class Editor:
                     ext = ".odt"
                 elif template == "rtf":
                     ext = ".rtf"
+                elif template == "doc":
+                    ext = ".doc"
                 elif template not in ("blank", "minutes"):
                     raise ValueError("Unknown template")
             snapshot_ms = int((time.monotonic() - opened) * 1000)
@@ -198,7 +200,7 @@ class Editor:
                        prop("PickListEntry", False), prop("Silent", True), prop("ReadOnly", ext in VIEW_ONLY))
             if ext == ".txt" and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]), prop("FilterOptions", "UTF8"),)
-            elif ext in (".odt", ".rtf") and req.get("path"):
+            elif ext in (".odt", ".rtf", ".doc") and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]),)
             load_start = time.monotonic()
             doc = frame.loadComponentFromURL(url, "_self", 0, options)
@@ -307,13 +309,11 @@ class Editor:
             save_copy(str(target), ext, lambda staged: doc.storeToURL(staged.as_uri(), options))
             return {"changed": True, "generation": generation}
         elif cmd == "export_pdf":
-            filters = {".docx": "writer_pdf_Export", ".odt": "writer_pdf_Export",
-                       ".rtf": "writer_pdf_Export", ".txt": "writer_pdf_Export",
-                       ".xlsx": "calc_pdf_Export", ".pptx": "impress_pdf_Export"}
+            pdf_filter = {".xlsx": "calc_pdf_Export", ".pptx": "impress_pdf_Export"}.get(ext, "writer_pdf_Export")
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
             was_dirty = events.generation != events.saved or doc.isModified()
-            options = (prop("FilterName", filters[ext]), prop("Overwrite", False))
+            options = (prop("FilterName", pdf_filter), prop("Overwrite", False))
             save_copy(req["path"], ".pdf", lambda target: doc.storeToURL(target.as_uri(), options))
             preserve_dirty_state(was_dirty)
         elif cmd in ("save", "save_copy", "update"):

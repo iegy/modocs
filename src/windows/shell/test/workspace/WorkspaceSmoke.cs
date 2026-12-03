@@ -738,6 +738,36 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS Arabic Writer RTF create, edit, reopen and independent RichEdit inspection");
     }
 
+    static async Task CheckDoc(Shell shell,string evidence) {
+        const string arabic="مُستند وورد عربي";
+        const string edit="تعديل وورد محفوظ";
+        var tab=await CreateWriter(shell,"doc","مستند وورد ٩٧–٢٠٠٣ (.doc)");
+        await PasteWriter(shell,tab,"Mo Writer DOC\r\n"+arabic);
+        string source=Path.Combine(evidence,"writer-ar.doc");
+        Require(await shell.SaveDocument(tab,source),"Publish legacy Word document " + shell.LastError);
+        var original=File.ReadAllBytes(source);
+        await CloseTemplate(shell,tab,"Close new binary Word document");
+        Require(await shell.OpenDocument(source),"Reopen protected binary Word document " + shell.LastError);
+        tab=shell.Current;
+        await PasteWriter(shell,tab,edit,true);
+        string copy=Path.Combine(evidence,"writer-edited.doc");
+        Require(await shell.SaveDocument(tab,copy),"Publish an edited Word copy " + shell.LastError);
+        Require(original.SequenceEqual(File.ReadAllBytes(source)),"Legacy Word edit preserves the original bytes");
+        await CloseTemplate(shell,tab,"Close edited binary Word document");
+        Require(await shell.OpenDocument(copy),"Reopen the edited legacy copy " + shell.LastError);
+        tab=shell.Current;
+        Clipboard.Clear();
+        await shell.FocusTab(tab);
+        Key(Keys.A,true);
+        Key(Keys.C,true);
+        await Wait(()=>{
+            string text=Clipboard.GetText();
+            return text.Contains("Mo Writer DOC") && text.Contains(arabic) && text.Contains(edit);
+        },"Reopened binary Word document retained all logical bilingual text");
+        await CloseTemplate(shell,tab,"Close verified binary Word document");
+        Console.WriteLine("PASS Arabic Writer DOC create, edit, protected copy and native round trip");
+    }
+
     static async Task CheckImage(Shell shell, string evidence) {
         var source = Path.Combine(evidence,"transparent.png");
         using (var bmp = new Bitmap(20,12)) {
@@ -1026,6 +1056,7 @@ internal static class WorkspaceSmoke
                     await SetOptions(shell,false,true,false,false);
                     await CheckOdt(shell,args[1]);
                     await CheckRtf(shell,args[1]);
+                    await CheckDoc(shell,args[1]);
                 }
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);
                 else if (args[0] == "restart") await Restart(shell, args[1]);

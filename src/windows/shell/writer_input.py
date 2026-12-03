@@ -3,6 +3,7 @@ from mmap import ACCESS_READ, mmap
 from pathlib import PurePosixPath
 import re
 from stat import S_ISLNK
+from struct import unpack_from
 from urllib.parse import unquote, urlsplit
 from xml.etree.ElementTree import XMLParser
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
@@ -151,3 +152,85 @@ def check_rtf(path):
             elif token == b"\\":
                 raise ValueError("Malformed RTF control")
         raise ValueError("Unclosed RTF document")
+
+
+def doc_table_descriptor(fib):
+    # MS-DOC FibBase, Fib and FibRgFcLcb97. Read only the fixed header and
+    # offsets of the fields that can introduce external or active content.
+    if len(fib) < 154:
+        raise ValueError("Expected a Word binary document")
+    magic, version = unpack_from("<HH", fib)
+    if magic != 0xA5EC or version not in {0x00C1, 0x00D9, 0x0101, 0x010C, 0x0112}:
+        raise ValueError("Expected Word 97–2003 binary format")
+    flags, = unpack_from("<H", fib, 10)
+    if flags & (0x0003 | 0x0100 | 0x0800 | 0x8000):
+        raise ActiveContentError("Word document template, encryption or write reservation")
+    if flags & 0x0008:
+        raise ActiveContentError("Binary Word pictures require dedicated validation")
+    words, = unpack_from("<H", fib, 32)
+    long_words, = unpack_from("<H", fib, 62)
+    pairs, = unpack_from("<H", fib, 152)
+    if words != 14 or long_words != 22 or pairs not in {93, 108, 136, 164, 183} or len(fib) < 154 + pairs * 8:
+        raise ValueError("Unsupported Word binary header")
+    # The 97-format field entries are the prefix of all supported versions.
+    field_and_shape_indices = (16, 17, 18, 19, 20, 40, 41, 45, 48, 54, 57, 59)
+    if any(unpack_from("<I", fib, 154 + index * 8 + 4)[0] for index in field_and_shape_indices):
+        raise ActiveContentError("Word fields or linked objects require dedicated validation")
+    offset, length = unpack_from("<II", fib, 154 + 32 * 8)
+    return "1Table" if flags & 0x0200 else "0Table", offset, length
+
+
+def check_doc_associations(data):
+    # MS-DOC SttbfAssoc is a bounded UTF-16 string table. Inspect the attached
+    # template, mail merge paths and write-reservation entries by index.
+    if len(data) < 6 or unpack_from("<HHH", data) != (0xFFFF, 18, 0):
+        raise ValueError("Malformed Word associations")
+    cursor = 6
+    for index in range(18):
+        if len(data) - cursor < 2:
+            raise ValueError("Truncated Word associations")
+        count, = unpack_from("<H", data, cursor)
+        cursor += 2
+        if count in (0, 0xFFFF):
+            continue
+        if count > 255 or cursor + count * 2 > len(data):
+            raise ValueError("Malformed Word association entry")
+        if index in (1, 8, 9):
+            raise ExternalLinkError("Associated Word template or mail merge source")
+        if index == 17:
+            raise ActiveContentError("Word document write reservation")
+        cursor += count * 2
+    if cursor != len(data):
+        raise ValueError("Trailing Word association data")
+
+
+def check_doc(path):
+    import olefile
+
+    # The compound-file reader loads selected streams into memory. Keep the
+    # legacy subset bounded before parsing its sector or directory tables.
+    if path.stat().st_size > 32 * 1024**2:
+        raise ValueError("Binary Writer document exceeds its size budget")
+    allowed_streams = {"worddocument", "0table", "1table", "\x01compobj", "\x01ole",
+                       "\x05summaryinformation", "\x05documentsummaryinformation", "data"}
+    with olefile.OleFileIO(str(path), raise_defects=olefile.DEFECT_INCORRECT) as package:
+        entries = package.listdir(streams=True, storages=True)
+        names = {entry[0].casefold() for entry in entries if len(entry) == 1}
+        if len(entries) != len(names) or not names <= allowed_streams:
+            raise ActiveContentError("Unexpected Word storage or active streams")
+        if "worddocument" not in names or "data" in names and package.get_size("Data"):
+            raise ActiveContentError("Missing Word document or unverified binary data")
+        if "\x01ole" in names:
+            if package.get_size("\x01Ole") != 20:
+                raise ActiveContentError("Unsupported Word OLE link metadata")
+            with package.openstream("\x01Ole") as stream:
+                if stream.read() != b"\x01\x00\x00\x02" + bytes(16):
+                    raise ActiveContentError("Unsupported Word OLE link metadata")
+        with package.openstream("WordDocument") as stream:
+            table, offset, length = doc_table_descriptor(stream.read(1620))
+        if table.casefold() not in names or length > 9216 or length and offset + length > package.get_size(table):
+            raise ValueError("Invalid Word table stream")
+        if length:
+            with package.openstream(table) as stream:
+                stream.seek(offset)
+                check_doc_associations(stream.read(length))

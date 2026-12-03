@@ -13,7 +13,8 @@ This matrix distinguishes the shell from engine-only round trips. “Pending” 
 | JPG, JPEG | WIC viewer verified in 100-cycle packaged tests | JPEG encoding independently decoded after editing a PNG. JPEG-source edit fidelity remains open | — | Pending |
 | ODT | Writer integration implemented. Packaged verification pending | Create, edit, protected save and recovery implemented. Fidelity pending | Live export implemented. Output fidelity pending | Uses the live PDF snapshot path. Pending |
 | RTF | Writer integration WIP | Create, edit, protected save and recovery implemented. Packaged verification pending | Live export WIP | Pending |
-| DOC, DOTX, OTT | Pending R08 | Pending | Pending | Pending |
+| DOC (Word 97–2003 subset) | Bounded compound-file preflight WIP | Protected native open/create/edit/save/recovery wired. Fields, linked objects, attached templates and unverified binary content excluded pending review | Live export WIP | Pending |
+| DOTX, OTT | Pending R08 | Pending | Pending | Pending |
 | XLS, ODS, CSV, TSV, XLTX, OTS | Pending R09 | Pending | Pending | Pending |
 | PPT, ODP, POTX, OTP | Pending R10 | Pending | Pending | Pending |
 | LOG, Markdown, HTML, XML, JSON, EPUB, XPS | Pending R15 | Pending per format | Pending | Pending |

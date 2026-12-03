@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib
 import os
 import shutil
+from struct import pack, pack_into
 import sys
 import tempfile
 import unittest
@@ -12,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src/windows/shell"), str(ROOT / "src/foundation")]
 from session_files import save_copy, snapshot
 from office_input import ActiveContentError, ExternalLinkError, check_package
+from writer_input import check_doc_associations, doc_table_descriptor
 from zipfile import ZipFile
 
 
@@ -140,6 +142,26 @@ class ShellFilesTest(unittest.TestCase):
             with self.subTest(data=data), self.assertRaises(expected):
                 save_copy(output, ".rtf", lambda staged: staged.write_bytes(data))
             self.assertFalse(output.exists())
+
+    def test_word_binary_header_rejects_protection_and_fields(self):
+        fib = bytearray(154 + 93 * 8)
+        pack_into("<HH", fib, 0, 0xA5EC, 0x00C1)
+        for offset, value in ((10, 0x0200), (32, 14), (62, 22), (152, 93)):
+            pack_into("<H", fib, offset, value)
+        self.assertEqual(doc_table_descriptor(fib), ("1Table", 0, 0))
+        pack_into("<H", fib, 10, 0x0300)
+        with self.assertRaises(ActiveContentError):
+            doc_table_descriptor(fib)
+        pack_into("<H", fib, 10, 0x0200)
+        pack_into("<I", fib, 154 + 16 * 8 + 4, 22)
+        with self.assertRaises(ActiveContentError):
+            doc_table_descriptor(fib)
+
+    def test_word_binary_associations_reject_attached_template(self):
+        head = pack("<HHH", 0xFFFF, 18, 0)
+        check_doc_associations(head + bytes(36))
+        with self.assertRaises(ExternalLinkError):
+            check_doc_associations(head + pack("<HHH", 0, 1, ord("x")) + bytes(32))
 
     def test_active_content_declaration_is_refused_without_modifying_source(self):
         source = self.directory / "declared.docx"

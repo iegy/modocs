@@ -5,9 +5,11 @@ using System.Windows.Forms;
 
 internal sealed partial class Shell
 {
-    static bool WriterDocument(DocumentTab tab) {
-        return tab!=null && (tab.Extension==".docx" || tab.Extension==".odt" || tab.Extension==".rtf");
+    static bool WriterFormat(string extension) {
+        return extension==".docx" || extension==".odt" || extension==".rtf" || extension==".doc";
     }
+
+    static bool WriterDocument(DocumentTab tab) { return tab!=null && WriterFormat(tab.Extension); }
 
     bool CanUseWriterTools(DocumentTab tab) {
         return !homeSelected && WriterDocument(tab) && !tab.ReadOnly && !tab.Busy &&

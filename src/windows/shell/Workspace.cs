@@ -352,6 +352,7 @@ internal sealed partial class Shell
             case "text": return ".txt";
             case "odt": return ".odt";
             case "rtf": return ".rtf";
+            case "doc": return ".doc";
             default: return ".docx";
         }
     }
@@ -360,6 +361,7 @@ internal sealed partial class Shell
         switch(key) {
             case "odt": return L("OpenDocument Text (.odt)");
             case "rtf": return L("Rich Text Format (.rtf)");
+            case "doc": return L("Word 97–2003 document (.doc)");
             case "sheet": return L("Spreadsheet (.xlsx)");
             case "presentation": return L("Presentation (.pptx)");
             case "text": return L("Plain text (.txt)");
