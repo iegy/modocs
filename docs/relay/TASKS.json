@@ -42,8 +42,11 @@
       ],
       "work": "Prove embedded offline DOCX, XLSX, PPTX open-edit-save-reopen on Windows x64; test package compatibility; evaluate Windows 10/11 support. Use upstream stable artifact only if legally redistributable.",
       "acceptance": "Real Windows CI or device logs, independently checked document changes, package and license evidence.",
-      "status": "pending",
-      "evidence": [],
+      "status": "in_progress",
+      "evidence": [
+        "R01 merged at 2d75e380378753c0a72581d7b8e67cae187cb2cd. https://github.com/iegy/modocs/pull/7",
+        "Windows engine proof workflow, native UNO round-trip harness and independent OOXML verifier added. Windows execution evidence pending."
+      ],
       "blocker": null
     },
     {
