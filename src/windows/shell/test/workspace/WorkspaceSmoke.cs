@@ -760,19 +760,7 @@ internal static class WorkspaceSmoke
             "The Writer virtual-print gate requires Microsoft Print to PDF");
         var tab=await CreateWriter(shell,"odt","مستند نصي مفتوح (.odt)");
         await TypeWriter(shell,tab,"Mo Writer virtual print\r\nمُستند عربي للطباعة");
-        var preview=shell.PrintTab(tab,true);
-        IntPtr window=IntPtr.Zero;
-        await Wait(()=>{
-            window=VisibleHelperWindow(tab.PrintProcess,null,"معاينة الطباعة");
-            return window!=IntPtr.Zero || preview.IsCompleted;
-        },"Show actual Writer print preview",45000);
-        Require(window!=IntPtr.Zero,"The actual Writer print preview displays the Arabic title");
-        await Task.Delay(250);
-        Capture(shell,evidence,"writer-print-preview");
-        Require(PostMessage(window,0x0010,IntPtr.Zero,IntPtr.Zero),"Close the real print preview");
-        await Wait(()=>preview.IsCompleted,"Writer print preview dismissed");
-        await preview;
-        Require(shell.DiagnosticReport.Contains("print-preview completed") && !tab.Busy,"Writer preview leaves its editing tab available");
+        await CheckWriterPreview(shell,tab,evidence,false);
         var original=shell.PrintLauncher;
         try {
             shell.PrintLauncher=(path,isPreview)=>new ProcessStartInfo(Application.ExecutablePath,"virtual-printer \""+path+"\" writer") {
@@ -782,10 +770,42 @@ internal static class WorkspaceSmoke
             Require(File.Exists(Path.Combine(evidence,"writer-print-output.pdf")) && shell.DiagnosticReport.Contains("print completed"),
                 "Writer printed the live snapshot through the Windows virtual driver");
         } finally {shell.PrintLauncher=original;}
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Writer has focus before the preview page break");
+        Key(Keys.Enter,true);
+        await TypeWriter(shell,tab,"Mo Writer second preview page\r\nصفحة المعاينة الثانية");
+        string pages=Path.Combine(evidence,"writer-two-preview-pages.pdf");
+        Require(await shell.ExportDocument(tab,pages),"Publish the two-page Writer preview source");
+        await CheckWriterPreview(shell,tab,evidence,true);
         Require(tab.Dirty && await shell.SaveDocument(tab,Path.Combine(evidence,"writer-printed.odt")),
             "Printing preserves the unsaved Writer changes and the original save path");
         await CloseTemplate(shell,tab,"Close the preview and print fixture");
         Console.WriteLine("PASS localized Writer preview and Windows virtual print");
+    }
+
+    static async Task CheckWriterPreview(Shell shell,DocumentTab tab,string evidence,bool multiPage) {
+        var preview=shell.PrintTab(tab,true);
+        IntPtr window=IntPtr.Zero;
+        await Wait(()=>{
+            window=VisibleHelperWindow(tab.PrintProcess,null,"معاينة الطباعة");
+            return window!=IntPtr.Zero || preview.IsCompleted;
+        },"Show actual Writer print preview",45000);
+        Require(window!=IntPtr.Zero,"The actual Writer print preview displays the Arabic title");
+        await Task.Delay(250);
+        Capture(shell,evidence,multiPage ? "writer-preview-page-one" : "writer-print-preview");
+        if(multiPage) {
+            await Wait(()=>GetForegroundWindow()==window,"Focus the actual preview window before paging");
+            Key(Keys.PageDown);
+            await Task.Delay(450);
+            Capture(shell,evidence,"writer-preview-page-two");
+            Key(Keys.PageUp);
+            await Task.Delay(450);
+            Capture(shell,evidence,"writer-preview-page-one-return");
+        }
+        Require(PostMessage(window,0x0010,IntPtr.Zero,IntPtr.Zero),"Close the real print preview");
+        await Wait(()=>preview.IsCompleted,"Writer print preview dismissed");
+        await preview;
+        Require(shell.DiagnosticReport.Contains("print-preview completed") && !tab.Busy,"Writer preview leaves its editing tab available");
     }
 
     static async Task AddWriterPicture(Shell shell,DocumentTab tab,string evidence) {

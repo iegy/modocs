@@ -306,7 +306,8 @@
         "A fresh Arabic Writer document now starts RTL at the page and body styles. All four native filter outputs reopen RTL and preserve mixed text in Linux. Windows ODT checks the actual page direction on the next candidate.",
         "Independent Windows advanced ODT, image and preview/print scenarios, plus an artifact-based Poppler Writer print comparison. Retrieve all three outcomes per package even when a scenario fails.",
         "Actual Windows pointer crops at 04c8a89 verify Arabic start/end alignment and outline-format tooltips. Style-from-selection hover reached font color after moving the frame. Archived the mismatch and corrected the relative coordinate calculation.",
-        "Print Preview now emits only the selected page in its native render job and keeps all pages for real printing. C# 5 compile verified. Native multi-page interaction and measurement remain open."
+        "Print Preview now emits only the selected page in its native render job and keeps all pages for real printing. C# 5 compile verified. Native multi-page interaction and measurement remain open.",
+        "Added real two-page preview navigation assertions and separate screenshot content/Poppler checks. They require the page-on-demand candidate after the current f500ee0 run."
       ],
       "blocker": null
     },
