@@ -181,3 +181,6 @@ The exact-byte Windows Server retest at 1737d2b reused the build from 691c830. P
 
 
 CI and Windows Engine Proof passed at 40ba6ec. The queued Windows Shell job will validate the optimized packages. This evidence-only checkpoint keeps those runs attached to the application revision. [CI](https://github.com/iegy/modocs/actions/runs/47164027078) · [Engine Proof](https://github.com/iegy/modocs/actions/runs/47164027102)
+
+
+Windows Shell completed at 1737d2b using the exact 691c830 application bytes. Both standalone unsigned development artifacts matched the file SHA-256 values measured by the isolated Windows desktop. This rerun measured a 10538.0 ms median cold Writer open and 402.3 MiB median process-tree private memory under the Server 900 MiB application cap. Warm Writer measured 486.0 ms. The run used the same executable SHA-256 as the earlier 7823.5 ms constrained sample. Windows Server cold-open times varied across hosts and runs. The optimized Windows Shell build started separately at 40ba6ec. [Windows Shell](https://github.com/iegy/modocs/actions/runs/47163420058) · [Raw performance](https://github.com/iegy/modocs/actions/runs/47163420058/artifacts/15756410919)
