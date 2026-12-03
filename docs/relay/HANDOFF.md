@@ -9,3 +9,5 @@ Android checkpoint: [draft PR #10](https://github.com/iegy/modocs/pull/10) at `2
 Next shift: R04, Windows architecture and reusable foundation. Read all relay files, validate/next, use latest remote develop. Select app-local runtime and actual interactive integration architecture; verify licensing and secure defaults. Produce a bounded code/test checkpoint via PR, not only a plan. Then R05 Windows shell. No direct main writes, no paid service. Keep credit Mohammed Hussein | iegy.net.
 
 Owner also approved all ten signature differentiators; see WINDOWS-QUALITY.md. R04 must design responsive architecture and instrument benchmarks; R22 integrates all ten, then R17/R18 enforce measured quality. These are targets, not implemented yet.
+
+R04 active on `feature/r04-windows-foundation`, based on the approved 2843276. This shift is implementing a bounded local office worker and verifying it on the existing Windows engine proof runner. R05 awaits review of the foundation.

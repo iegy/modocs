@@ -83,8 +83,10 @@
       ],
       "work": "Select verified Windows app-local LibreOffice engine, document ADR, reusable platform-independent operation contracts and fixtures, security boundaries, versioned adapters, pinned dependencies, full license/source/trademark redistribution plan. Design Android adapter boundary without implementing Android. Define a bounded job scheduler, background workers, cancellable operations, lazy loading, shared engine lifecycle, safe temp/storage budgets and benchmark instrumentation. See WINDOWS-QUALITY.md.",
       "acceptance": "Reviewed Windows architecture, actual smoke tests, platform boundary, verified dependency provenance and distribution compliance plan; no mock engine.",
-      "status": "pending",
-      "evidence": [],
+      "status": "in_progress",
+      "evidence": [
+        "Windows First checkpoint based on 284327608ca9840715182ac0d80e7d9b74a2051e. R04 verification pending."
+      ],
       "blocker": null
     },
     {
