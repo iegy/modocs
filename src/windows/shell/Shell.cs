@@ -69,7 +69,7 @@ internal sealed partial class Shell : Form
         StartPosition = FormStartPosition.CenterScreen;
         AllowDrop = true;
         Icon = Icon.ExtractAssociatedIcon(typeof(Shell).Assembly.Location);
-        foreach (string id in new[] { "new", "open", "save", "saveAs", "copy", "close", "export", "convert", "language" })
+        foreach (string id in new[] { "new", "open", "save", "saveAs", "copy", "print", "preview", "close", "export", "convert", "language" })
         {
             string action = id;
             var button = new ToolStripButton { DisplayStyle = ToolStripItemDisplayStyle.Text, Margin = new Padding(4, 1, 4, 1) };
@@ -165,6 +165,8 @@ internal sealed partial class Shell : Form
         buttons["open"].Text = L("Open…", "فتح…");
         buttons["save"].Text = L("Save", "حفظ");
         buttons["saveAs"].Text = L("Save as…", "حفظ باسم…");
+        buttons["print"].Text = L("Print…", "طباعة…");
+        buttons["preview"].Text = L("Print preview…", "معاينة الطباعة…");
         buttons["copy"].Text = L("Save a copy…", "حفظ نسخة…");
         buttons["close"].Text = L("Close tab", "إغلاق التبويب");
         buttons["export"].Text = L("Export document to PDF…", "تصدير المستند إلى PDF…");
@@ -172,11 +174,12 @@ internal sealed partial class Shell : Form
         buttons["language"].Text = L("العربية", "English");
         var tab = Current;
         buttons["save"].Enabled = tab != null && !tab.Busy && !tab.ReadOnly && tab.Editor != null && !tab.Editor.IsDisconnected;
+        buttons["print"].Enabled = buttons["preview"].Enabled = tab != null && !tab.Busy && (tab.PdfView != null || (tab.Editor != null && !tab.Editor.IsDisconnected));
         buttons["saveAs"].Enabled = buttons["copy"].Enabled = buttons["save"].Enabled;
         buttons["export"].Enabled = buttons["save"].Enabled && !homeSelected;
         buttons["close"].Enabled = tab != null && (!tab.Busy || tab.Opening);
         foreach (DocumentTab page in tabs.Pages)
-            page.Text = (page.Dirty && !page.ReadOnly ? "* " : "") + page.Title + (page.ReadOnly ? L(" (view)", " (عرض)") : "");
+            page.Text = (page.Dirty ? "* " : "") + page.Title + (page.ReadOnly && page.ImageView == null ? L(" (view)", " (عرض)") : "");
         Text = tab == null ? "MoDocs" : tab.Title + " — MoDocs";
         RefreshWorkspace();
         message.Text = tab != null && tab.Busy ? L("Working…", "جارٍ العمل…") : "";
@@ -218,7 +221,7 @@ internal sealed partial class Shell : Form
                 var bitmap = await Task.Run(() => ImageViewer.LoadBitmap(path));
                 if (tab.CancelOpen) { bitmap.Dispose(); throw new OperationCanceledException(); }
                 loading.Dispose();
-                tab.ImageView = new ImageViewer(bitmap, arabic);
+                tab.ImageView = new ImageViewer(bitmap, arabic, tab, RefreshUI);
                 surface.Controls.Add(tab.ImageView);
                 tab.Child = tab.ImageView.Handle;
                 tab.Opening = false; tab.Busy = false;
@@ -313,7 +316,14 @@ internal sealed partial class Shell : Form
         }
         if (tab == null || tab.Busy) return false;
         if (tab.PdfView != null) { tab.Busy = true; await tab.PdfView.Stop(); RemoveTab(tab); return true; }
-        if (tab.ImageView != null) { RemoveTab(tab); return true; }
+        if (tab.ImageView != null) {
+            if (tab.ImageView.Dirty) {
+                var choice = MessageBox.Show(this, L("Save the edited image before closing?", "حفظ تعديل الصورة قبل الإغلاق؟"),
+                    tab.Title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button3);
+                if (choice == DialogResult.Cancel || (choice == DialogResult.Yes && !await tab.ImageView.SaveImage())) return false;
+            }
+            RemoveTab(tab); return true;
+        }
         if (tab.Editor.IsDisconnected) {
             var discard = MessageBox.Show(this, L("The editor stopped. Close this tab? Unsaved edits may be lost.",
                 "توقف المحرر. هل تريد إغلاق التبويب؟ قد تفقد التعديلات غير المحفوظة."), tab.Title,
@@ -409,6 +419,7 @@ internal sealed partial class Shell : Form
                     if (dst.ShowDialog(this) == DialogResult.OK)
                         await ExportDocument(tab, dst.FileName);
                 break;
+            case "print": case "preview": await PrintTab(tab, action == "preview"); break;
             case "convert":
                 if (exportResult != null) {
                     try { await exports.Call(new { cmd = "cancel" }); } catch (Exception ex) { Error(ex); }

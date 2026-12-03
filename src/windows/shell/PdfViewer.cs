@@ -12,6 +12,7 @@ internal sealed class PdfViewer : Panel
     readonly ToolStrip bar = new ToolStrip { Dock = DockStyle.Top, TabStop = true };
     readonly ToolStripTextBox query = new ToolStripTextBox();
     readonly ToolStripLabel state = new ToolStripLabel();
+    internal string Snapshot { get { return Path.Combine(worker.Session, "working.pdf"); } }
     readonly string path;
     readonly bool arabic;
     int page, pages, zoom = 100;

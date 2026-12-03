@@ -179,7 +179,7 @@ internal sealed partial class Shell
         section.Text=showHome ? L("Workspace","مساحة العمل") : tab == null ? "" : tab.Extension.Substring(1).ToUpperInvariant();
         section.ForeColor=dark ? Color.LightSkyBlue : BrandBlue;
         tools.AccessibleName=L("Contextual ribbon","شريط الأدوات السياقي");
-        foreach (string id in new[]{"save","saveAs","copy","close","export"}) buttons[id].Visible=!showHome;
+        foreach (string id in new[]{"save","saveAs","copy","print","preview","close","export"}) buttons[id].Visible=!showHome;
         arabicMenu.Visible=!showHome && tab!=null && !tab.ReadOnly;
         arabicMenu.Enabled=tab!=null && !tab.Busy && tab.Editor != null && !tab.Editor.IsDisconnected;
         arabicMenu.AccessibleName=L("Mo Arabic text tools","أدوات Mo Arabic للنص");

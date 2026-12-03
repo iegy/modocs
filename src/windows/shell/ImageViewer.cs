@@ -1,13 +1,23 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Windows.Media.Imaging;
 
 // Windows Imaging Component reads metadata before allocating the decoded frame.
 internal sealed class ImageViewer : Panel
 {
-    readonly Bitmap bitmap;
+    Bitmap bitmap;
+    readonly bool rtl;
+    readonly DocumentTab tab;
+    readonly Action refresh;
+    readonly List<RotateFlipType> history = new List<RotateFlipType>();
+    int position, saved;
+    ToolStripItem indicator;
+    internal bool Dirty { get { return saved != position; } }
     readonly PictureBox picture;
     int zoom = 100;
 
@@ -41,9 +51,9 @@ internal sealed class ImageViewer : Panel
         }
     }
 
-    internal ImageViewer(Bitmap image, bool arabic)
+    internal ImageViewer(Bitmap image, bool arabic, DocumentTab ownerTab, Action update)
     {
-        bitmap = image;
+        bitmap = image; rtl = arabic; tab = ownerTab; refresh = update;
         Dock = DockStyle.Fill;
         var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
         picture = new PictureBox { SizeMode = PictureBoxSizeMode.StretchImage, Image = image, Size = image.Size };
@@ -55,8 +65,74 @@ internal sealed class ImageViewer : Panel
         minus.Click += delegate { SetZoom(Math.Max(25, zoom / 2), size); };
         plus.Click += delegate { SetZoom(Math.Min(400, zoom * 2), size); };
         size.Click += delegate { SetZoom(100, size); };
+        indicator = size;
+        bar.Items.Add(arabic ? "تدوير" : "Rotate 90°").Click += async delegate { await Edit(RotateFlipType.Rotate90FlipNone, 1); };
+        bar.Items.Add(arabic ? "انعكاس" : "Flip horizontally").Click += async delegate { await Edit(RotateFlipType.RotateNoneFlipX, 1); };
+        bar.Items.Add(arabic ? "تراجع" : "Undo").Click += async delegate {
+            if (position == 0) return;
+            var op = history[position - 1];
+            await Edit(op == RotateFlipType.Rotate90FlipNone ? RotateFlipType.Rotate270FlipNone : op, -1);
+        };
+        bar.Items.Add(arabic ? "إعادة" : "Redo").Click += async delegate {
+            if (position < history.Count) await Edit(history[position], 0);
+        };
+        bar.Items.Add(arabic ? "حفظ صورة باسم…" : "Save image as…").Click += async delegate { await SaveImage(); };
         Controls.Add(scroll);
         Controls.Add(bar);
+    }
+
+    async Task Edit(RotateFlipType transform, int direction) {
+        if (tab.Busy) return;
+        tab.Busy = true; Enabled = false; refresh();
+        try {
+            var next = (Bitmap)bitmap.Clone();
+            try { await Task.Run(() => next.RotateFlip(transform)); }
+            catch { next.Dispose(); throw; }
+            picture.Image = next; bitmap.Dispose(); bitmap = next;
+            if (direction == 1) {
+                if (saved > position) saved = -1;
+                history.RemoveRange(position, history.Count - position);
+                history.Add(transform);
+            }
+            position += direction < 0 ? -1 : 1;
+            tab.Dirty = Dirty;
+            SetZoom(zoom, indicator);
+        } catch (Exception) { MessageBox.Show(this, rtl ? "تعذر تعديل الصورة." : "Could not edit this image."); }
+        finally { tab.Busy = false; Enabled = true; refresh(); }
+    }
+
+    internal async Task<bool> SaveImage() {
+        if (tab.Busy) return false;
+        using (var dialog = new SaveFileDialog { Filter = "PNG|*.png|JPEG|*.jpg", AddExtension = true }) {
+            if (dialog.ShowDialog(this) != DialogResult.OK) return false;
+            bool jpeg = dialog.FilterIndex == 2;
+            string path = dialog.FileName;
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            if ((jpeg && ext != ".jpg" && ext != ".jpeg") || (!jpeg && ext != ".png")) return false;
+            if (jpeg && MessageBox.Show(this, rtl ? "سيضغط JPEG الصورة ويستبدل الشفافية بخلفية بيضاء. هل تريد المتابعة؟" :
+                "JPEG uses lossy compression and replaces transparency with white. Continue?", "MoDocs", MessageBoxButtons.OKCancel) != DialogResult.OK) return false;
+            tab.Busy = true; Enabled = false; refresh();
+            try {
+                using (var snapshot = (Bitmap)bitmap.Clone()) await Task.Run(delegate {
+                    string temp = Path.Combine(Path.GetDirectoryName(path), Guid.NewGuid().ToString("N") + ".tmp");
+                    try {
+                        using (var file = new FileStream(temp, FileMode.CreateNew)) {
+                            if (!jpeg) snapshot.Save(file, System.Drawing.Imaging.ImageFormat.Png);
+                            else using (var output = new Bitmap(snapshot.Width, snapshot.Height, System.Drawing.Imaging.PixelFormat.Format24bppRgb)) {
+                                using (var graphics = Graphics.FromImage(output)) { graphics.Clear(Color.White); graphics.DrawImageUnscaled(snapshot, 0, 0); }
+                                output.Save(file, System.Drawing.Imaging.ImageFormat.Jpeg);
+                            }
+                            file.Flush(true);
+                        }
+                        File.Move(temp, path);
+                    } finally { File.Delete(temp); }
+                });
+                saved = position; tab.Dirty = false; return true;
+            } catch (Exception) {
+                MessageBox.Show(this, rtl ? "تعذر الحفظ. اختر اسم ملف جديدًا." : "Could not save. Choose a new filename.");
+                return false;
+            } finally { tab.Busy = false; Enabled = true; refresh(); }
+        }
     }
 
     void SetZoom(int value, ToolStripItem indicator) {

@@ -30,6 +30,7 @@ internal static class WorkspaceSmoke
         if (control) keybd_event((byte)Keys.ControlKey, 0, 2, UIntPtr.Zero);
     }
 
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr owner);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
@@ -296,7 +297,28 @@ internal static class WorkspaceSmoke
                 samples.Flush();
             }
         }
-        Console.WriteLine("PASS 100 mixed open/close cycles");
+        var opening = shell.OpenDocument(writer);
+        var loading = shell.Current;
+        Require(await shell.CloseDocument(loading) && !await opening && loading.IsDisposed, "Cancel while opening");
+        Require(await shell.OpenDocument(writer), "Start isolated victim");
+        var victim = shell.Current;
+        Require(await shell.OpenDocument(Path.Combine(fixtures, "calc.xlsx")), "Start unaffected Calc tab");
+        var survivor = shell.Current;
+        victim.Editor.CancelLoading(); // Terminate only this synthetic document's controller.
+        await Wait(() => victim.Editor.IsDisconnected, "Controller failure reported");
+        var surviving = Path.Combine(evidence, "survivor.xlsx");
+        Require(await shell.SaveDocument(survivor, surviving), "Other editor survives injected failure");
+        using (var timer = new Timer { Interval = 100 }) {
+            timer.Tick += delegate {
+                var popup = GetLastActivePopup(shell.Handle);
+                if (popup != IntPtr.Zero && popup != shell.Handle) { PostMessage(popup, 0x111, new IntPtr(6), IntPtr.Zero); timer.Stop(); }
+            };
+            timer.Start();
+            Require(await shell.CloseDocument(victim), "Confirm close after engine loss");
+        }
+        Require(await shell.CloseDocument(survivor), "Close unaffected editor");
+        Require(await shell.OpenDocument(writer) && await shell.CloseDocument(shell.Current), "Reopen after crash");
+        Console.WriteLine("PASS 100 mixed open/close cycles, cancellation and controller-loss isolation");
     }
 
     [STAThread] static int Main(string[] args)

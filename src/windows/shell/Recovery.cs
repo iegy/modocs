@@ -11,7 +11,7 @@ internal sealed partial class Shell
     readonly Timer recoveryTimer = new Timer { Interval = 30000 };
     bool recovering;
 
-    async Task CheckpointEdits() {
+    internal async Task CheckpointEdits() {
         if (recovering || closing) return;
         recovering = true;
         try {

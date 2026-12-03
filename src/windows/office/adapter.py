@@ -26,7 +26,7 @@ class LibreOfficeAdapter:
         python, env = await asyncio.to_thread(self._layout)
         self.profile = Path(await asyncio.to_thread(tempfile.mkdtemp, prefix="modocs-office-"))
         self.process = await asyncio.create_subprocess_exec(
-            str(python), "-B", "-s", str(Path(__file__).with_name("worker.py")),
+            str(python), "-B", "-s", str(Path(__file__).with_name("worker" + Path(__file__).suffix)),
             str(self.program), str(self.profile), cwd=self.program, env=env,
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL, creationflags=0x08000000)

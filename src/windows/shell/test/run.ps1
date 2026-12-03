@@ -10,7 +10,7 @@ $os = Get-CimInstance Win32_OperatingSystem
 "$($os.Caption) $($os.Version) $env:PROCESSOR_ARCHITECTURE session $((Get-Process -Id $PID).SessionId)" | Tee-Object "$Evidence\platform.txt"
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $test = Join-Path $App 'MoDocs.GuiSmoke.exe'
-& $csc /nologo /platform:x64 /codepage:65001 /target:exe "/out:$test" "/r:$App\MoDocs.exe" /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Xml.Linq.dll "$PSScriptRoot\GuiSmoke.cs"
+& $csc /nologo /platform:x64 /codepage:65001 /target:exe "/out:$test" "/r:$App\MoDocs.exe" /r:System.Security.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Xml.Linq.dll "$PSScriptRoot\GuiSmoke.cs"
 try {
     $priorTrace = $env:MODOCS_GUI_DIAGNOSTICS
     $env:MODOCS_GUI_DIAGNOSTICS = $Evidence

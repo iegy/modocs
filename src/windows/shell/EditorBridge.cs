@@ -32,15 +32,29 @@ internal sealed class EditorBridge : IDisposable
     public event Action Lost;
     public bool IsDisconnected { get { lock (replies) return disconnected; } }
 
+    static readonly Lazy<bool> integrity = new Lazy<bool>(VerifyControllers);
+    static bool VerifyControllers() {
+        string root = AppDomain.CurrentDomain.BaseDirectory;
+        foreach (string line in File.ReadLines(Path.Combine(root, "controller.sha256"))) {
+            string file = Path.Combine(root, "controller", line.Substring(66));
+            using (var input = File.OpenRead(file))
+            using (var hash = System.Security.Cryptography.SHA256.Create())
+                if (!String.Equals(BitConverter.ToString(hash.ComputeHash(input)).Replace("-", ""), line.Substring(0, 64), StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("ControllerIntegrity");
+        }
+        return true;
+    }
+
     void Start()
     {
+        if (!integrity.Value) throw new IOException("ControllerIntegrity");
         string program = Path.Combine(root, "runtime", "program");
         string[] homes = Directory.GetDirectories(program, "python-core-*");
         if (homes.Length != 1) throw new IOException("Runtime");
         session = Path.Combine(Path.GetTempPath(), "modocs-edit-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(session);
         var start = new ProcessStartInfo(Path.Combine(homes[0], "bin", "python.exe"));
-        start.Arguments = "-B -s \"" + Path.Combine(root, "controller", controller) +
+        start.Arguments = "-B -s \"" + Path.Combine(root, "controller", controller + "c") +
             "\" \"" + program + "\" \"" + session + "\"";
         start.WorkingDirectory = program;
         start.UseShellExecute = false;

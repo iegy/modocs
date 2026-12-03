@@ -1,0 +1,28 @@
+param([Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Repo)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$controller = Join-Path $App 'controller'
+$program = Join-Path $App 'runtime/program'
+$core = @(Get-ChildItem $program -Filter 'python-core-*' -Directory)
+if ($core.Count -ne 1) { throw 'Expected the single bundled Python runtime' }
+$python = Join-Path $core[0].FullName 'bin/python.exe'
+$files = @(Get-ChildItem $controller -File -Filter '*.py')
+if (!$files.Count) { throw 'Missing project controllers' }
+$originalPath = $env:PATH
+$originalPythonHome = $env:PYTHONHOME
+try {
+    $env:PATH = "$program;$originalPath"
+    $env:PYTHONHOME = $core[0].FullName
+    foreach ($file in $files) {
+        & $python -B -s -c 'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[1]+"c", dfile=sys.argv[2], doraise=True)' $file.FullName $file.Name
+        if (!(Test-Path -LiteralPath ($file.FullName + 'c'))) { throw 'Missing compiled controller' }
+        Remove-Item -LiteralPath $file.FullName
+    }
+} finally { $env:PATH = $originalPath; $env:PYTHONHOME = $originalPythonHome }
+$sha = git -C $Repo rev-parse HEAD
+"MoDocs MPL-2.0 sources for this build: https://github.com/iegy/modocs/tree/$sha" |
+    Set-Content -Encoding ascii (Join-Path $App 'SOURCE.txt')
+Get-ChildItem $controller -File -Recurse | Sort-Object FullName | ForEach-Object {
+    $relative = [IO.Path]::GetRelativePath($controller, $_.FullName)
+    "$((Get-FileHash -LiteralPath $_.FullName).Hash)  $relative"
+} | Set-Content -Encoding ascii (Join-Path $App 'controller.sha256')
