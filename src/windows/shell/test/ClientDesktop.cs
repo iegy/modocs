@@ -29,7 +29,7 @@ public static class ClientDesktop
     [DllImport("kernel32.dll")] static extern bool GetExitCodeProcess(IntPtr process, out int code);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
 
-    public static int Run(string exe, string script, string work)
+    public static int Run(string exe, string script, string work, bool serverSmoke)
     {
         IntPtr previous = OpenInputDesktop(0, false, 0x100);
         if (previous == IntPtr.Zero) throw new Win32Exception();
@@ -38,7 +38,7 @@ public static class ClientDesktop
         try {
             if (desktop == IntPtr.Zero || !SwitchDesktop(desktop)) throw new Win32Exception();
             var startup = new Startup { size = Marshal.SizeOf(typeof(Startup)), desktop = @"winsta0\" + name };
-            var cmd = new StringBuilder("\"" + exe + "\" -NoProfile -NonInteractive -File \"" + script + "\" -Work \"" + work + "\" -OnTestDesktop");
+            var cmd = new StringBuilder("\"" + exe + "\" -NoProfile -NonInteractive -File \"" + script + "\" -Work \"" + work.TrimEnd('\\') + "\" -OnTestDesktop" + (serverSmoke ? " -ServerSmoke" : ""));
             ProcessInfo child;
             if (!CreateProcess(exe, cmd, IntPtr.Zero, IntPtr.Zero, true, 0, IntPtr.Zero, null, ref startup, out child))
                 throw new Win32Exception();

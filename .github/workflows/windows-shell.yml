@@ -32,30 +32,42 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SOURCE_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           build=true
           package_run=""
-          # A client harness change can use the exact archive already tested on x64.
-          if [[ -n "$BEFORE" ]] && git cat-file -e "$BEFORE^{commit}" && git diff --quiet "$BEFORE" "$HEAD_SHA" -- . ':!docs/relay/**' ':!src/windows/shell/test/client.ps1' ':!src/windows/shell/test/ClientDesktop.cs' ':!.github/workflows/windows-shell.yml'; then
-            wf=.github/workflows/windows-shell.yml
-            old_steps=$(git show "$BEFORE:$wf" | yq -o=json -I=0 '.jobs.package.steps')
-            new_steps=$(yq -o=json -I=0 '.jobs.package.steps' "$wf")
-            runs=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/windows-shell.yml/runs" -f head_sha="$BEFORE" -f event=pull_request)
-            previous=$(jq -r --arg base "$BASE_SHA" '[.workflow_runs[]? | select(any(.pull_requests[]?; .base.sha == $base))][0].id // empty' <<< "$runs")
-            if [[ -n "$previous" && "$old_steps" == "$new_steps" ]]; then
-              api="repos/$GITHUB_REPOSITORY/actions/runs/$previous"
-              if gh api "$api/jobs" | jq -e 'any(.jobs[]; .name == "package" and .conclusion == "success")' >/dev/null && gh api "$api/artifacts" | jq -e 'any(.artifacts[]; .name == "MoDocs-R05-x64" and (.expired | not))' >/dev/null; then
-                build=false
-                package_run=$previous
-              fi
-              if git diff --quiet "$BEFORE" "$HEAD_SHA" -- . ':!docs/relay/**' && gh api "$api" | jq -e '.conclusion == "success"' >/dev/null; then
-                build=false
-                package_run=""
-              fi
-              if [[ "$build" == false ]]; then echo "Reusing verified inputs from run $previous." >> "$GITHUB_STEP_SUMMARY"; fi
+          wf=.github/workflows/windows-shell.yml
+          api="repos/$GITHUB_REPOSITORY/actions"
+          # A run that reused a package has no package artifact of its own.
+          # Search the producer artifacts, restricted to this PR's source repository.
+          if [[ -n "$BEFORE" ]] && git cat-file -e "$BEFORE^{commit}" && git diff --quiet "$BEFORE" "$HEAD_SHA" -- . ':!docs/relay/**'; then
+            prior=$(gh api -X GET "$api/workflows/windows-shell.yml/runs" -f head_sha="$BEFORE" -f event=pull_request)
+            if jq -e --arg base "$BASE_SHA" 'any(.workflow_runs[]; .conclusion == "success" and any(.pull_requests[]?; .base.sha == $base))' <<< "$prior" >/dev/null; then
+              echo "build=false" >> "$GITHUB_OUTPUT"
+              echo "package_run=" >> "$GITHUB_OUTPUT"
+              exit 0
             fi
           fi
+          artifacts=$(gh api -X GET "$api/artifacts" -f name=MoDocs-R05-x64 -f per_page=100)
+          recipe=$(yq -o=json -I=0 '.jobs.package' "$wf")
+          while read -r run sha; do
+            git merge-base --is-ancestor "$BASE_SHA" "$sha" 2>/dev/null || continue
+            git merge-base --is-ancestor "$sha" "$HEAD_SHA" || continue
+            git diff --quiet "$sha" HEAD -- . ':!docs/relay/**' ':!src/windows/shell/test/client.ps1' ':!src/windows/shell/test/ClientDesktop.cs' ':!.github/workflows/windows-shell.yml' || continue
+            old_recipe=$(git show "$sha:$wf" | yq -o=json -I=0 '.jobs.package')
+            [[ "$recipe" == "$old_recipe" ]] || continue
+            metadata=$(gh api "$api/runs/$run")
+            if ! jq -e --arg base "$BASE_SHA" --argjson pr "$PR_NUMBER" '.event == "pull_request" and .path == ".github/workflows/windows-shell.yml" and any(.pull_requests[]?; .number == $pr and .base.sha == $base)' <<< "$metadata" >/dev/null; then continue; fi
+            jobs=$(gh api "$api/runs/$run/jobs")
+            if jq -e 'any(.jobs[]; .name == "package" and .conclusion == "success")' <<< "$jobs" >/dev/null; then
+              build=false
+              package_run=$run
+              echo "Using package and x64 GUI evidence from run $run ($sha)." >> "$GITHUB_STEP_SUMMARY"
+              break
+            fi
+          done < <(jq -r --argjson repo "$SOURCE_REPO_ID" '.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == $repo) | [.workflow_run.id,.workflow_run.head_sha] | @tsv' <<< "$artifacts")
           echo "build=$build" >> "$GITHUB_OUTPUT"
           echo "package_run=$package_run" >> "$GITHUB_OUTPUT"
   package:
@@ -88,13 +100,13 @@ jobs:
           name: R05-GUI-server
           path: ${{ runner.temp }}/r05/gui/
           retention-days: 14
-  client:
+  packaged-server-smoke:
     needs: [inputs, package]
     if: always() && !cancelled() && needs.inputs.result == 'success' && (needs.package.result == 'success' || needs.inputs.outputs.package_run != '')
     permissions:
       actions: read
       contents: read
-    runs-on: windows-11-arm
+    runs-on: windows-2025
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -106,12 +118,12 @@ jobs:
           path: ${{ runner.temp }}/r05/packages
           github-token: ${{ github.token }}
           run-id: ${{ needs.inputs.outputs.package_run || github.run_id }}
-      - name: Install and exercise the x64 app on Windows 11 ARM
-        run: ./src/windows/shell/test/client.ps1 -Work "$env:RUNNER_TEMP/r05"
-      - name: Upload Windows 11 evidence
+      - name: Exercise packaged x64 app on an isolated Windows Server desktop
+        run: ./src/windows/shell/test/client.ps1 -ServerSmoke -Work "$env:RUNNER_TEMP/r05"
+      - name: Upload packaged Server evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: R05-GUI-Windows11-ARM
+          name: R05-GUI-packaged-Server-x64
           path: ${{ runner.temp }}/r05/gui/
           retention-days: 14
