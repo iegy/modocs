@@ -184,6 +184,35 @@ jobs:
           name: R05-GUI-packaged-Server-x64
           path: ${{ runner.temp }}/r05/gui/
           retention-days: 14
+  hybrid-acceptance:
+    needs: [inputs, package]
+    if: >-
+      always() && !cancelled() && github.head_ref == 'feature/r07-2-hybrid-design' &&
+      needs.inputs.result == 'success' && (needs.package.result == 'success' || needs.inputs.outputs.package_run != '')
+    permissions:
+      contents: read
+      actions: read
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: MoDocs-R05-x64
+          path: ${{ runner.temp }}/r072/packages
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.inputs.outputs.package_run || github.run_id }}
+      - name: Exercise R07.2 desktop gates on the matching Windows package
+        run: ./src/windows/r072-acceptance/run.ps1 -ServerSmoke -Work "$env:RUNNER_TEMP/r072"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: R07.2-targeted-desktop
+          path: ${{ runner.temp }}/r072/evidence/
+          retention-days: 14
+          if-no-files-found: error
   compare-performance:
     needs: [inputs, package]
     if: always() && !cancelled() && needs.inputs.result == 'success' && (needs.package.result == 'success' || needs.inputs.outputs.package_run != '')

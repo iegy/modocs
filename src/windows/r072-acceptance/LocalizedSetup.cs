@@ -94,7 +94,9 @@ internal static partial class HybridAcceptance
                     IntPtr next,cancel,credit;
                     if(!rtlSeen && controls.TryGetValue("التالي",out next) && controls.TryGetValue("إلغاء الأمر",out cancel)
                         && controls.TryGetValue("Mohammed Hussein | iegy.net",out credit)) {
+                        Thread.Sleep(500);
                         SaveScreen(WindowBounds(wizard),Path.Combine(evidence,"ar-setup-navigation.png"));
+                        Console.WriteLine("Arabic setup bounds: cancel={0} next={1} credit={2}",WindowBounds(cancel),WindowBounds(next),WindowBounds(credit));
                         Require(WindowBounds(cancel).Left<WindowBounds(next).Left && WindowBounds(credit).Left>WindowBounds(next).Right,
                             "Arabic wizard mirrors navigation and keeps credit on the right");
                         rtlSeen=true;

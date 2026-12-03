@@ -462,9 +462,20 @@ internal sealed partial class Shell
         foreach (Control child in control.Controls) Colorize(child);
     }
 
-    Form Dialog(string title) { return new Form { Text=title,Font=Font,StartPosition=FormStartPosition.CenterParent,
-        BackColor=Canvas,ForeColor=Ink,RightToLeft=arabic?RightToLeft.Yes:RightToLeft.No, RightToLeftLayout=arabic,
-        MinimizeBox=false,MaximizeBox=false,Size=new Size(460,300),ShowInTaskbar=false }; }
+    Form Dialog(string title) {
+        var dialog=new Form { Text=title,Font=Font,StartPosition=FormStartPosition.Manual,
+            BackColor=Canvas,ForeColor=Ink,RightToLeft=arabic?RightToLeft.Yes:RightToLeft.No,RightToLeftLayout=arabic,
+            MinimizeBox=false,MaximizeBox=false,Size=new Size(460,300),ShowInTaskbar=false,
+            AutoScaleMode=AutoScaleMode.Dpi,AutoScaleDimensions=new SizeF(96,96) };
+        dialog.Load+=delegate {
+            var area=Screen.FromControl(this).WorkingArea;
+            int width=Math.Min(dialog.Width,area.Width),height=Math.Min(dialog.Height,area.Height);
+            int left=Math.Max(area.Left,Math.Min(area.Right-width,Left+(Width-width)/2));
+            int top=Math.Max(area.Top,Math.Min(area.Bottom-height,Top+(Height-height)/2));
+            dialog.Bounds=new Rectangle(left,top,width,height);
+        };
+        return dialog;
+    }
     async System.Threading.Tasks.Task FindTool() {
         var items=buttons.Where(x=>x.Value.Available && x.Value.Enabled)
             .Select(x=>new KeyValuePair<string,string>(x.Key,x.Value.Text)).ToList();

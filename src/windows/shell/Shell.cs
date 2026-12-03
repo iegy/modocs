@@ -134,8 +134,10 @@ internal sealed partial class Shell : Form
             trimTimer.Start();
         }
         journal.Write(lowMemory ? "memory-mode low" : "memory-mode standard");
+        SuspendLayout();
         Text = "MoDocs";
         Font = new Font("Segoe UI", 10);
+        AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         MinimumSize = new Size(640, 420);
         Size = new Size(1040, 720);
@@ -189,6 +191,7 @@ internal sealed partial class Shell : Form
         recoveryTimer.Start();
         FormClosing += OnClosing;
         RefreshUI();
+        ResumeLayout(true);
     }
 
     string OfficeLocale { get { return arabic ? "ar" : "en-US"; } }

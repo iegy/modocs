@@ -31,6 +31,7 @@ internal sealed class DocumentHost : Panel
         Controls.Add(navigation);Controls.Add(properties);
     }
     internal void ShowTabStrip(bool visible) { nav.Visible=visible; }
+    internal int VerticalTabWidth { get { return nav.Visible && nav.Dock!=DockStyle.Top ? nav.Width : 0; } }
     internal void SetStripRenderer(ToolStripRenderer renderer) { nav.Renderer=renderer; }
     internal void Add(DocumentTab page) {
         Pages.Add(page);page.Dock=DockStyle.Fill;content.Controls.Add(page);

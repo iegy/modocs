@@ -26,23 +26,39 @@ foreach ($package in $portable,$setup) {
 $app = Join-Path $Work 'portable/MoDocs'
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $runner = Join-Path $app 'MoDocs.GuiSmoke.exe'
-& $csc /nologo /platform:x64 /codepage:65001 /target:exe "/out:$runner" "/r:$app\MoDocs.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll (Get-ChildItem "$PSScriptRoot/*.cs").FullName
+& $csc /nologo /platform:x64 /codepage:65001 /target:exe "/win32manifest:$PSScriptRoot/../shell/shell.manifest" "/out:$runner" "/r:$app\MoDocs.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll (Get-ChildItem "$PSScriptRoot/*.cs").FullName
 $fixtures = (Resolve-Path "$PSScriptRoot/../../../tests/fixtures/windows-engine").Path
+$nativeProbe = Join-Path $PSScriptRoot native_toolbar.py
+Add-Type -Path "$PSScriptRoot/DisplayScale.cs"
 $failures = @()
-foreach ($scenario in 'protected-restore','hybrid-layout','localized-setup') {
+foreach ($scenario in 'protected-restore','hybrid-layout','localized-setup','native-hover','scaled-layout') {
     $folder = (New-Item -ItemType Directory -Path "$evidence/$scenario").FullName
     if ($scenario -eq 'protected-restore') {
         New-Item -ItemType Junction -Path "$folder/redirected" -Target $fixtures | Out-Null
     }
     $env:MODOCS_GUI_DIAGNOSTICS = $folder
     $source = if ($scenario -eq 'localized-setup') { $setup } else { $fixtures }
-    $process = Start-Process $runner -ArgumentList "$scenario `"$folder`" `"$source`"" -NoNewWindow -PassThru -RedirectStandardOutput "$folder/stdout.log" -RedirectStandardError "$folder/stderr.log"
+    $process = $null
+    $scale = $null
     try {
+        if ($scenario -eq 'scaled-layout') {
+            $scale = [DisplayScale]::Get()
+            "Original display scale override: $scale" | Set-Content "$folder/display-scale.txt"
+            [DisplayScale]::Increase()
+            Start-Sleep -Seconds 2
+            "Active display scale override: $([DisplayScale]::Get())" | Add-Content "$folder/display-scale.txt"
+        }
+        $process = Start-Process $runner -ArgumentList "$scenario `"$folder`" `"$source`" `"$nativeProbe`"" -NoNewWindow -PassThru -RedirectStandardOutput "$folder/stdout.log" -RedirectStandardError "$folder/stderr.log"
         if (!$process.WaitForExit(300000)) { $process.Kill($true); $process.WaitForExit(); $failures += "$scenario timed out" }
         elseif ($process.ExitCode) { $failures += "$scenario exited $($process.ExitCode)" }
         Get-Content "$folder/stdout.log","$folder/stderr.log"
+    } catch {
+        $_ | Out-String | Set-Content "$folder/harness-error.log"
+        Write-Output $_
+        $failures += "$scenario harness failure"
     } finally {
-        $process.Dispose()
+        if ($null -ne $process) { $process.Dispose() }
+        if ($null -ne $scale) { [DisplayScale]::Set($scale) }
         if ($scenario -eq 'protected-restore') { [IO.Directory]::Delete("$folder/redirected") }
     }
 }

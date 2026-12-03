@@ -14,24 +14,33 @@ concurrency:
 jobs:
   inputs:
     runs-on: ubuntu-latest
+    outputs:
+      reuse: ${{ steps.inputs.outputs.reuse }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 0
       - name: Match the verified package input revision
+        id: inputs
         shell: bash
         env:
           SOURCE: 3d24f41d5d0c97a9278286ed4a81a11ea59d795e
         run: |
           git merge-base --is-ancestor "$SOURCE" HEAD
-          git diff --exit-code "$SOURCE" HEAD -- . ':!docs/relay/**' ':!src/windows/r072-acceptance/**' \
+          if ! git diff --quiet "$SOURCE" HEAD -- . ':!docs/relay/**' ':!src/windows/r072-acceptance/**' \
             ':!src/windows/shell/test/workspace/WorkspaceSmoke.cs' ':!.github/workflows/r072-acceptance.yml' \
-            ':!.github/workflows/windows-shell.yml'
+            ':!.github/workflows/windows-shell.yml'; then
+            echo "Changed application inputs require the new package from the Windows shell workflow." >> "$GITHUB_STEP_SUMMARY"
+            echo "reuse=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           git show "$SOURCE:.github/workflows/windows-shell.yml" | yq -o=json -I=0 '.jobs.package' > "$RUNNER_TEMP/original-package-job.json"
           yq -o=json -I=0 '.jobs.package' .github/workflows/windows-shell.yml | diff - "$RUNNER_TEMP/original-package-job.json"
+          echo "reuse=true" >> "$GITHUB_OUTPUT"
   desktop:
     needs: inputs
+    if: needs.inputs.outputs.reuse == 'true'
     runs-on: windows-2025
     timeout-minutes: 20
     steps:

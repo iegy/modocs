@@ -12,7 +12,7 @@ internal sealed partial class Shell
     readonly TextBox propertiesPath = new TextBox { Dock=DockStyle.Top,ReadOnly=true,TabStop=true,RightToLeft=RightToLeft.No };
     readonly Label propertiesName = new Label { Dock=DockStyle.Top,AutoEllipsis=true,Height=30 };
     readonly Label propertiesState = new Label { Dock=DockStyle.Top,AutoEllipsis=true,Height=28 };
-    bool compactRibbon, showNavigation, showProperties, distractionFree, fullScreen, updatingNavigator;
+    bool compactRibbon, showNavigation, showProperties, propertiesFirst, distractionFree, fullScreen, updatingNavigator;
     int normalStyle;
     Rectangle normalBounds;
     FormWindowState previousWindowState;
@@ -34,6 +34,11 @@ internal sealed partial class Shell
         properties.Controls.Add(propertiesPath);
         properties.Controls.Add(propertiesName);
         tabs.AddSidePanels(navigator,properties);
+        tabs.SizeChanged+=delegate { LayoutWorkspacePanels(); };
+        navigator.VisibleChanged+=delegate {
+            if(navigator.Visible) { UpdateNavigator();Colorize(navigator); }
+        };
+        properties.VisibleChanged+=delegate { if(properties.Visible) Colorize(properties); };
         navigationList.SelectedIndexChanged+=delegate {
             var selected=navigationList.SelectedItem as DocumentTab;
             if(!updatingNavigator && selected!=null) tabs.SelectPage(selected);
@@ -41,8 +46,8 @@ internal sealed partial class Shell
         viewLink.DropDownOpening+=delegate {
             while(viewLink.DropDownItems.Count!=0) viewLink.DropDownItems[0].Dispose();
             AddViewAction("compactRibbon",L("Compact ribbon"),compactRibbon);
-            AddViewAction("navigationPanel",L("Navigation panel"),showNavigation);
-            AddViewAction("propertiesPanel",L("Document properties"),showProperties);
+            AddViewAction("navigationPanel",L("Navigation panel"),navigator.Visible);
+            AddViewAction("propertiesPanel",L("Document properties"),properties.Visible);
             AddViewAction("fullScreen",L("Full screen"),fullScreen,"Ctrl+Alt+Shift+F11");
             AddViewAction("distractionFree",L("Distraction-free editing"),distractionFree,"Ctrl+Alt+Shift+F12");
         };
@@ -58,8 +63,14 @@ internal sealed partial class Shell
     {
         switch(id) {
             case "compactRibbon":compactRibbon=ToggleViewPreference("CompactRibbon",compactRibbon);break;
-            case "navigationPanel":showNavigation=ToggleViewPreference("NavigationPanel",showNavigation);break;
-            case "propertiesPanel":showProperties=ToggleViewPreference("PropertiesPanel",showProperties);break;
+            case "navigationPanel":
+                propertiesFirst=false;
+                showNavigation=ToggleViewPreference("NavigationPanel",navigator.Visible);
+                break;
+            case "propertiesPanel":
+                propertiesFirst=true;
+                showProperties=ToggleViewPreference("PropertiesPanel",properties.Visible);
+                break;
             case "fullScreen":ToggleFullScreen();break;
             case "distractionFree":
                 if(Current==null) return;
@@ -105,23 +116,39 @@ internal sealed partial class Shell
         tools.Padding=compactRibbon ? new Padding(4,1,4,1) : new Padding(8,4,8,4);
         foreach(ToolStripItem item in tools.Items)
             if(item is ToolStripButton && item.Image!=null) item.DisplayStyle=compactRibbon ? ToolStripItemDisplayStyle.Image : ToolStripItemDisplayStyle.ImageAndText;
-        navigator.Visible=showChrome && !showHome && showNavigation;
-        properties.Visible=showChrome && !showHome && showProperties;
         navigator.Dock=arabic ? DockStyle.Right : DockStyle.Left;
         properties.Dock=arabic ? DockStyle.Left : DockStyle.Right;
         navigator.RightToLeft=properties.RightToLeft=arabic ? RightToLeft.Yes : RightToLeft.No;
         navigationList.AccessibleName=navigator.AccessibleName=L("Open document navigation");
         properties.AccessibleName=L("Document properties");
         propertiesPath.AccessibleName=L("Document path");
+        LayoutWorkspacePanels();
         if(navigator.Visible) UpdateNavigator();
         var tab=Current;
-        if(properties.Visible && tab!=null) {
+        if(tab!=null) {
             propertiesName.Text=tab.Title;
             propertiesPath.Text=tab.FilePath??L("Unsaved document");
             propertiesState.Text=tab.Extension.TrimStart('.').ToUpperInvariant()+" · "+(tab.Dirty ? L("Unsaved changes") :
                 tab.ReadOnly ? L("View only") : L("Editable"));
         }
         foreach(var panel in new[]{navigator,properties}) if(panel.Visible) Colorize(panel);
+    }
+
+    void LayoutWorkspacePanels()
+    {
+        // Keep the native viewport usable at narrow widths. Preferences still
+        // apply when room returns, and the last requested pane takes priority.
+        bool editing=Current!=null && !homeSelected && !distractionFree;
+        int viewport=(int)Math.Ceiling(230*CurrentAutoScaleDimensions.Width/96);
+        int remaining=tabs.ClientSize.Width-tabs.VerticalTabWidth-viewport;
+        bool showNav=editing && showNavigation && navigator.Width<=remaining;
+        bool showDetails=editing && showProperties && properties.Width<=remaining;
+        if(showNav && showDetails && navigator.Width+properties.Width>remaining) {
+            showNav=!propertiesFirst;
+            showDetails=propertiesFirst;
+        }
+        navigator.Visible=showNav;
+        properties.Visible=showDetails;
     }
 
     void UpdateNavigator()

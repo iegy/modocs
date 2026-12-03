@@ -64,12 +64,8 @@ begin
   PublisherButton := TNewButton.Create(WizardForm);
   PublisherButton.Parent := WizardForm;
   PublisherButton.Caption := 'Mohammed Hussein | iegy.net';
+  { The Arabic wizard already mirrors child coordinates and anchors. }
   PublisherButton.SetBounds(ScaleX(8), WizardForm.NextButton.Top, ScaleX(170), WizardForm.NextButton.Height);
   PublisherButton.Anchors := [akLeft, akBottom];
-  if ActiveLanguage = 'arabic' then
-  begin
-    PublisherButton.Left := WizardForm.ClientWidth - PublisherButton.Width - ScaleX(8);
-    PublisherButton.Anchors := [akRight, akBottom];
-  end;
   PublisherButton.OnClick := @OpenPublisher;
 end;

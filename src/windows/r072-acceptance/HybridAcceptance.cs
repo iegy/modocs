@@ -35,7 +35,9 @@ internal static partial class HybridAcceptance
             shell.Shown+=async delegate {
                 try {
                     if(scenario=="protected-restore") await CheckProtectedRestore(shell,evidence);
-                    else if(scenario=="hybrid-layout") await CheckHybridLayout(shell,evidence,fixtures);
+                    else if(scenario=="hybrid-layout" || scenario=="scaled-layout")
+                        await CheckHybridLayout(shell,evidence,fixtures,scenario=="scaled-layout");
+                    else if(scenario=="native-hover") await CheckNativeHover(shell,evidence,fixtures,args[3]);
                     else throw new ArgumentException(scenario);
                 } catch(Exception error) {
                     Console.Error.WriteLine(error);
@@ -64,11 +66,8 @@ internal static partial class HybridAcceptance
     }
 
     static void Capture(Form window,string evidence,string name) {
-        using(var bitmap=new Bitmap(window.Width,window.Height))
-        using(var canvas=Graphics.FromImage(bitmap)) {
-            canvas.CopyFromScreen(window.Location,Point.Empty,bitmap.Size);
-            bitmap.Save(Path.Combine(evidence,name+".png"));
-        }
+        var visible=Rectangle.Intersect(window.Bounds,Screen.FromControl(window).Bounds);
+        if(!visible.IsEmpty) SaveScreen(visible,Path.Combine(evidence,name+".png"));
     }
 
     static void TabMenu(Shell shell,string action) {
@@ -129,10 +128,12 @@ internal static partial class HybridAcceptance
             .Single(item=>item.Text==label);
     }
 
-    static async Task CheckHybridLayout(Shell shell,string evidence,string fixtures)
+    static async Task CheckHybridLayout(Shell shell,string evidence,string fixtures,bool scaled)
     {
         var monitor = Screen.FromHandle(shell.Handle).WorkingArea;
-        Console.WriteLine("Desktop work area {0}; window DPI {1}",monitor,GetDpiForWindow(shell.Handle));
+        uint dpi=GetDpiForWindow(shell.Handle);
+        Console.WriteLine("Desktop work area {0}; window DPI {1}; minimum frame {2}",monitor,dpi,shell.MinimumSize);
+        if(scaled) Require(dpi>=120,"This case requires verified Windows display scaling at 125% or greater");
         shell.Bounds=new Rectangle(monitor.Left,monitor.Top,Math.Min(1000,monitor.Width),Math.Min(700,monitor.Height));
         Require(await shell.OpenDocument(Path.Combine(fixtures,"writer.docx")),"Open Arabic Writer for responsive tests");
         Require(await shell.OpenDocument(Path.Combine(fixtures,"calc.xlsx")),"Open Arabic Calc for tab directions");
@@ -161,25 +162,55 @@ internal static partial class HybridAcceptance
         }
         await Task.Delay(180);
         Capture(shell,evidence,"ar-vertical-panels");
-        await CheckCompactWorkspace(shell,evidence,host,strip,editor,handle);
+        if(!scaled) await CheckThemeOrientations(shell,evidence,strip,editor,handle);
+        await CheckCompactWorkspace(shell,evidence,host,strip,editor,handle,dpi);
+        shell.Bounds=new Rectangle(monitor.Left,monitor.Top,Math.Min(1000,monitor.Width),Math.Min(700,monitor.Height));
+        if(dpi==96) Require(list.Visible && path.Visible,"Both requested panes return when space is available again");
         TabMenu(shell,"horizontal");
         Require(strip.Dock==DockStyle.Top && first.Bounds.Left>second.Bounds.Left,"Return to RTL horizontal layout");
         Console.WriteLine("PASS Arabic horizontal/vertical tab geometry, menus, panels and compact workspace.");
     }
 
-    static async Task CheckCompactWorkspace(Shell shell,string evidence,DocumentHost host,ToolStrip strip,DocumentTab editor,IntPtr handle)
-    {
-        shell.Size=new Size(Math.Max(shell.MinimumSize.Width,640),Math.Max(shell.MinimumSize.Height,420));
-        await Task.Delay(180);
-        Capture(shell,evidence,"ar-compact-vertical");
-        Require(editor.Surface.ClientSize.Width>=220 && editor.Surface.ClientSize.Height>=200,
-            "Compact workspace preserves a usable viewport with both panels requested: "+editor.Surface.ClientSize);
-        Require(editor.Child==handle && Shell.IsChild(host.Handle,handle) && strip.Visible,"Compact layout preserves native attachment and tab access");
+    static async Task<Form> OpenArabicSettings(Shell shell) {
         var settings=Children(shell).OfType<ToolStrip>().SelectMany(bar=>bar.Items.OfType<ToolStripButton>())
             .Single(item=>item.Text=="الإعدادات");
         shell.BeginInvoke((Action)(()=>settings.PerformClick()));
         await Wait(()=>Application.OpenForms["WorkspaceSettings"]!=null,"Open Arabic settings");
-        var dialog=Application.OpenForms["WorkspaceSettings"];
+        return Application.OpenForms["WorkspaceSettings"];
+    }
+
+    static async Task CheckThemeOrientations(Shell shell,string evidence,ToolStrip strip,DocumentTab editor,IntPtr handle) {
+        foreach(string orientation in new[]{"vertical","horizontal"}) {
+            if(orientation=="horizontal") TabMenu(shell,"horizontal");
+            for(int index=0;index<WorkspaceTheme.Choices.Length;index++) {
+                var theme=WorkspaceTheme.Choices[index];
+                var dialog=await OpenArabicSettings(shell);
+                var palette=(ComboBox)dialog.Controls.Find("themePalette",true).Single();
+                var appearance=(ComboBox)dialog.Controls.Find("theme",true).Single();
+                palette.SelectedIndex=index;
+                appearance.SelectedIndex=orientation=="vertical" ? 0 : 1;
+                ((Button)dialog.Controls.Find("apply",true).Single()).PerformClick();
+                await Wait(()=>Application.OpenForms["WorkspaceSettings"]==null,"Apply Arabic palette");
+                Require(shell.BackColor==theme.Canvas(orientation=="horizontal") && WorkspaceSettings.Read("ThemePalette","")==theme.Id
+                    && shell.Current==editor && editor.Child==handle && strip.RightToLeft==RightToLeft.Yes,"Palette and live Arabic editor for "+theme.Id);
+                await Task.Delay(100);
+                Capture(shell,evidence,"ar-"+orientation+"-"+theme.Id);
+            }
+        }
+        TabMenu(shell,"vertical");
+        Console.WriteLine("PASS four palettes in both Arabic tab orientations on a live editor.");
+    }
+
+    static async Task CheckCompactWorkspace(Shell shell,string evidence,DocumentHost host,ToolStrip strip,DocumentTab editor,IntPtr handle,uint dpi)
+    {
+        shell.Size=new Size(Math.Max(shell.MinimumSize.Width,640),Math.Max(shell.MinimumSize.Height,420));
+        await Task.Delay(180);
+        Capture(shell,evidence,"ar-compact-vertical");
+        Require(editor.Surface.ClientSize.Width>=220*dpi/96 && editor.Surface.ClientSize.Height>=190*dpi/96,
+            "Compact workspace preserves a usable viewport with both panels requested: "+editor.Surface.ClientSize);
+        Console.WriteLine("Compact frame {0} preserves editor viewport {1}",shell.Size,editor.Surface.ClientSize);
+        Require(editor.Child==handle && Shell.IsChild(host.Handle,handle) && strip.Visible,"Compact layout preserves native attachment and tab access");
+        var dialog=await OpenArabicSettings(shell);
         Require(dialog.RightToLeft==RightToLeft.Yes && dialog.RightToLeftLayout && Screen.FromHandle(dialog.Handle).WorkingArea.Contains(dialog.Bounds),
             "Arabic settings fits its screen and mirrors its layout");
         Capture(dialog,evidence,"ar-compact-settings");
