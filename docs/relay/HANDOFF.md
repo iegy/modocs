@@ -231,3 +231,8 @@ Extended theme tokens to shell menus and selected tabs, and updated the bilingua
 
 
 The theme-only af9ccfb build passed all Windows Shell jobs. Its standalone package hashes match the desktop evidence. On Windows Server under a 900 MiB application cap it measured 5424.5 ms cold Writer, 427.5 ms warm Writer and 406.3 MiB process-tree private memory at first Writer open. These are Server observations for the theme checkpoint. The combined candidate 5d0d6d9 has its own Windows run. [Theme Windows run](https://github.com/iegy/modocs/actions/runs/47176452894) · [Raw samples](https://github.com/iegy/modocs/actions/runs/47176452894/artifacts/15762831692) · [Combined Windows run](https://github.com/iegy/modocs/actions/runs/47179494701)
+
+
+## Owner-approved Mo Archive extension
+
+Mo Archive is the seventh dedicated editor, assigned to R15 and integrated into the R22 Mo Toolbox scenario. Its formats, mutations, encryption, progress, atomic publication, protections and bilingual/themed acceptance are recorded in the authoritative relay files. The per-format matrix labels the scope pending. R07.2 continues on PR #16. The current combined Windows validation stays attached to the code revision.

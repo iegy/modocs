@@ -317,7 +317,7 @@
         "R10",
         "R11"
       ],
-      "work": "Offline import/export including PDF and supported office formats, batch processing, truthful conversion matrix and metadata cleaning. Mo Automation and Mo Toolbox: saved local batch recipes, sequential operations, per-file error handling, cancellation, independent output validation; supported format matrix. Mo Image: crop, resize, rotate, flip, color, brightness and contrast adjustments, bounded undo/redo, conversion and output quality settings.",
+      "work": "Offline import/export including PDF and supported office formats, batch processing, truthful conversion matrix and metadata cleaning. Mo Automation and Mo Toolbox: saved local batch recipes, sequential operations, per-file error handling, cancellation, independent output validation; supported format matrix. Mo Image: crop, resize, rotate, flip, color, brightness and contrast adjustments, bounded undo/redo, conversion and output quality settings. Mo Toolbox exposes the R15 Mo Archive workflows when the corresponding format and operation are verified.",
       "acceptance": "Cross-format output and batch cancellation tests. Advanced image editing requires validated crop, resize and color adjustment with bounded undo and safe publication.",
       "status": "pending",
       "evidence": [],
@@ -337,14 +337,17 @@
     },
     {
       "id": "R15",
-      "title": "Text and other formats",
+      "title": "Text, Mo Archive and additional formats",
       "deps": [
-        "R07"
+        "R07",
+        "R07.2"
       ],
-      "work": "TXT/Markdown/HTML/JSON/XML editor and safe previews, syntax highlighting, encoding/large file handling; EPUB/XPS reader where feasible, JPG/PNG/TIFF/WEBP image tools; ZIP creation/extraction. Mo Rescue: read-only inspection and bounded best-effort recovery of recoverable content from damaged office/PDF inputs; never promise arbitrary repair or overwrite originals. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
-      "acceptance": "Format fixtures, archive traversal/zip bomb tests; no external script execution.",
+      "work": "TXT/Markdown/HTML/JSON/XML editor and safe previews, syntax highlighting, encoding/large file handling; EPUB/XPS reader where feasible, JPG/PNG/TIFF/WEBP image tools. Mo Rescue: read-only inspection and bounded best-effort recovery of recoverable content from damaged office/PDF inputs; never promise arbitrary repair or overwrite originals. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md. Mo Archive is the seventh dedicated editor and is available through Mo Toolbox. Create and extract ZIP, 7Z, TAR and GZIP, and browse and extract RAR. Browse container entries without full extraction and open supported documents in workspace tabs using a bounded private staging area. Add, remove, rename and extract selected entries, choose compression levels, and protect archives with passwords and encryption where the format and implementation support these operations. Test integrity and report progress and cancellation. Use lazy, bounded, redistributable offline readers and writers; publish safe archive updates atomically and protect against traversal, malicious links, decompression bombs and resource exhaustion. Arabic/English localization, RTL, all four themes and keyboard accessibility are mandatory.",
+      "acceptance": "Format fixtures, archive traversal/zip bomb tests; no external script execution. Independently verify create/extract round trips for ZIP/7Z/TAR/GZIP, RAR browse/extract, one-entry workspace open, and supported mutations, compression levels and encryption. Exercise wrong passwords, corrupted archives, cancellation and interrupted publication. Verify stable originals, bounded resources, safe output, accessible Arabic/English UI and the actual per-format capability matrix.",
       "status": "pending",
-      "evidence": [],
+      "evidence": [
+        "Owner approved Mo Archive as the seventh dedicated editor in R15 with Mo Toolbox integration. Scope recorded during R07.2; implementation and verification remain pending."
+      ],
       "blocker": null
     },
     {
@@ -449,7 +452,7 @@
         "R16"
       ],
       "work": "Integrate and execute all ten end-to-end scenarios in WINDOWS-QUALITY.md on actual Windows client. Fix defects, retain synthetic fixtures and output evidence, verify no cloud dependencies, no fake UI, no silent data loss. Not a documentation-only task.",
-      "acceptance": "All ten named feature scenarios pass; independently validate outputs and negative/failure cases, real GUI evidence in Arabic and English, original file hashes unchanged where appropriate. Unsupported subformats explicitly labeled; no signature feature omitted or silently weakened.",
+      "acceptance": "All ten named feature scenarios pass; independently validate outputs and negative/failure cases, real GUI evidence in Arabic and English, original file hashes unchanged where appropriate. Unsupported subformats explicitly labeled; no signature feature omitted or silently weakened. The Mo Toolbox scenario includes the independently verified R15 archive workflow and its supported-format boundaries.",
       "status": "pending",
       "evidence": [],
       "blocker": null

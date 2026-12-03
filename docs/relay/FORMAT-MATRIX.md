@@ -15,7 +15,7 @@ This matrix distinguishes the shell from engine-only round trips. “Pending” 
 | XLS, ODS, CSV, TSV, XLTX, OTS | Pending R09 | Pending | Pending | Pending |
 | PPT, ODP, POTX, OTP | Pending R10 | Pending | Pending | Pending |
 | LOG, Markdown, HTML, XML, JSON, EPUB, XPS | Pending R15 | Pending per format | Pending | Pending |
-| TIFF, WebP, BMP, GIF, SVG, ODG, ICO, HEIC, MHTML, ZIP | Pending R13/R15 evaluation, including local decoding and license checks | Pending per format | Pending | Pending |
+| TIFF, WebP, BMP, GIF, SVG, ODG, ICO, HEIC, MHTML | Pending R13/R15 evaluation, including local decoding and license checks | Pending per format | Pending | Pending |
 | DOCM, XLSM, PPTM | Refused by shell; macro and embedded active content blocked during OOXML preflight | Pending preservation review; never silently strip macros | Pending | Pending |
 
 R18 verifies associations, offline packaging and fidelity. Default applications must remain under Windows user control. R16 evaluates optional Jisr interoperability using the public contract and reviewed licenses. [R02 engine evidence](R02-WINDOWS-ENGINE.md) · [R05 packaged GUI](https://github.com/iegy/modocs/actions/runs/47066008555/job/144113154020)
@@ -23,3 +23,17 @@ R18 verifies associations, offline packaging and fidelity. Default applications 
 R07 verified all nine Mo Arabic marks in a saved and reopened DOCX, selection-only removal in DOCX and UTF-8 TXT, and undo/redo in saved DOCX copies on Server x64. Native cell, slide and PDF text contexts still need their own evidence. [Interactive checks and independent output inspection](R07-ARABIC-CLOSE.md)
 
 R07.1 separates live Writer/Calc/Impress/TXT PDF export from saved-file conversion. The packaged staged Writer exported unsaved bilingual text verified with Poppler at 02708cc. PDFium implements a read-only page view; text extraction depends on Unicode mapping. WIC implements PNG/JPEG viewing, lossless rotation/flip of decoded pixels, undo/redo and create-only PNG/JPEG publication. JPEG encoding is lossy. R12 advanced PDF editing, R13 image adjustments and R23 native client gates remain open. See R07.1-STABILIZATION.md for artifact-specific results.
+
+## Mo Archive capabilities tracked in R15
+
+All cells below describe approved work awaiting fixture and package evidence. R22 will exercise Mo Archive through Mo Toolbox.
+
+| Format | Browse or inspect without full extraction | Create / extract | Selected entries and archive updates | Compression and protection |
+|---|---|---|---|---|
+| ZIP | Pending entry browsing and workspace document opening | Pending / Pending | Pending selected extract, add, remove and rename | Pending supported levels and encryption |
+| 7Z | Pending entry browsing and workspace document opening | Pending / Pending | Pending selected extract, add, remove and rename | Pending supported levels and encryption |
+| TAR | Pending entry browsing and workspace document opening | Pending / Pending | Pending selected extract, add, remove and rename | Standalone TAR has no compression level or encryption |
+| GZIP | Pending single-stream inspection and supported workspace opening | Pending / Pending | Single stream. Multi-entry operations do not apply | Pending supported compression levels. Standalone GZIP has no built-in encryption |
+| RAR | Pending entry browsing and workspace document opening | Creation outside R15 scope / Pending extraction | Pending selected extraction. Archive updates outside R15 scope | Pending compatible password-protected extraction. Encryption creation outside R15 scope |
+
+For every implemented format, record independently inspected outputs, integrity results, cancellation, atomic writes and resource/path safeguards in the R15 report. Advertise only proven operations.
