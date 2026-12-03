@@ -20,3 +20,7 @@ PASS native spelling finds and applies document
 PASS independent ODF readback contains the applied Arabic and English spelling corrections
 PASS native .dotx created an untitled editable .docx without modifying the template
 PASS native .ott created an untitled editable .odt without modifying the template
+PASS .uno:StartPara البداية حاذِ إلى البداية
+PASS .uno:EndPara النهاية حاذِ إلى النهاية
+PASS .uno:SetOutline ~نسَق المخطط جدد نسَق المخطط
+PASS .uno:StyleNewByExample إنشاء طراز من التحديد [label fallback]

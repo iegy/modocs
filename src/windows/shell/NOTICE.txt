@@ -4,7 +4,10 @@ MoDocs source and MPL-2.0 license: https://github.com/iegy/modocs
 This test build uses the Windows .NET Framework 4.8 runtime.
 
 The app-local LibreOffice 26.8.3 Windows x64 runtime comes from the
-unmodified files of The Document Foundation's signed upstream MSI.
+The Document Foundation's signed upstream MSI.
+Staging supplements four Arabic Writer command translations in the bundled
+registry_ar.xcd. MoDocs source for this resource change is included in the
+source link shipped with the app at src/windows/shell/stage_writer_arabic.py.
 The runtime directory carries the original notices including LICENSE.html,
 fonts, dictionaries and Python component licenses. LibreOffice is a
 trademark of The Document Foundation.
