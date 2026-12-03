@@ -1,0 +1,12 @@
+Input screen={X=0,Y=0,Width=1024,Height=768}, native toolbar={X=8,Y=127,Width=1427,Height=39}, logical button={X=893,Y=129,Width=33,Height=35}
+Native frame={X=8,Y=127,Width=1584,Height=543}, mirrored toolbar pointer target={X=690,Y=146}
+PASS pointer hover displayed the native Office tooltip at {X=619,Y=167,Width=75,Height=22}. Inspect the crop for 'حاذِ إلى البداية'.
+Input screen={X=0,Y=0,Width=1024,Height=768}, native toolbar={X=8,Y=127,Width=1427,Height=39}, logical button={X=959,Y=129,Width=33,Height=35}
+Native frame={X=8,Y=127,Width=1584,Height=543}, mirrored toolbar pointer target={X=624,Y=146}
+PASS pointer hover displayed the native Office tooltip at {X=576,Y=167,Width=75,Height=22}. Inspect the crop for 'حاذِ إلى النهاية'.
+Input screen={X=0,Y=0,Width=1024,Height=768}, native toolbar={X=8,Y=127,Width=1427,Height=39}, logical button={X=1121,Y=129,Width=44,Height=35}
+Native frame={X=8,Y=127,Width=1584,Height=543}, mirrored toolbar pointer target={X=456,Y=146}
+PASS pointer hover displayed the native Office tooltip at {X=576,Y=167,Width=95,Height=22}. Inspect the crop for 'جدد نسَق المخطط'.
+Input screen={X=0,Y=0,Width=1024,Height=768}, native toolbar={X=8,Y=127,Width=1427,Height=39}, logical button={X=213,Y=129,Width=33,Height=35}
+Native frame={X=-568,Y=127,Width=1584,Height=543}, mirrored toolbar pointer target={X=794,Y=146}
+PASS pointer hover displayed the native Office tooltip at {X=626,Y=167,Width=172,Height=22}. Inspect the crop for 'إنشاء طراز من التحديد'.
