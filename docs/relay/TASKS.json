@@ -103,7 +103,10 @@
       "work": "Build Windows native shell with real file navigation, tabs, safe save, keyboard and drag/drop; integrate bundled app-local engine. Prove interactive editing, not merely headless or external-app launch. EXE and portable smoke package; no MSIX dependency. Mo Universal: one workspace with actual per-format editing/viewing tabs and protected originals; no external editor requirement.",
       "acceptance": "Runnable Windows EXE or portable smoke package, actual interactive GUI and round trips on Windows client; record any OS coverage gaps for R18.",
       "status": "in_progress",
-      "evidence": ["Started from approved develop 5d4881b. Private editable snapshots and create-only save-copy publication are in src/windows/shell/session_files.py. Interactive and package checks pending."],
+      "evidence": [
+        "Started from approved develop 5d4881b. Private editable snapshots and create-only save-copy publication are in src/windows/shell/session_files.py. Interactive and package checks pending.",
+        "PR #13 adds a lazy interactive controller, native child-HWND verification, per-tab frames and protected save-copy. Windows build and keyboard-driven GUI smoke are pending. https://github.com/iegy/modocs/pull/13"
+      ],
       "blocker": null
     },
     {

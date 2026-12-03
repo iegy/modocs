@@ -1,0 +1,127 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+
+// A single interactive controller owns its own profile, UNO pipe and Windows job.
+// The R04 export queue has a separate worker and can be stopped independently.
+internal sealed class EditorBridge : IDisposable
+{
+    readonly string root = AppDomain.CurrentDomain.BaseDirectory;
+    readonly SemaphoreSlim serial = new SemaphoreSlim(1, 1);
+    readonly JavaScriptSerializer json = new JavaScriptSerializer();
+    Process process;
+    string session;
+    readonly object replies = new object();
+    TaskCompletionSource<Dictionary<string, object>> waiting;
+    bool disconnected;
+    public event Action<string, int> Shortcut;
+
+    void Start()
+    {
+        string program = Path.Combine(root, "runtime", "program");
+        string[] homes = Directory.GetDirectories(program, "python-core-*");
+        if (homes.Length != 1) throw new IOException("Runtime");
+        session = Path.Combine(Path.GetTempPath(), "modocs-edit-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(session);
+        var start = new ProcessStartInfo(Path.Combine(homes[0], "bin", "python.exe"));
+        start.Arguments = "-B -s \"" + Path.Combine(root, "controller", "editor.py") +
+            "\" \"" + program + "\" \"" + session + "\"";
+        start.WorkingDirectory = program;
+        start.UseShellExecute = false;
+        start.CreateNoWindow = true;
+        start.RedirectStandardInput = start.RedirectStandardOutput = true;
+        start.StandardOutputEncoding = Encoding.UTF8;
+        start.EnvironmentVariables["PATH"] = program + ";" + start.EnvironmentVariables["PATH"];
+        start.EnvironmentVariables["PYTHONHOME"] = homes[0];
+        start.EnvironmentVariables["PYTHONPATH"] = program;
+        start.EnvironmentVariables["UNO_PATH"] = program;
+        start.EnvironmentVariables["URE_BOOTSTRAP"] = "vnd.sun.star.pathname:" + Path.Combine(program, "fundamental.ini");
+        start.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+        process = Process.Start(start);
+    }
+
+    async Task ReadReplies()
+    {
+        try
+        {
+            while (true)
+            {
+                string line = await process.StandardOutput.ReadLineAsync().ConfigureAwait(false);
+                if (line == null) break;
+                var reply = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(line);
+                if (reply.ContainsKey("event"))
+                {
+                    if (Shortcut != null) Shortcut((string)reply["event"], Convert.ToInt32(reply["tab"]));
+                }
+                else
+                {
+                    lock (replies)
+                        if (waiting != null) waiting.TrySetResult(reply);
+                }
+            }
+        }
+        finally
+        {
+            lock (replies)
+            {
+                disconnected = true;
+                if (waiting != null) waiting.TrySetException(new IOException("EditorExit"));
+            }
+        }
+    }
+
+    public async Task<Dictionary<string, object>> Call(object request)
+    {
+        await serial.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (process == null)
+            {
+                await Task.Run((Action)Start).ConfigureAwait(false);
+                reader = ReadReplies();
+            }
+            lock (replies)
+            {
+                if (disconnected) throw new IOException("EditorExit");
+                waiting = new TaskCompletionSource<Dictionary<string, object>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+            string payload = json.Serialize(request);
+            var wire = new StringBuilder();
+            foreach (char c in payload)
+                if (c > 127) wire.Append("\\u" + ((int)c).ToString("x4"));
+                else wire.Append(c);
+            await process.StandardInput.WriteLineAsync(wire.ToString()).ConfigureAwait(false);
+            var result = await waiting.Task.ConfigureAwait(false);
+            if (!(bool)result["ok"]) throw new IOException((string)result["error"]);
+            return result;
+        }
+        finally { lock (replies) waiting = null; serial.Release(); }
+    }
+
+    Task reader;
+
+    public void Dispose()
+    {
+        if (process != null)
+        {
+            if (!process.HasExited)
+            {
+                process.StandardInput.Close();
+                if (!process.WaitForExit(3000)) process.Kill();
+            }
+            process.WaitForExit();
+            if (reader != null) reader.GetAwaiter().GetResult();
+            process.Dispose();
+        }
+        if (session == null) return;
+        for (int i = 0; i < 20 && Directory.Exists(session); i++)
+            try { Directory.Delete(session, true); }
+            catch (IOException) { Thread.Sleep(100); }
+            catch (UnauthorizedAccessException) { Thread.Sleep(100); }
+    }
+}

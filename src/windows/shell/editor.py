@@ -1,0 +1,190 @@
+"""Interactive UNO controller. One isolated GUI engine serves a shell's tabs."""
+import ctypes
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import uuid
+
+import uno
+import unohelper
+from com.sun.star.awt import XKeyHandler
+from com.sun.star.connection import NoConnectException
+from com.sun.star.util import XModifyListener
+
+from session_files import FORMATS, VIEW_ONLY, save_copy, snapshot
+from worker import contain_process_tree
+
+PRINT_LOCK = threading.Lock()
+
+
+def send(**fields):
+    with PRINT_LOCK:
+        print(json.dumps(fields), flush=True)
+
+
+def prop(name, value):
+    item = uno.createUnoStruct("com.sun.star.beans.PropertyValue")
+    item.Name, item.Value = name, value
+    return item
+
+
+class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
+    def __init__(self, tab):
+        self.tab = tab
+        self.generation = 0
+        self.saved = 0
+        self.shortcuts = {
+            uno.getConstantByName("com.sun.star.awt.Key." + key): command
+            for key, command in [("O", "open"), ("N", "new"), ("S", "save"),
+                                 ("W", "close"), ("TAB", "next")]
+        }
+
+    def modified(self, event):
+        self.generation += 1
+
+    def disposing(self, event):
+        pass
+
+    def keyPressed(self, event):
+        command = self.shortcuts.get(event.KeyCode)
+        if event.Modifiers == 2 and command:  # KeyModifier.MOD1 (Ctrl)
+            send(event=command, tab=self.tab)
+            return True
+        return False
+
+    def keyReleased(self, event):
+        return event.Modifiers == 2 and event.KeyCode in self.shortcuts
+
+
+class Editor:
+    def __init__(self, program, session):
+        self.session = session
+        self.tabs = {}
+        pipe = "modocs_edit_" + uuid.uuid4().hex
+        address = "pipe,name=" + pipe + ";urp"
+        profile = (session / "profile").as_uri()
+        self.office = subprocess.Popen(
+            [str(program / "soffice.exe"), "-env:UserInstallation=" + profile,
+             "--nologo", "--nodefault", "--norestore", "--nofirststartwizard",
+             "--accept=" + address + ";StarOffice.ServiceManager"],
+            cwd=program, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL)
+        local = uno.getComponentContext()
+        resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
+        deadline = time.monotonic() + 35
+        while True:
+            try:
+                self.context = resolver.resolve("uno:" + address + ";StarOffice.ComponentContext")
+                break
+            except NoConnectException:
+                if time.monotonic() >= deadline or self.office.poll() not in (None, 0):
+                    raise RuntimeError("startup")
+                time.sleep(0.1)
+        self.desktop = self.service("com.sun.star.frame.Desktop")
+        self.toolkit = self.service("com.sun.star.awt.Toolkit")
+
+    def service(self, name):
+        return self.context.ServiceManager.createInstanceWithContext(name, self.context)
+
+    def open(self, req):
+        tab = req["tab"]
+        folder = self.session / str(int(tab))
+        folder.mkdir()
+        frame = peer = None
+        try:
+            ext = ".docx"
+            url = "private:factory/swriter"
+            if req.get("path"):
+                copy = snapshot(req["path"], folder)
+                url, ext = copy.as_uri(), copy.suffix
+            parent = int(req["host"])
+            system = uno.getConstantByName("com.sun.star.lang.SystemDependent.SYSTEM_WIN32")
+            peer = uno.invoke(self.toolkit, "createSystemChild",
+                              (uno.Any("hyper", parent), uno.ByteSequence(b""), system))
+            if peer is None:
+                raise RuntimeError("embed")
+            frame = self.service("com.sun.star.frame.Frame")
+            frame.initialize(peer)
+            self.desktop.getFrames().append(frame)
+            peer.setPosSize(0, 0, req["width"], req["height"], 15)
+            peer.setVisible(True)
+            options = (prop("MacroExecutionMode", uno.getConstantByName("com.sun.star.document.MacroExecMode.NEVER_EXECUTE")),
+                       prop("UpdateDocMode", uno.getConstantByName("com.sun.star.document.UpdateDocMode.NO_UPDATE")),
+                       prop("PickListEntry", False), prop("Silent", True), prop("ReadOnly", ext in VIEW_ONLY))
+            if ext == ".txt":
+                options += (prop("FilterName", FORMATS[ext]), prop("FilterOptions", "UTF8"),)
+            doc = frame.loadComponentFromURL(url, "_self", 0, options)
+            if doc is None or doc.CurrentController.Frame != frame:
+                raise RuntimeError("embed")
+            hwnd = int(peer.getWindowHandle(uno.ByteSequence(b""), system))
+            if not ctypes.windll.user32.IsChild(ctypes.c_void_p(parent), ctypes.c_void_p(hwnd)):
+                raise RuntimeError("embed")
+            frame.LayoutManager.hideElement("private:resource/menubar/menubar")
+            events = TabEvents(tab)
+            doc.addModifyListener(events)
+            doc.CurrentController.addKeyHandler(events)
+            self.tabs[tab] = (doc, frame, events, ext, folder)
+            return {"hwnd": hwnd}
+        except Exception:
+            if frame is not None:
+                frame.dispose()
+            elif peer is not None:
+                peer.dispose()
+            shutil.rmtree(folder)
+            raise
+
+    def dispatch(self, req):
+        cmd, tab = req["cmd"], req["tab"]
+        if cmd == "open":
+            return self.open(req)
+        doc, frame, events, ext, folder = self.tabs[tab]
+        if cmd == "focus":
+            frame.activate()
+            doc.CurrentController.ComponentWindow.setFocus()
+        elif cmd == "dirty":
+            return {"dirty": events.generation != events.saved or doc.isModified()}
+        elif cmd == "save":
+            before = events.generation
+            options = (prop("FilterName", FORMATS[ext]), prop("Overwrite", False))
+            if ext == ".txt":
+                options += (prop("FilterOptions", "UTF8"),)
+            save_copy(req["path"], ext, lambda target: doc.storeToURL(target.as_uri(), options))
+            if events.generation == before:
+                doc.setModified(False)
+                events.saved = events.generation
+        elif cmd == "close":
+            doc.setModified(False)
+            doc.close(True)
+            del self.tabs[tab]
+            shutil.rmtree(folder)
+        else:
+            raise ValueError("Unknown operation")
+        return {}
+
+
+def main():
+    contain_process_tree()
+    program, session = map(Path, sys.argv[1:])
+    editor = None
+    for line in sys.stdin.buffer:
+        req = json.loads(line)
+        try:
+            if editor is None:
+                editor = Editor(program, session)
+            info = editor.dispatch(req)
+            send(ok=True, **info)
+        except Exception as error:
+            # Send type and code location only. Paths, user text and UNO error messages stay private.
+            import traceback
+            site = traceback.extract_tb(error.__traceback__)[-1]
+            send(ok=False, error=type(error).__name__ + "@" + Path(site.filename).name + "/" + str(site.lineno))
+    if editor is not None:
+        editor.desktop.terminate()
+
+
+if __name__ == "__main__":
+    main()

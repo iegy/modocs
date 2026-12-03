@@ -9,12 +9,14 @@ from office_input import check_package
 
 FORMATS = {".docx": "Office Open XML Text", ".xlsx": "Calc MS Excel 2007 XML",
            ".pptx": "Impress MS PowerPoint 2007 XML"}
+VIEW_ONLY = {".pdf", ".png", ".jpg", ".jpeg"}
+FORMATS[".txt"] = "Text (encoded)"
 MAX_BYTES = 100 * 1024**2
 
 
 def local_path(value):
     path = Path(value)
-    if not path.is_absolute() or ".." in path.parts or path.suffix.lower() not in FORMATS:
+    if not path.is_absolute() or ".." in path.parts or path.suffix.lower() not in FORMATS.keys() | VIEW_ONLY:
         raise ValueError("Unsupported document path")
     if os.name == "nt":
         import ctypes
@@ -41,13 +43,18 @@ def snapshot(source, session):
             if dst.tell() + len(chunk) > MAX_BYTES:
                 raise ValueError("Input exceeds size budget")
             dst.write(chunk)
-    check_package(target)
+    if target.suffix in (".docx", ".xlsx", ".pptx"):
+        check_package(target)
+    elif target.suffix == ".txt":
+        with target.open(encoding="utf-8-sig") as text:
+            while text.read(65536):
+                pass
     return target
 
 
 def save_copy(destination, extension, write_document):
     destination = local_path(destination)
-    if destination.suffix.lower() != extension or os.path.lexists(destination):
+    if extension not in FORMATS or destination.suffix.lower() != extension or os.path.lexists(destination):
         raise ValueError("Choose a new name with the same format")
     stage = Path(tempfile.mkdtemp(prefix=".modocs-save-", dir=destination.parent))
     try:
@@ -55,7 +62,8 @@ def save_copy(destination, extension, write_document):
         write_document(output)
         if not 0 < output.stat().st_size <= MAX_BYTES:
             raise ValueError("Output outside size budget")
-        check_package(output)
+        if extension != ".txt":
+            check_package(output)
         with output.open("rb+") as stream:
             os.fsync(stream.fileno())
         if os.name == "nt":
