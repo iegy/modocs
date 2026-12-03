@@ -1,0 +1,101 @@
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using System.Xml.Linq;
+
+internal static class GuiSmoke
+{
+    [StructLayout(LayoutKind.Sequential)] struct Keyboard { public ushort virtualKey, scan; public uint flags, time; public UIntPtr extra; }
+    [StructLayout(LayoutKind.Explicit, Size=32)] struct InputData { [FieldOffset(0)] public Keyboard key; }
+    [StructLayout(LayoutKind.Sequential)] struct Input { public uint type; public InputData data; }
+    [DllImport("user32.dll", SetLastError=true)] static extern uint SendInput(uint count, Input[] input, int size);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Rectangle rect);
+
+    static void Require(bool value, string reason) { if (!value) throw new Exception(reason); }
+    static string Hash(string path) { using (var hash = SHA256.Create()) using (var s = File.OpenRead(path)) return BitConverter.ToString(hash.ComputeHash(s)); }
+    static void TypeText(string text)
+    {
+        foreach (char c in text)
+        {
+            var down = new Input { type = 1, data = new InputData { key = new Keyboard { scan = c, flags = 4 } } };
+            var up = down; up.data.key.flags = 6;
+            Require(SendInput(2, new[] { down, up }, Marshal.SizeOf(typeof(Input))) == 2, "SendInput");
+        }
+    }
+
+    static async Task Run(Shell shell, string fixtures, string evidence)
+    {
+        string original = Path.Combine(fixtures, "writer.docx");
+        string digest = Hash(original);
+        var ticks = new Timer { Interval = 50 };
+        int count = 0;
+        ticks.Tick += delegate { count++; };
+        ticks.Start();
+        var watch = Stopwatch.StartNew();
+        Require(await shell.OpenDocument(original), "Open Writer " + shell.LastError);
+        Console.WriteLine("Writer attached after {0} ms with {1} shell timer ticks", watch.ElapsedMilliseconds, count);
+        Require(count > 0, "UI thread did not tick during cold open");
+        var first = shell.Current;
+        Require(Shell.IsChild(shell.Handle, first.Child), "Writer not inside shell");
+        shell.Size = new Size(900, 620);
+        await Task.Delay(400);
+        Rectangle size;
+        Require(GetClientRect(first.Child, out size) && Math.Abs(size.Width - first.Surface.ClientSize.Width) < 8, "Resize");
+        Require(await shell.OpenDocument(Path.Combine(fixtures, "calc.xlsx")), "Open Calc " + shell.LastError);
+        var sheet = shell.Current;
+        Require(sheet != first && Shell.IsChild(sheet.Surface.Handle, sheet.Child), "Second tab");
+        await shell.Command("next");
+        Require(shell.Current == first, "Tab state lost");
+        SetForegroundWindow(shell.Handle);
+        await shell.FocusTab(first);
+        await Task.Delay(350);
+        const string marker = "MoDocs English العربية";
+        TypeText(marker);
+        await Task.Delay(400);
+        string copy = Path.Combine(evidence, "نسخة.docx");
+        Require(await shell.SaveDocument(first, copy), "Save " + shell.LastError);
+        using (var zip = ZipFile.OpenRead(copy))
+        using (var xml = zip.GetEntry("word/document.xml").Open()) {
+            string value = String.Concat(XDocument.Load(xml).Descendants().Where(x => x.Name.LocalName == "t").Select(x => x.Value));
+            Require(value.Contains(marker), "Keyboard edit missing from independently parsed OOXML");
+        }
+        Require(Hash(original) == digest, "Original changed");
+        Require(!await shell.SaveDocument(first, copy), "Overwrote an existing document");
+        await shell.Command("language");
+        using (var picture = new Bitmap(shell.Width, shell.Height))
+        using (var g = Graphics.FromImage(picture)) {
+            g.CopyFromScreen(shell.Location, Point.Empty, picture.Size);
+            picture.Save(Path.Combine(evidence, "workspace.png"));
+        }
+        Require(await shell.CloseDocument(first), "Close edited tab " + shell.LastError);
+        Require(await shell.OpenDocument(copy), "Reopen published copy " + shell.LastError);
+        Require(Shell.IsChild(shell.Handle, shell.Current.Child), "Reopened frame not embedded");
+        Require(await shell.CloseDocument(shell.Current), "Close reopened copy");
+        Require(await shell.CloseDocument(sheet), "Close sheet");
+        ticks.Dispose();
+        Console.WriteLine("PASS: embedded Writer/Calc, resize, tabs, bilingual keyboard input, save-copy, conflict and reopen.");
+    }
+
+    [STAThread] static int Main(string[] args)
+    {
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        Directory.CreateDirectory(args[1]);
+        var shell = new Shell();
+        int result = 1;
+        shell.Shown += async delegate {
+            try { await Run(shell, args[0], args[1]); result = 0; shell.Close(); }
+            catch (Exception error) { Console.Error.WriteLine(error); Environment.Exit(1); }
+        };
+        Application.Run(shell);
+        return result;
+    }
+}

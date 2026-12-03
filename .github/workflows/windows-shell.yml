@@ -1,0 +1,43 @@
+name: Windows shell
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'src/windows/shell/**'
+      - 'src/windows/office/**'
+      - 'src/foundation/**'
+      - '.github/workflows/windows-shell.yml'
+permissions:
+  contents: read
+concurrency:
+  group: windows-shell-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build the app-local application
+        run: ./src/windows/shell/build.ps1 -Work "$env:RUNNER_TEMP/r05"
+      - name: Exercise native editor and keyboard input
+        run: ./src/windows/shell/test/run.ps1 -App "$env:RUNNER_TEMP/r05/MoDocs" -Evidence "$env:RUNNER_TEMP/r05/gui"
+      - name: Package EXE and portable ZIP
+        run: ./src/windows/shell/package.ps1 -Work "$env:RUNNER_TEMP/r05"
+      - name: Upload test packages
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: MoDocs-R05-x64
+          path: ${{ runner.temp }}/r05/packages/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - name: Upload GUI evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: R05-GUI-server
+          path: ${{ runner.temp }}/r05/gui/
+          retention-days: 14

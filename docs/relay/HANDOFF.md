@@ -21,3 +21,5 @@ During lifecycle review, cancelling a waiting export in a full queue left its sl
 **R05 active on feature/r05-windows-shell.** Approved base 5d4881bad3482b4d8fa264b624a3ba928f0e4571. Private OOXML snapshots and atomic save-to-new-copy are the first checkpoint. Next attach the actual UNO frame, exercise tab navigation and collect runnable package and GUI evidence.
 
 PR #13 adds a lazy interactive controller, native child-HWND verification, per-tab frames and protected save-copy. Windows build and keyboard-driven GUI smoke are pending. https://github.com/iegy/modocs/pull/13
+
+The shell, pinned runtime assembly, per-user EXE/portable packaging and keyboard-driven GUI test are implemented. The Windows job will check Win32 ancestry, resize, tab retention and a bilingual save/reopen. Await actual results; Windows client coverage remains open.

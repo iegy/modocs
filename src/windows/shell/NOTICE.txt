@@ -1,0 +1,17 @@
+MoDocs Windows shell · R05 test build
+Mohammed Hussein | iegy.net · info@iegy.net
+MoDocs source and MPL-2.0 license: https://github.com/iegy/modocs
+This test build uses the Windows .NET Framework 4.8 runtime.
+
+The app-local LibreOffice 26.8.3 Windows x64 runtime comes from the
+unmodified files of The Document Foundation's signed upstream MSI.
+The runtime directory carries the original notices including LICENSE.html,
+fonts, dictionaries and Python component licenses. LibreOffice is a
+trademark of The Document Foundation.
+Corresponding upstream source (libreoffice-26.8.3.1):
+https://download.documentfoundation.org/libreoffice/src/26.8.3/libreoffice-26.8.3.1.tar.xz
+SHA-256 83006a81376988d04a73eaa4dcf44f6f12774a81fd763726406a831905a9de28
+Source, associated archives and build inputs:
+https://download.documentfoundation.org/libreoffice/src/26.8.3/
+https://github.com/LibreOffice/core/tree/861effc5289d539f15c4c18d1ba8579ffd78728b
+Windows EXE and portable smoke builds are unsigned development packages.

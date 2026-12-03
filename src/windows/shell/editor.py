@@ -144,7 +144,7 @@ class Editor:
         doc, frame, events, ext, folder = self.tabs[tab]
         if cmd == "focus":
             frame.activate()
-            doc.CurrentController.ComponentWindow.setFocus()
+            frame.getComponentWindow().setFocus()
         elif cmd == "dirty":
             return {"dirty": events.generation != events.saved or doc.isModified()}
         elif cmd == "save":

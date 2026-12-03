@@ -1,0 +1,281 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("MoDocs.GuiSmoke")]
+
+internal sealed class DocumentTab : TabPage
+{
+    public readonly Panel Surface = new Panel { Dock = DockStyle.Fill };
+    public int Id;
+    public string Extension, Title;
+    public IntPtr Child;
+    public bool Busy, ReadOnly;
+    public DocumentTab() { Controls.Add(Surface); }
+}
+
+internal sealed class Shell : Form
+{
+    [DllImport("user32.dll")] internal static extern bool IsChild(IntPtr parent, IntPtr child);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint flags);
+    readonly TabControl tabs = new TabControl { Dock = DockStyle.Fill };
+    readonly ToolStrip tools = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(8, 4, 8, 4) };
+    readonly StatusStrip status = new StatusStrip();
+    readonly ToolStripStatusLabel message = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
+    readonly Label empty = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter };
+    readonly EditorBridge bridge = new EditorBridge();
+    readonly Dictionary<string, ToolStripButton> buttons = new Dictionary<string, ToolStripButton>();
+    bool arabic = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
+    bool closing, finished;
+    int sequence;
+    internal DocumentTab Current { get { return tabs.SelectedTab as DocumentTab; } }
+    internal string LastError { get; private set; }
+
+    public Shell()
+    {
+        Text = "MoDocs";
+        Font = new Font("Segoe UI", 10);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        MinimumSize = new Size(640, 420);
+        Size = new Size(1040, 720);
+        StartPosition = FormStartPosition.CenterScreen;
+        AllowDrop = true;
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        foreach (string id in new[] { "new", "open", "save", "close", "language" })
+        {
+            string action = id;
+            var button = new ToolStripButton { DisplayStyle = ToolStripItemDisplayStyle.Text, Margin = new Padding(4, 1, 4, 1) };
+            button.Click += async delegate { await Command(action); };
+            buttons.Add(id, button);
+            tools.Items.Add(button);
+        }
+        buttons["language"].Alignment = ToolStripItemAlignment.Right;
+        status.Items.Add(message);
+        status.Items.Add(new ToolStripStatusLabel("Mohammed Hussein | iegy.net"));
+        Controls.Add(tabs);
+        Controls.Add(empty);
+        Controls.Add(tools);
+        Controls.Add(status);
+        tabs.SelectedIndexChanged += async delegate { RefreshUI(); await FocusTab(Current); };
+        bridge.Shortcut += (action, id) => {
+            if (!IsDisposed && IsHandleCreated) BeginInvoke((Action)(async delegate {
+                if (Current != null && Current.Id == id) await Command(action);
+            }));
+        };
+        DragEnter += delegate(object sender, DragEventArgs e) {
+            if (e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effect = DragDropEffects.Copy;
+        };
+        DragDrop += async delegate(object sender, DragEventArgs e) {
+            var paths = e.Data.GetData(DataFormats.FileDrop) as string[];
+            if (paths != null) foreach (string path in paths) await OpenDocument(path);
+        };
+        FormClosing += OnClosing;
+        RefreshUI();
+    }
+
+    string L(string en, string ar) { return arabic ? ar : en; }
+    void RefreshUI()
+    {
+        tools.RightToLeft = arabic ? RightToLeft.Yes : RightToLeft.No;
+        buttons["new"].Text = L("New", "جديد");
+        buttons["open"].Text = L("Open…", "فتح…");
+        buttons["save"].Text = L("Save copy…", "حفظ نسخة…");
+        buttons["close"].Text = L("Close tab", "إغلاق التبويب");
+        buttons["language"].Text = L("العربية", "English");
+        empty.Text = L("Open a document or drop files here.", "افتح مستندًا أو اسحب الملفات إلى هنا.");
+        empty.Visible = tabs.TabCount == 0;
+        tabs.Visible = !empty.Visible;
+        var tab = Current;
+        buttons["save"].Enabled = tab != null && !tab.Busy && !tab.ReadOnly;
+        buttons["close"].Enabled = tab != null && !tab.Busy;
+        foreach (DocumentTab page in tabs.TabPages)
+            page.Text = page.Title + (page.ReadOnly ? L(" (view)", " (عرض)") : "");
+        Text = tab == null ? "MoDocs" : tab.Title + " — MoDocs";
+        message.Text = tab != null && tab.Busy ? L("Working…", "جارٍ العمل…") : "";
+    }
+
+    internal async Task<bool> OpenDocument(string path)
+    {
+        if (closing) return false;
+        if (tabs.TabCount >= 5) { message.Text = L("Close a tab to open another.", "أغلق تبويبًا لفتح مستند آخر."); return false; }
+        string ext = path == null ? ".docx" : Path.GetExtension(path).ToLowerInvariant();
+        if (!new[] { ".docx", ".xlsx", ".pptx", ".txt", ".pdf", ".png", ".jpg", ".jpeg" }.Contains(ext))
+        { message.Text = L("Unsupported file type.", "نوع ملف غير مدعوم."); return false; }
+        var tab = new DocumentTab { Id = ++sequence, Busy = true, Extension = ext,
+            ReadOnly = new[] { ".pdf", ".jpg", ".jpeg", ".png" }.Contains(ext),
+            Title = path == null ? L("Untitled", "بدون عنوان") : Path.GetFileName(path) };
+        tabs.TabPages.Add(tab);
+        tabs.SelectedTab = tab;
+        RefreshUI();
+        var surface = tab.Surface;
+        IntPtr parent = surface.Handle;
+        surface.Resize += delegate { Fit(tab); };
+        try
+        {
+            var result = await bridge.Call(new { cmd = "open", tab = tab.Id, path, host = parent.ToInt64(),
+                                                   width = Math.Max(1, surface.Width), height = Math.Max(1, surface.Height) });
+            tab.Child = new IntPtr(Convert.ToInt64(result["hwnd"]));
+            if (!IsChild(parent, tab.Child)) throw new IOException("NativeParent");
+            Fit(tab);
+            tab.Busy = false;
+            RefreshUI();
+            await FocusTab(tab);
+            return true;
+        }
+        catch (Exception ex) { RemoveTab(tab); Error(ex); return false; }
+    }
+
+    static void Fit(DocumentTab tab)
+    {
+        if (tab.Child != IntPtr.Zero)
+            SetWindowPos(tab.Child, IntPtr.Zero, 0, 0, tab.Surface.ClientSize.Width,
+                         tab.Surface.ClientSize.Height, 0x4000 | 0x0010 | 0x0004);
+    }
+
+    internal async Task FocusTab(DocumentTab tab)
+    {
+        if (tab == null || tab.Busy || tab.Child == IntPtr.Zero || Current != tab || closing) return;
+        try { await bridge.Call(new { cmd = "focus", tab = tab.Id }); }
+        catch (Exception ex) { Error(ex); }
+    }
+
+    internal async Task<bool> SaveDocument(DocumentTab tab, string destination)
+    {
+        if (tab == null || tab.Busy || tab.ReadOnly) return false;
+        tab.Busy = true;
+        tab.Surface.Enabled = false;
+        RefreshUI();
+        try
+        {
+            await bridge.Call(new { cmd = "save", tab = tab.Id, path = destination });
+            tab.Title = Path.GetFileName(destination);
+            return true;
+        }
+        catch (Exception ex) { Error(ex); return false; }
+        finally { tab.Surface.Enabled = true; tab.Busy = false; RefreshUI(); ShowLastError(); }
+    }
+
+    string ChooseDestination(DocumentTab tab)
+    {
+        using (var dialog = new SaveFileDialog {
+            Title = L("Save a new copy", "حفظ نسخة جديدة"), Filter = "*" + tab.Extension + "|*" + tab.Extension,
+            DefaultExt = tab.Extension.Substring(1), FileName = Path.GetFileNameWithoutExtension(tab.Title) + L(" - copy", " - نسخة") + tab.Extension })
+        {
+            dialog.FileOk += delegate(object sender, System.ComponentModel.CancelEventArgs e) {
+                if (File.Exists(dialog.FileName)) {
+                    e.Cancel = true;
+                    MessageBox.Show(L("Choose an unused name to protect the existing file.", "اختر اسمًا جديدًا لحماية الملف الموجود."), "MoDocs");
+                }
+            };
+            return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
+        }
+    }
+
+    internal async Task<bool> CloseDocument(DocumentTab tab)
+    {
+        if (tab == null || tab.Busy) return false;
+        tab.Busy = true;
+        tab.Surface.Enabled = false;
+        RefreshUI();
+        try
+        {
+            var reply = await bridge.Call(new { cmd = "dirty", tab = tab.Id });
+            if (!tab.ReadOnly && (bool)reply["dirty"])
+            {
+                var choice = MessageBox.Show(this, L("Save a copy before closing?", "هل تريد حفظ نسخة قبل الإغلاق؟"),
+                    tab.Title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                if (choice == DialogResult.Cancel) return false;
+                if (choice == DialogResult.Yes) {
+                    string path = ChooseDestination(tab);
+                    if (path == null) return false;
+                    await bridge.Call(new { cmd = "save", tab = tab.Id, path });
+                }
+            }
+            await bridge.Call(new { cmd = "close", tab = tab.Id });
+            RemoveTab(tab);
+            return true;
+        }
+        catch (Exception ex) { Error(ex); return false; }
+        finally { if (!tab.IsDisposed) { tab.Busy = false; tab.Surface.Enabled = true; } RefreshUI(); ShowLastError(); }
+    }
+
+    void RemoveTab(DocumentTab tab) { tabs.TabPages.Remove(tab); tab.Dispose(); RefreshUI(); }
+    void Error(Exception ex) { LastError = ex.Message; ShowLastError(); }
+    void ShowLastError() { if (LastError != null) message.Text = L("Operation failed", "تعذرت العملية") + " · " + LastError; }
+
+    internal async Task Command(string action)
+    {
+        if (closing) return;
+        LastError = null;
+        var tab = Current;
+        switch (action)
+        {
+            case "new": await OpenDocument(null); break;
+            case "open":
+                using (var dialog = new OpenFileDialog { Multiselect = true,
+                    Filter = L("Supported files", "الملفات المدعومة") + "|*.docx;*.xlsx;*.pptx;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
+                    if (dialog.ShowDialog(this) == DialogResult.OK)
+                        foreach (string file in dialog.FileNames) await OpenDocument(file);
+                break;
+            case "save":
+                if (tab != null && !tab.Busy && !tab.ReadOnly) {
+                    string path = ChooseDestination(tab);
+                    if (path != null && await SaveDocument(tab, path))
+                        message.Text = L("Copy saved", "تم حفظ النسخة");
+                }
+                break;
+            case "close": await CloseDocument(tab); break;
+            case "next":
+                if (tabs.TabCount > 1) tabs.SelectedIndex = (tabs.SelectedIndex + 1) % tabs.TabCount;
+                break;
+            case "language": arabic = !arabic; RefreshUI(); break;
+        }
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        var keys = new[] { Keys.N, Keys.O, Keys.S, Keys.W, Keys.Tab };
+        int i = Array.IndexOf(keys, keyData & Keys.KeyCode);
+        if ((keyData & Keys.Modifiers) == Keys.Control && i >= 0) {
+            BeginInvoke((Action)(async delegate { await Command(new[] { "new", "open", "save", "close", "next" }[i]); }));
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    async void OnClosing(object sender, FormClosingEventArgs e)
+    {
+        if (finished) return;
+        e.Cancel = true;
+        if (closing) return;
+        closing = true;
+        try
+        {
+            foreach (DocumentTab tab in tabs.TabPages.Cast<DocumentTab>().ToArray())
+                if (!await CloseDocument(tab)) return;
+            await Task.Run((Action)bridge.Dispose);
+            finished = true;
+            BeginInvoke((Action)Close);
+        }
+        catch (Exception ex) { Error(ex); }
+        finally { closing = false; }
+    }
+}
+
+internal static class Program
+{
+    [STAThread] static void Main(string[] args)
+    {
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        var shell = new Shell();
+        shell.Shown += async delegate { foreach (string path in args) await shell.OpenDocument(Path.GetFullPath(path)); };
+        Application.Run(shell);
+    }
+}
