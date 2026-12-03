@@ -170,7 +170,7 @@ class Editor:
             events = TabEvents(tab)
             doc.addModifyListener(events)
             doc.CurrentController.addKeyHandler(events)
-            self.tabs[tab] = (doc, frame, events, ext, folder)
+            self.tabs[tab] = (doc, frame, events, ext, folder, hwnd)
             return {"hwnd": hwnd}
         except Exception:
             if frame is not None:
@@ -184,7 +184,7 @@ class Editor:
         cmd, tab = req["cmd"], req["tab"]
         if cmd == "open":
             return self.open(req)
-        doc, frame, events, ext, folder = self.tabs[tab]
+        doc, frame, events, ext, folder, hwnd = self.tabs[tab]
         def model(stage):
             if ENABLED:
                 trace(stage, tab=tab, generation=events.generation, saved=events.saved,
@@ -227,12 +227,32 @@ class Editor:
             model("clean-baseline")
             send(event="clean", tab=tab)
         elif cmd == "close":
-            if doc.isModified():
+            # The shell has completed the dirty/save/discard decision with input disabled.
+            # Keep the listeners attached until disposal so a veto leaves a working tab.
+            was_modified = doc.isModified()
+            if was_modified:
                 doc.setModified(False)
-            doc.CurrentController.removeKeyHandler(events)
-            doc.removeModifyListener(events)
-            trace("frame-close-enter", tab=tab)
-            frame.close(True)
+            try:
+                trace("frame-close-enter", tab=tab)
+                try:
+                    frame.close(False)
+                except DisposedException:
+                    # A disposed proxy alone cannot distinguish an already closed frame
+                    # from a dead UNO connection. Query the live desktop and the native
+                    # window before acknowledging this particular close.
+                    frames = self.desktop.getFrames()
+                    registered = any(frames.getByIndex(i) == frame for i in range(frames.getCount()))
+                    window_alive = bool(ctypes.windll.user32.IsWindow(ctypes.c_void_p(hwnd)))
+                    trace("frame-close-disposed", tab=tab, registered=registered, window_alive=window_alive)
+                    if registered or window_alive:
+                        raise
+            except Exception:
+                if was_modified:
+                    try:
+                        doc.setModified(True)
+                    except DisposedException:
+                        pass  # Preserve the close error when the model has also gone.
+                raise
             trace("frame-close-return", tab=tab)
             del self.tabs[tab]
             try:

@@ -36,11 +36,12 @@ internal static class WorkspaceSmoke
 
     static async Task CloseTemplate(Shell shell, DocumentTab tab, string stage)
     {
+        var child = tab.Child;
         if (Environment.GetEnvironmentVariable("MODOCS_GUI_DIAGNOSTICS") == null) {
             // Keep this path as immediate as the original regression, without an extra UNO query.
             bool wasBusy = tab.Busy;
             bool closedImmediately = await shell.CloseDocument(tab);
-            Require(closedImmediately && tab.IsDisposed && shell.Current == null,
+            Require(closedImmediately && tab.IsDisposed && shell.Current == null && !Shell.IsChild(shell.Handle, child),
                 stage + " tab=" + tab.Id + " busyBefore=" + wasBusy + " error=" + shell.LastError);
             return;
         }
@@ -60,7 +61,7 @@ internal static class WorkspaceSmoke
             timer.Start();
             bool closed = await shell.CloseDocument(tab);
             Console.WriteLine("{0}: closed={1} error={2}", stage, closed, shell.LastError ?? "(none)");
-            Require(closed && tab.IsDisposed && shell.Current == null, stage + " " + shell.LastError);
+            Require(closed && tab.IsDisposed && shell.Current == null && !Shell.IsChild(shell.Handle, child), stage + " " + shell.LastError);
         }
     }
 

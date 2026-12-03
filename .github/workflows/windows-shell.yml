@@ -107,6 +107,8 @@ jobs:
             if (!$argsForBuild.VerifiedPortable) { throw 'Missing baseline archive' }
           }
           ./src/windows/shell/build.ps1 @argsForBuild
+      - name: Regress immediate template close on the staged app
+        run: ./src/windows/shell/test/workspace/run.ps1 -App "$env:RUNNER_TEMP/r05/MoDocs" -Evidence "$env:RUNNER_TEMP/r05/gui/template-close" -TemplateOnly
       - name: Isolate native close, insertion, selection removal and undo
         run: |
           $failed = @()
