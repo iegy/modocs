@@ -85,8 +85,9 @@
       "acceptance": "Reviewed Windows architecture, actual smoke tests, platform boundary, verified dependency provenance and distribution compliance plan; no mock engine.",
       "status": "in_progress",
       "evidence": [
-        "Windows First checkpoint based on 284327608ca9840715182ac0d80e7d9b74a2051e. R04 verification pending.",
-        "First Windows adapter smoke passed. Three PDFs independently parsed, one worker reused, originals preserved. https://github.com/iegy/modocs/actions/runs/47055492214"
+        "Approved Windows First base 2843276. Draft architecture and implementation review: https://github.com/iegy/modocs/pull/12",
+        "Real app-local UNO smoke, offline round trips, cold cancellation, cleanup, PDF text and SHA-256 verification on 3cca7d6: https://github.com/iegy/modocs/actions/runs/47055819156/job/144078779621",
+        "14 unit tests passed. Architecture, redistribution plan, Jisr boundaries and measured evidence: docs/adr/0003-windows-office-foundation.md. Owner architecture review pending."
       ],
       "blocker": null
     },

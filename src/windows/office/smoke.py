@@ -31,10 +31,10 @@ async def smoke(program, evidence):
             job = queue.export_pdf(source, target)
             submit_ms = (time.perf_counter_ns() - start) / 1e6
             ticks = []
-            last = time.monotonic()
+            last = time.perf_counter()
             while job.state not in ("completed", "failed", "cancelled"):
                 await asyncio.sleep(0.025)
-                now = time.monotonic()
+                now = time.perf_counter()
                 ticks.append((now - last) * 1000)
                 last = now
             await job.result()
@@ -71,7 +71,7 @@ async def smoke(program, evidence):
                     await pending.result()
                 await asyncio.sleep(0.005)
         child, scratch = cold.process, cold.profile
-        start = time.monotonic()
+        start = time.perf_counter()
         assert pending.cancel()
         try:
             await pending.result()
@@ -79,7 +79,7 @@ async def smoke(program, evidence):
             pass
         assert pending.state == "cancelled" and child.returncode is not None
         assert not scratch.exists() and not (evidence / "cancelled.pdf").exists()
-        print(f"Cold-start cancellation and cleanup {(time.monotonic()-start)*1000:.1f} ms")
+        print(f"Cold-start cancellation and cleanup {(time.perf_counter()-start)*1000:.1f} ms")
     finally:
         await cancelled_queue.close()
     report = json.dumps(samples, indent=2)

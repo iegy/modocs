@@ -2,6 +2,8 @@
 import ctypes
 from ctypes import wintypes
 import json
+import os
+import threading
 from pathlib import Path
 import subprocess
 import sys
@@ -34,7 +36,20 @@ def contain_process_tree():
         raise ctypes.WinError(ctypes.get_last_error())
     if not kernel.AssignProcessToJobObject(job, wintypes.HANDLE(-1)):
         raise ctypes.WinError(ctypes.get_last_error())
-    # Retain the sole, non-inheritable handle for the worker's lifetime.
+    # A crashed controller cannot send cancellation while UNO is blocked.
+    # Wait on its process object without polling or inheriting its handles.
+    kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    parent = kernel.OpenProcess(0x100000, False, os.getppid())  # SYNCHRONIZE
+    if not parent:
+        raise ctypes.WinError(ctypes.get_last_error())
+    kernel.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+
+    def watch_controller():
+        kernel.WaitForSingleObject(parent, 0xffffffff)
+        os._exit(1)  # closes the sole job handle and reaps the engine tree
+
+    threading.Thread(target=watch_controller, daemon=True).start()
 
 
 def main():

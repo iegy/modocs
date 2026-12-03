@@ -1,0 +1,38 @@
+[
+  {
+    "format": ".docx",
+    "submit_ms": 0.0535,
+    "queue": 0.0,
+    "operation": 9265.99999999999,
+    "heartbeat_max_interval_ms": 47.000000000025466,
+    "heartbeat_ticks": 305,
+    "worker_pid": 6032,
+    "pages": 1,
+    "input_sha256": "86985ea0027c52b92616c8548fe61212e92033da23d556ff5df1649d83bf7a85",
+    "output_sha256": "86917fa02bacd122d8f13b0ec15ffd63cc0f90b970b09f51958a0a5d3ffac425"
+  },
+  {
+    "format": ".xlsx",
+    "submit_ms": 0.0616,
+    "queue": 0.0,
+    "operation": 250.0,
+    "heartbeat_max_interval_ms": 46.999999999997044,
+    "heartbeat_ticks": 10,
+    "worker_pid": 6032,
+    "pages": 1,
+    "input_sha256": "f860068b986062724d949d1e422bc380232b4c5aec9fdbca2ea613d3172f1e9e",
+    "output_sha256": "fd4a8c591ad2aa455212507e08da09e9dcb001c2918c9b53fd948231752ee3ef"
+  },
+  {
+    "format": ".pptx",
+    "submit_ms": 0.0448,
+    "queue": 0.0,
+    "operation": 313.0000000000166,
+    "heartbeat_max_interval_ms": 32.00000000001069,
+    "heartbeat_ticks": 11,
+    "worker_pid": 6032,
+    "pages": 1,
+    "input_sha256": "1900ecadc84363d75fa728bd4b220cd5e5db94cd49f866cd3f63c3cdd4fea814",
+    "output_sha256": "494fb581509a91b6ec584981f0650ec11b8279403aa35a5732f34bf2b8e9ddfd"
+  }
+]
