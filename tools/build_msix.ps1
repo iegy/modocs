@@ -7,7 +7,9 @@ param(
   [Parameter(Mandatory)] [string] $AppDir,
   [string] $Version = "0.0.1.0",
   [string] $Out = "dist",
-  [switch] $Test
+  [switch] $Test,
+  [scriptblock] $TestLaunch,
+  [ValidateRange(1, 300)] [int] $TestLaunchTimeoutSeconds = 30
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -24,7 +26,9 @@ python "$root/tools/validate_store_identity.py" "$stage/AppxManifest.xml"; if ($
 $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64" -Directory -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
 if (-not $sdk) { $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Directory | Where-Object { Test-Path "$($_.FullName)\x64\makeappx.exe" } | Sort-Object Name | Select-Object -Last 1; $bin = "$($sdk.FullName)\x64" } else { $bin = $sdk.FullName }
 $msix = Join-Path $Out "MoDocs-Windows.msix"; Remove-Item $msix -ErrorAction SilentlyContinue
-& "$bin\makeappx.exe" pack /d $stage /p $msix /o; if ($LASTEXITCODE) { throw "makeappx failed" }
+& "$bin\makeappx.exe" pack /d $stage /p $msix /o |
+  Where-Object { $_.Trim() -and $_ -notlike 'Processing * as a payload file.*' }
+if ($LASTEXITCODE) { throw "makeappx failed" }
 python "$root/tools/validate_store_identity.py" $msix; if ($LASTEXITCODE) { throw "packaged identity validation failed" }
 # .msixupload = zip containing the .msix (unsigned is fine for Store; Microsoft signs after certification)
 $up = Join-Path $Out "MoDocs-Windows.msixupload"; Remove-Item $up -ErrorAction SilentlyContinue
@@ -48,11 +52,21 @@ if (-not $pkg) { throw "package not installed" }
 if ($pkg.PackageFamilyName -ne $pfn) { throw "installed PFN $($pkg.PackageFamilyName) != $pfn" }
 Write-Host "Installed PFN: $($pkg.PackageFamilyName) version $($pkg.Version)"
 $marker = Join-Path $env:LOCALAPPDATA "Packages\$pfn\LocalCache\Local\MoDocs\probe.txt"
-Remove-Item $marker -ErrorAction SilentlyContinue
-Start-Process "explorer.exe" "shell:AppsFolder\$pfn!MoDocs"
-$ok = $false; foreach ($i in 1..30) { if (Test-Path $marker) { $ok = $true; break }; Start-Sleep 1 }
-if (-not $ok) { throw "packaged app did not run / write per-user marker at $marker" }
-Get-Content $marker
-Remove-AppxPackage -Package $pkg.PackageFullName
+try {
+  Remove-Item $marker -ErrorAction SilentlyContinue
+  $launch = {
+    Start-Process "explorer.exe" "shell:AppsFolder\$pfn!MoDocs"
+    for ($i = 1; $i -le $TestLaunchTimeoutSeconds; $i++) {
+      if (Test-Path $marker) { return }
+      Start-Sleep 1
+    }
+    if (-not (Test-Path $marker)) { throw "packaged app did not write its marker at $marker" }
+  }
+  if ($TestLaunch) { & $TestLaunch $pkg $launch } else { & $launch }
+  Get-Content $marker
+}
+finally {
+  Remove-AppxPackage -Package $pkg.PackageFullName
+}
 if (Get-AppxPackage -Name $cfg.identityName) { throw "uninstall failed" }
-Write-Host "install + launch + per-user data + uninstall: OK (TEST package, not a product)"
+Write-Host "install + launch + per-user data + uninstall: OK (TEST package)"

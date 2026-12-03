@@ -42,9 +42,15 @@
       ],
       "work": "Prove embedded offline DOCX, XLSX, PPTX open-edit-save-reopen on Windows x64; test package compatibility; evaluate Windows 10/11 support. Use upstream stable artifact only if legally redistributable.",
       "acceptance": "Real Windows CI or device logs, independently checked document changes, package and license evidence.",
-      "status": "pending",
-      "evidence": [],
-      "blocker": null
+      "status": "in_progress",
+      "evidence": [
+        "R01 merged at 2d75e380378753c0a72581d7b8e67cae187cb2cd. https://github.com/iegy/modocs/pull/7",
+        "LibreOffice 26.8.3 x64 MSI matched its pinned SHA-256 and valid Foundation signature. App-local Windows Server 2025 DOCX, XLSX and PPTX edits saved and reopened with outbound connections blocked. https://github.com/iegy/modocs/actions/runs/47037407532",
+        "Independent OOXML checks and re-verification of downloaded artifacts passed. Five input SHA-256 digests remained unchanged. The verifier rejected original and deliberately altered outputs. docs/relay/R02-WINDOWS-ENGINE.md",
+        "MSIX test package built, signed, installed and activated with MoDocs identity. The packaged Python egress test passed. WER event 1000 captured the native package startup failure in soffice.bin. https://github.com/iegy/modocs/actions/runs/47040426334/job/144027097882",
+        "Reviewable checkpoint: https://github.com/iegy/modocs/pull/8"
+      ],
+      "blocker": "Packaged soffice.bin exits with 0xC0000409 before UNO opens, even with direct startup. WER reports ucrtbase.dll. App-local Windows proofs pass. Collect startup diagnostics comparing read-only WindowsApps with app-private writable staging before another package build."
     },
     {
       "id": "R03",
