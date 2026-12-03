@@ -1,5 +1,16 @@
 # Current handoff — Windows First (2026-12-03)
 
+## Active shift — R08 Mo Writer
+
+The owner-approved R07.2 PR #16 is merged. Verified remote develop is `12927e8417b8a072843b719d0d56c7003cc06970`. Continue the existing draft PR #17 on `feature/r08-mo-writer`. Push each meaningful increment, including WIP, within five minutes and verify the SHA on GitHub. [R07.2 merge](https://github.com/iegy/modocs/pull/16) · [Active R08 PR](https://github.com/iegy/modocs/pull/17)
+
+- The accepted Server evidence covers basic Arabic ODT editing, original protection, recovery and live PDF at `70c03c8`; and bilingual DOC/RTF edits plus DOTX/OTT creation archives at `d957083`. Pinned Linux replays build and independently inspect all four Writer formats and the compound DOCX fixture. [R08 evidence](evidence/r08) · [Format matrix](FORMAT-MATRIX.md)
+- Collect the Windows desktop artifacts from `f500ee0`. Check Setup and Portable advanced editing, the actual image picker and embedded pixels, preview and independent print output. Inspect all four native pointer screenshots. The previous fourth crop was Font Color due to stale absolute geometry after moving the frame. [Active Windows run](https://github.com/iegy/modocs/actions/runs/47221027433) · [Previous pointer geometry](evidence/r08/04c8a89)
+- The subsequent verified WIP head `334b95dcfc083dec5797dbe08306082cc580bd8d` renders one preview page at a time. The Windows harness checks forward and back navigation in a two-page fixture against actual screenshots and independent PDF text. Include that change in the next applicable package run.
+- Keep PR #17 unmerged pending all R08 development checks and owner review. R09 follows R08. Keep the reference-hardware targets, native Windows 10/11 x64, physical print, embedded Arabic surfaces and later release gates. R16 includes Mo Drop — Powered by Jisr. [Quality gates](WINDOWS-QUALITY.md) · [Approved product plan](MASTER-PLAN.md)
+
+## Previous shifts
+
 Owner approved completing the Windows edition first (EXE installer and portable ZIP). Android and Microsoft Store are deferred, not canceled; all original feature targets remain. The existing Android job is not canceled.
 
 Windows baseline: develop `96fc2f57c6da983fc7b28d12338a568e8f230580`, PR #9. R02 headless app-local LibreOffice 26.8.3 x64 proof passed DOCX/XLSX/PPTX editing, save/reopen, independent OOXML and outbound-denial checks. [Evidence](R02-WINDOWS-ENGINE.md) · [CI](https://github.com/iegy/modocs/actions/runs/47043007182). R02 is done ONLY under the revised headless proof scope; client GUI, packaging, license inventory and Windows 10/11 acceptance remain gates. MSIX native startup is unresolved and preserved in R20.
