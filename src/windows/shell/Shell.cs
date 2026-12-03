@@ -93,13 +93,15 @@ internal sealed partial class Shell : Form
 
     async Task<string> LeaseSharedOffice(DocumentTab tab) {
         if (sharedOffice != null && sharedOffice.IsDisconnected) RetireSharedOffice(sharedOffice);
+        if (sharedOffice != null && sharedOffice.OfficeLocale != OfficeLocale && !tabs.Pages.Any(t => t.SharedHost == sharedOffice))
+            await TrimIdle(true);
         if (sharedOffice == null) {
-            sharedOffice = new EditorBridge("shared_office.py");
+            sharedOffice = new EditorBridge("shared_office.py",OfficeLocale);
             var host = sharedOffice;
             host.Lost += delegate {
                 if (!IsDisposed && IsHandleCreated) BeginInvoke((Action)delegate { RetireSharedOffice(host); });
             };
-            sharedStartup = sharedOffice.Call(new { cmd = "shared_start" });
+            sharedStartup = sharedOffice.Call(new { cmd = "shared_start", ui_language = sharedOffice.OfficeLocale });
             journal.Write("office shared-start");
         }
         tab.SharedHost = sharedOffice;
@@ -189,12 +191,14 @@ internal sealed partial class Shell : Form
         RefreshUI();
     }
 
-    async Task<EditorBridge> AcquireEditor() {
+    string OfficeLocale { get { return arabic ? "ar" : "en-US"; } }
+
+    async Task<EditorBridge> AcquireEditor(string locale) {
         var bridge = idleEditor;
         idleEditor = null;
-        if (bridge != null && !bridge.IsDisconnected) return bridge;
+        if (bridge != null && !bridge.IsDisconnected && bridge.OfficeLocale == locale) return bridge;
         if (bridge != null) await Task.Run((Action)bridge.Dispose);
-        bridge = new EditorBridge("editor.py");
+        bridge = new EditorBridge("editor.py",locale);
         bridge.Lost += delegate {
             if (!IsDisposed && IsHandleCreated) BeginInvoke((Action)delegate {
                 if (closing || !tabs.Pages.Any(t => t.Editor == bridge)) return;
@@ -347,9 +351,9 @@ internal sealed partial class Shell : Form
             string pipe = lowMemory ? await LeaseSharedOffice(tab) : null;
             leaseTime.Stop();
             if (tab.CancelOpen) throw new OperationCanceledException();
-            tab.Editor = await AcquireEditor();
+            tab.Editor = await AcquireEditor(lowMemory ? tab.SharedHost.OfficeLocale : OfficeLocale);
             if (tab.CancelOpen) throw new OperationCanceledException();
-            var result = await tab.Editor.Call(new { cmd = "open", tab = tab.Id, path, template, arabic, shared_pipe = pipe, host = parent.ToInt64(),
+            var result = await tab.Editor.Call(new { cmd = "open", tab = tab.Id, path, template, arabic, ui_language = tab.Editor.OfficeLocale, shared_pipe = pipe, host = parent.ToInt64(),
                                                    width = Math.Max(1, surface.Width), height = Math.Max(1, surface.Height) });
             if (tab.CancelOpen) throw new OperationCanceledException();
             bool freshController = Convert.ToInt32(result["import_ms"]) > 0 || Convert.ToInt32(result["uno_connect_ms"]) > 0;

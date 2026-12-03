@@ -333,6 +333,8 @@ internal sealed partial class Shell
             mode.SelectedIndex=Array.IndexOf(modes,savedAppearance);
             var reset=HomeButton(L("Reset appearance","استعادة المظهر الافتراضي"),false);reset.Name="resetTheme";
             var rtl=new CheckBox {Name="language",Text="العربية",Checked=arabic,AutoSize=true};
+            var officeLanguage=new Label {Text=L("Close open Office tabs to apply the interface language to their native controls.",
+                "أغلق تبويبات أوفيس المفتوحة لتطبيق لغة الواجهة على أدوات المحرر الأصلية."),AutoSize=true,MaximumSize=new Size(360,0)};
             var remember=new CheckBox {Name="remember",Text=L("Remember recent paths on this PC","تذكر مسارات الملفات الأخيرة على هذا الجهاز"),Checked=WorkspaceSettings.Read("History","on")=="on",AutoSize=true};
             var clear=new CheckBox {Name="clearRecent",Text=L("Clear recent paths on save","مسح قائمة الملفات الأخيرة عند الحفظ"),AutoSize=true};
             var memory = new ComboBox { Name="memoryMode", DropDownStyle=ComboBoxStyle.DropDownList, Width=330,
@@ -346,8 +348,8 @@ internal sealed partial class Shell
             var actions=new FlowLayoutPanel {AutoSize=true};
             actions.Controls.AddRange(new Control[]{ok,cancel});
             layout.Controls.AddRange(new Control[]{new Label {Text=palette.AccessibleName,AutoSize=true},palette,
-                new Label {Text=mode.AccessibleName,AutoSize=true},mode,reset,rtl,remember,clear,memoryLabel,memory,actions});
-            box.Height = 465;
+                new Label {Text=mode.AccessibleName,AutoSize=true},mode,reset,rtl,officeLanguage,remember,clear,memoryLabel,memory,actions});
+            box.Height = 515;
             box.Controls.Add(layout); box.AcceptButton=ok; box.CancelButton=cancel;Colorize(box);
             EventHandler preview=delegate {
                 ApplyAppearance(WorkspaceTheme.Choices[palette.SelectedIndex],modes[mode.SelectedIndex]);

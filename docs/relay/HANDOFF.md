@@ -210,3 +210,6 @@ Merge the approved development checkpoint into develop, then begin R07.2 in its 
 ## R07.2 implementation
 
 PR #15 merged to develop at 9f0c5142564688ce3ba2730bc227b13fac9be607. Continue on feature/r07-2-hybrid-design. The first checkpoint wires the four approved palettes, Light/Dark/Automatic, live preview, cancel, and reset into the working shell. Verify the new Windows palette/appearance and native editor retention assertions. Continue with document tab operations and supported bundled Office UI localization. Keep R07.2 in progress and R08 dependent on it.
+
+
+Native Office launches now pass the supported LibreOffice --language argument for Arabic or English into the private profile. Warm engine reuse is scoped to the locale. An active shared low-memory engine keeps its existing locale until it can be retired without closing an open document. Added package resource checks and a Windows UNO locale assertion. Python compilation and 24 regressions passed. Tooltips and full RTL/native acceptance still need real UI evidence. [Pinned LibreOffice locale precedence](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/app/langselect.cxx)

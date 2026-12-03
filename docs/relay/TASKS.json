@@ -237,7 +237,8 @@
       "acceptance": "Test actual accessible Arabic and English UI in both distributions, all theme and appearance modes, preference migration/persistence, RTL/LTR tabs and panels, live editor state retention, safe session restore, low-memory behavior, and matched screenshots, timings, and package hashes. Demonstrate native toolbar and tooltip localization or supported accessible equivalents. Keep application-owned strings localized and record third-party limitations. All R22/R23 and release targets remain mandatory.",
       "status": "in_progress",
       "evidence": [
-        "Integrated owner-approved R07.1 via PR #15 at develop 9f0c514. Implemented four workspace palettes, persisted Light/Dark/Automatic, live settings preview, cancel, reset and shared application-owned viewer colors. The new Windows regression exercises every palette and appearance, contrast, preview rollback, persisted selection and live HWND retention. Windows execution pending."
+        "Integrated owner-approved R07.1 via PR #15 at develop 9f0c514. Implemented four workspace palettes, persisted Light/Dark/Automatic, live settings preview, cancel, reset and shared application-owned viewer colors. The new Windows regression exercises every palette and appearance, contrast, preview rollback, persisted selection and live HWND retention. Windows execution pending.",
+        "Native Office launches now pass the supported LibreOffice --language argument for Arabic or English into the private profile. Warm engine reuse is scoped to the locale. An active shared low-memory engine keeps its existing locale until it can be retired without closing an open document. Added package resource checks and a Windows UNO locale assertion. Python compilation and 24 regressions passed. Tooltips and full RTL/native acceptance still need real UI evidence."
       ],
       "blocker": null
     },

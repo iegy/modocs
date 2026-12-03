@@ -3,6 +3,12 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $controller = Join-Path $App 'controller'
 $program = Join-Path $App 'runtime/program'
+$arabicCatalog = Join-Path $program 'resource/ar/LC_MESSAGES/svx.mo'
+$arabicRegistry = Join-Path $App 'runtime/share/registry/res/registry_ar.xcd'
+foreach ($localeFile in $arabicCatalog, $arabicRegistry) {
+    if (!(Test-Path -LiteralPath $localeFile -PathType Leaf)) { throw "Missing bundled Arabic UI resource: $localeFile" }
+    Write-Host "Arabic Office UI resource $([IO.Path]::GetRelativePath($App, $localeFile)) SHA-256 $((Get-FileHash -LiteralPath $localeFile).Hash)"
+}
 $core = @(Get-ChildItem $program -Filter 'python-core-*' -Directory)
 if ($core.Count -ne 1) { throw 'Expected the single bundled Python runtime' }
 $python = Join-Path $core[0].FullName 'bin/python.exe'

@@ -79,7 +79,7 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
 
 
 class Editor:
-    def __init__(self, program, session, shared_pipe=None):
+    def __init__(self, program, session, shared_pipe=None, ui_language="en-US"):
         started = time.monotonic()
         self.session = session
         self.tabs = {}
@@ -90,7 +90,7 @@ class Editor:
             profile = prepare_profile(program, session)
             self.office = subprocess.Popen(
                 [str(program / "soffice.exe"), "-env:UserInstallation=" + profile.as_uri(),
-                 "--nologo", "--nodefault", "--norestore", "--nofirststartwizard",
+                 "--nologo", "--nodefault", "--norestore", "--nofirststartwizard", "--language=" + ui_language,
                  "--accept=" + address + ";StarOffice.ServiceManager"],
                 cwd=program, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL)
@@ -222,6 +222,11 @@ class Editor:
         if cmd == "focus":
             frame.activate()
             frame.getComponentWindow().setFocus()
+        elif cmd == "ui_locale":
+            provider = self.service("com.sun.star.configuration.ConfigurationProvider")
+            config = provider.createInstanceWithArguments("com.sun.star.configuration.ConfigurationAccess",
+                                                          (prop("nodepath", "/org.openoffice.Setup/L10N"),))
+            return {"locale": config.getPropertyValue("ooLocale")}
         elif cmd == "arabic":
             if ext in VIEW_ONLY:
                 raise ValueError("Read-only")
@@ -352,7 +357,7 @@ def main():
         try:
             fresh = editor is None
             if fresh:
-                editor = Editor(program, session, req.get("shared_pipe"))
+                editor = Editor(program, session, req.get("shared_pipe"), req.get("ui_language", "en-US"))
             info = editor.dispatch(req)
             if req["cmd"] == "open" and not fresh:
                 info.update(uno_connect_ms=0, import_ms=0)

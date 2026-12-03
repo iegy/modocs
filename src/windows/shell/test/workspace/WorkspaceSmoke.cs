@@ -312,13 +312,16 @@ internal static class WorkspaceSmoke
         recent.PerformClick();
         await Wait(() => shell.Current != null && shell.Current.FilePath == notes && !shell.Current.Busy, "Open recent");
         var handle = shell.Current.Child;
+        await CheckOfficeLocale(shell.Current,"en-US");
         await CheckThemePalettes(shell,evidence);
         Item(shell, "Favorite").PerformClick();
         await SetOptions(shell, true, true, false, true);
         Require(shell.Current.Child == handle && Shell.IsChild(shell.Handle, handle), "Editor survived theme and RTL change");
+        await CheckOfficeLocale(shell.Current,"en-US");
         Require(WorkspaceSettings.Paths("Recent").Length == 0, "Clear history");
         Require(await shell.CloseDocument(shell.Current), "Close favorite after changing settings " + shell.LastError);
         Require(await shell.OpenDocument(sheet), "Open with disabled history");
+        await CheckOfficeLocale(shell.Current,"ar");
         Require(await shell.CloseDocument(shell.Current), "Close with disabled history");
         Require(WorkspaceSettings.Paths("Recent").Length == 0, "Disabled history stayed empty");
         Console.WriteLine("PASS themes, RTL, templates, search, recent files, favorite and settings.");
@@ -327,6 +330,8 @@ internal static class WorkspaceSmoke
     static async Task Restart(Shell shell, string evidence)
     {
         CheckHome(shell, true, true);
+        Require(WorkspaceSettings.Read("ThemePalette", "") == "violet" && shell.BackColor == WorkspaceTheme.Find("violet").Canvas(true),
+            "Fresh process restored Violet and Dark");
         string notes = Path.Combine(evidence, "minutes.docx");
         var button = Children(shell).OfType<Button>().Single(b => ShowsFile(b, notes));
         button.PerformClick();
@@ -335,6 +340,14 @@ internal static class WorkspaceSmoke
         Require(await shell.CloseDocument(shell.Current), "Close favorite");
         Require(!Children(shell).OfType<Button>().Any(b => ShowsFile(b, notes)), "Removed favorite while history disabled");
         Console.WriteLine("PASS fresh process restored theme, language, history policy and favorite.");
+    }
+
+    static async Task CheckOfficeLocale(DocumentTab tab,string expected)
+    {
+        var result=await tab.Editor.Call(new { cmd="ui_locale",tab=tab.Id });
+        string actual=(string)result["locale"];
+        Require(String.Equals(actual,expected,StringComparison.OrdinalIgnoreCase),"Native Office UI locale " + actual + " expected " + expected);
+        Console.WriteLine("PASS embedded Office interface locale " + actual);
     }
 
     static int CheckGlyphs(Bitmap reference, Bitmap actual, Rectangle region) {
