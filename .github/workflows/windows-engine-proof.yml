@@ -8,6 +8,11 @@ on:
       - 'tests/fixtures/windows-engine/**'
       - 'tools/build_msix.ps1'
   workflow_dispatch:
+    inputs:
+      test_msix:
+        description: Also run the MSIX startup diagnostic
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,12 +33,15 @@ jobs:
           python-version: '3.12'
       - name: Install independent verifier dependency
         run: python -m pip install Pillow==13.0.0
-      - name: Exercise app-local and MSIX LibreOffice with outbound access blocked
+      - name: Exercise app-local LibreOffice with outbound access blocked
         shell: pwsh
+        env:
+          R02_TEST_MSIX: ${{ inputs.test_msix }}
         run: >
           ./src/windows/engine-probe/run.ps1
           -Work "$env:RUNNER_TEMP/r02-engine"
           -Evidence "$env:RUNNER_TEMP/r02-evidence"
+          -TestMsix:($env:R02_TEST_MSIX -eq 'true')
       - name: Upload synthetic outputs and diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

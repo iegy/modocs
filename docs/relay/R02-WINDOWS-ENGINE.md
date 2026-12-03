@@ -28,11 +28,15 @@ The MSIX follow-up stages the same engine under the existing MoDocs Store identi
 
 The second MSIX run verified the relocated interpreter and the packaged egress control with Windows socket error 10013. The Office launcher returned `0xC0000409` before the UNO pipe opened. The app-local round trips outside MSIX passed again. The follow-up tests the native `soffice.bin` entry point directly and captures Windows crash events. [Second MSIX run](https://github.com/iegy/modocs/actions/runs/47039182731) · [Upstream Windows launcher](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/win32/source/loader.cxx)
 
+The direct native entry point also exited with `0xC0000409`. Windows Application Error event 1000 identified LibreOffice `soffice.bin` 26.8.3.1 as the faulting process and `ucrtbase.dll` 10.0.26100.33648 as the faulting module. Its recorded package identity was `iegy.netMOHAMMEDHUSSEIN.MoDocs_0.0.1.0_x64__g4tsa1896qc42`. This narrows the problem to native startup after package activation and Python egress verification. The faulting module and status alone do not identify the underlying cause. The app-local round trips and independent checks passed again in the same job. [Native startup and Windows events][direct-msix]
+
+The repeatable pull-request gate verifies the app-local engine. MSIX is an opt-in diagnostic so changes can preserve the verified gate while the native startup issue is investigated. Before rebuilding another package, compare the failing packaged startup with an app-private writable staging directory using the same runtime and collect LibreOffice startup logs. R02 remains in progress for the MSIX engine path.
+
 The Foundation lists Windows 10 and 11 for this release. This verification uses Windows Server CI with Win32 headless integration. Windows 10 and 11 client UI, visual fidelity beyond the checked document structures and pixels, and production Store certification need separate evidence. [Upstream system requirements](https://www.libreoffice.org/get-help/system-requirements/)
 
 ## Reproduction
 
-The workflow runs on pull requests to `develop` that touch the Windows proof. It installs the pinned verifier dependency, downloads and checks the pinned MSI, then runs this command on the standard Windows x64 image with an elevated PowerShell session. Use fresh working and evidence directories. The package check also uses .NET and the Windows SDK tools on that runner.
+The workflow runs on pull requests to `develop` that touch the Windows proof. It installs the pinned verifier dependency, downloads and checks the pinned MSI, then runs this command on the standard Windows x64 image with an elevated PowerShell session. Use fresh working and evidence directories. Add `-TestMsix` to exercise the package diagnostic with .NET and the Windows SDK tools. The workflow also exposes a manual `test_msix` input.
 
 ```powershell
 python -m pip install Pillow==13.0.0
@@ -44,3 +48,5 @@ To inspect downloaded artifacts on a separate machine, run the verifier with the
 ```bash
 python src/windows/engine-probe/verify.py tests/fixtures/windows-engine evidence/input-sha256.json --outputs evidence/documents
 ```
+
+[direct-msix]: https://github.com/iegy/modocs/actions/runs/47040426334/job/144027097882

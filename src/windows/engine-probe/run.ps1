@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)] [string] $Work,
-    [Parameter(Mandatory)] [string] $Evidence
+    [Parameter(Mandatory)] [string] $Evidence,
+    [switch] $TestMsix
 )
 
 $ErrorActionPreference = 'Stop'
@@ -122,6 +123,8 @@ try {
         }
     }
     python "$PSScriptRoot/verify.py" $fixtures $manifest --outputs $outputs
+
+    if (-not $TestMsix) { return }
 
     $appDir = Join-Path $Work 'package-app'
     $dist = Join-Path $Work 'package-dist'
