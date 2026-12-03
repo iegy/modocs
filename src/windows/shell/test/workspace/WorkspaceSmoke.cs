@@ -303,8 +303,8 @@ internal static class WorkspaceSmoke
                 await Task.Run((Action)print.Print);
                 var output = controller.GetPreviewPageInfo();
                 Require(output.Length == 1 && output[0].Image.Width > 0, "Print preview contains bilingual page");
-                using (var image = output[0].Image)
-                using (var raster = new Bitmap(image, new Size(612,792))) raster.Save(Path.Combine(evidence,"print-preview.png"));
+                using (var printedPage = output[0].Image)
+                using (var raster = new Bitmap(printedPage, new Size(612,792))) raster.Save(Path.Combine(evidence,"print-preview.png"));
             } else Console.WriteLine("Physical/driver preview untested: no default printer on this Windows host");
         }
         Require(await shell.CloseDocument(shell.Current), "Close bilingual PDF");
