@@ -243,7 +243,8 @@
         "Added an expandable/compact contextual ribbon, independently collapsible navigation and document properties panels, fullscreen and distraction-free mode. Fullscreen updates the existing Windows frame without replacing its HWND. Added Windows checks for the selected document, attached editor, panel collapse and restored window bounds. Windows execution pending.",
         "Centralized Windows shell, workspace, dialog, PDF/image viewer and Mo Arabic strings in a single English-to-Arabic catalog with automated key and format-slot checks. Open application-owned viewers relocalize without resetting their document state. The installer uses the compiler-provided Arabic RTL catalog and localized MoDocs task messages. Added the terminology glossary. The shell and Windows workspace harness compiled locally as C# 5 against .NET Framework 4.8 reference assemblies. All 26 Python regressions passed. The combined Windows candidate still needs runtime and installer evidence.",
         "The first R07.2 theme-only candidate af9ccfb passed packaged Windows Server desktop. All four themes and three appearance modes exercised live; the report preserves English/Arabic light and dark screenshots, a Violet editor screenshot, and fresh-process settings evidence. Pinned LibreOffice Arabic source confirms .uno:LineSpacing TooltipLabel translates “Set Line Spacing” as “اضبط تباعد الأسطر”. The combined candidate now checks the actual loaded tooltip metadata as well as UNO UI locale in its embedded Writer/Calc regression. Combined RTL, installer and wider native interaction evidence remains outstanding. https://github.com/iegy/modocs/actions/runs/47176452894/artifacts/15761317221",
-        "Extended theme tokens to shell menus and selected tabs, and updated the bilingual bundled quick start with current keyboard, appearance and workspace restore controls. Corrected the capability matrix to cite the verified virtual XLSX and PDF results while leaving physical print open. Final combined desktop and benchmark run pending."
+        "Extended theme tokens to shell menus and selected tabs, and updated the bilingual bundled quick start with current keyboard, appearance and workspace restore controls. Corrected the capability matrix to cite the verified virtual XLSX and PDF results while leaving physical print open. Final combined desktop and benchmark run pending.",
+        "The theme-only af9ccfb build passed all Windows Shell jobs. Its standalone package hashes match the desktop evidence. On Windows Server under a 900 MiB application cap it measured 5424.5 ms cold Writer, 427.5 ms warm Writer and 406.3 MiB process-tree private memory at first Writer open. These are Server observations for the theme checkpoint. The combined candidate 5d0d6d9 has its own Windows run. https://github.com/iegy/modocs/actions/runs/47176452894"
       ],
       "blocker": null
     },
@@ -253,7 +254,7 @@
       "deps": [
         "R07.2"
       ],
-      "work": "DOCX/ODT create/edit/save; DOC/RTF fidelity; text/paragraph/table/image formatting, page layout, headers/footer, search/replace, print/export, comments, track changes, spelling and TOC where supported. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
+      "work": "DOCX, ODT, DOC and RTF editing, safe save and fidelity; text/paragraph/table/image formatting, page layout, headers/footer, search/replace, print/export, comments, track changes, spelling and TOC where supported. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Round-trip and fidelity fixture matrix including Arabic; explicit unsupported gaps.",
       "status": "pending",
       "evidence": [],
@@ -277,7 +278,7 @@
       "deps": [
         "R07"
       ],
-      "work": "PPTX/ODP/PPT; slide editing, layouts, images, tables, shapes, transitions, presenter notes and export. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
+      "work": "PPTX/ODP/PPT; slide editing, themes, layouts, images, tables, shapes, transitions, presentation mode, presenter notes and export. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Round-trip and render comparisons.",
       "status": "pending",
       "evidence": [],
@@ -316,7 +317,7 @@
         "R10",
         "R11"
       ],
-      "work": "Offline import/export including PDF and supported office formats, batch processing, truthful conversion matrix and metadata cleaning. Mo Automation and Mo Toolbox: saved local batch recipes, sequential operations, per-file error handling, cancellation, independent output validation; supported format matrix.",
+      "work": "Offline import/export including PDF and supported office formats, batch processing, truthful conversion matrix and metadata cleaning. Mo Automation and Mo Toolbox: saved local batch recipes, sequential operations, per-file error handling, cancellation, independent output validation; supported format matrix. Mo Image: crop, resize, rotate, flip, color, brightness and contrast adjustments, bounded undo/redo, conversion and output quality settings.",
       "acceptance": "Cross-format output and batch cancellation tests. Advanced image editing requires validated crop, resize and color adjustment with bounded undo and safe publication.",
       "status": "pending",
       "evidence": [],

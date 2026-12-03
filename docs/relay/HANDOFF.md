@@ -228,3 +228,6 @@ The first R07.2 theme-only candidate af9ccfb passed packaged Windows Server desk
 
 
 Extended theme tokens to shell menus and selected tabs, and updated the bilingual bundled quick start with current keyboard, appearance and workspace restore controls. Corrected the capability matrix to cite the verified virtual XLSX and PDF results while leaving physical print open. Final combined desktop and benchmark run pending. [Draft PR #16](https://github.com/iegy/modocs/pull/16)
+
+
+The theme-only af9ccfb build passed all Windows Shell jobs. Its standalone package hashes match the desktop evidence. On Windows Server under a 900 MiB application cap it measured 5424.5 ms cold Writer, 427.5 ms warm Writer and 406.3 MiB process-tree private memory at first Writer open. These are Server observations for the theme checkpoint. The combined candidate 5d0d6d9 has its own Windows run. [Theme Windows run](https://github.com/iegy/modocs/actions/runs/47176452894) · [Raw samples](https://github.com/iegy/modocs/actions/runs/47176452894/artifacts/15762831692) · [Combined Windows run](https://github.com/iegy/modocs/actions/runs/47179494701)
