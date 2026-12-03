@@ -1,0 +1,10 @@
+System.Exception: Ctrl+S did not open the shell save dialog
+   at GuiSmoke.<SaveThroughKeyboard>d__6.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at GuiSmoke.<Run>d__5d.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at GuiSmoke.<>c__DisplayClass76.<<Main>b__75>d__78.MoveNext()
