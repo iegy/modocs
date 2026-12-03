@@ -388,7 +388,7 @@ internal static class WorkspaceSmoke
         var host=Children(shell).OfType<DocumentHost>().Single();
         var writer=shell.Current;
         var handle=writer.Child;
-        CheckWorkspaceView(shell,writer,evidence);
+        await CheckWorkspaceView(shell,writer,evidence);
         Require(await shell.OpenDocument(sheet),"Open Calc for tab operations");
         var calc=shell.Current;
         Require(await shell.OpenDocument(slides),"Open Impress for tab operations");
@@ -402,6 +402,7 @@ internal static class WorkspaceSmoke
         Require(writer.Child==handle && presentation.Child==slideHandle,"Reorder leaves native children attached");
         TabMenu(shell,"vertical");
         Require(strip.Dock==DockStyle.Left && Shell.IsChild(host.Handle,slideHandle),"Vertical tab strip keeps editor ancestry");
+        await Task.Delay(150);
         Capture(shell,evidence,"vertical-tabs");
         TabMenu(shell,"horizontal");
         Require(strip.Dock==DockStyle.Top && WorkspaceSettings.Read("TabLayout","")=="horizontal","Return to horizontal tabs");
@@ -425,24 +426,33 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS pin, reorder, vertical layout, tab search, close others and reopen.");
     }
 
-    static async Task DragTab(ToolStrip strip,DocumentTab from,DocumentTab after)
+    static Task DragTab(ToolStrip strip,DocumentTab from,DocumentTab after)
     {
         var source=strip.Items.Cast<ToolStripItem>().Single(item=>item.Text==from.Text).Bounds;
         var target=strip.Items.Cast<ToolStripItem>().Single(item=>item.Text==after.Text).Bounds;
         var start=strip.PointToScreen(new Point(source.Left+source.Width/4,source.Top+source.Height/2));
         var end=strip.PointToScreen(new Point(target.Right-3,target.Top+target.Height/2));
         Require(SetCursorPos(start.X,start.Y),"Move pointer to Writer tab");
+        int threshold=SystemInformation.DragSize.Width+4;
+        Console.WriteLine("Start hardware-style tab drag");
         mouse_event(0x0002,0,0,0,UIntPtr.Zero);
-        try {
-            await Task.Delay(80);
-            Require(SetCursorPos(start.X+SystemInformation.DragSize.Width+4,start.Y),"Cross tab drag threshold");
-            await Task.Delay(120);
-            Require(SetCursorPos(end.X,end.Y),"Move pointer past Calc tab midpoint");
-            await Task.Delay(120);
-        } finally { mouse_event(0x0004,0,0,0,UIntPtr.Zero); }
+        // Windows enters its OLE drag loop on the UI thread. Release the pointer
+        // from a worker so release does not wait for the UI drag loop to finish.
+        return Task.Run(delegate {
+            try {
+                System.Threading.Thread.Sleep(80);
+                Require(SetCursorPos(start.X+threshold,start.Y),"Cross tab drag threshold");
+                System.Threading.Thread.Sleep(120);
+                Require(SetCursorPos(end.X,end.Y),"Move pointer past Calc tab midpoint");
+                System.Threading.Thread.Sleep(120);
+            } finally {
+                mouse_event(0x0004,0,0,0,UIntPtr.Zero);
+                Console.WriteLine("Released hardware-style tab drag");
+            }
+        });
     }
 
-    static void CheckWorkspaceView(Shell shell,DocumentTab document,string evidence)
+    static async Task CheckWorkspaceView(Shell shell,DocumentTab document,string evidence)
     {
         var view=Children(shell).OfType<ToolStrip>().SelectMany(strip=>strip.Items.OfType<ToolStripDropDownButton>())
             .Single(item=>item.Text=="View");
@@ -462,6 +472,7 @@ internal static class WorkspaceSmoke
         var list=Children(shell).OfType<ListBox>().Single(control=>control.AccessibleName=="Open document navigation");
         var path=Children(shell).OfType<TextBox>().Single(control=>control.AccessibleName=="Document path");
         Require(list.Visible && list.SelectedItem==document && path.Visible && path.Text==document.FilePath,"Live navigation and document properties");
+        await Task.Delay(150);
         Capture(shell,evidence,"workspace-panels");
         choose("navigationPanel");choose("propertiesPanel");
         Require(!list.Visible && !path.Visible,"Panels collapse independently");
