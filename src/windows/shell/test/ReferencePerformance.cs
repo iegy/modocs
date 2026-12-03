@@ -30,10 +30,13 @@ internal static class ReferencePerformance {
             !AssignProcessToJobObject(job,Process.GetCurrentProcess().Handle)) throw new InvalidOperationException("Reference memory job setup failed");
     }
     static void Require(bool ok,string stage) { if (!ok) throw new InvalidOperationException(stage); }
+    static void Sample(string csv,string scenario,long elapsed) {
+        Performance.Sample(csv,scenario,elapsed,Path.Combine(Path.GetDirectoryName(csv),"process-samples.csv"));
+    }
     static async Task Open(Shell shell,string csv,string scenario,string path) {
         var clock = Stopwatch.StartNew();
         Require(await shell.OpenDocument(path),scenario + " " + shell.LastError);
-        Performance.Sample(csv,scenario,clock.ElapsedMilliseconds);
+        Sample(csv,scenario,clock.ElapsedMilliseconds);
         if (shell.Current.OpeningTimes != null) File.AppendAllText(Path.Combine(Path.GetDirectoryName(csv),"open-stages.csv"),
             scenario + "," + shell.Current.OpeningTimes + Environment.NewLine);
     }
@@ -49,9 +52,9 @@ internal static class ReferencePerformance {
         shell.Shown += async delegate {
             try {
                 Require(shell.LowMemory,"Low-memory mode was not selected");
-                Performance.Sample(csv,"shell_ready",(long)(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds);
+                Sample(csv,"shell_ready",(long)(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds);
                 await Task.Delay(250);
-                Performance.Sample(csv,"idle",0);
+                Sample(csv,"idle",0);
                 await Open(shell,csv,"first_writer",writer);
                 Require(await shell.CloseDocument(shell.Current),"Close first Writer");
                 await Open(shell,csv,"warm_writer",writer);
@@ -63,7 +66,7 @@ internal static class ReferencePerformance {
                 Require(await shell.CloseDocument(second), "Close shared Calc frame");
                 Require(secondController.IsDisconnected && !first.Editor.IsDisconnected,
                     "Release the idle Calc controller while Writer retains the shared engine");
-                Performance.Sample(csv, "after_secondary_close", 0);
+                Sample(csv, "after_secondary_close", 0);
                 Require(await shell.CloseDocument(first), "Close shared Writer frame");
                 string pdf = Path.GetFullPath(Path.Combine(fixture,"..","pdf","bilingual.pdf"));
                 await Open(shell,csv,"small_pdf",pdf);
@@ -72,7 +75,7 @@ internal static class ReferencePerformance {
                 Require(await shell.CloseDocument(shell.Current),"Close image");
                 if (args[3] == "1") {
                     await Task.Delay(37000);
-                    Performance.Sample(csv,"after_idle_release",0);
+                    Sample(csv,"after_idle_release",0);
                     Require(shell.OfficePoolEmpty,"Idle service retained");
                 }
             } catch (Exception ex) { Console.Error.WriteLine(ex); exit = 1; }

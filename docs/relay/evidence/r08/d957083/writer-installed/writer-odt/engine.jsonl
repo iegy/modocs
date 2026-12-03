@@ -1,0 +1,5 @@
+{"stage": "engine-connected", "pid": 3176, "time": 1796337455.879821, "shared": false}
+{"stage": "before-store", "pid": 3176, "time": 1796337458.9336627, "tab": 1, "generation": 50, "saved": 0, "modified": true}
+{"stage": "after-store", "pid": 3176, "time": 1796337459.0409322, "tab": 1, "generation": 51, "saved": 0, "modified": true}
+{"stage": "store-idles-drained", "pid": 3176, "time": 1796337459.041884, "tab": 1, "generation": 51, "saved": 0, "modified": true}
+{"stage": "clean-baseline", "pid": 3176, "time": 1796337459.0430992, "tab": 1, "generation": 52, "saved": 52, "modified": false}

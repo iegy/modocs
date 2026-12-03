@@ -30,8 +30,13 @@ internal static class NativeKeyboard
         }
     }
 
-    internal static bool EditorFocused(DocumentTab tab) {
+    internal static IntPtr FocusedWindow() {
         var info=new GuiThread {Size=Marshal.SizeOf(typeof(GuiThread))};
-        return GetGUIThreadInfo(0,ref info) && (info.Focus==tab.Child || Shell.IsChild(tab.Surface.Handle,info.Focus));
+        return GetGUIThreadInfo(0,ref info) ? info.Focus : IntPtr.Zero;
+    }
+
+    internal static bool EditorFocused(DocumentTab tab) {
+        IntPtr focus=FocusedWindow();
+        return focus==tab.Child || Shell.IsChild(tab.Surface.Handle,focus);
     }
 }

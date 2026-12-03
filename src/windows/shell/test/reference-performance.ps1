@@ -19,6 +19,7 @@ try {
     & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /main:ReferencePerformance "/r:$App\MoDocs.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll "/out:$runner" "$PSScriptRoot\Performance.cs" "$PSScriptRoot\ReferencePerformance.cs"
     $csv = Join-Path $Evidence samples.csv
     'scenario,elapsed_ms,tree_private_bytes,tree_cpu_ms,process_count' > $csv
+    'scenario,pid,parent_pid,image,private_bytes,cpu_ms' > "$Evidence/process-samples.csv"
     'scenario,lease_ms,integrity_ms,launch_ms,imports_ms,uno_connect_ms,snapshot_ms,model_ms' > "$Evidence/open-stages.csv"
     foreach ($sample in 1..10) {
         $proc = Start-Process $runner -ArgumentList "`"$csv`" `"$fixtures`" $mode $sample" -PassThru -NoNewWindow

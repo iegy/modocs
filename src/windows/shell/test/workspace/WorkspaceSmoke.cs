@@ -55,6 +55,7 @@ internal static class WorkspaceSmoke
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window, System.Text.StringBuilder buffer, int capacity);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr window, System.Text.StringBuilder buffer, int capacity);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool SetWindowText(IntPtr window,string text);
 
     static IntPtr VisibleHelperWindow(Process helper, string className,string caption=null) {
         if (helper == null || helper.HasExited) return IntPtr.Zero;
@@ -741,6 +742,19 @@ internal static class WorkspaceSmoke
         await Wait(()=>Application.OpenForms["WriterSpell"]==null && !tab.Busy,"Apply the spelling correction to the native selection");
     }
 
+    static async Task ReviewWriterInsertion(Shell shell,DocumentTab tab,string text,string action) {
+        await TypeWriter(shell,tab,text,true);
+        var range=await tab.Editor.Call(new {cmd="writer_search",tab=tab.Id,query=text,
+            match_case=true,undo_label=""});
+        Require((string)range["state"]=="found","Select an actual tracked Arabic insertion");
+        var review=(ToolStripDropDownButton)Item(shell,"مراجعة التغييرات");
+        review.ShowDropDown();
+        Require(review.DropDown.RightToLeft==RightToLeft.Yes,"Arabic review menu is right-to-left");
+        review.DropDownItems.Find(action,false).Single().PerformClick();
+        review.HideDropDown();
+        await Wait(()=>!tab.Busy && shell.LastError==null,"Apply native revision review from the Writer menu");
+    }
+
     static async Task CheckWriterPrint(Shell shell,DocumentTab tab,string evidence) {
         if(!PrinterSettings.InstalledPrinters.Cast<string>().Contains("Microsoft Print to PDF")) {
             Console.WriteLine("Writer preview and virtual printing unavailable on this host");
@@ -777,7 +791,11 @@ internal static class WorkspaceSmoke
             image.SetPixel(8,8,Color.FromArgb(210,85,64));
             image.Save(picture,System.Drawing.Imaging.ImageFormat.Png);
         }
-        shell.BeginInvoke((Action)(async delegate {await shell.Command("writerPicture");}));
+        var finished=new TaskCompletionSource<bool>();
+        shell.BeginInvoke((Action)(async delegate {
+            try {await shell.Command("writerPicture"); finished.TrySetResult(true);}
+            catch(Exception error) {finished.TrySetException(error);}
+        }));
         IntPtr picker=IntPtr.Zero;
         await Wait(()=>{
             picker=GetForegroundWindow();
@@ -787,11 +805,23 @@ internal static class WorkspaceSmoke
             GetClassName(picker,name,name.Capacity);
             return owner==(uint)Process.GetCurrentProcess().Id && name.ToString()=="#32770";
         },"Open the actual local image picker");
-        Clipboard.SetText(picture);
-        SendKeys.SendWait("^a");
-        SendKeys.SendWait("^v");
-        SendKeys.SendWait("{ENTER}");
-        await Wait(()=>!IsWindowVisible(picker) && !tab.Busy && shell.LastError==null,"Normalize and insert the selected image");
+        SendKeys.SendWait("%n");
+        IntPtr filename=IntPtr.Zero;
+        await Wait(()=>{
+            filename=NativeKeyboard.FocusedWindow();
+            var name=new System.Text.StringBuilder(64);
+            GetClassName(filename,name,name.Capacity);
+            return Shell.IsChild(picker,filename) && name.ToString()=="Edit";
+        },"The actual file name field owns the keyboard");
+        picture=Path.GetFullPath(picture);
+        var filenameText=new System.Text.StringBuilder(picture.Length+16);
+        Require(File.Exists(picture) && SetWindowText(filename,picture),"Set the absolute image path on the file name field");
+        GetWindowText(filename,filenameText,filenameText.Capacity);
+        Require(filenameText.ToString()==picture,"The native picker contains the full existing PNG path");
+        Key(Keys.Enter);
+        await Wait(()=>finished.Task.IsCompleted,"Finish image normalization and insertion after the real picker closes",20000);
+        await finished.Task;
+        Require(!tab.Busy && shell.LastError==null,"Insert the image into Writer "+shell.LastError);
     }
 
     static async Task CheckOdt(Shell shell, string evidence) {
@@ -821,7 +851,9 @@ internal static class WorkspaceSmoke
         Require(sourceXml.Descendants(office+"annotation").Any(item=>item.Value.Contains(comment)),"ODF preserves the Arabic comment");
         XNamespace drawing="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0";
         XNamespace link="http://www.w3.org/1999/xlink";
-        string asset=(string)sourceXml.Descendants(drawing+"image").Single().Attribute(link+"href");
+        var images=sourceXml.Descendants(drawing+"image").ToArray();
+        Require(images.Length==1,"The saved ODT contains exactly one real Writer image");
+        string asset=(string)images[0].Attribute(link+"href");
         Require(asset.StartsWith("Pictures/",StringComparison.Ordinal),"Writer stores the image inside the ODT package");
         using(var archive=ZipFile.OpenRead(source))
         using(var stream=archive.GetEntry(asset).Open())
@@ -851,6 +883,8 @@ internal static class WorkspaceSmoke
         await Wait(()=>tracking.Checked && !tab.Busy,"Turn on editable Writer tracking");
         await TypeWriter(shell,tab,"تغيير متعقّب",true);
         await CorrectWriterSpelling(shell,tab,"العرببية","العربية");
+        await ReviewWriterInsertion(shell,tab,"مراجعة مقبولة","accept");
+        await ReviewWriterInsertion(shell,tab,"مراجعة مرفوضة","reject");
         await shell.CheckpointEdits();
         string recovery=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "MoDocs","Recovery",tab.RecoveryId+".odt.recovery");
@@ -868,6 +902,8 @@ internal static class WorkspaceSmoke
         Require(copiedXml.Descendants(text+"changed-region").Any(revision=>revision.Element(text+"insertion")!=null) &&
             paragraphs.Contains("تغيير متعقّب"),"ODF preserves the visible Arabic insertion and tracks it");
         Require(paragraphs.Contains("العربية") && !paragraphs.Contains("العرببية"),"Saved Writer body contains the applied Arabic spelling correction");
+        Require(paragraphs.Contains("مراجعة مقبولة") && !paragraphs.Contains("مراجعة مرفوضة"),
+            "The actual review menu accepts one Arabic insertion and rejects another");
         await CloseTemplate(shell,tab,"Close edited ODT");
         Console.WriteLine("PASS Arabic Writer ODT creation, keyboard edit, reopen, protected recovery, export and package inspection");
     }

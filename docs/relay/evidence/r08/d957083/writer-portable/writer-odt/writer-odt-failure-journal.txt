@@ -1,0 +1,10 @@
+version=0.7.1 os-build=26100 cpu=AMD EPYC 7763 64-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12617 shell-private-MiB=42
+--- session ---
+2026-12-03T22:36:33.0679137Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 7763 64-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=13068 shell-private-MiB=25
+2026-12-03T22:36:33.0699271Z memory-mode low
+2026-12-03T22:36:35.8547027Z open start
+2026-12-03T22:36:36.0308878Z office shared-start
+2026-12-03T22:36:52.4072512Z office lease,integrity,launch,imports,uno,snapshot,model-ms=3539,0,2,254,11372,0,1293
+2026-12-03T22:36:52.9131164Z open completed duration-ms=17057
+2026-12-03T22:36:57.8941748Z save start
+2026-12-03T22:36:58.1104620Z save completed duration-ms=216
