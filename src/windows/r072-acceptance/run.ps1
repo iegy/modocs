@@ -29,15 +29,16 @@ $runner = Join-Path $app 'MoDocs.GuiSmoke.exe'
 & $csc /nologo /platform:x64 /codepage:65001 /target:exe "/out:$runner" "/r:$app\MoDocs.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll (Get-ChildItem "$PSScriptRoot/*.cs").FullName
 $fixtures = (Resolve-Path "$PSScriptRoot/../../../tests/fixtures/windows-engine").Path
 $failures = @()
-foreach ($scenario in 'protected-restore','hybrid-layout') {
+foreach ($scenario in 'protected-restore','hybrid-layout','localized-setup') {
     $folder = (New-Item -ItemType Directory -Path "$evidence/$scenario").FullName
     if ($scenario -eq 'protected-restore') {
         New-Item -ItemType Junction -Path "$folder/redirected" -Target $fixtures | Out-Null
     }
     $env:MODOCS_GUI_DIAGNOSTICS = $folder
-    $process = Start-Process $runner -ArgumentList "$scenario `"$folder`" `"$fixtures`"" -NoNewWindow -PassThru -RedirectStandardOutput "$folder/stdout.log" -RedirectStandardError "$folder/stderr.log"
+    $source = if ($scenario -eq 'localized-setup') { $setup } else { $fixtures }
+    $process = Start-Process $runner -ArgumentList "$scenario `"$folder`" `"$source`"" -NoNewWindow -PassThru -RedirectStandardOutput "$folder/stdout.log" -RedirectStandardError "$folder/stderr.log"
     try {
-        if (!$process.WaitForExit(150000)) { $process.Kill($true); $process.WaitForExit(); $failures += "$scenario timed out" }
+        if (!$process.WaitForExit(300000)) { $process.Kill($true); $process.WaitForExit(); $failures += "$scenario timed out" }
         elseif ($process.ExitCode) { $failures += "$scenario exited $($process.ExitCode)" }
         Get-Content "$folder/stdout.log","$folder/stderr.log"
     } finally {

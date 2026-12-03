@@ -47,6 +47,21 @@ jobs:
           package_run=""
           wf=.github/workflows/windows-shell.yml
           api="repos/$GITHUB_REPOSITORY/actions"
+          # Test-only R07.2 changes have their own desktop workflow. Compare all of
+          # this workflow's test jobs and inputs with a previously passing revision.
+          current_jobs=$(yq -o=json -I=0 'del(.jobs.inputs) | .jobs' "$wf")
+          prior=$(gh api -X GET "$api/workflows/windows-shell.yml/runs" -f event=pull_request -f status=success -f per_page=30)
+          while read -r sha; do
+            git merge-base --is-ancestor "$sha" "$HEAD_SHA" 2>/dev/null || continue
+            git diff --quiet "$sha" HEAD -- . ':!docs/relay/**' ':!src/windows/r072-acceptance/**' \
+              ':!.github/workflows/r072-acceptance.yml' ":!$wf" || continue
+            prior_jobs=$(git show "$sha:$wf" | yq -o=json -I=0 'del(.jobs.inputs) | .jobs')
+            [[ "$prior_jobs" == "$current_jobs" ]] || continue
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "package_run=" >> "$GITHUB_OUTPUT"
+            echo "The unchanged Windows shell and regression jobs passed at $sha." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          done < <(jq -r --arg base "$BASE_SHA" --argjson pr "$PR_NUMBER" '.workflow_runs[] | select(any(.pull_requests[]?; .number == $pr and .base.sha == $base)) | .head_sha' <<< "$prior")
           # A run that reused a package has no package artifact of its own.
           # Search the producer artifacts, restricted to this PR's source repository.
           if [[ -n "$BEFORE" ]] && git cat-file -e "$BEFORE^{commit}" && git diff --quiet "$BEFORE" "$HEAD_SHA" -- . ':!docs/relay/**'; then
@@ -65,7 +80,7 @@ jobs:
           while read -r run sha; do
             git merge-base --is-ancestor "$BASE_SHA" "$sha" 2>/dev/null || continue
             git merge-base --is-ancestor "$sha" "$HEAD_SHA" || continue
-            git diff --quiet "$sha" HEAD -- . ':!docs/relay/**' ':!src/windows/shell/test/workspace/**' ':!src/windows/shell/test/client.ps1' ':!src/windows/shell/test/ClientDesktop.cs' ':!src/windows/shell/test/Performance.cs' ':!src/windows/shell/test/performance.ps1' ':!src/windows/shell/test/ReferencePerformance.cs' ':!src/windows/shell/test/reference-performance.ps1' ':!src/windows/shell/test/inspect_print.py' ':!src/windows/engine-probe/run.ps1' ':!.github/workflows/windows-shell.yml' || continue
+            git diff --quiet "$sha" HEAD -- . ':!docs/relay/**' ':!src/windows/r072-acceptance/**' ':!.github/workflows/r072-acceptance.yml' ':!src/windows/shell/test/workspace/**' ':!src/windows/shell/test/client.ps1' ':!src/windows/shell/test/ClientDesktop.cs' ':!src/windows/shell/test/Performance.cs' ':!src/windows/shell/test/performance.ps1' ':!src/windows/shell/test/ReferencePerformance.cs' ':!src/windows/shell/test/reference-performance.ps1' ':!src/windows/shell/test/inspect_print.py' ':!src/windows/engine-probe/run.ps1' ':!.github/workflows/windows-shell.yml' || continue
             old_recipe=$(git show "$sha:$wf" | yq -o=json -I=0 '.jobs.package')
             [[ "$recipe" == "$old_recipe" ]] || continue
             metadata=$(gh api "$api/runs/$run")

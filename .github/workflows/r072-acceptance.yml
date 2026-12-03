@@ -12,9 +12,8 @@ concurrency:
   group: r072-acceptance-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  desktop:
-    runs-on: windows-2025
-    timeout-minutes: 20
+  inputs:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -27,7 +26,18 @@ jobs:
         run: |
           git merge-base --is-ancestor "$SOURCE" HEAD
           git diff --exit-code "$SOURCE" HEAD -- . ':!docs/relay/**' ':!src/windows/r072-acceptance/**' \
-            ':!src/windows/shell/test/workspace/WorkspaceSmoke.cs' ':!.github/workflows/r072-acceptance.yml'
+            ':!src/windows/shell/test/workspace/WorkspaceSmoke.cs' ':!.github/workflows/r072-acceptance.yml' \
+            ':!.github/workflows/windows-shell.yml'
+          git show "$SOURCE:.github/workflows/windows-shell.yml" | yq -o=json -I=0 '.jobs.package' > "$RUNNER_TEMP/original-package-job.json"
+          yq -o=json -I=0 '.jobs.package' .github/workflows/windows-shell.yml | diff - "$RUNNER_TEMP/original-package-job.json"
+  desktop:
+    needs: inputs
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           artifact-ids: 15763183560

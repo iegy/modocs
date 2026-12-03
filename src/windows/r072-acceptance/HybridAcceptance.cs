@@ -20,6 +20,10 @@ internal static partial class HybridAcceptance
         var scenario=args[0];
         var evidence=args[1];
         var fixtures=args[2];
+        if(scenario=="localized-setup") {
+            CheckLocalizedSetup(evidence,fixtures);
+            return 0;
+        }
         WorkspaceSettings.Write("Language","ar");
         WorkspaceSettings.Write("TabLayout","horizontal");
         WorkspaceSettings.Write("NavigationPanel","off");
