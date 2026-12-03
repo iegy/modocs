@@ -77,6 +77,7 @@ internal static class GuiSmoke
         Require(Hash(original) == digest, "Original changed");
         Require(!await shell.SaveDocument(first, copy), "Overwrote an existing document");
         await shell.Command("language");
+        await Task.Delay(350);
         using (var picture = new Bitmap(shell.Width, shell.Height))
         using (var g = Graphics.FromImage(picture)) {
             g.CopyFromScreen(shell.Location, Point.Empty, picture.Size);
@@ -85,23 +86,23 @@ internal static class GuiSmoke
         Require(await shell.CloseDocument(first), "Close edited tab " + shell.LastError);
         Require(await shell.OpenDocument(copy), "Reopen published copy " + shell.LastError);
         Require(Shell.IsChild(shell.Handle, shell.Current.Child), "Reopened frame not embedded");
-        Require(await shell.CloseDocument(shell.Current), "Close reopened copy");
-        Require(await shell.CloseDocument(sheet), "Close sheet");
+        Require(await shell.CloseDocument(shell.Current), "Close reopened copy " + shell.LastError);
+        Require(await shell.CloseDocument(sheet), "Close sheet " + shell.LastError);
         foreach (string name in new[] { "impress.pptx", "original.png" }) {
             Require(await shell.OpenDocument(Path.Combine(fixtures, name)), "Open " + name + " " + shell.LastError);
             Require(Shell.IsChild(shell.Handle, shell.Current.Child), "Viewer ancestry");
-            Require(await shell.CloseDocument(shell.Current), "Close " + name);
+            Require(await shell.CloseDocument(shell.Current), "Close " + name + " " + shell.LastError);
         }
         string pdf = Path.Combine(evidence, "saved.pdf");
         Require(await shell.ExportFile(original, pdf) == "completed", "Real background export");
         Require(await shell.OpenDocument(pdf) && shell.Current.ReadOnly, "Open exported PDF " + shell.LastError);
-        Require(await shell.CloseDocument(shell.Current), "Close PDF");
+        Require(await shell.CloseDocument(shell.Current), "Close PDF " + shell.LastError);
         string text = Path.Combine(evidence, "source.txt");
         File.WriteAllText(text, marker, new System.Text.UTF8Encoding(false));
         Require(await shell.OpenDocument(text), "Open UTF-8 text " + shell.LastError);
         string textCopy = Path.Combine(evidence, "text-copy.txt");
         Require(await shell.SaveDocument(shell.Current, textCopy) && File.ReadAllText(textCopy).Contains(marker), "UTF-8 copy");
-        Require(await shell.CloseDocument(shell.Current), "Close text");
+        Require(await shell.CloseDocument(shell.Current), "Close text " + shell.LastError);
         ticks.Dispose();
         Console.WriteLine("PASS: embedded Writer/Calc, resize, tabs, bilingual keyboard input, save-copy, conflict and reopen.");
     }

@@ -16,7 +16,7 @@ internal sealed class DocumentTab : TabPage
     public int Id;
     public string Extension, Title;
     public IntPtr Child;
-    public bool Busy, ReadOnly;
+    public bool Busy, ReadOnly, Dirty;
     public DocumentTab() { Controls.Add(Surface); }
 }
 
@@ -74,7 +74,14 @@ internal sealed class Shell : Form
         tabs.SelectedIndexChanged += async delegate { RefreshUI(); await FocusTab(Current); };
         bridge.Shortcut += (action, id) => {
             if (!IsDisposed && IsHandleCreated) BeginInvoke((Action)(async delegate {
-                if (Current != null && Current.Id == id) await Command(action);
+                DocumentTab page = tabs.TabPages.Cast<DocumentTab>().FirstOrDefault(item => item.Id == id);
+                if (page == null) return;
+                if (action == "changed" || action == "clean")
+                {
+                    page.Dirty = action == "changed";
+                    RefreshUI();
+                }
+                else if (Current == page) await Command(action);
             }));
         };
         DragEnter += delegate(object sender, DragEventArgs e) {
@@ -105,7 +112,7 @@ internal sealed class Shell : Form
         buttons["save"].Enabled = tab != null && !tab.Busy && !tab.ReadOnly;
         buttons["close"].Enabled = tab != null && !tab.Busy;
         foreach (DocumentTab page in tabs.TabPages)
-            page.Text = page.Title + (page.ReadOnly ? L(" (view)", " (عرض)") : "");
+            page.Text = (page.Dirty && !page.ReadOnly ? "* " : "") + page.Title + (page.ReadOnly ? L(" (view)", " (عرض)") : "");
         Text = tab == null ? "MoDocs" : tab.Title + " — MoDocs";
         message.Text = tab != null && tab.Busy ? L("Working…", "جارٍ العمل…") : "";
     }

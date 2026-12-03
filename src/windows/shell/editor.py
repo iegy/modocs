@@ -13,6 +13,7 @@ import uno
 import unohelper
 from com.sun.star.awt import XKeyHandler
 from com.sun.star.connection import NoConnectException
+from com.sun.star.lang import DisposedException
 from com.sun.star.util import XModifyListener
 
 from session_files import FORMATS, VIEW_ONLY, save_copy, snapshot
@@ -44,20 +45,29 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
         }
 
     def modified(self, event):
+        was_clean = self.generation == self.saved
         self.generation += 1
+        if was_clean:
+            send(event="changed", tab=self.tab)
 
     def disposing(self, event):
         pass
 
+    def command(self, event):
+        action = self.shortcuts.get(event.KeyCode)
+        if event.Modifiers == 2 or (event.Modifiers == 3 and action == "save"):
+            return action
+        return None
+
     def keyPressed(self, event):
-        command = self.shortcuts.get(event.KeyCode)
-        if event.Modifiers == 2 and command:  # KeyModifier.MOD1 (Ctrl)
+        command = self.command(event)
+        if command:
             send(event=command, tab=self.tab)
             return True
         return False
 
     def keyReleased(self, event):
-        return event.Modifiers == 2 and event.KeyCode in self.shortcuts
+        return self.command(event) is not None
 
 
 class Editor:
@@ -124,6 +134,7 @@ class Editor:
             if not ctypes.windll.user32.IsChild(ctypes.c_void_p(parent), ctypes.c_void_p(hwnd)):
                 raise RuntimeError("embed")
             frame.LayoutManager.hideElement("private:resource/menubar/menubar")
+            frame.LayoutManager.hideElement("private:resource/toolbar/standardbar")
             events = TabEvents(tab)
             doc.addModifyListener(events)
             doc.CurrentController.addKeyHandler(events)
@@ -156,11 +167,20 @@ class Editor:
             if events.generation == before:
                 doc.setModified(False)
                 events.saved = events.generation
+                send(event="clean", tab=tab)
         elif cmd == "close":
-            doc.setModified(False)
-            doc.close(True)
+            if doc.isModified():
+                doc.setModified(False)
+            doc.CurrentController.removeKeyHandler(events)
+            doc.removeModifyListener(events)
+            frame.close(True)
             del self.tabs[tab]
-            shutil.rmtree(folder)
+            try:
+                shutil.rmtree(folder)
+            except PermissionError:
+                # The Office process can briefly retain a just-closed snapshot.
+                # The shell also removes the entire session after engine exit.
+                pass
         else:
             raise ValueError("Unknown operation")
         return {}
@@ -183,7 +203,10 @@ def main():
             site = traceback.extract_tb(error.__traceback__)[-1]
             send(ok=False, error=type(error).__name__ + "@" + Path(site.filename).name + "/" + str(site.lineno))
     if editor is not None:
-        editor.desktop.terminate()
+        try:
+            editor.desktop.terminate()
+        except DisposedException:
+            pass
 
 
 if __name__ == "__main__":

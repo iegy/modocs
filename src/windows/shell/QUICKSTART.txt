@@ -1,0 +1,26 @@
+MoDocs · Windows x64 · R05
+Mohammed Hussein | iegy.net
+
+English
+Run MoDocs-setup-x64.exe for a per-user installation, or extract the whole
+portable ZIP and launch MoDocs.exe. Leave the runtime and controller folders
+beside the EXE. The bundled editor opens locally, including on first launch.
+
+Open or drop a DOCX, XLSX, PPTX or UTF-8 TXT file. New creates a Writer
+document. PDF, PNG and JPEG open as view-only tabs. Use Ctrl+Tab to switch.
+Save copy (Ctrl+S) writes a new file. Choose a new name. Your source stays
+intact. Close tab (Ctrl+W) asks about unsaved changes. Export file to PDF
+converts a saved Office file separately; Cancel export leaves the editor open.
+Use the language button to switch the shell between English and Arabic.
+
+العربية
+شغّل MoDocs-setup-x64.exe للتثبيت لحسابك، أو فك ضغط حزمة ZIP كاملة ثم
+شغّل MoDocs.exe. احتفظ بمجلدي runtime وcontroller بجانب الملف التنفيذي.
+يفتح المحرر المرفق محليًا منذ التشغيل الأول.
+
+افتح أو اسحب مستند Word أو Excel أو PowerPoint بصيغة DOCX أو XLSX أو PPTX،
+أو ملف نص بترميز UTF-8. ينشئ زر «جديد» مستند كتابة. تُفتح ملفات PDF وصور
+PNG وJPEG للعرض. استخدم Ctrl+Tab للتنقل بين التبويبات، وCtrl+S لحفظ نسخة
+باسم جديد يحافظ على الملف الأصلي. عند إغلاق تبويب بـ Ctrl+W تظهر مطالبة
+إذا كانت فيه تعديلات. يصدّر زر PDF ملف أوفيس محفوظًا في عملية مستقلة،
+ويمكنك إلغاء التصدير ومواصلة التحرير. يبدّل زر اللغة لغة واجهة MoDocs.
