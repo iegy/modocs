@@ -1,0 +1,73 @@
+version=0.7.1 os-build=26100 cpu=Intel(R) Xeon(R) 6973P-C logical-cpus=4 total-MiB=16378 available-MiB=12477 shell-private-MiB=34
+--- session ---
+2026-12-03T22:25:57.6528500Z previous-session abnormal-exit
+2026-12-03T22:25:57.6570333Z session start version=0.7.1 os-build=26100 cpu=Intel(R) Xeon(R) 6973P-C logical-cpus=4 total-MiB=16378 available-MiB=12837 shell-private-MiB=25
+2026-12-03T22:25:57.6574169Z memory-mode standard
+2026-12-03T22:25:58.0218897Z open start
+2026-12-03T22:26:02.0664528Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,24,8,208,3092,0,617
+2026-12-03T22:26:02.0745880Z open completed duration-ms=4051
+2026-12-03T22:26:02.1746364Z save start
+2026-12-03T22:26:02.3456965Z save completed duration-ms=170
+2026-12-03T22:26:02.3530642Z close start
+2026-12-03T22:26:02.4187078Z close completed duration-ms=66
+2026-12-03T22:26:02.4187078Z open start
+2026-12-03T22:26:02.9010584Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,454
+2026-12-03T22:26:02.9068862Z open completed duration-ms=487
+2026-12-03T22:26:03.1706221Z save start
+2026-12-03T22:26:03.2143158Z save completed duration-ms=44
+--- session ---
+2026-12-03T22:25:51.8427513Z session start version=0.7.1 os-build=26100 cpu=Intel(R) Xeon(R) 6973P-C logical-cpus=4 total-MiB=16378 available-MiB=12776 shell-private-MiB=25
+2026-12-03T22:25:51.8447807Z memory-mode standard
+2026-12-03T22:25:52.2011937Z open start
+2026-12-03T22:25:56.2938944Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,27,9,255,3083,0,615
+2026-12-03T22:25:56.3020657Z open completed duration-ms=4100
+2026-12-03T22:25:56.7284766Z save start
+2026-12-03T22:25:56.8461877Z save completed duration-ms=118
+2026-12-03T22:25:56.8563548Z close start
+2026-12-03T22:25:56.9327892Z close completed duration-ms=75
+2026-12-03T22:25:56.9327892Z open start
+2026-12-03T22:25:57.1603857Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,4,197
+2026-12-03T22:25:57.1666535Z open completed duration-ms=234
+2026-12-03T22:25:57.3981756Z save start
+2026-12-03T22:25:57.4894284Z save completed duration-ms=90
+--- session ---
+2026-12-03T22:25:43.6727392Z previous-session abnormal-exit
+2026-12-03T22:25:43.6788419Z session start version=0.7.1 os-build=26100 cpu=Intel(R) Xeon(R) 6973P-C logical-cpus=4 total-MiB=16378 available-MiB=12656 shell-private-MiB=25
+2026-12-03T22:25:43.6801435Z memory-mode standard
+2026-12-03T22:25:44.0521985Z open start
+2026-12-03T22:25:47.9932360Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,24,4,212,2998,0,608
+2026-12-03T22:25:48.0013849Z open completed duration-ms=3948
+2026-12-03T22:25:48.0901017Z save start
+2026-12-03T22:25:48.3008019Z save completed duration-ms=210
+2026-12-03T22:25:48.3114218Z close start
+2026-12-03T22:25:48.3808699Z close completed duration-ms=69
+2026-12-03T22:25:48.3808699Z open start
+2026-12-03T22:25:48.5763743Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,4,167
+2026-12-03T22:25:48.5824574Z open completed duration-ms=201
+2026-12-03T22:25:48.8432920Z save start
+2026-12-03T22:25:48.8898698Z save completed duration-ms=46
+2026-12-03T22:25:48.9015375Z close start
+2026-12-03T22:25:48.9608046Z close completed duration-ms=60
+2026-12-03T22:25:48.9623361Z open start
+2026-12-03T22:25:49.1319878Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,4,144
+2026-12-03T22:25:49.1393027Z open completed duration-ms=176
+2026-12-03T22:25:49.2169545Z close start
+2026-12-03T22:25:49.2812833Z close completed duration-ms=64
+2026-12-03T22:25:49.2874147Z office idle-release
+2026-12-03T22:25:51.4982009Z session clean-exit
+--- session ---
+2026-12-03T22:25:36.6320764Z previous-session abnormal-exit
+2026-12-03T22:25:36.6378826Z session start version=0.7.1 os-build=26100 cpu=Intel(R) Xeon(R) 6973P-C logical-cpus=4 total-MiB=16378 available-MiB=12530 shell-private-MiB=25
+2026-12-03T22:25:36.6378826Z memory-mode standard
+2026-12-03T22:25:37.0100733Z open start
+2026-12-03T22:25:41.1573451Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,23,4,210,3204,0,610
+2026-12-03T22:25:41.1674784Z open completed duration-ms=4156
+2026-12-03T22:25:41.2509976Z save start
+2026-12-03T22:25:41.4237288Z save completed duration-ms=173
+2026-12-03T22:25:41.4317780Z close start
+2026-12-03T22:25:41.5045477Z close completed duration-ms=72
+2026-12-03T22:25:41.5045477Z open start
+2026-12-03T22:25:42.8658130Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,1333
+2026-12-03T22:25:42.8726656Z open completed duration-ms=1367
+2026-12-03T22:25:43.1268746Z save start
+2026-12-03T22:25:43.2327578Z save completed duration-ms=105

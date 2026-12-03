@@ -1,0 +1,21 @@
+{"stage": "engine-connected", "pid": 10148, "time": 1796336747.3458185, "shared": false}
+{"stage": "before-store", "pid": 10148, "time": 1796336748.2091484, "tab": 1, "generation": 1, "saved": 0, "modified": true}
+{"stage": "after-store", "pid": 10148, "time": 1796336748.2856734, "tab": 1, "generation": 2, "saved": 0, "modified": true}
+{"stage": "store-idles-drained", "pid": 10148, "time": 1796336748.286741, "tab": 1, "generation": 2, "saved": 0, "modified": true}
+{"stage": "clean-baseline", "pid": 10148, "time": 1796336748.288568, "tab": 1, "generation": 3, "saved": 3, "modified": false}
+{"stage": "dirty-query", "pid": 10148, "time": 1796336748.3189847, "tab": 1, "generation": 3, "saved": 3, "modified": false}
+{"stage": "frame-close-enter", "pid": 10148, "time": 1796336748.3221529, "tab": 1}
+{"stage": "frame-close-verified", "pid": 10148, "time": 1796336748.3437848, "tab": 1, "registered": false, "window_alive": false}
+{"stage": "frame-close-return", "pid": 10148, "time": 1796336748.3439443, "tab": 1}
+{"stage": "before-store", "pid": 10148, "time": 1796336748.8515913, "tab": 2, "generation": 4, "saved": 0, "modified": true}
+{"stage": "after-store", "pid": 10148, "time": 1796336748.8858786, "tab": 2, "generation": 4, "saved": 0, "modified": true}
+{"stage": "store-idles-drained", "pid": 10148, "time": 1796336748.8875167, "tab": 2, "generation": 4, "saved": 0, "modified": true}
+{"stage": "clean-baseline", "pid": 10148, "time": 1796336748.8890033, "tab": 2, "generation": 5, "saved": 5, "modified": false}
+{"stage": "dirty-query", "pid": 10148, "time": 1796336748.9035056, "tab": 2, "generation": 5, "saved": 5, "modified": false}
+{"stage": "frame-close-enter", "pid": 10148, "time": 1796336748.9057548, "tab": 2}
+{"stage": "frame-close-verified", "pid": 10148, "time": 1796336748.9284573, "tab": 2, "registered": false, "window_alive": false}
+{"stage": "frame-close-return", "pid": 10148, "time": 1796336748.9286866, "tab": 2}
+{"stage": "dirty-query", "pid": 10148, "time": 1796336749.2249608, "tab": 3, "generation": 0, "saved": 0, "modified": false}
+{"stage": "frame-close-enter", "pid": 10148, "time": 1796336749.2266386, "tab": 3}
+{"stage": "frame-close-verified", "pid": 10148, "time": 1796336749.2484221, "tab": 3, "registered": false, "window_alive": false}
+{"stage": "frame-close-return", "pid": 10148, "time": 1796336749.2485795, "tab": 3}

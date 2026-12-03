@@ -21,6 +21,7 @@ from com.sun.star.util import XModifyListener
 
 from editor_trace import ENABLED, trace
 from arabic_tools import edit as edit_arabic
+from arabic_tools import grouped as text_undo, selection as text_selection
 from office_profile import prepare_profile
 from session_files import FORMATS, VIEW_ONLY, WRITER_TEMPLATES, local_path, save_copy, snapshot, update_owned_copy
 from worker import contain_process_tree
@@ -49,16 +50,15 @@ def writer_search(doc, request):
     cursor = controller.getViewCursor()
     match_case = request["match_case"]
     if replacement is not None:
-        selection = cursor.String
-        if (selection if match_case else selection.casefold()) != (query if match_case else query.casefold()):
+        selected = text_selection(doc)
+        if selected is None:
             return {"state": "changed"}
-        undo = doc.getUndoManager()
-        undo.enterUndoContext(request["undo_label"])
-        try:
+        value = selected.String
+        if (value if match_case else value.casefold()) != (query if match_case else query.casefold()):
+            return {"state": "changed"}
+        with text_undo(doc, request["undo_label"]):
             cursor.String = replacement
             cursor.collapseToEnd()
-        finally:
-            undo.leaveUndoContext()
         return {"state": "replaced"}
     descriptor = doc.createSearchDescriptor()
     descriptor.SearchString = query
@@ -96,15 +96,14 @@ def writer_insert(doc, request):
 
 
 def insert_writer_content(doc, content, undo_label, update_index=False):
-    anchor = doc.CurrentController.getViewCursor().getEnd()
-    undo = doc.getUndoManager()
-    undo.enterUndoContext(undo_label)
-    try:
+    selected = text_selection(doc)
+    if selected is None:
+        raise ValueError("Expected a Writer text position")
+    anchor = selected.getEnd()
+    with text_undo(doc, undo_label):
         anchor.getText().insertTextContent(anchor, content, False)
         if update_index:
             content.update()
-    finally:
-        undo.leaveUndoContext()
     return {}
 
 
@@ -151,19 +150,19 @@ def writer_track(doc, enabled):
 def writer_style(doc, request):
     names = {"body": "Text body", "title": "Title", "h1": "Heading 1", "h2": "Heading 2", "h3": "Heading 3"}
     style = names[request["style"]]
+    if text_selection(doc) is None:
+        raise ValueError("Expected a Writer text position")
     cursor = doc.CurrentController.getViewCursor()
     if cursor.ParaStyleName != style:
-        undo = doc.getUndoManager()
-        undo.enterUndoContext(request["undo_label"])
-        try:
+        with text_undo(doc, request["undo_label"]):
             cursor.ParaStyleName = style
-        finally:
-            undo.leaveUndoContext()
     return {}
 
 
 def writer_spell(doc, checker):
     controller = doc.CurrentController
+    if text_selection(doc) is None:
+        return {"state": "empty"}
     view = controller.getViewCursor()
     word_range = view
     if view.isCollapsed():
@@ -205,9 +204,7 @@ def writer_page(doc, request):
     if mode == "measure":
         return {"style": cursor.PageStyleName, "width": style.Width, "height": style.Height,
                 "left": style.LeftMargin, "right": style.RightMargin, "top": style.TopMargin, "bottom": style.BottomMargin}
-    undo = doc.getUndoManager()
-    undo.enterUndoContext(request["undo_label"])
-    try:
+    with text_undo(doc, request["undo_label"]):
         if mode in ("portrait", "landscape"):
             landscape = mode == "landscape"
             if style.IsLandscape != landscape:
@@ -226,8 +223,6 @@ def writer_page(doc, request):
             style.setPropertyValues(("LeftMargin", "RightMargin", "TopMargin", "BottomMargin"), (left, right, top, bottom))
         else:
             raise ValueError("Unknown Writer page action")
-    finally:
-        undo.leaveUndoContext()
     return {}
 
 

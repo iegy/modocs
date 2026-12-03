@@ -13,40 +13,16 @@ using System.Xml.Linq;
 
 internal static class GuiSmoke
 {
-    [StructLayout(LayoutKind.Sequential)] struct Keyboard { public ushort virtualKey, scan; public uint flags, time; public UIntPtr extra; }
-    [StructLayout(LayoutKind.Explicit, Size=32)] struct InputData { [FieldOffset(0)] public Keyboard key; }
-    [StructLayout(LayoutKind.Sequential)] struct Input { public uint type; public InputData data; }
-    [DllImport("user32.dll", SetLastError=true)] static extern uint SendInput(uint count, Input[] input, int size);
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Rectangle rect);
 
     static void Require(bool value, string reason) { if (!value) throw new Exception(reason); }
     static string Hash(string path) { using (var hash = SHA256.Create()) using (var s = File.OpenRead(path)) return BitConverter.ToString(hash.ComputeHash(s)); }
-    static async Task TypeText(string text, int delayMs = 100)
-    {
-        foreach (char c in text)
-        {
-            var down = new Input { type = 1, data = new InputData { key = new Keyboard { scan = c, flags = 4 } } };
-            var up = down; up.data.key.flags = 6;
-            Require(SendInput(2, new[] { down, up }, Marshal.SizeOf(typeof(Input))) == 2, "SendInput");
-            if (delayMs > 0) await Task.Delay(delayMs);
-        }
-    }
-
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int size);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out int process);
 
-    [StructLayout(LayoutKind.Sequential)]
-    struct GuiThread { public int size, flags; public IntPtr active, focus, capture, menu, move, caret; public Rectangle caretRect; }
-    [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GuiThread info);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
-
-    static bool EditorFocused(DocumentTab tab)
-    {
-        var info = new GuiThread { size = Marshal.SizeOf(typeof(GuiThread)) };
-        return GetGUIThreadInfo(0, ref info) && (info.focus == tab.Child || Shell.IsChild(tab.Surface.Handle, info.focus));
-    }
 
     static async Task ClickEditor(Shell shell, DocumentTab tab)
     {
@@ -63,8 +39,8 @@ internal static class GuiSmoke
         mouse_event(4, 0, 0, 0, UIntPtr.Zero);
         shell.TopMost = false;
         var wait = Stopwatch.StartNew();
-        while (!EditorFocused(tab) && wait.ElapsedMilliseconds < 5000) await Task.Delay(25);
-        Require(EditorFocused(tab), "Native editor did not receive pointer focus");
+        while (!NativeKeyboard.EditorFocused(tab) && wait.ElapsedMilliseconds < 5000) await Task.Delay(25);
+        Require(NativeKeyboard.EditorFocused(tab), "Native editor did not receive pointer focus");
     }
 
     static bool SaveDialogFocused()
@@ -95,10 +71,9 @@ internal static class GuiSmoke
 
     static void Shortcut(ushort key)
     {
-        var keys = new[] { new Keyboard { virtualKey = 0x11 }, new Keyboard { virtualKey = key },
-            new Keyboard { virtualKey = key, flags = 2 }, new Keyboard { virtualKey = 0x11, flags = 2 } };
-        var inputs = keys.Select(k => new Input { type = 1, data = new InputData { key = k } }).ToArray();
-        Require(SendInput(4, inputs, Marshal.SizeOf(typeof(Input))) == 4, "Shortcut input");
+        var keys = new[] { new NativeKeyboard.KeyStroke { VirtualKey = 0x11 }, new NativeKeyboard.KeyStroke { VirtualKey = key },
+            new NativeKeyboard.KeyStroke { VirtualKey = key, Flags = 2 }, new NativeKeyboard.KeyStroke { VirtualKey = 0x11, Flags = 2 } };
+        NativeKeyboard.Send(keys);
     }
 
     static async Task<bool> ConfirmClear(Shell shell, bool confirm)
@@ -138,7 +113,7 @@ internal static class GuiSmoke
         int owner,engine;GetWindowThreadProcessId(foreground,out owner);
         GetWindowThreadProcessId(tab.Child,out engine);
         Console.WriteLine("{0} shellPID={1} enginePID={2} foregroundPID={3} foregroundClass={4} popupClass={5} nativeFocus={6} shellDirty={7}",
-            stage,Process.GetCurrentProcess().Id,engine,owner,WindowClass(foreground),WindowClass(popup),EditorFocused(tab),tab.Dirty);
+            stage,Process.GetCurrentProcess().Id,engine,owner,WindowClass(foreground),WindowClass(popup),NativeKeyboard.EditorFocused(tab),tab.Dirty);
     }
     static async Task CheckClose(Shell shell,DocumentTab tab,bool expectPrompt) {
         bool prompted=false;
@@ -162,10 +137,9 @@ internal static class GuiSmoke
         await ClickEditor(shell,tab);
         // Navigation keys are extended keys; deliver both chords to the verified native HWND.
         foreach(ushort[] chord in new[]{new ushort[]{0x11,0x23},new ushort[]{0x10,0x24}}) {
-            var keys=new[]{new Keyboard {virtualKey=chord[0]},new Keyboard {virtualKey=chord[1],flags=1},
-                new Keyboard {virtualKey=chord[1],flags=3},new Keyboard {virtualKey=chord[0],flags=2}};
-            var inputs=keys.Select(k=>new Input {type=1,data=new InputData {key=k}}).ToArray();
-            Require(SendInput(4,inputs,Marshal.SizeOf(typeof(Input)))==4,"Select text");
+            var keys=new[]{new NativeKeyboard.KeyStroke {VirtualKey=chord[0]},new NativeKeyboard.KeyStroke {VirtualKey=chord[1],Flags=1},
+                new NativeKeyboard.KeyStroke {VirtualKey=chord[1],Flags=3},new NativeKeyboard.KeyStroke {VirtualKey=chord[0],Flags=2}};
+            NativeKeyboard.Send(keys);
             await Task.Delay(120);
         }
         TraceWindow(shell,tab,"selection-sent");
@@ -189,7 +163,7 @@ internal static class GuiSmoke
         Require(await shell.OpenDocument(null),"Open new Writer document");
         var tab=shell.Current;
         await ClickEditor(shell,tab);
-        await TypeText("Mixed س");
+        await NativeKeyboard.TypeText("Mixed س");
         string expected=scenario=="insert"?"ًٌٍَُِّْٰ":"َ";
         foreach(char mark in expected)
             Require(await shell.ArabicEdit("insert",mark.ToString()),"Insert mark");
@@ -218,7 +192,7 @@ internal static class GuiSmoke
             Require(await shell.OpenDocument(saved),"Reopen saved document");
             tab=shell.Current;
             await ClickEditor(shell,tab);
-            await TypeText("x");
+            await NativeKeyboard.TypeText("x");
             await CheckClose(shell,tab,true);
             string later=Path.Combine(evidence,"later.docx");
             Require(await shell.SaveDocument(tab,later) && DocumentText(later).Contains("x"),"Keep subsequent edit");
@@ -232,12 +206,12 @@ internal static class GuiSmoke
         Require(await shell.OpenDocument(null),"Create Writer document");
         var tab=shell.Current;
         await ClickEditor(shell,tab);
-        await TypeText("Keep بَ"); SendKeys.SendWait("{ENTER}");
-        await TypeText("q\u0301 س");
+        await NativeKeyboard.TypeText("Keep بَ"); SendKeys.SendWait("{ENTER}");
+        await NativeKeyboard.TypeText("q\u0301 س");
         await Task.Delay(150);
         foreach(char mark in "ًٌٍَُِّْٰ")
             Require(await shell.ArabicEdit("insert",mark.ToString()),"Insert Arabic mark "+shell.LastError);
-        Require(EditorFocused(tab),"Mo Arabic returned editor focus");
+        Require(NativeKeyboard.EditorFocused(tab),"Mo Arabic returned editor focus");
         string marked=Path.Combine(evidence,"arabic-marked.docx");
         Require(await shell.SaveDocument(tab,marked),"Save Arabic marks");
         string original=DocumentText(marked);
@@ -301,7 +275,7 @@ internal static class GuiSmoke
         await shell.FocusTab(first);
         await Task.Delay(350);
         const string marker = "MoDocs English العربية";
-        await TypeText(marker);
+        await NativeKeyboard.TypeText(marker);
         await Task.Delay(400);
         string cancelled = Path.Combine(evidence, "cancelled.pdf");
         var conversion = shell.ExportFile(original, cancelled);
@@ -311,7 +285,7 @@ internal static class GuiSmoke
         Require(Shell.IsChild(shell.Handle, first.Child), "Export cancelled the editor");
         await shell.FocusTab(first);
         const string burst = " Quick1234";
-        await TypeText(burst, 0);
+        await NativeKeyboard.TypeText(burst, 0);
         string copy = Path.Combine(evidence, "نسخة.docx");
         await SaveThroughKeyboard(first, copy);
         using (var zip = ZipFile.OpenRead(copy))

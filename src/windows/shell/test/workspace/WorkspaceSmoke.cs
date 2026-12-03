@@ -653,7 +653,7 @@ internal static class WorkspaceSmoke
         return tab;
     }
 
-    static async Task PasteWriter(Shell shell,DocumentTab tab,string value,bool append=false) {
+    static async Task TypeWriter(Shell shell,DocumentTab tab,string value,bool append=false) {
         await shell.FocusTab(tab);
         if(append) {
             // The reopened document can retain focus in an annotation or a
@@ -664,14 +664,21 @@ internal static class WorkspaceSmoke
             Require(SetCursorPos(point.X,point.Y),"Move the real pointer into the Writer page");
             mouse_event(2,0,0,0,UIntPtr.Zero);
             mouse_event(4,0,0,0,UIntPtr.Zero);
-            await Task.Delay(120);
-            Key(Keys.End,true);
+            await Wait(()=>NativeKeyboard.EditorFocused(tab),"Pointer activated the native Writer document");
+            NativeKeyboard.Send(new NativeKeyboard.KeyStroke {VirtualKey=0x11},
+                new NativeKeyboard.KeyStroke {VirtualKey=0x23,Flags=1},
+                new NativeKeyboard.KeyStroke {VirtualKey=0x23,Flags=3},
+                new NativeKeyboard.KeyStroke {VirtualKey=0x11,Flags=2});
             await Task.Delay(50);
             Key(Keys.Enter);
         }
-        Clipboard.SetText(value);
-        Key(Keys.V,true);
-        await Wait(()=>tab.Dirty,"Keyboard paste reached the native Writer model");
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Writer owns the keyboard before text input");
+        string[] lines=value.Split(new[]{"\r\n"},StringSplitOptions.None);
+        for(int line=0;line<lines.Length;line++) {
+            if(line>0) {Key(Keys.Enter);await Task.Delay(60);}
+            await NativeKeyboard.TypeText(lines[line],35);
+        }
+        await Wait(()=>tab.Dirty,"Unicode keystrokes modified the native Writer model");
     }
 
     static async Task ReplaceWriterText(Shell shell,DocumentTab tab,string source,string replacement) {
@@ -715,7 +722,7 @@ internal static class WorkspaceSmoke
     }
 
     static async Task CorrectWriterSpelling(Shell shell,DocumentTab tab,string misspelling,string correct) {
-        await PasteWriter(shell,tab,misspelling,true);
+        await TypeWriter(shell,tab,misspelling,true);
         var selected=await tab.Editor.Call(new {cmd="writer_search",tab=tab.Id,query=misspelling,
             replacement=(string)null,match_case=true,undo_label=""});
         Require((string)selected["state"]=="found","Select a real spelling fixture in the Writer body");
@@ -789,7 +796,7 @@ internal static class WorkspaceSmoke
 
     static async Task CheckOdt(Shell shell, string evidence) {
         var tab=await CreateWriter(shell,"odt","مستند نصي مفتوح (.odt)");
-        await PasteWriter(shell,tab,"Mo Writer 2026\r\nمُستند عربي مع التشكيل");
+        await TypeWriter(shell,tab,"Mo Writer 2026\r\nمُستند عربي مع التشكيل");
         const string comment="تعليق على المحتوى";
         await InsertWriterContent(shell,tab,comment);
         await AddWriterPicture(shell,tab,evidence);
@@ -832,7 +839,7 @@ internal static class WorkspaceSmoke
         tab=shell.Current;
         Require(!tab.ReadOnly && Shell.IsChild(tab.Surface.Handle,tab.Child),"Reopened ODT remains editable in Writer");
         const string second="مراجعة ثانية";
-        await PasteWriter(shell,tab,second,true);
+        await TypeWriter(shell,tab,second,true);
         string beforeSearch=Path.Combine(evidence,"writer-before-search.odt");
         Require(await shell.SaveDocument(tab,beforeSearch,"save_copy"),"Capture the live body before searching");
         Require(WriterParagraphs(Part(beforeSearch,"content.xml"),text,office).Contains(second),
@@ -842,7 +849,7 @@ internal static class WorkspaceSmoke
         var tracking=(ToolStripButton)Item(shell,"تعقّب التغييرات");
         tracking.PerformClick();
         await Wait(()=>tracking.Checked && !tab.Busy,"Turn on editable Writer tracking");
-        await PasteWriter(shell,tab,"تغيير متعقّب",true);
+        await TypeWriter(shell,tab,"تغيير متعقّب",true);
         await CorrectWriterSpelling(shell,tab,"العرببية","العربية");
         await shell.CheckpointEdits();
         string recovery=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -876,14 +883,14 @@ internal static class WorkspaceSmoke
         var tab=await CreateWriter(shell,"rtf","تنسيق نص منسّق (.rtf)");
         const string first="Mo Writer RTF\r\nمُستند عربي";
         const string second="تعديل محفوظ";
-        await PasteWriter(shell,tab,first);
+        await TypeWriter(shell,tab,first);
         string source=Path.Combine(evidence,"writer-ar.rtf");
         Require(await shell.SaveDocument(tab,source),"Publish Writer-generated RTF " + shell.LastError);
         var original=File.ReadAllBytes(source);
         await CloseTemplate(shell,tab,"Close new RTF");
         Require(await shell.OpenDocument(source),"Reopen the saved RTF " + shell.LastError);
         tab=shell.Current;
-        await PasteWriter(shell,tab,second,true);
+        await TypeWriter(shell,tab,second,true);
         string copy=Path.Combine(evidence,"writer-edited.rtf");
         Require(await shell.SaveDocument(tab,copy),"Save reopened RTF " + shell.LastError);
         using(var reader=new RichTextBox()) {
@@ -900,14 +907,14 @@ internal static class WorkspaceSmoke
         const string arabic="مُستند وورد عربي";
         const string edit="تعديل وورد محفوظ";
         var tab=await CreateWriter(shell,"doc","مستند وورد ٩٧–٢٠٠٣ (.doc)");
-        await PasteWriter(shell,tab,"Mo Writer DOC\r\n"+arabic);
+        await TypeWriter(shell,tab,"Mo Writer DOC\r\n"+arabic);
         string source=Path.Combine(evidence,"writer-ar.doc");
         Require(await shell.SaveDocument(tab,source),"Publish legacy Word document " + shell.LastError);
         var original=File.ReadAllBytes(source);
         await CloseTemplate(shell,tab,"Close new binary Word document");
         Require(await shell.OpenDocument(source),"Reopen protected binary Word document " + shell.LastError);
         tab=shell.Current;
-        await PasteWriter(shell,tab,edit,true);
+        await TypeWriter(shell,tab,edit,true);
         string copy=Path.Combine(evidence,"writer-edited.doc");
         Require(await shell.SaveDocument(tab,copy),"Publish an edited Word copy " + shell.LastError);
         Require(original.SequenceEqual(File.ReadAllBytes(source)),"Legacy Word edit preserves the original bytes");
