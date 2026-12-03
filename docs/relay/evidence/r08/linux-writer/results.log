@@ -36,3 +36,7 @@ PASS Poppler mo-arabic-odt.pdf one page, English and the edited Arabic marker
 PASS Poppler mo-arabic-rtf.pdf one page, English and the edited Arabic marker
 PASS docx native review navigation, accept/reject, undo/redo and independent XML readback
 PASS odt native review navigation, accept/reject, undo/redo and independent XML readback
+PASS docx fresh RTL page and body survive protected write and native reopening
+PASS odt fresh RTL page and body survive protected write and native reopening
+PASS doc fresh RTL page and body survive protected write and native reopening
+PASS rtf fresh RTL page and body survive protected write and native reopening

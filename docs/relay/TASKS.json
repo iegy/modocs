@@ -302,7 +302,8 @@
         "Added a dedicated R08 Windows pointer gate for four Arabic native toolbar fallbacks using the accepted R07.2 geometry and capture harness. Inspect the four tooltip crops before marking visual verification.",
         "Native review navigation, accept/reject, undo/redo and independently parsed DOCX/ODT outputs at evidence/r08/linux-writer/replay-review.py. Windows app-owned review menu verification pending.",
         "d957083 installed and portable verified RTF and DOC keyboard round trips, DOTX/OTT creation and original preservation; advanced ODT stalled at native picker. The exact package evidence with screenshots and saved inputs is at evidence/r08/d957083.",
-        "The draft Windows path now isolates the advanced ODT case while the ready-for-review and client paths retain all four eligible Writer format scenarios."
+        "The draft Windows path now isolates the advanced ODT case while the ready-for-review and client paths retain all four eligible Writer format scenarios.",
+        "A fresh Arabic Writer document now starts RTL at the page and body styles. All four native filter outputs reopen RTL and preserve mixed text in Linux. Windows ODT checks the actual page direction on the next candidate."
       ],
       "blocker": null
     },

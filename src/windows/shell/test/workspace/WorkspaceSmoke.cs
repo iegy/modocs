@@ -842,7 +842,9 @@ internal static class WorkspaceSmoke
         XNamespace office="urn:oasis:names:tc:opendocument:xmlns:office:1.0";
         XNamespace style="urn:oasis:names:tc:opendocument:xmlns:style:1.0";
         Require(Part(source,"styles.xml").Descendants(style+"page-layout-properties")
-            .Any(props=>(string)props.Attribute(style+"print-orientation")=="landscape"),"ODF page style records landscape");
+            .Any(props=>(string)props.Attribute(style+"print-orientation")=="landscape" &&
+                (string)props.Attribute(style+"writing-mode")=="rl-tb"),
+            "The saved Arabic ODF page is landscape and right-to-left");
         var sourceXml=Part(source,"content.xml");
         var grid=sourceXml.Descendants(table+"table").Single();
         Require(grid.Descendants(table+"table-row").Sum(row=>(int?)row.Attribute(table+"number-rows-repeated")??1)==2 &&

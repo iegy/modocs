@@ -211,6 +211,19 @@ def writer_page_style(doc):
     return doc.getStyleFamilies().getByName("PageStyles").getByName(name)
 
 
+def writer_rtl_defaults(doc):
+    mode = uno.getConstantByName("com.sun.star.text.WritingMode2.RL_TB")
+    undo = doc.UndoManager
+    undo.lock()
+    try:
+        writer_page_style(doc).WritingMode = mode
+        standard = doc.StyleFamilies.getByName("ParagraphStyles").getByName("Standard")
+        standard.WritingMode = mode
+    finally:
+        undo.unlock()
+    doc.setModified(False)
+
+
 def writer_page(doc, request):
     mode = request["mode"]
     cursor = doc.CurrentController.getViewCursor()
@@ -393,6 +406,8 @@ class Editor:
             frame.LayoutManager.hideElement("private:resource/toolbar/standardbar")
             if not req.get("path"):
                 arabic = req.get("arabic", False)
+                if arabic and ext in WRITER_FORMATS:
+                    writer_rtl_defaults(doc)
                 if template == "minutes":
                     doc.Text.String = ("محضر اجتماع\n\nجدول الأعمال\n\nالقرارات\n\nالإجراءات التالية" if arabic
                                        else "Meeting notes\n\nAgenda\n\nDecisions\n\nNext actions")
