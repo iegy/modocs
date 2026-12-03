@@ -29,9 +29,9 @@ $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $fixtures = (Resolve-Path "$PSScriptRoot/../../../../../tests/fixtures/windows-engine").Path
 $phases = if ($WriterOnly -and $env:MODOCS_R08_SCOPED -ceq 'true') {
     # The draft is isolating advanced ODT. The release and review paths run all four formats.
-    'writer-odt'
+    'writer-odt','writer-image','writer-print'
 } elseif ($WriterOnly) {
-    'writer-odt','writer-rtf','writer-doc','writer-templates'
+    'writer-odt','writer-image','writer-print','writer-rtf','writer-doc','writer-templates'
 } elseif ($MixedOnly) {
     'mixed'
 } elseif ($TemplateOnly) {

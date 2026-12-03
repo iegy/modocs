@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 from PIL import Image, ImageChops, ImageFilter
 
@@ -50,8 +51,23 @@ def verify(source, printed, temp, spreadsheet=False):
                 raise ValueError("Print glyph coverage")
 
 
+def verify_writer(root, temp):
+    for distribution in ("installed", "portable"):
+        folder = root / f"writer-{distribution}" / "writer-print"
+        source = folder / "writer-print-source.pdf"
+        text = subprocess.check_output(["pdftotext", "-raw", str(source), "-"], text=True)
+        text = "".join(character for character in text if unicodedata.category(character) != "Cf")
+        if "Mo Writer virtual print" not in text or "عربي" not in text or "للطباعة" not in text:
+            raise ValueError(f"Missing bilingual Writer source markers in {distribution}")
+        verify(source, folder / "writer-print-output.pdf", temp)
+        print("PASS independent Writer virtual printing", distribution, flush=True)
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
+        if sys.argv[1] == "--writer":
+            verify_writer(Path(sys.argv[2]), Path(folder))
+            sys.exit(0)
         for package in ["mixed-installed", "mixed-portable"]:
             root = Path(sys.argv[2]) / package
             verify(Path(sys.argv[1]), root / "virtual-print.pdf", Path(folder))

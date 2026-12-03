@@ -328,11 +328,31 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y poppler-utils python3-pil
           /usr/bin/python3 src/windows/shell/test/inspect_print.py tests/fixtures/pdf/bilingual.pdf gui
+  inspect-writer-print:
+    needs: packaged-server-smoke
+    if: >-
+      !cancelled() && github.head_ref == 'feature/r08-mo-writer' &&
+      (needs.packaged-server-smoke.result == 'success' || needs.packaged-server-smoke.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: R05-GUI-packaged-Server-x64
+          path: gui
+      - name: Independently inspect live Writer snapshots and virtual prints
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y poppler-utils python3-pil
+          /usr/bin/python3 src/windows/shell/test/inspect_print.py --writer gui
   verified-packages:
-    needs: [inputs, packaged-server-smoke, inspect-active-export, inspect-printed-pages, compare-performance]
+    needs: [inputs, packaged-server-smoke, inspect-active-export, inspect-printed-pages, inspect-writer-print, compare-performance]
     if: >-
       !cancelled() && needs.inputs.result == 'success' && needs.packaged-server-smoke.result == 'success' &&
       needs.inspect-active-export.result == 'success' && needs.inspect-printed-pages.result == 'success' &&
+      (needs.inspect-writer-print.result == 'success' || needs.inspect-writer-print.result == 'skipped') &&
       needs.compare-performance.result == 'success'
     runs-on: ubuntu-latest
     permissions:

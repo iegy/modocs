@@ -755,11 +755,11 @@ internal static class WorkspaceSmoke
         await Wait(()=>!tab.Busy && shell.LastError==null,"Apply native revision review from the Writer menu");
     }
 
-    static async Task CheckWriterPrint(Shell shell,DocumentTab tab,string evidence) {
-        if(!PrinterSettings.InstalledPrinters.Cast<string>().Contains("Microsoft Print to PDF")) {
-            Console.WriteLine("Writer preview and virtual printing unavailable on this host");
-            return;
-        }
+    static async Task CheckWriterPrint(Shell shell,string evidence) {
+        Require(PrinterSettings.InstalledPrinters.Cast<string>().Contains("Microsoft Print to PDF"),
+            "The Writer virtual-print gate requires Microsoft Print to PDF");
+        var tab=await CreateWriter(shell,"odt","مستند نصي مفتوح (.odt)");
+        await TypeWriter(shell,tab,"Mo Writer virtual print\r\nمُستند عربي للطباعة");
         var preview=shell.PrintTab(tab,true);
         IntPtr window=IntPtr.Zero;
         await Wait(()=>{
@@ -782,6 +782,10 @@ internal static class WorkspaceSmoke
             Require(File.Exists(Path.Combine(evidence,"writer-print-output.pdf")) && shell.DiagnosticReport.Contains("print completed"),
                 "Writer printed the live snapshot through the Windows virtual driver");
         } finally {shell.PrintLauncher=original;}
+        Require(tab.Dirty && await shell.SaveDocument(tab,Path.Combine(evidence,"writer-printed.odt")),
+            "Printing preserves the unsaved Writer changes and the original save path");
+        await CloseTemplate(shell,tab,"Close the preview and print fixture");
+        Console.WriteLine("PASS localized Writer preview and Windows virtual print");
     }
 
     static async Task AddWriterPicture(Shell shell,DocumentTab tab,string evidence) {
@@ -824,12 +828,34 @@ internal static class WorkspaceSmoke
         Require(!tab.Busy && shell.LastError==null,"Insert the image into Writer "+shell.LastError);
     }
 
+    static async Task CheckWriterImage(Shell shell,string evidence) {
+        var tab=await CreateWriter(shell,"odt","مستند نصي مفتوح (.odt)");
+        await TypeWriter(shell,tab,"Mo Writer picture\r\nصورة داخل المستند");
+        await AddWriterPicture(shell,tab,evidence);
+        string source=Path.Combine(evidence,"writer-with-image.odt");
+        Require(await shell.SaveDocument(tab,source),"Publish the Writer picture test document "+shell.LastError);
+        XNamespace drawing="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0";
+        XNamespace link="http://www.w3.org/1999/xlink";
+        var images=Part(source,"content.xml").Descendants(drawing+"image").ToArray();
+        Require(images.Length==1,"The saved ODT contains exactly one real Writer image");
+        string asset=(string)images[0].Attribute(link+"href");
+        Require(asset.StartsWith("Pictures/",StringComparison.Ordinal),"Writer stores the image inside the ODT package");
+        using(var archive=ZipFile.OpenRead(source))
+        using(var stream=archive.GetEntry(asset).Open())
+        using(var image=new Bitmap(stream)) {
+            Require(image.Size==new Size(50,30) && image.GetPixel(8,8).ToArgb()==Color.FromArgb(210,85,64).ToArgb(),
+                "Independent image decode preserves the embedded pixels");
+        }
+        Capture(shell,evidence,"writer-picture-ar");
+        await CloseTemplate(shell,tab,"Close the picture fixture");
+        Console.WriteLine("PASS real Windows file picker and embedded Writer PNG fidelity");
+    }
+
     static async Task CheckOdt(Shell shell, string evidence) {
         var tab=await CreateWriter(shell,"odt","مستند نصي مفتوح (.odt)");
         await TypeWriter(shell,tab,"Mo Writer 2026\r\nمُستند عربي مع التشكيل");
         const string comment="تعليق على المحتوى";
         await InsertWriterContent(shell,tab,comment);
-        await AddWriterPicture(shell,tab,evidence);
         var page=(ToolStripDropDownButton)Item(shell,"تخطيط الصفحة");
         page.ShowDropDown();
         Require(page.DropDown.RightToLeft==RightToLeft.Yes,"RTL Writer page menu");
@@ -851,18 +877,6 @@ internal static class WorkspaceSmoke
             grid.Descendants(table+"table-column").Sum(column=>(int?)column.Attribute(table+"number-columns-repeated")??1)==3,
             "Independent ODF inspection finds the 2 × 3 table");
         Require(sourceXml.Descendants(office+"annotation").Any(item=>item.Value.Contains(comment)),"ODF preserves the Arabic comment");
-        XNamespace drawing="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0";
-        XNamespace link="http://www.w3.org/1999/xlink";
-        var images=sourceXml.Descendants(drawing+"image").ToArray();
-        Require(images.Length==1,"The saved ODT contains exactly one real Writer image");
-        string asset=(string)images[0].Attribute(link+"href");
-        Require(asset.StartsWith("Pictures/",StringComparison.Ordinal),"Writer stores the image inside the ODT package");
-        using(var archive=ZipFile.OpenRead(source))
-        using(var stream=archive.GetEntry(asset).Open())
-        using(var image=new Bitmap(stream)) {
-            Require(image.Size==new Size(50,30) && image.GetPixel(8,8).ToArgb()==Color.FromArgb(210,85,64).ToArgb(),
-                "Independent image decode preserves the embedded pixels");
-        }
         var paragraphs=WriterParagraphs(sourceXml,text,office);
         Require(paragraphs.Contains("Mo Writer 2026") && paragraphs.Contains("مُستند عربي مع التشكيل"),
             "Independent ODF inspection preserves both logical paragraphs and Arabic marks");
@@ -894,7 +908,6 @@ internal static class WorkspaceSmoke
         Capture(shell,evidence,"writer-odt-ar");
         string pdf=Path.Combine(evidence,"writer-ar.pdf");
         Require(await shell.ExportDocument(tab,pdf) && tab.Dirty,"Export live ODT to PDF and retain the dirty state");
-        await CheckWriterPrint(shell,tab,evidence);
         string copy=Path.Combine(evidence,"writer-edited.odt");
         Require(await shell.SaveDocument(tab,copy),"Save reopened ODT to a new file " + shell.LastError);
         var copiedXml=Part(copy,"content.xml");
@@ -1280,6 +1293,8 @@ internal static class WorkspaceSmoke
                 } else if (args[0].StartsWith("writer-",StringComparison.Ordinal)) {
                     await SetOptions(shell,false,true,false,false);
                     if(args[0]=="writer-odt") await CheckOdt(shell,args[1]);
+                    else if(args[0]=="writer-image") await CheckWriterImage(shell,args[1]);
+                    else if(args[0]=="writer-print") await CheckWriterPrint(shell,args[1]);
                     else if(args[0]=="writer-rtf") await CheckRtf(shell,args[1]);
                     else if(args[0]=="writer-doc") await CheckDoc(shell,args[1]);
                     else if(args[0]=="writer-templates") await CheckWriterTemplates(shell,args[1],args[2]);
