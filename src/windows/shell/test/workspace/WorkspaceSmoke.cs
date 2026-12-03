@@ -476,11 +476,19 @@ internal static class WorkspaceSmoke
         } finally { shell.PrintLauncher = realLauncher; shell.PrintDeadline = normalDeadline; }
         System.Threading.Thread.Sleep(14500); // test-only UI stall, while the journal watchdog keeps running
         await Wait(() => shell.DiagnosticReport.Contains("ui responsive"), "Watchdog recorded UI recovery");
-        string report = shell.DiagnosticReport;
+        string log = Path.Combine(evidence,"print-journal.txt");
+        shell.ExportDiagnosticReport(log);
+        string report = File.ReadAllText(log);
         Require(report.Contains("ui unresponsive") && report.Contains("previous-session abnormal-exit"), "Unresponsive and terminated sessions reported");
         Require(report.Contains("print snapshot-ready") && report.Contains("print failure") &&
             report.Contains("print-preview cancelled") && report.Contains("available-MiB=") && !report.Contains(source), "Persistent private print diagnostics");
-        File.WriteAllText(Path.Combine(evidence,"print-journal.txt"), report);
+        Require(report.Contains("error PrintTimeout") && report.Contains("error PrinterUnavailable"), "Print causes survive diagnostic export");
+        try {
+            shell.ExportDiagnosticReport(log);
+            throw new InvalidOperationException("Diagnostic export replaced an existing file");
+        } catch (IOException) {
+            Require(File.ReadAllText(log) == report, "Existing diagnostic bytes preserved");
+        }
         Console.WriteLine("PASS XLSX print cancellation, timeout, immediate close and unavailable printer");
     }
 
