@@ -339,7 +339,8 @@
         "Owner authorized native implementation. The shared attribution footer, token updates and native vector icons are implemented; Windows GUI evidence is pending. Next build Home, document navigation and contextual command layout. https://github.com/iegy/modocs/pull/18#issuecomment-7410601752",
         "Native Home adds six current editor routes, local file search, real quick actions, compact recent/favorites, templates and live appearance status. Reader routes use filtered pickers. C# 5 x64 app and smoke harness compile and 35 local tests pass. Packaged Windows evidence is pending.",
         "Native tab chrome adds bounded labels, rounded selectable tabs, readable active/dirty/pinned state and an accessible close action. Existing compact and expanded commands are grouped. Next is the Writer native command/state bridge and localized safe dialogs.",
-        "Writer formatting reads UNO enabled and active states when opened and dispatches approved clipboard, bold, italic, underline, undo and redo operations. Pinned headless Writer confirms bold/undo/redo and independent ODF styles (evidence/r07.3/writer-native-format). Windows visual and interaction evidence is pending."
+        "Writer formatting reads UNO enabled and active states when opened and dispatches approved clipboard, bold, italic, underline, undo and redo operations. Pinned headless Writer confirms bold/undo/redo and independent ODF styles (evidence/r07.3/writer-native-format). Windows visual and interaction evidence is pending.",
+        "The shared localized confirmation dialogs keep Cancel as the default. Viewer, preview and document status chrome use the shared design. The initial R07.3 Windows candidate runs the full applicable package checks with both distros, Arabic and English captures, measured DPI, real pointer hover and independent print inspection. No visual acceptance is claimed while these results are pending."
       ],
       "blocker": null
     },

@@ -130,7 +130,7 @@ internal sealed partial class Shell
         tracking.Checked=tab!=null && tab.TrackingChanges;
         tracking.ToolTipText=tracking.Text+" (Ctrl+Shift+E)";
         writerReview.Text=writerReview.AccessibleName=L("Review changes");
-        writerReview.Visible=tracking.Visible;
+        writerReview.Available=tracking.Available;
         writerReview.Enabled=tracking.Enabled;
         writerReview.DropDown.RightToLeft=writerInsert.DropDown.RightToLeft;
     }

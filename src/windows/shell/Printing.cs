@@ -49,7 +49,7 @@ internal sealed partial class Shell
         bool highContrast=SystemInformation.HighContrast;
         Color canvas=highContrast ? SystemColors.Window : palette.Canvas(dim);
         Color card=highContrast ? SystemColors.Window : palette.Card(dim);
-        Color ink=highContrast ? SystemColors.WindowText : dim ? Color.White : Color.FromArgb(28,36,48);
+        Color ink=highContrast ? SystemColors.WindowText : palette.Ink(dim);
         Func<string,string> label=key=>WorkspaceText.Get(key,rtl);
         var direction=rtl ? RightToLeft.Yes : RightToLeft.No;
         using(var window=new Form {Name="MoDocsPrintPreview",Text=label("Print preview"),StartPosition=FormStartPosition.CenterScreen,
@@ -59,9 +59,9 @@ internal sealed partial class Shell
             var preview=new DocumentCanvas(picture) {BackColor=canvas,RightToLeft=RightToLeft.No};
             preview.SetView(DocumentCanvas.Fit.Page,1);
             var renderer=new WorkspaceStripRenderer();
-            renderer.SetColors(card,ink,highContrast ? SystemColors.Highlight : palette.AccentText(card),
-                highContrast ? SystemColors.HighlightText : card);
-            var bar=new ToolStrip {Dock=DockStyle.Top,TabStop=true,GripStyle=ToolStripGripStyle.Hidden,
+            renderer.SetColors(card,ink,highContrast ? SystemColors.Highlight : palette.Selection(dim),
+                highContrast ? SystemColors.HighlightText : ink);
+            var bar=new ViewerToolbar {AccessibleName=label("Print preview"),
                 BackColor=card,ForeColor=ink,RightToLeft=direction,Renderer=renderer};
             var previous=WorkspaceText.AddCommand(bar,"Previous page");
             var next=WorkspaceText.AddCommand(bar,"Next page");
@@ -77,8 +77,14 @@ internal sealed partial class Shell
             var close=WorkspaceText.AddCommand(bar,"Close");
             WorkspaceText.SetLanguage(bar,rtl);
             var feedback=new ToolStripStatusLabel();
-            var status=new StatusStrip {BackColor=card,ForeColor=ink,RightToLeft=direction};
-            status.Items.Add(feedback);
+            feedback.Spring=true;
+            feedback.TextAlign=rtl ? ContentAlignment.MiddleRight : ContentAlignment.MiddleLeft;
+            var status=new WorkspaceFooter(delegate {
+                try { WorkspaceFooter.OpenInBrowser(WorkspaceFooter.Publisher); }
+                catch(System.ComponentModel.Win32Exception) { feedback.Text=label("Could not open the default browser."); }
+            });
+            status.Apply(direction,renderer,card,ink,highContrast ? SystemColors.HotTrack : palette.AccentText(card));
+            status.Items.Insert(0,feedback);
             int current=0;
             bool rendering=false, closeAfterRender=false;
             Action update=delegate {

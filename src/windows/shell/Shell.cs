@@ -121,7 +121,7 @@ internal sealed partial class Shell : Form
     internal string LastError { get; private set; }
 
     readonly Action<Uri> launchPublisher;
-    public Shell() : this(uri => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })) { }
+    public Shell() : this(WorkspaceFooter.OpenInBrowser) { }
     internal Shell(Action<Uri> launcher, string memoryPolicy = null)
     {
         launchPublisher = launcher;
@@ -339,7 +339,7 @@ internal sealed partial class Shell : Form
                 var bitmap = await Task.Run(() => ImageViewer.LoadBitmap(path, lowMemory));
                 if (tab.CancelOpen) { bitmap.Dispose(); throw new OperationCanceledException(); }
                 loading.Dispose();
-                tab.ImageView = new ImageViewer(bitmap, arabic, tab, RefreshUI);
+                tab.ImageView = new ImageViewer(bitmap, arabic, tab, this, RefreshUI);
                 Colorize(tab.ImageView);
                 surface.Controls.Add(tab.ImageView);
                 tab.Child = tab.ImageView.Handle;
@@ -432,7 +432,7 @@ internal sealed partial class Shell : Form
             dialog.FileOk += delegate(object sender, System.ComponentModel.CancelEventArgs e) {
                 if (File.Exists(dialog.FileName)) {
                     e.Cancel = true;
-                    MessageBox.Show(L("Choose an unused name to protect the existing file."), "MoDocs");
+                    WorkspacePrompt("ProtectedDestination","MoDocs","Choose an unused name to protect the existing file.");
                 }
             };
             return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
@@ -460,15 +460,15 @@ internal sealed partial class Shell : Form
         if (tab.PdfView != null) { tab.Busy = true; await tab.PdfView.Stop(); RemoveTab(tab); return true; }
         if (tab.ImageView != null) {
             if (tab.ImageView.Dirty) {
-                var choice = MessageBox.Show(this, L("Save the edited image before closing?"),
-                    tab.Title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button3);
-                if (choice == DialogResult.Cancel || (choice == DialogResult.Yes && !await tab.ImageView.SaveImage())) return false;
+                var choice = WorkspacePrompt("SaveImageBeforeClosing",tab.Title,"Save the edited image before closing?",
+                    "Save image as…","Discard changes");
+                if (choice != DialogResult.No && (choice != DialogResult.Yes || !await tab.ImageView.SaveImage())) return false;
             }
             ClearRecovery(tab); RemoveTab(tab); return true;
         }
         if (tab.Editor.IsDisconnected) {
-            var discard = MessageBox.Show(this, L("The editor stopped. Close this tab? Unsaved edits may be lost."), tab.Title,
-                MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            var discard = WorkspacePrompt("EditorStopped",tab.Title,
+                "The editor stopped. Close this tab? Unsaved edits may be lost.","Close tab");
             if (discard != DialogResult.Yes) return false;
             tab.Busy = true; await ReleaseEditor(tab, false);
             RemoveTab(tab);
@@ -484,15 +484,16 @@ internal sealed partial class Shell : Form
                 try { dirty = (bool)(await tab.Editor.Call(new { cmd = "dirty", tab = tab.Id }))["dirty"]; }
                 catch (IOException ex) {
                     if (!ex.Message.Contains("DisposedException@")) throw;
-                    var discard = MessageBox.Show(this, L("The editor lost this document. Close the tab and discard any unsaved changes?"), tab.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                    var discard = WorkspacePrompt("EditorLostDocument",tab.Title,
+                        "The editor lost this document. Close the tab and discard any unsaved changes?","Discard changes");
                     if (discard != DialogResult.Yes) return false;
                 }
             }
             if (dirty)
             {
-                var choice = MessageBox.Show(this, L("Save a copy before closing?"),
-                    tab.Title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
-                if (choice == DialogResult.Cancel) return false;
+                var choice = WorkspacePrompt("SaveCopyBeforeClosing",tab.Title,"Save a copy before closing?",
+                    "Save a copy…","Discard changes");
+                if (choice != DialogResult.No && choice != DialogResult.Yes) return false;
                 if (choice == DialogResult.Yes) {
                     string path = ChooseDestination(tab);
                     if (path == null) return false;
@@ -503,9 +504,9 @@ internal sealed partial class Shell : Form
             try { await tab.Editor.Call(new { cmd = "close", tab = tab.Id }); }
             catch (IOException ex) {
                 RecordError(ex);
-                var choice = MessageBox.Show(this,
-                    L("The document's frame could not close. Stop its isolated editor? Changes since the last recovery copy may be lost."),
-                    tab.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                var choice = WorkspacePrompt("CloseEditor",tab.Title,
+                    "The document's frame could not close. Stop its isolated editor? Changes since the last recovery copy may be lost.",
+                    "Stop editor");
                 if (choice != DialogResult.Yes) return false;
                 force = true;
             }

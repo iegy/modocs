@@ -197,6 +197,7 @@ jobs:
       - name: Exercise packaged x64 app on an isolated Windows Server desktop
         env:
           MODOCS_R08_SCOPED: ${{ needs.inputs.outputs.writer_only }}
+          MODOCS_R073_VISUAL: ${{ github.head_ref == 'feature/r07-3-premium-ui' }}
         run: ./src/windows/shell/test/client.ps1 -ServerSmoke -Work "$env:RUNNER_TEMP/r05"
       - name: Upload packaged Server evidence
         if: always()
@@ -209,7 +210,8 @@ jobs:
     needs: [inputs, package]
     if: >-
       always() && !cancelled() &&
-      (github.head_ref == 'feature/r07-2-hybrid-design' || github.head_ref == 'feature/r08-mo-writer') &&
+      (github.head_ref == 'feature/r07-2-hybrid-design' || github.head_ref == 'feature/r08-mo-writer' ||
+        github.head_ref == 'feature/r07-3-premium-ui') &&
       needs.inputs.result == 'success' && (needs.package.result == 'success' || needs.inputs.outputs.package_run != '')
     permissions:
       contents: read
@@ -331,7 +333,7 @@ jobs:
   inspect-writer-print:
     needs: packaged-server-smoke
     if: >-
-      !cancelled() && github.head_ref == 'feature/r08-mo-writer' &&
+      !cancelled() && (github.head_ref == 'feature/r08-mo-writer' || github.head_ref == 'feature/r07-3-premium-ui') &&
       (needs.packaged-server-smoke.result == 'success' || needs.packaged-server-smoke.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -348,10 +350,11 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y poppler-utils python3-pil
           /usr/bin/python3 src/windows/shell/test/inspect_print.py --writer gui
   verified-packages:
-    needs: [inputs, packaged-server-smoke, inspect-active-export, inspect-printed-pages, inspect-writer-print, compare-performance]
+    needs: [inputs, packaged-server-smoke, hybrid-acceptance, inspect-active-export, inspect-printed-pages, inspect-writer-print, compare-performance]
     if: >-
       !cancelled() && needs.inputs.result == 'success' && needs.packaged-server-smoke.result == 'success' &&
       needs.inspect-active-export.result == 'success' && needs.inspect-printed-pages.result == 'success' &&
+      (github.head_ref != 'feature/r07-3-premium-ui' || needs.hybrid-acceptance.result == 'success') &&
       (needs.inspect-writer-print.result == 'success' || needs.inspect-writer-print.result == 'skipped') &&
       needs.compare-performance.result == 'success'
     runs-on: ubuntu-latest

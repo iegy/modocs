@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -7,6 +8,10 @@ internal sealed class WorkspaceFooter : StatusStrip
 {
     internal const string Attribution = "Mohammed Hussein | iegy.net";
     internal static readonly Uri Publisher = new Uri("https://iegy.net");
+    internal static void OpenInBrowser(Uri uri)
+    {
+        Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute=true });
+    }
 
     readonly ToolStripButton credit = new ToolStripButton(Attribution) {
         Name = "publisherLink", AccessibleRole = AccessibleRole.Link, AccessibleName = Attribution,
@@ -29,6 +34,18 @@ internal sealed class WorkspaceFooter : StatusStrip
         BackColor = surface;
         ForeColor = ink;
         credit.ForeColor = link;
+    }
+}
+
+internal sealed class ViewerToolbar : ToolStrip
+{
+    internal ViewerToolbar()
+    {
+        Dock=DockStyle.Top;
+        TabStop=true;
+        GripStyle=ToolStripGripStyle.Hidden;
+        AccessibleRole=AccessibleRole.ToolBar;
+        Padding=new Padding(8,4,8,4);
     }
 }
 

@@ -11,9 +11,10 @@ internal sealed class ImageViewer : Panel
 {
     Bitmap bitmap;
     bool rtl;
-    readonly ToolStrip bar = new ToolStrip { Dock = DockStyle.Top, TabStop = true };
+    readonly ViewerToolbar bar = new ViewerToolbar();
     readonly DocumentTab tab;
     readonly Action refresh;
+    readonly Shell workspace;
     readonly List<RotateFlipType> history = new List<RotateFlipType>();
     int position, saved;
     internal int Revision { get; private set; }
@@ -59,9 +60,9 @@ internal sealed class ImageViewer : Panel
         }
     }
 
-    internal ImageViewer(Bitmap image, bool arabic, DocumentTab ownerTab, Action update)
+    internal ImageViewer(Bitmap image, bool arabic, DocumentTab ownerTab, Shell workspace, Action update)
     {
-        bitmap = image; tab = ownerTab; refresh = update;
+        bitmap = image; tab = ownerTab; this.workspace=workspace; refresh = update;
         Dock = DockStyle.Fill;
         picture = new PictureBox { SizeMode = PictureBoxSizeMode.StretchImage, Image = image, Size = image.Size };
         canvas = new DocumentCanvas(picture);
@@ -75,6 +76,7 @@ internal sealed class ImageViewer : Panel
         indicator = size;
         WorkspaceText.AddCommand(bar,"Fit to window").Click += delegate { canvas.SetView(DocumentCanvas.Fit.Page, 1); };
         WorkspaceText.AddCommand(bar,"Actual size").Click += delegate { SetZoom(100, size); };
+        bar.Items.Add(new ToolStripSeparator());
         canvas.Scaled += delegate { zoom = Math.Max(1,canvas.Percent); indicator.Text = zoom + "%"; };
         WorkspaceText.AddCommand(bar,"Rotate 90°").Click += async delegate { await Edit(RotateFlipType.Rotate90FlipNone, 1); };
         WorkspaceText.AddCommand(bar,"Flip horizontally").Click += async delegate { await Edit(RotateFlipType.RotateNoneFlipX, 1); };
@@ -86,6 +88,7 @@ internal sealed class ImageViewer : Panel
         WorkspaceText.AddCommand(bar,"Redo").Click += async delegate {
             if (position < history.Count) await Edit(history[position], 0);
         };
+        bar.Items.Add(new ToolStripSeparator());
         WorkspaceText.AddCommand(bar,"Save image as…").Click += async delegate { await SaveImage(); };
         Controls.Add(canvas);
         Controls.Add(bar);
@@ -96,6 +99,7 @@ internal sealed class ImageViewer : Panel
     {
         rtl=arabic;
         WorkspaceText.SetLanguage(bar,rtl);
+        bar.AccessibleName=WorkspaceText.Get("Image tools",rtl);
         UpdateState();
     }
 
@@ -116,7 +120,7 @@ internal sealed class ImageViewer : Panel
             Revision++;
             tab.Dirty = Dirty;
             canvas.Arrange(); UpdateState();
-        } catch (Exception) { MessageBox.Show(this, WorkspaceText.Get("Could not edit this image.",rtl)); }
+        } catch (Exception) { workspace.WorkspacePrompt("ImageEditError",tab.Title,"Could not edit this image."); }
         finally { tab.Busy = false; Enabled = true; refresh(); }
     }
 
@@ -128,10 +132,11 @@ internal sealed class ImageViewer : Panel
             string path = dialog.FileName;
             string ext = Path.GetExtension(path).ToLowerInvariant();
             if ((jpeg && ext != ".jpg" && ext != ".jpeg") || (!jpeg && ext != ".png")) return false;
-            if (jpeg && MessageBox.Show(this, WorkspaceText.Get("JPEG uses lossy compression and replaces transparency with white. Continue?",rtl), "MoDocs", MessageBoxButtons.OKCancel) != DialogResult.OK) return false;
+            if (jpeg && workspace.WorkspacePrompt("ExportLossyImage",tab.Title,
+                "JPEG uses lossy compression and replaces transparency with white. Continue?","Continue")!=DialogResult.Yes) return false;
             try { await PublishImage(path, jpeg, copy); return true; }
             catch (Exception) {
-                MessageBox.Show(this, WorkspaceText.Get("Could not save. Choose a new filename.",rtl));
+                workspace.WorkspacePrompt("ImageSaveError",tab.Title,"Could not save. Choose a new filename.");
                 return false;
             }
         }

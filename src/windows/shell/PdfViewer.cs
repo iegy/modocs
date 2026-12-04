@@ -13,7 +13,7 @@ internal sealed class PdfViewer : Panel
     readonly PictureBox picture = new PictureBox { SizeMode = PictureBoxSizeMode.AutoSize };
     readonly DocumentCanvas canvas;
     readonly RichTextBox text = new RichTextBox { Dock = DockStyle.Bottom, Height = 90, ReadOnly = true, DetectUrls = false, Visible = false };
-    readonly ToolStrip bar = new ToolStrip { Dock = DockStyle.Top, TabStop = true };
+    readonly ViewerToolbar bar = new ViewerToolbar();
     readonly ToolStripTextBox query = new ToolStripTextBox();
     readonly ToolStripLabel state = new ToolStripLabel();
     internal string Snapshot { get { return Path.Combine(worker.Session, "working.pdf"); } }
@@ -114,10 +114,12 @@ internal sealed class PdfViewer : Panel
         Controls.Add(canvas); Controls.Add(text); Controls.Add(bar);
         WorkspaceText.AddCommand(bar,"Previous").Click += async delegate { if (page > 0) await Change(page - 1, zoom); };
         WorkspaceText.AddCommand(bar,"Next").Click += async delegate { if (page + 1 < pages) await Change(page + 1, zoom); };
+        bar.Items.Add(new ToolStripSeparator());
         WorkspaceText.AddCommand(bar,"Zoom out").Click += async delegate { await Change(page, zoom == 200 ? 150 : Math.Max(50, zoom - 25)); };
         WorkspaceText.AddCommand(bar,"Zoom in").Click += async delegate { await Change(page, zoom >= 150 ? 200 : zoom + 25); };
         WorkspaceText.AddCommand(bar,"Fit width").Click += delegate { canvas.SetView(DocumentCanvas.Fit.Width, 1); };
         WorkspaceText.AddCommand(bar,"Fit page").Click += delegate { canvas.SetView(DocumentCanvas.Fit.Page, 1); };
+        bar.Items.Add(new ToolStripSeparator());
         copy = WorkspaceText.AddCommand(bar,"Copy");
         copy.Enabled = false; copy.Click += delegate { CopyText(); };
         picture.Cursor = Cursors.IBeam;
@@ -148,6 +150,7 @@ internal sealed class PdfViewer : Panel
     {
         arabic=rtl;
         WorkspaceText.SetLanguage(bar,rtl);
+        bar.AccessibleName=WorkspaceText.Get("PDF tools",rtl);
         text.AccessibleName=WorkspaceText.Get("Page text",rtl);
         query.AccessibleName=WorkspaceText.Get("Find in PDF",rtl);
         if(searching) find.Text=find.AccessibleName=WorkspaceText.Get("Cancel search",rtl);

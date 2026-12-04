@@ -82,7 +82,6 @@ internal static partial class HybridAcceptance
 
     [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
     [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr window);
-    [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr window,int item);
 
     static async Task CloseSyntheticTabs(Shell shell,string evidence) {
         var host=Children(shell).OfType<DocumentHost>().Single();
@@ -94,10 +93,12 @@ internal static partial class HybridAcceptance
                 return closing.IsCompleted || popup!=IntPtr.Zero && popup!=shell.Handle && IsWindowVisible(popup);
             },"Close the synthetic editor fixture",18000);
             if(!closing.IsCompleted) {
-                var text=VisibleChildren(popup).Select(WindowText);
-                Require(text.Contains("حفظ نسخة قبل الإغلاق؟"),"Only the expected Arabic save-copy prompt can be dismissed");
+                var dialog=Application.OpenForms["SaveCopyBeforeClosing"];
+                var discard=dialog==null ? null : dialog.Controls.Find("discard",true).SingleOrDefault();
+                Require(discard!=null && discard.Text=="تجاهل التعديلات" && dialog.RightToLeftLayout,
+                    "Only the expected mirrored Arabic Save Copy prompt can be dismissed");
                 SaveScreen(WindowBounds(popup),Path.Combine(evidence,"ar-discard-synthetic-tab-"+document.Id+".png"));
-                ClickWindow(GetDlgItem(popup,7));
+                ClickWindow(discard.Handle);
                 await Wait(()=>closing.IsCompleted,"Close synthetic fixture after choosing No",18000);
             }
             Require(await closing,"Synthetic fixture closed through the normal workspace action");

@@ -186,6 +186,7 @@ internal sealed partial class Shell
     readonly ToolStripButton homeLink = new ToolStripButton(), findLink = new ToolStripButton(), settingsLink = new ToolStripButton();
     readonly ToolStripButton star = new ToolStripButton();
     readonly ToolStripStatusLabel homeAppearance = new ToolStripStatusLabel();
+    readonly ToolStripStatusLabel documentState = new ToolStripStatusLabel();
     readonly WorkspaceStripRenderer workspaceRenderer = new WorkspaceStripRenderer();
     bool dark, highContrast, homeSelected, homeDirty = true;
     WorkspaceTheme theme;
@@ -209,6 +210,7 @@ internal sealed partial class Shell
         header.Items.AddRange(new ToolStripItem[] { wordmark, homeLink, findLink, settingsLink });
         header.Renderer = tools.Renderer = status.Renderer = workspaceRenderer;
         status.Items.Insert(2,homeAppearance);
+        status.Items.Insert(3,documentState);
         tabs.SetStripRenderer(workspaceRenderer);
         tabContext.Renderer=workspaceRenderer;
         tools.Items.Insert(0,section);
@@ -297,6 +299,9 @@ internal sealed partial class Shell
         tabsLink.Text=tabsLink.AccessibleName=TabLabel("tabs");
         foreach (ToolStripItem item in header.Items) item.ForeColor=HeaderInk;
         var tab=Current;
+        documentState.Available=!showHome && tab!=null;
+        documentState.Text=tab==null ? "" : L(tab.Opening ? "Loading document…" : tab.Dirty ? "Unsaved changes" :
+            tab.ReadOnly ? "View only" : "Editable");
         section.Text=showHome ? L("Workspace") : tab == null ? "" : tab.Extension.Substring(1).ToUpperInvariant();
         section.ForeColor=AccentInk(Card);
         tools.AccessibleName=L("Contextual ribbon");
@@ -643,6 +648,41 @@ internal sealed partial class Shell
         };
         return dialog;
     }
+
+    internal DialogResult WorkspacePrompt(string name,string title,string question,string primary=null,string discard=null)
+    {
+        using(var box=Dialog(title)) {
+            box.Name=name;
+            box.FormBorderStyle=FormBorderStyle.FixedDialog;
+            box.ClientSize=new Size(450,174);
+            var layout=new TableLayoutPanel { Dock=DockStyle.Fill,Padding=new Padding(16),ColumnCount=1,RowCount=2 };
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            var text=new Label { Text=L(question),Dock=DockStyle.Fill,TextAlign=arabic ?
+                ContentAlignment.MiddleRight : ContentAlignment.MiddleLeft };
+            layout.Controls.Add(text,0,0);
+            var actions=new FlowLayoutPanel { AutoSize=true,Dock=DockStyle.Fill,WrapContents=false };
+            if(primary!=null) actions.Controls.Add(PromptButton("confirm",L(primary),DialogResult.Yes));
+            if(discard!=null) actions.Controls.Add(PromptButton("discard",L(discard),DialogResult.No));
+            var cancel=PromptButton("cancel",L(primary==null ? "Close" : "Cancel"),DialogResult.Cancel);
+            actions.Controls.Add(cancel);
+            layout.Controls.Add(actions,0,1);
+            box.Controls.Add(layout);
+            box.AcceptButton=box.CancelButton=cancel;
+            box.Shown+=delegate { cancel.Focus(); };
+            Colorize(box);
+            return box.ShowDialog(this);
+        }
+    }
+
+    Button PromptButton(string name,string label,DialogResult result)
+    {
+        var button=HomeButton(label,false);
+        button.Name=name;
+        button.DialogResult=result;
+        return button;
+    }
+
     async System.Threading.Tasks.Task FindTool() {
         var items=buttons.Where(x=>x.Value.Available && x.Value.Enabled)
             .Select(x=>new KeyValuePair<string,string>(x.Key,x.Value.Text)).ToList();

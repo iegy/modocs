@@ -140,13 +140,16 @@ internal static class WorkspaceSmoke
             .Single(item => item.Available && item.Text == label);
     }
 
-    static void Capture(Shell shell, string evidence, string name)
+    static void Capture(Form shell, string evidence, string name)
     {
         using (var bitmap = new Bitmap(shell.Width, shell.Height))
         using (var graphics = Graphics.FromImage(bitmap)) {
             graphics.CopyFromScreen(shell.Location, Point.Empty, bitmap.Size);
             bitmap.Save(Path.Combine(evidence, name + ".png"));
         }
+        Console.WriteLine("Capture {0} | {1}x{2} | DPI {3} | {4} | {5} | {6}",name,
+            shell.Width,shell.Height,shell.DeviceDpi,WorkspaceSettings.Read("Language","en"),
+            WorkspaceSettings.Read("ThemePalette","ocean"),WorkspaceSettings.Read("Theme","auto"));
     }
 
     static async Task<Form> OpenSettings(Shell shell)
@@ -303,6 +306,35 @@ internal static class WorkspaceSmoke
         return button.Visible && button.Text == Path.GetFileName(path) && Object.Equals(button.Tag,path);
     }
 
+    static void CheckPublisherFooter(Form window,bool arabic)
+    {
+        const string credit="Mohammed Hussein | iegy.net";
+        var footer=Children(window).OfType<WorkspaceFooter>().Single();
+        var link=footer.Items.Find("publisherLink",false).Single();
+        Require(footer.Visible && footer.TabStop && footer.RightToLeft==(arabic ? RightToLeft.Yes : RightToLeft.No) &&
+            link.Available && link.Bounds.Width>0 && link.RightToLeft==RightToLeft.No && link.Text==credit &&
+            link.AccessibilityObject.Name==credit && link.AccessibilityObject.Role==AccessibleRole.Link,
+            "Visible, bidirectional, keyboard-accessible publisher footer in "+window.Name);
+    }
+
+    static async Task CheckHomeDialogs(Shell shell,string evidence)
+    {
+        var about=Children(shell).OfType<Button>().Single(button=>button.Name=="about");
+        shell.BeginInvoke((Action)(()=>about.PerformClick()));
+        await Wait(()=>Application.OpenForms["WorkspaceAbout"]!=null,"Open About from Home");
+        var dialog=Application.OpenForms["WorkspaceAbout"];
+        CheckPublisherFooter(dialog,true);
+        await Task.Delay(100);
+        Capture(dialog,evidence,"ar-about");
+        dialog.Close();
+        var settings=await OpenSettings(shell);
+        CheckPublisherFooter(settings,true);
+        await Task.Delay(100);
+        Capture(settings,evidence,"ar-settings");
+        Key(Keys.Escape);
+        await Wait(()=>Application.OpenForms["WorkspaceSettings"]==null,"Close Settings from keyboard");
+    }
+
     static async Task Exercise(Shell shell, string evidence)
     {
         // The package job uses a disposable runner profile. Check all four combinations.
@@ -311,10 +343,13 @@ internal static class WorkspaceSmoke
                 Console.WriteLine("Apply settings dark={0} arabic={1}", dark, arabic);
                 await SetOptions(shell, dark, arabic, true, false);
                 CheckHome(shell, dark, arabic);
+                CheckPublisherFooter(shell,arabic);
                 await Task.Delay(150);
                 Capture(shell, evidence, (arabic ? "ar" : "en") + (dark ? "-dark" : "-light"));
             }
         }
+        await SetOptions(shell,true,true,true,false);
+        await CheckHomeDialogs(shell,evidence);
         await CancelDialogs(shell);
         await Search(shell, "الرئيسية", "الرئيسية");
         string notes = Path.Combine(evidence, "minutes.docx");
@@ -359,15 +394,19 @@ internal static class WorkspaceSmoke
         var tab=shell.Current;
         var sourceBytes=File.ReadAllBytes(original);
         var close=shell.CloseDocument(tab);
-        IntPtr dialog=IntPtr.Zero;
-        await Wait(()=>{
-            dialog=GetLastActivePopup(shell.Handle);
-            return close.IsCompleted || (dialog!=IntPtr.Zero && dialog!=shell.Handle && IsWindowVisible(dialog));
-        },"The Writer close completed or displayed a prompt");
+        await Wait(()=>close.IsCompleted || Application.OpenForms["SaveCopyBeforeClosing"]!=null,
+            "The Writer close completed or displayed a prompt");
         if(!close.IsCompleted) {
-            Capture(shell,evidence,"writer-close-prompt");
-            Require(GetDlgItem(dialog,2)!=IntPtr.Zero && PostMessage(dialog,0x0111,new IntPtr(2),IntPtr.Zero),
-                "Cancel the Writer save prompt");
+            var dialog=Application.OpenForms["SaveCopyBeforeClosing"];
+            var cancel=(Button)dialog.Controls.Find("cancel",true).Single();
+            Require(dialog.RightToLeft==RightToLeft.Yes && dialog.RightToLeftLayout &&
+                dialog.AcceptButton==cancel && dialog.CancelButton==cancel && cancel.Text=="إلغاء" &&
+                dialog.Controls.Find("discard",true).Single().Text=="تجاهل التعديلات" &&
+                dialog.Controls.Find("confirm",true).Single().Text==WorkspaceText.Get("Save a copy…",true),
+                "Arabic Save Copy prompt has mirrored controls and a safe localized default");
+            await Task.Delay(100);
+            Capture(dialog,evidence,"writer-close-prompt");
+            Key(Keys.Escape);
             await Wait(()=>close.IsCompleted,"The Writer close prompt accepted Cancel");
             Require(!await close && shell.Current==tab && Shell.IsChild(shell.Handle,tab.Child),"Cancel kept Writer attached");
             string saved=Path.Combine(evidence,"appearance-save.docx");
