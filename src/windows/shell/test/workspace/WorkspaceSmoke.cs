@@ -1576,47 +1576,23 @@ internal static class WorkspaceSmoke
         Require(lockedBytes.SequenceEqual(File.ReadAllBytes(locked)),"Protected Arabic text fixture stays intact");
     }
 
-    static async Task<string> WaitForAddressBox(DocumentTab tab,bool focused,string text=null)
+    static async Task SelectCalcCell(DocumentTab tab,int column,int row,bool rightToLeft=false)
     {
-        var clock=Stopwatch.StartNew();
-        string actual=null;
-        bool hasFocus=false;
-        do {
-            var state=await tab.Editor.Call(new {cmd="calc_address_box",tab=tab.Id});
-            actual=(string)state["text"];
-            hasFocus=(bool)state["focused"];
-            if(hasFocus==focused && (text==null || actual==text)) return actual;
-            await Task.Delay(40);
-        } while(clock.ElapsedMilliseconds<10000);
-        throw new InvalidOperationException(String.Format(
-            "Calc name box expected focus={0} text={1}, found focus={2} text={3}; foreground={4} nativeFocus={5}",
-            focused,text ?? "(any)",hasFocus,actual,GetForegroundWindow(),NativeKeyboard.FocusedWindow()));
-    }
-
-    static async Task SelectCalcCell(DocumentTab tab,int column,int row)
-    {
-        // These fixtures use columns A-C. Ctrl+Shift+F5 focuses the native
-        // Calc name box regardless of sheet direction or the previous cursor.
-        string address=((char)('A'+column)).ToString()+(row+1).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        Key(Keys.F5,true,true);
-        string initial=await WaitForAddressBox(tab,true);
-        Key(Keys.A,true);
-        await NativeKeyboard.TypeText(address,35);
-        await WaitForAddressBox(tab,true,address);
-        Require(NativeKeyboard.EditorFocused(tab),"The embedded Calc window owns keyboard focus before committing " + address);
-        Console.WriteLine("Calc name box: initial={0} typed={1} foreground={2} nativeFocus={3}",
-            initial,address,GetForegroundWindow(),NativeKeyboard.FocusedWindow());
-        // Inject one physical Return press and release together. Windows inserts
-        // the pair serially without interleaving other input between the events.
-        const ushort returnScanCode=0x1c;
-        const uint scanCode=0x0008, keyUp=0x0002;
-        NativeKeyboard.Send(new NativeKeyboard.KeyStroke {Scan=returnScanCode,Flags=scanCode},
-            new NativeKeyboard.KeyStroke {Scan=returnScanCode,Flags=scanCode | keyUp});
-        string committed=await WaitForAddressBox(tab,false);
-        Console.WriteLine("Calc name box: after Return text={0} foreground={1} nativeFocus={2}",
-            committed,GetForegroundWindow(),NativeKeyboard.FocusedWindow());
-        await WaitForCalcCell(tab,column,row);
-        Require(NativeKeyboard.EditorFocused(tab),"The embedded Calc window owns keyboard focus before editing " + address);
+        // The unfrozen fixtures use the first three rows and columns. Stay in
+        // the grid because Return from the name box moved one row past B2 in
+        // both packaged Windows tests. Check the full range after every key.
+        Require(NativeKeyboard.EditorFocused(tab),"The embedded Calc window owns keyboard focus");
+        Key(Keys.Home,true);
+        await WaitForCalcCell(tab,0,0);
+        for(int currentRow=1;currentRow<=row;currentRow++) {
+            Key(Keys.Down);
+            await WaitForCalcCell(tab,0,currentRow);
+        }
+        Keys nextColumn=rightToLeft ? Keys.Left : Keys.Right;
+        for(int currentColumn=1;currentColumn<=column;currentColumn++) {
+            Key(nextColumn);
+            await WaitForCalcCell(tab,currentColumn,row);
+        }
     }
 
     static async Task SelectThreeRowTable(DocumentTab tab)
@@ -1769,7 +1745,7 @@ internal static class WorkspaceSmoke
         var tab=shell.Current;
         await shell.FocusTab(tab);
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus filtered worksheet");
-        await SelectCalcCell(tab,2,1);
+        await SelectCalcCell(tab,2,1,rightToLeft:true);
         await NativeKeyboard.TypeText("20",35);
         Key(Keys.Enter);
         await Wait(()=>tab.Dirty,"Edit visible filtered record");
@@ -1827,7 +1803,7 @@ internal static class WorkspaceSmoke
         tab=shell.Current;
         await shell.FocusTab(tab);
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus shared formula inputs");
-        await SelectCalcCell(tab,1,1);
+        await SelectCalcCell(tab,1,1,rightToLeft:true);
         await NativeKeyboard.TypeText("10",35);
         Key(Keys.Enter);
         await Wait(()=>tab.Dirty,"Change price used by shared ROUND formula");

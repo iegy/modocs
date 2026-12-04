@@ -1,0 +1,9 @@
+# Calc name-box Return replay on Windows Server
+
+The [8739728 recheck](https://github.com/iegy/modocs/actions/runs/47403726602/job/145288799545) reused the f39460b Setup and Portable bytes. Both mixed suites stopped at the first unfrozen budget selection. Each harness log recorded the name box owning focus with B2 typed. One checked Windows SendInput call submitted a physical Return press and release. The next read showed B3, and both foreground and native focus HWNDs matched the values before Return. The full-range UNO assertion and the screenshots confirmed B3. [Installed log](installed/mixed.log) · [Installed screenshot](installed/mixed-failure.png) · [Portable log](portable/mixed.log) · [Portable screenshot](portable/mixed-failure.png)
+
+B3 contained the original fixture value 6 and B4 was 13. There was no cell-value edit between the two focus observations. The failure moved from the pivot workbook in the original run to the budget template on both distributions, so it is shared by this Windows name-box keyboard path. A stale UNO selection, sheet direction, pivot workbook metadata and loss of OS focus do not explain the observed range. The replay does not identify where Calc's Windows event dispatch generated the additional movement.
+
+The unfrozen fixture helper now uses Ctrl+Home, Down and the layout-appropriate horizontal arrow in the real Calc grid. It checks every intermediate native range before sending the next key, avoids the name-box commit path, and leaves the existing value edits, freeze, refresh and saved-output assertions in place. The protected frozen fixtures keep their distinct pane checks. This correction changes the test harness only. [Full replay artifact](https://github.com/iegy/modocs/actions/runs/47403726602/artifacts/15877638666)
+
+[Mohammed Hussein | iegy.net](https://iegy.net)

@@ -1,0 +1,4 @@
+Capture calc-cell-formatting | 1040x720 | DPI 96 | en | ocean | auto
+Calc name box: initial=A1 typed=B2 foreground=393610 nativeFocus=131708
+Calc name box: after Return text=B3 foreground=393610 nativeFocus=131708
+Capture mixed-failure | 1040x720 | DPI 96 | en | ocean | auto
