@@ -909,9 +909,42 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS real Windows file picker and embedded Writer PNG fidelity");
     }
 
+    static async Task CheckWriterFormatting(Shell shell,DocumentTab tab,string evidence) {
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Writer focus before selecting bilingual text");
+        Key(Keys.A,true);
+        var format=(ToolStripDropDownButton)Item(shell,"التنسيق");
+        format.ShowDropDown();
+        Require(format.DropDown.RightToLeft==RightToLeft.Yes,"Arabic Writer formatting menu mirrors correctly");
+        var bold=(ToolStripMenuItem)format.DropDownItems.Find("bold",false).Single();
+        await Wait(()=>bold.Enabled,"UNO publishes selected Writer text status");
+        Require(bold.CheckState==CheckState.Unchecked && bold.AccessibilityObject.Name=="عريض","Native unformatted selection state");
+        bold.PerformClick();
+        format.HideDropDown();
+        await Wait(()=>!tab.Busy && NativeKeyboard.EditorFocused(tab),"Formatting restores native Writer focus");
+        format.ShowDropDown();
+        bold=(ToolStripMenuItem)format.DropDownItems.Find("bold",false).Single();
+        await Wait(()=>bold.Enabled && bold.CheckState==CheckState.Checked,"UNO reports bold after the ribbon command");
+        Capture(shell,evidence,"writer-formatting-ar");
+        var undo=(ToolStripMenuItem)format.DropDownItems.Find("undo",false).Single();
+        Require(undo.Enabled,"Native Undo is available");
+        undo.PerformClick();
+        format.HideDropDown();
+        await Wait(()=>!tab.Busy && NativeKeyboard.EditorFocused(tab),"Undo restores native Writer focus");
+        format.ShowDropDown();
+        bold=(ToolStripMenuItem)format.DropDownItems.Find("bold",false).Single();
+        await Wait(()=>bold.Enabled,"Read formatting after Undo");
+        Require(bold.CheckState==CheckState.Unchecked && format.DropDownItems.Find("redo",false).Single().Enabled,
+            "Native status reflects undo and redo");
+        format.HideDropDown();
+        await shell.FocusTab(tab);
+        Key(Keys.End);
+    }
+
     static async Task CheckOdt(Shell shell, string evidence) {
         var tab=await CreateWriter(shell,"odt","مستند نصي مفتوح (.odt)");
         await TypeWriter(shell,tab,"Mo Writer 2026\r\nمُستند عربي مع التشكيل");
+        await CheckWriterFormatting(shell,tab,evidence);
         const string comment="تعليق على المحتوى";
         await InsertWriterContent(shell,tab,comment);
         var page=(ToolStripDropDownButton)Item(shell,"تخطيط الصفحة");

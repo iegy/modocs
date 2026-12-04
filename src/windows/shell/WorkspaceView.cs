@@ -91,7 +91,7 @@ internal sealed partial class Shell
 
     void GroupWorkspaceCommands()
     {
-        tools.Items.Insert(tools.Items.IndexOf(writerInsert),editingGroup);
+        tools.Items.Insert(tools.Items.IndexOf(writerFormatting),editingGroup);
         tools.Items.Insert(tools.Items.IndexOf(buttons["print"]),outputGroup);
         tools.Items.Insert(tools.Items.IndexOf(buttons["convert"]),utilityGroup);
     }

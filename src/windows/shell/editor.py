@@ -16,6 +16,7 @@ import uno
 import unohelper
 from com.sun.star.awt import XKeyHandler
 from com.sun.star.connection import NoConnectException
+from com.sun.star.frame import XStatusListener
 from com.sun.star.lang import DisposedException
 from com.sun.star.util import XModifyListener
 
@@ -29,6 +30,11 @@ from worker import contain_process_tree
 PRINT_LOCK = threading.Lock()
 WRITER_FORMATS = {".docx", ".odt", ".rtf", ".doc"}
 WRITER_PACKAGE_FORMATS = {".docx", ".odt"}
+WRITER_FORMAT_COMMANDS = {
+    "cut": ".uno:Cut", "copy": ".uno:Copy", "paste": ".uno:Paste",
+    "bold": ".uno:Bold", "italic": ".uno:Italic", "underline": ".uno:Underline",
+    "undo": ".uno:Undo", "redo": ".uno:Redo",
+}
 
 
 def send(**fields):
@@ -159,6 +165,45 @@ def writer_review(doc, action, dispatcher):
     result = dispatcher.executeDispatch(doc.CurrentController.Frame, commands[action], "", 0, ())
     success = uno.getConstantByName("com.sun.star.frame.DispatchResultState.SUCCESS")
     return {"applied": result is not None and result.State == success}
+
+
+class WriterCommandStatus(unohelper.Base, XStatusListener):
+    def __init__(self):
+        self.state = {"enabled": False, "checked": None}
+
+    def statusChanged(self, event):
+        self.state = {"enabled": event.IsEnabled,
+                      "checked": event.State if isinstance(event.State, bool) else None}
+
+    def disposing(self, event):
+        self.state = {"enabled": False, "checked": None}
+
+
+def writer_command_state(frame, transformer, command):
+    url = uno.createUnoStruct("com.sun.star.util.URL")
+    url.Complete = command
+    parsed, url = transformer.parseStrict(url)
+    dispatch = frame.queryDispatch(url, "_self", 0) if parsed else None
+    listener = WriterCommandStatus()
+    if dispatch is not None:
+        dispatch.addStatusListener(listener, url)
+        try:
+            return listener.state
+        finally:
+            dispatch.removeStatusListener(listener, url)
+    return listener.state
+
+
+def writer_format(frame, transformer, dispatcher, action=None):
+    if action is None:
+        return {"states": {key: writer_command_state(frame, transformer, command)
+                           for key, command in WRITER_FORMAT_COMMANDS.items()}}
+    command = WRITER_FORMAT_COMMANDS[action]
+    if not writer_command_state(frame, transformer, command)["enabled"]:
+        return {"dispatched": False}
+    # UNO Undo and Redo can return an empty result after a successful mutation.
+    dispatcher.executeDispatch(frame, command, "_self", 0, (prop("OnMainThread", True),))
+    return {"dispatched": True}
 
 
 def writer_style(doc, request):
@@ -502,6 +547,14 @@ class Editor:
             if ext not in WRITER_PACKAGE_FORMATS:
                 raise ValueError("Expected a Writer format with tracked changes")
             return writer_review(doc, req["action"], self.service("com.sun.star.frame.DispatchHelper"))
+        elif cmd in ("writer_format_state", "writer_format"):
+            if ext not in WRITER_FORMATS or doc.isReadonly():
+                raise ValueError("Expected an editable Writer document")
+            self.toolkit.reschedule()
+            self.toolkit.waitUntilAllIdlesDispatched()
+            return writer_format(frame, self.service("com.sun.star.util.URLTransformer"),
+                                 self.service("com.sun.star.frame.DispatchHelper") if cmd=="writer_format" else None,
+                                 req["action"] if cmd=="writer_format" else None)
         elif cmd == "writer_picture":
             if ext not in WRITER_PACKAGE_FORMATS:
                 raise ValueError("Expected a Writer format with embedded picture support")
