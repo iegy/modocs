@@ -1,0 +1,51 @@
+**********************
+PowerShell transcript start
+Start time: 20261204141135
+Username: runnervmop6rv\runneradmin
+RunAs User: runnervmop6rv\runneradmin
+Configuration Name: 
+Machine: runnervmop6rv (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\Program Files\PowerShell\7\pwsh.dll -command . 'D:\a\_temp\c36b715c-aa7d-48cf-b272-45d5dd3ace97.ps1'
+Process ID: 5932
+PSVersion: 7.6.10
+PSEdition: Core
+GitCommitId: 7.6.10
+OS: Microsoft Windows 10.0.26100
+Platform: Win32NT
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1, 6.0, 7.0
+PSRemotingProtocolVersion: 2.4
+SerializationVersion: 1.1.0.1
+WSManStackVersion: 3.0
+**********************
+Transcript started, output file is D:\a\_temp\r02-evidence\windows-engine.log
+Microsoft Windows Server 2025 Datacenter 10.0.26100 64-bit image=20261123.321.1
+
+LibreOffice 26.8.3 x64 MSI SHA-256 0e6918c273eabbdbbd800ee0dacbbf130a14c13c2e4cec861b06dd59e015bf94
+Authenticode: Valid | CN=The Document Foundation, O=The Document Foundation, L=Berlin, S=Berlin, C=DE
+Using the bundled interpreter program\python-core-3.13.18\bin\python.exe directly
+Notice LICENSE.html SHA-256 B6BAB46903CB571ED658514C28EB420AA4B398443D8F64A65A229157F51A0E6B
+Notice license.txt SHA-256 E3752E56328B579E0E3BE3039CF1106A4AF31EE58DB863FFD7624FA9421F6D7F
+Notice program\python-core-3.13.18\lib\pip\_vendor\cachecontrol\LICENSE.txt SHA-256 86EEEE87BE2A43F3FF1F56496F451F69243926F025FEDBB033666C304C4C161B
+Notice program\python-core-3.13.18\lib\pip\_vendor\distlib\LICENSE.txt SHA-256 808E10C8A6AB8DEB149FF9B3FB19F447A808094606D712A9CA57FEAD3552599D
+Notice program\python-core-3.13.18\lib\pip\_vendor\urllib3\LICENSE.txt SHA-256 130E3A64D5FDD5D096A752694634A7D9DF284469DE86E5732100268041E3D686
+Notice share\extensions\dict-en\license.txt SHA-256 DF84246204E3C54CD24AEBBC23714235F5FC41D754D53B65444A2AFBF070130F
+Notice share\extensions\dict-fa\LICENSE SHA-256 7429736F069A84049BCFBEE436E5CEA3A3FD9B98348D880D9E43EBCF39721989
+Notice share\extensions\dict-is\license.txt SHA-256 A852BE66FF244EB15563A39631E7D4663811EE8E5D66682E653A989E57CD13FE
+Notice share\extensions\dict-lv\license.txt SHA-256 BB117C0FBD7F57F64170B690285D7DF07C2371B578E3B3CD3AA2E1155EF461A0
+Notice share\extensions\dict-nl\LICENSE.txt SHA-256 2189C248CBC054445AEAC6CD65B87EEBD0A115EFEB55ED498B0F2A73441805DD
+Notice share\extensions\dict-sk\LICENSE.txt SHA-256 DC06F891B13DCB6FE1EDE36C0C9020F0E57E6777ACA951ECACEEFA95A19D7CFC
+Notice share\extensions\nlpsolver\registration\license.txt SHA-256 E3752E56328B579E0E3BE3039CF1106A4AF31EE58DB863FFD7624FA9421F6D7F
+Notice share\extensions\wiki-publisher\registration\license.txt SHA-256 E3752E56328B579E0E3BE3039CF1106A4AF31EE58DB863FFD7624FA9421F6D7F
+
+
+Active outbound block rules for 45 executable images
+
+
+
+
+
+
+**********************
+PowerShell transcript end
+End time: 20261204141610
+**********************

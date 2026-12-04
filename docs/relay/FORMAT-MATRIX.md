@@ -59,3 +59,5 @@ The following approved rows await workflow evidence. In R13–R16 record exact i
 R22 validates eligible chains with actual outputs from each adapter. R19 imports this verified matrix and supported limitations into both searchable manual editions. [Manual scope](MASTER-PLAN.md#r19-modocs-comprehensive-user-manual)
 
 The [R09 Linux Calc comparison](evidence/r09/linux-calc-baseline/) inspected raw formula, cached result, freeze panes, autofilter range, one conditional rule, chart series count and sheet protection flags after XLSX round trip. Packaged Windows editing and broader fidelity gates remain open.
+
+The [Linux filter comparison](evidence/r09/linux-calc-filters/) lost frozen panes through XLS and ODS. ODS also changed two protection permissions on return to XLSX. The direct XLSX control passed. The [Windows engine proof](evidence/r09/windows-fa2bbc4/) separately retained the multiplication formula and cached result 42.
