@@ -106,7 +106,7 @@ internal sealed class DocumentHost : Panel
         Color accent;
         switch (extension) {
             case ".xlsx": case ".xls": case ".ods": icon=WorkspaceIcons.Kind.Sheet; accent=Color.SeaGreen; break;
-            case ".pptx": icon=WorkspaceIcons.Kind.Slide; accent=Color.Sienna; break;
+            case ".pptx": case ".odp": icon=WorkspaceIcons.Kind.Slide; accent=Color.Sienna; break;
             case ".pdf": icon=WorkspaceIcons.Kind.Pdf; accent=Color.Firebrick; break;
             case ".png": case ".jpg": case ".jpeg": icon=WorkspaceIcons.Kind.Image; accent=Color.Teal; break;
             default: icon=WorkspaceIcons.Kind.Document; accent=Color.RoyalBlue; break;

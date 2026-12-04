@@ -33,10 +33,11 @@ def check_package(path):
     extension = path.suffix.lower()
     main = {".docx": "word/document.xml", ".dotx": "word/document.xml", ".xlsx": "xl/workbook.xml",
             ".xltx": "xl/workbook.xml",
-            ".pptx": "ppt/presentation.xml"}[extension]
+            ".pptx": "ppt/presentation.xml", ".potx": "ppt/presentation.xml"}[extension]
     with ZipFile(path) as package:
         main_types = {".dotx": "wordprocessingml.template", ".xltx": "spreadsheetml.template",
-                      ".xlsx": "spreadsheetml.sheet"}
+                      ".xlsx": "spreadsheetml.sheet", ".pptx": "presentationml.presentation",
+                      ".potx": "presentationml.template"}
         expected_type = main_types.get(extension)
         declared_main = []
         for entry in package_entries(package):

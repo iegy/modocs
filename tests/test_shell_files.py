@@ -349,6 +349,19 @@ class ShellFilesTest(unittest.TestCase):
                 with tempfile.TemporaryDirectory(dir=self.directory) as folder, self.assertRaises(ValueError):
                     snapshot(mislabeled, Path(folder))
 
+    def test_presentation_snapshots_require_matching_document_and_template_types(self):
+        fixtures = ROOT / "tests/fixtures/windows-slides"
+        for suffix in (".odp", ".otp", ".potx"):
+            with self.subTest(suffix=suffix):
+                source = fixtures / ("impress" + suffix)
+                self.assertEqual(snapshot(source, self.session).read_bytes(), source.read_bytes())
+        for document, template in ((".odp", ".otp"), (".pptx", ".potx")):
+            with self.subTest(document=document):
+                target = self.directory / ("wrong" + document)
+                with self.assertRaises(ValueError):
+                    save_copy(target, document, lambda staged: shutil.copyfile(fixtures / ("impress" + template), staged))
+                self.assertFalse(target.exists())
+
     def test_active_content_declaration_is_refused_without_modifying_source(self):
         source = self.directory / "declared.docx"
         with ZipFile(source, "w") as package:

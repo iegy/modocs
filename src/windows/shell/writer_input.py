@@ -39,7 +39,9 @@ TABLE = "{urn:oasis:names:tc:opendocument:xmlns:table:1.0}"
 CHART = "{urn:oasis:names:tc:opendocument:xmlns:chart:1.0}"
 ODF_TYPES = {".odt": (ODT_MIME, "text"), ".ott": (OTT_MIME, "text"),
              ".ods": ("application/vnd.oasis.opendocument.spreadsheet", "spreadsheet"),
-             ".ots": ("application/vnd.oasis.opendocument.spreadsheet-template", "spreadsheet")}
+             ".ots": ("application/vnd.oasis.opendocument.spreadsheet-template", "spreadsheet"),
+             ".odp": ("application/vnd.oasis.opendocument.presentation", "presentation"),
+             ".otp": ("application/vnd.oasis.opendocument.presentation-template", "presentation")}
 
 
 class OdfXml:

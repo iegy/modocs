@@ -754,7 +754,8 @@ internal static class WorkspaceSmoke
     }
 
     static async Task CheckNew(Shell shell, string evidence) {
-        foreach (var format in new[] { new[] {"blank",".docx"}, new[] {"sheet",".xlsx"}, new[] {"presentation",".pptx"}, new[] {"text",".txt"} }) {
+        foreach (var format in new[] { new[] {"blank",".docx"}, new[] {"sheet",".xlsx"}, new[] {"presentation",".pptx"},
+            new[] {"odp",".odp"}, new[] {"text",".txt"} }) {
             shell.Activate();
             shell.BeginInvoke((Action)delegate { Key(Keys.N, true); });
             await Wait(() => Application.OpenForms["NewDocument"] != null, "Ctrl+N opened creation chooser");
@@ -2062,8 +2063,33 @@ internal static class WorkspaceSmoke
         await CloseTemplate(shell,shell.Current,"Close reopened refreshed pivot workbook");
     }
 
+    static async Task CheckPresentationFormats(Shell shell,string evidence,string fixtures)
+    {
+        foreach(string extension in new[]{".odp",".otp",".potx"}) {
+            string source=Path.GetFullPath(Path.Combine(fixtures,"..","windows-slides","impress"+extension));
+            byte[] original=File.ReadAllBytes(source);
+            Require(await shell.OpenDocument(source),"Open embedded presentation " + extension + " " + shell.LastError);
+            var tab=shell.Current;
+            string expected=extension==".potx" ? ".pptx" : ".odp";
+            Require(tab.Extension==expected && !tab.HasSaveTarget && !tab.ReadOnly &&
+                Shell.IsChild(tab.Surface.Handle,tab.Child),"Open a private editable presentation " + extension);
+            string stem="presentation-" + extension.Substring(1);
+            string copy=Path.Combine(evidence,stem+expected);
+            Require(await shell.SaveDocument(tab,copy),"Publish presentation copy " + extension + " " + shell.LastError);
+            string part=expected==".pptx" ? "ppt/slides/slide1.xml" : "content.xml";
+            Require(Part(copy,part).Root.Value.Contains("Original slide"),"Saved slide retains its text " + extension);
+            await CloseTemplate(shell,tab,"Close saved presentation " + extension);
+            Require(await shell.OpenDocument(copy),"Reopen presentation copy " + extension + " " + shell.LastError);
+            Require(await shell.ExportDocument(shell.Current,Path.Combine(evidence,stem+".pdf")),
+                "Export the reopened presentation " + extension + " " + shell.LastError);
+            await CloseTemplate(shell,shell.Current,"Close reopened presentation " + extension);
+            Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve the source presentation " + extension);
+        }
+    }
+
     static async Task Mixed(Shell shell, string evidence, string fixtures)
     {
+        await CheckPresentationFormats(shell,evidence,fixtures);
         await CheckCalcTemplate(shell,evidence,fixtures);
         await CheckPivotCaption(shell,evidence,fixtures);
         await CheckOpenDocumentSheet(shell,evidence,fixtures);

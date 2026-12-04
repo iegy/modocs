@@ -1,6 +1,14 @@
 # Current handoff — Windows First (2026-12-03)
 
-## Active R09 continuation · PR #19
+## Active R10 · Mo Slides
+
+[Issue #5](https://github.com/iegy/modocs/issues/5) is the technical director's official channel. Review it at every continuation point and before starting a new phase. The [owner instruction](https://github.com/iegy/modocs/issues/5#issuecomment-7424115987) approved R10 after [PR #19](https://github.com/iegy/modocs/pull/19) merged at verified develop `ade10da36921b63dfd7ada75d2a4ff3a83a1bd07`. Work on `feature/r10-mo-slides` targeting develop. Keep R10 open until independent packaged evidence supports review. Only the owner may approve integration and R11.
+
+First R10 implementation adds embedded ODP creation/editing and protected OTP and POTX instantiation into editable copies. Matching ODF and OOXML document or template declarations are required. ODP uses the existing protected publication, recovery and live Impress PDF/print paths. The packaged harness opens and reopens each format, checks content and original bytes and renders the reopened deck to PDF. Windows results are pending. Follow with native slide operations, formatting, content edits, notes, legacy PPT preflight and the bilingual format and acceptance checks.
+
+SHEET-13 physical name-box input, legacy XLS pivot caches, reference cold open under 3 s and memory under 300 MB, native Windows 10/11, physical printing, security and owner approval remain open.
+
+## R09 development acceptance · PR #19
 
 R09 passed Windows Server development acceptance on harness `a027b3d64220b2d35642b9371f4fe7331fb98e01` and the exact Setup and Portable bytes from producer `f39460b8e0ea8dffdaf953c7f26b3a5d73d7c0f7`. The verified PR base is develop `74659ef27e070737f8b5ceff58a16ac28c95b981`. CI, engine proof, both packaged desktops, independent workbook and print inspection and final package digest verification passed. Each distribution completed 100 mixed cycles. [Acceptance report, downloads, hashes and evidence](evidence/r09/desktop-a027b3d/) · [Windows run](https://github.com/iegy/modocs/actions/runs/47405735052)
 

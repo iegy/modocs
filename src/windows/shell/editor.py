@@ -35,6 +35,7 @@ from worker import contain_process_tree
 PRINT_LOCK = threading.Lock()
 WRITER_FORMATS = {".docx", ".odt", ".rtf", ".doc"}
 WRITER_PACKAGE_FORMATS = {".docx", ".odt"}
+PRESENTATION_FORMATS = {".pptx", ".odp"}
 WRITER_FORMAT_COMMANDS = {
     "cut": ".uno:Cut", "copy": ".uno:Copy", "paste": ".uno:Paste",
     "bold": ".uno:Bold", "italic": ".uno:Italic", "underline": ".uno:Underline",
@@ -428,8 +429,8 @@ class Editor:
                 if template in ("sheet", "budget", "ods", "xls"):
                     url = "private:factory/scalc"
                     ext = {"ods": ".ods", "xls": ".xls"}.get(template, ".xlsx")
-                elif template in ("presentation", "slides"):
-                    url, ext = "private:factory/simpress", ".pptx"
+                elif template in ("presentation", "slides", "odp"):
+                    url, ext = "private:factory/simpress", ".odp" if template == "odp" else ".pptx"
                 elif template == "text":
                     ext = ".txt"
                 elif template == "odt":
@@ -460,7 +461,7 @@ class Editor:
                 options += (prop("FilterName", template_filter), prop("AsTemplate", True))
             elif ext == ".txt" and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]), prop("FilterOptions", "UTF8"),)
-            elif ext in (".xls", ".ods", ".odt", ".rtf", ".doc") and req.get("path"):
+            elif ext in (".xls", ".ods", ".odt", ".rtf", ".doc", ".odp") and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]),)
             load_start = time.monotonic()
             doc = frame.loadComponentFromURL(url, "_self", 0, options)
@@ -726,7 +727,12 @@ class Editor:
             finally:
                 preserve_dirty_state(was_dirty)
         elif cmd == "export_pdf":
-            pdf_filter = {".xls": "calc_pdf_Export", ".ods": "calc_pdf_Export", ".xlsx": "calc_pdf_Export", ".pptx": "impress_pdf_Export"}.get(ext, "writer_pdf_Export")
+            if ext in PRESENTATION_FORMATS:
+                pdf_filter = "impress_pdf_Export"
+            elif ext in (".xls", ".ods", ".xlsx"):
+                pdf_filter = "calc_pdf_Export"
+            else:
+                pdf_filter = "writer_pdf_Export"
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
             was_dirty = events.generation != events.saved or doc.isModified()

@@ -293,7 +293,10 @@ internal sealed partial class Shell : Form
         else if (ext == ".ott") ext = ".odt";
         else if (ext == ".xltx" || ext == ".csv" || ext == ".tsv") ext = ".xlsx";
         else if (ext == ".ots") ext = ".ods";
-        if (!WriterFormat(ext) && !CalcFormat(ext) && !new[] { ".pptx", ".txt", ".pdf", ".png", ".jpg", ".jpeg" }.Contains(ext))
+        else if (ext == ".potx") ext = ".pptx";
+        else if (ext == ".otp") ext = ".odp";
+        if (!WriterFormat(ext) && !CalcFormat(ext) && !PresentationFormat(ext) &&
+            !new[] { ".txt", ".pdf", ".png", ".jpg", ".jpeg" }.Contains(ext))
         { message.Text = L("Unsupported file type."); return false; }
         if (lowMemory) {
             var memory = OperationJournal.ReadMemory();
@@ -594,7 +597,7 @@ internal sealed partial class Shell : Form
     {
         if (closing) return;
         using (var dialog = new OpenFileDialog { Multiselect = true, Filter = filter ??
-            L("Supported files")+"|*.docx;*.odt;*.rtf;*.doc;*.dotx;*.ott;*.xlsx;*.xltx;*.xls;*.ods;*.ots;*.csv;*.tsv;*.pptx;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
+            L("Supported files")+"|*.docx;*.odt;*.rtf;*.doc;*.dotx;*.ott;*.xlsx;*.xltx;*.xls;*.ods;*.ots;*.csv;*.tsv;*.pptx;*.odp;*.potx;*.otp;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
             if (dialog.ShowDialog(this)==DialogResult.OK)
                 foreach (string file in dialog.FileNames) await OpenDocument(file);
     }
@@ -636,7 +639,7 @@ internal sealed partial class Shell : Form
                     box.AutoSize=true;box.AutoSizeMode=AutoSizeMode.GrowAndShrink;
                     var choices = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(12) };
                     box.Controls.Add(choices);
-                    foreach (string type in new[] { "blank", "odt", "rtf", "doc", "sheet", "ods", "xls", "presentation", "text", "minutes", "budget", "slides" }) {
+                    foreach (string type in new[] { "blank", "odt", "rtf", "doc", "sheet", "ods", "xls", "presentation", "odp", "text", "minutes", "budget", "slides" }) {
                         var choice = HomeButton(TemplateLabel(type),false);
                         choice.Name=type;choice.DialogResult=DialogResult.OK;
                         string selected = type;

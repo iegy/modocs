@@ -204,6 +204,7 @@ internal static class WorkspaceText
         { "Spelling suggestions", "الاقتراحات الإملائية" },
         { "Correct spelling", "تصحيح الإملاء" },
         { "Presentation (.pptx)", "عرض تقديمي (.pptx)" },
+        { "OpenDocument Presentation (.odp)", "عرض تقديمي أوبن دوكيومنت (.odp)" },
         { "Previous", "السابق" },
         { "Print preview…", "معاينة الطباعة…" },
         { "Print preview", "معاينة الطباعة" },

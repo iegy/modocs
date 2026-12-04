@@ -434,7 +434,7 @@ internal sealed partial class Shell
         var editors=AddCardRow(stack);
         AddEditorCard(editors,"Mo Writer","DOCX · ODT",WorkspaceIcons.Kind.Document,Color.RoyalBlue,"blank",null);
         AddEditorCard(editors,"Mo Sheets","XLSX",WorkspaceIcons.Kind.Sheet,Color.SeaGreen,"sheet",null);
-        AddEditorCard(editors,"Mo Slides","PPTX",WorkspaceIcons.Kind.Slide,Color.Sienna,"presentation",null);
+        AddEditorCard(editors,"Mo Slides","PPTX · ODP",WorkspaceIcons.Kind.Slide,Color.Sienna,"presentation",null);
         AddEditorCard(editors,"Mo PDF","PDF",WorkspaceIcons.Kind.Pdf,Color.Firebrick,null,L("PDF files")+"|*.pdf");
         AddEditorCard(editors,"Mo Image","PNG · JPG",WorkspaceIcons.Kind.Image,Color.Teal,null,L("Images")+"|*.png;*.jpg;*.jpeg");
         AddEditorCard(editors,"Mo Text","TXT",WorkspaceIcons.Kind.Document,Color.SlateBlue,"text",null);
@@ -536,10 +536,13 @@ internal sealed partial class Shell
         }
     }
 
+    static bool PresentationFormat(string extension) { return extension==".pptx" || extension==".odp"; }
+
     static string NewDocumentExtension(string template) {
         switch (template) {
             case "sheet": case "budget": return ".xlsx";
             case "presentation": case "slides": return ".pptx";
+            case "odp": return ".odp";
             case "text": return ".txt";
             case "odt": return ".odt";
             case "ods": return ".ods";
@@ -559,6 +562,7 @@ internal sealed partial class Shell
             case "ods": return L("OpenDocument Spreadsheet (.ods)");
             case "xls": return L("Excel 97–2003 workbook (.xls)");
             case "presentation": return L("Presentation (.pptx)");
+            case "odp": return L("OpenDocument Presentation (.odp)");
             case "text": return L("Plain text (.txt)");
             case "minutes": return L("Meeting notes");
             case "budget": return L("Expense sheet");

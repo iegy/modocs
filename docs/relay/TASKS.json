@@ -377,7 +377,7 @@
       ],
       "work": "XLSX/ODS/XLS/CSV/TSV; formula calculation, cell formatting, sheets, charts, sort/filter, conditional formatting, pivot, freeze/protection. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Formula and fidelity checks; no data loss.",
-      "status": "in_progress",
+      "status": "done",
       "evidence": [
         "Started on verified develop merge 74659ef27e070737f8b5ceff58a16ac28c95b981. Protected XLTX uses the native Calc template filter, a private snapshot and create-only XLSX output. Local tests passed. Windows must verify B4 formula SUM(B2:B3), cached result 13, original bytes and reopen in Setup and Portable.",
         "PR #19. Preliminary Linux Calc comparison retained the fixture formula and cached result, freeze panes, filter range, number format, one conditional rule, chart series count and protection flags. Independent openpyxl inspection passed. Evidence in evidence/r09/linux-calc-baseline. Follow Windows run 47349887182 on implementation bb86ceda.",
@@ -425,7 +425,8 @@
         "Extended the existing XLSX pivot regression to cover Save As, Save a Copy while dirty, in-place Save of the MoDocs-owned file, exact previous bytes and preserved original input. CI inspects the new and previous workbooks independently. Run 47404762856 on 68ac37c reused the matching package and performance recipe; desktop and independent output results are pending. Added the bilingual SHEET-12 workstation scenario.",
         "Run 47403726602 reproduced B2 to B3 in both package distributions, on the budget template with unchanged native focus and one checked physical Return. Archived full-range errors and real screenshots. Unfrozen fixtures now use native Ctrl+Home and arrows with a full-range assertion after each key. Run 47405735052 on a027b3d reused the same package. The owner kit tracks physical name-box input on the native clients. Archived selected staged spreadsheets, GUI captures and raw constrained samples for f39460b.",
         "Run 47404762856 passed the refreshed pivot, three Save modes, retained original and exact previous-version bytes in both distributions. Independently verified all six XLSX outputs. Both mixed suites later reproduced name-box one-row movement on BIFF8 fixtures. See evidence/r09/save-68ac37c.",
-        "Windows Server development acceptance passed on a027b3d at run 47405735052. Both exact packages passed 100 mixed cycles, prior desktop and Writer regressions, independent workbook and seven-format virtual-print checks, and package hash verification. Standalone Setup and Portable, raw timing samples, screenshots and outputs are linked in evidence/r09/desktop-a027b3d. Await owner review of PR #19 before integration or R10. Legacy XLS pivot caches remain unsupported; native Windows clients, physical printing and reference-PC gates remain open."
+        "Windows Server development acceptance passed on a027b3d at run 47405735052. Both exact packages passed 100 mixed cycles, prior desktop and Writer regressions, independent workbook and seven-format virtual-print checks, and package hash verification. Standalone Setup and Portable, raw timing samples, screenshots and outputs are linked in evidence/r09/desktop-a027b3d. Legacy XLS pivot caches remain unsupported; native Windows clients, physical printing and reference-PC gates remain open.",
+        "Owner approved and merged PR #19 into verified develop ade10da36921b63dfd7ada75d2a4ff3a83a1bd07. The owner authorized R10 on Issue #5 at comment 7424115987. R09 is integrated for development; SHEET-13 and all final gates remain open."
       ],
       "blocker": null
     },
@@ -433,12 +434,15 @@
       "id": "R10",
       "title": "Presentations",
       "deps": [
-        "R07"
+        "R07",
+        "R09"
       ],
-      "work": "PPTX/ODP/PPT; slide editing, themes, layouts, images, tables, shapes, transitions, presentation mode, presenter notes and export. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
+      "work": "PPTX/ODP/PPT; template opening, slide insertion/duplication/deletion/reordering, themes, layouts, bilingual slide text, images, tables, shapes, transitions, slideshow, presenter notes, undo/redo, protected recovery and PDF/print/preview. Verify Mo Arabic on supported text contexts and record per-format fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Round-trip and render comparisons.",
-      "status": "pending",
-      "evidence": [],
+      "status": "in_progress",
+      "evidence": [
+        "Started from owner-verified develop ade10da36921b63dfd7ada75d2a4ff3a83a1bd07 on feature/r10-mo-slides. Native Impress routes admit ODP, instantiate OTP into ODP and POTX into PPTX, create blank ODP, and use the protected save, recovery, live PDF and print paths. Added native-engine fixtures and admission/format checks. Both packaged runs are pending; remaining R10 operations are open."
+      ],
       "blocker": null
     },
     {
