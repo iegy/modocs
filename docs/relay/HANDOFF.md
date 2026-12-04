@@ -26,6 +26,8 @@ The exact-package geometry run reproduced the Portable layout defect after an Ar
 
 The owner requested exact covering-window and startup-factor diagnostics. A separate harness-only baseline job uses the previous `775c7b6` Setup and Portable with their pinned package digests. It varies Arabic/English startup and Ocean/Violet independently and logs native class, caption, parent, bounds, sibling Z-order, and strip/header/ribbon intersection before attempting the same real pointer drag. Baseline results document the earlier package. The corrected pipeline at `6ad6044` runs separately through the pre-package pointer gate, then the relevant desktop regression. [Focused owner review](https://github.com/iegy/modocs/pull/18#issuecomment-7412116508) · [Corrected candidate](https://github.com/iegy/modocs/actions/runs/47338954023)
 
+The corrected staged layout at `6ad6044` gave all four 640 × 420 drag cases real Native HWND hits on the rail, which stayed at screen Y=104. The test reached cleanup and stopped on the real Arabic Save Copy prompt for the synthetic Writer fixture. The harness now records each passed reorder, checks the localized safe default and closes the fixture with source bytes verified. The prior stage did not assemble a package, so the next candidate must rerun this gate before building the Windows development artifacts. [Focused Windows evidence](evidence/r07.3/layout-staged-6ad6044/)
+
 ## Previous shifts
 
 Owner approved completing the Windows edition first (EXE installer and portable ZIP). Android and Microsoft Store are deferred, not canceled; all original feature targets remain. The existing Android job is not canceled.

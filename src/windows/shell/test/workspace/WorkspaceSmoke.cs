@@ -586,9 +586,28 @@ internal static class WorkspaceSmoke
                 await Wait(()=>host.Pages[1]==b && host.Pages[2]==a,"Real pointer reorders only the unpinned tabs");
                 Require(writer.Child==handles[0] && calc.Child==handles[1] && slides.Child==handles[2] &&
                     handles.All(hwnd=>Shell.IsChild(host.Handle,hwnd)),"Reorder preserves each attached native editor");
+                Console.WriteLine("PASS native reorder {0}/{1} and preserved editor ancestry",rtl ? "RTL" : "LTR",
+                    vertical ? "vertical" : "horizontal");
             }
         }
-        foreach(var page in host.Pages.ToArray()) Require(await shell.CloseDocument(page),"Close synthetic layout fixture");
+        foreach(var page in host.Pages.ToArray()) {
+            var source=page.FilePath;
+            byte[] original=File.ReadAllBytes(source);
+            var close=shell.CloseDocument(page);
+            await Wait(()=>close.IsCompleted || Application.OpenForms["SaveCopyBeforeClosing"]!=null,
+                "Close the synthetic layout fixture or show its protected prompt");
+            if(!close.IsCompleted) {
+                var prompt=Application.OpenForms["SaveCopyBeforeClosing"];
+                var discard=(Button)prompt.Controls.Find("discard",true).Single();
+                var cancel=(Button)prompt.Controls.Find("cancel",true).Single();
+                Require(prompt.AcceptButton==cancel && prompt.CancelButton==cancel &&
+                    discard.Text==WorkspaceText.Get("Discard changes",true),"Expected safe Arabic save-copy prompt for synthetic fixture");
+                Capture(prompt,evidence,"ar-layout-fixture-discard-"+page.Id);
+                discard.PerformClick();
+            }
+            Require(await close && page.IsDisposed && original.SequenceEqual(File.ReadAllBytes(source)),
+                "Closing the synthetic layout fixture preserves its bytes");
+        }
         Console.WriteLine("PASS native pointer tab reorder in both directions and orientations after Arabic startup.");
     }
 
