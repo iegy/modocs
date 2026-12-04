@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib
 import os
 import shutil
+from struct import pack, pack_into
 import sys
 import tempfile
 import unittest
@@ -11,7 +12,8 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src/windows/shell"), str(ROOT / "src/foundation")]
 from session_files import save_copy, snapshot
-from office_input import ActiveContentError, check_package
+from office_input import ActiveContentError, ExternalLinkError, check_package
+from writer_input import check_doc_associations, doc_table_descriptor
 from zipfile import ZipFile
 
 
@@ -65,6 +67,112 @@ class ShellFilesTest(unittest.TestCase):
         target = self.directory / "copy.txt"
         save_copy(target, ".txt", lambda output: shutil.copyfile(working, output))
         self.assertEqual(target.read_bytes(), b"")
+
+    def make_odt(self, *, content="", manifest="", extra=()):
+        source = self.directory / "مستند.odt"
+        mime = "application/vnd.oasis.opendocument.text"
+        with ZipFile(source, "w") as package:
+            package.writestr("mimetype", mime)
+            package.writestr("content.xml", f'''<office:document-content
+                xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+                xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+                xmlns:xlink="http://www.w3.org/1999/xlink">
+                <office:scripts/><office:body><office:text><text:p>مستند Writer</text:p>
+                {content}</office:text></office:body></office:document-content>''')
+            package.writestr("META-INF/manifest.xml", f'''<manifest:manifest
+                xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">
+                <manifest:file-entry manifest:full-path="/" manifest:media-type="{mime}"/>
+                <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml">
+                {manifest}</manifest:file-entry></manifest:manifest>''')
+            for name, data in extra:
+                package.writestr(name, data)
+        return source
+
+    def test_odt_snapshot_and_copy_preserve_original(self):
+        source = self.make_odt(content='<text:a xlink:href="#heading">عنوان</text:a>')
+        before = source.read_bytes()
+        working = snapshot(source, self.session)
+        copy = self.directory / "نسخة.odt"
+        save_copy(copy, ".odt", lambda staged: shutil.copyfile(working, staged))
+        self.assertEqual(source.read_bytes(), before)
+        self.assertEqual(copy.read_bytes(), before)
+
+    def test_odt_encrypted_manifest_is_rejected_for_open_and_save(self):
+        source = self.make_odt(manifest="<manifest:encryption-data/>")
+        before = source.read_bytes()
+        copy = self.directory / "نسخة.odt"
+        with self.assertRaises(ActiveContentError):
+            snapshot(source, self.session)
+        with self.assertRaises(ActiveContentError):
+            save_copy(copy, ".odt", lambda staged: shutil.copyfile(source, staged))
+        self.assertEqual(source.read_bytes(), before)
+        self.assertFalse(copy.exists())
+
+    def test_odt_external_reference_is_rejected(self):
+        source = self.make_odt(content='<text:a xlink:href="https://example.invalid/file">Link</text:a>')
+        with self.assertRaises(ExternalLinkError):
+            snapshot(source, self.session)
+
+    def test_odt_rejects_script_storage_and_ambiguous_members(self):
+        for name, expected in (("Basic/Standard/script.xml", ActiveContentError), ("../content.xml", ValueError)):
+            with self.subTest(member=name), tempfile.TemporaryDirectory(dir=self.directory) as folder:
+                source = self.make_odt(extra=[(name, "<example/>")])
+                with self.assertRaises(expected):
+                    snapshot(source, Path(folder))
+
+    def test_rtf_snapshot_and_save_preserve_unicode_and_escaped_text(self):
+        source = self.directory / "أصل.rtf"
+        data = rb"{\rtf1\ansi\uc1 Mo Writer \{text\} \\field \u1605?\u1585?\u1581?\u1576?\u1575?}"
+        source.write_bytes(data)
+        working = snapshot(source, self.session)
+        copy = self.directory / "نسخة.rtf"
+        save_copy(copy, ".rtf", lambda staged: shutil.copyfile(working, staged))
+        self.assertEqual(copy.read_bytes(), data)
+        self.assertEqual(source.read_bytes(), data)
+
+    def test_rtf_rejects_active_controls_and_incomplete_output(self):
+        output = self.directory / "copy.rtf"
+        for data, expected in (
+            (rb"{\rtf1\ansi{\object\objdata 00}}", ActiveContentError),
+            (rb"{\rtf1{\field{\*\fldinst INCLUDETEXT external.doc}}}", ActiveContentError),
+            (rb"{\rtf1\bin3 abc}", ActiveContentError),
+            (rb"{\rtf1 missing closer", ValueError),
+            (rb"{\rtf1} extra", ValueError),
+        ):
+            with self.subTest(data=data), self.assertRaises(expected):
+                save_copy(output, ".rtf", lambda staged: staged.write_bytes(data))
+            self.assertFalse(output.exists())
+
+    def test_word_binary_header_rejects_protection_and_fields(self):
+        fib = bytearray(154 + 93 * 8)
+        pack_into("<HH", fib, 0, 0xA5EC, 0x00C1)
+        for offset, value in ((10, 0x0200), (32, 14), (62, 22), (152, 93)):
+            pack_into("<H", fib, offset, value)
+        self.assertEqual(doc_table_descriptor(fib), ("1Table", 0, 0))
+        pack_into("<H", fib, 10, 0x0300)
+        with self.assertRaises(ActiveContentError):
+            doc_table_descriptor(fib)
+        pack_into("<H", fib, 10, 0x0200)
+        pack_into("<I", fib, 154 + 16 * 8 + 4, 22)
+        with self.assertRaises(ActiveContentError):
+            doc_table_descriptor(fib)
+
+    def test_word_binary_associations_reject_attached_template(self):
+        head = pack("<HHH", 0xFFFF, 18, 0)
+        check_doc_associations(head + bytes(36))
+        with self.assertRaises(ExternalLinkError):
+            check_doc_associations(head + pack("<HHH", 0, 1, ord("x")) + bytes(32))
+
+    def test_native_writer_templates_require_real_template_media_types(self):
+        for extension in (".ott", ".dotx"):
+            with self.subTest(extension=extension):
+                fixture = ROOT / "tests/fixtures/windows-writer" / ("bilingual" + extension)
+                self.assertEqual(snapshot(fixture, self.session).read_bytes(), fixture.read_bytes())
+                mislabeled = self.directory / ("mislabeled" + extension)
+                source = self.make_odt() if extension == ".ott" else self.original
+                shutil.copyfile(source, mislabeled)
+                with tempfile.TemporaryDirectory(dir=self.directory) as folder, self.assertRaises(ValueError):
+                    snapshot(mislabeled, Path(folder))
 
     def test_active_content_declaration_is_refused_without_modifying_source(self):
         source = self.directory / "declared.docx"

@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import unicodedata
 import uuid
 
 import uno
@@ -20,11 +21,14 @@ from com.sun.star.util import XModifyListener
 
 from editor_trace import ENABLED, trace
 from arabic_tools import edit as edit_arabic
+from arabic_tools import grouped as text_undo, selection as text_selection
 from office_profile import prepare_profile
-from session_files import FORMATS, VIEW_ONLY, save_copy, snapshot, update_owned_copy
+from session_files import FORMATS, VIEW_ONLY, WRITER_TEMPLATES, local_path, save_copy, snapshot, update_owned_copy
 from worker import contain_process_tree
 
 PRINT_LOCK = threading.Lock()
+WRITER_FORMATS = {".docx", ".odt", ".rtf", ".doc"}
+WRITER_PACKAGE_FORMATS = {".docx", ".odt"}
 
 
 def send(**fields):
@@ -38,8 +42,219 @@ def prop(name, value):
     return item
 
 
+def writer_search(doc, request):
+    query, replacement = request["query"], request.get("replacement")
+    if not 0 < len(query) <= 512 or replacement is not None and len(replacement) > 1024:
+        raise ValueError("Writer search input exceeds limits")
+    controller = doc.CurrentController
+    cursor = controller.getViewCursor()
+    match_case = request["match_case"]
+    if replacement is not None:
+        selected = text_selection(doc)
+        if selected is None:
+            return {"state": "changed"}
+        value = selected.String
+        if (value if match_case else value.casefold()) != (query if match_case else query.casefold()):
+            return {"state": "changed"}
+        with text_undo(doc, request["undo_label"]):
+            cursor.String = replacement
+            cursor.collapseToEnd()
+        return {"state": "replaced"}
+    descriptor = doc.createSearchDescriptor()
+    descriptor.SearchString = query
+    descriptor.SearchCaseSensitive = match_case
+    descriptor.SearchRegularExpression = False
+    match = doc.findNext(cursor.getEnd(), descriptor)
+    if match is None:
+        match = doc.findFirst(descriptor)
+    return {"state": "found" if match is not None and controller.select(match) else "missing"}
+
+
+def writer_insert(doc, request):
+    kind = request["kind"]
+    if kind == "table":
+        rows, columns = request["rows"], request["columns"]
+        if not 1 <= rows <= 100 or not 1 <= columns <= 20:
+            raise ValueError("Writer table outside its size budget")
+        content = doc.createInstance("com.sun.star.text.TextTable")
+        content.initialize(rows, columns)
+    elif kind == "comment":
+        text = request["value"]
+        if not text.strip() or len(text) > 2048:
+            raise ValueError("Expected a bounded Writer comment")
+        content = doc.createInstance("com.sun.star.text.TextField.Annotation")
+        content.Author = "MoDocs"
+        content.Content = text
+    elif kind == "contents":
+        content = doc.createInstance("com.sun.star.text.ContentIndex")
+        content.CreateFromOutline = True
+        content.Level = 3
+        content.Title = request["title"]
+    else:
+        raise ValueError("Unknown Writer insertion")
+    return insert_writer_content(doc, content, request["undo_label"], kind == "contents")
+
+
+def insert_writer_content(doc, content, undo_label, update_index=False):
+    selected = text_selection(doc)
+    if selected is None:
+        raise ValueError("Expected a Writer text position")
+    anchor = selected.getEnd()
+    with text_undo(doc, undo_label):
+        anchor.getText().insertTextContent(anchor, content, False)
+        if update_index:
+            content.update()
+    return {}
+
+
+def writer_contents_update(doc):
+    indexes = doc.getDocumentIndexes()
+    for index in range(indexes.getCount()):
+        toc = indexes.getByIndex(index)
+        if toc.supportsService("com.sun.star.text.ContentIndex"):
+            toc.update()
+    return {}
+
+
+def writer_picture(doc, request, provider):
+    path = local_path(request["path"])
+    if path.suffix != ".png":
+        raise ValueError("Expected a staged Writer image")
+    graphic = provider.queryGraphic((prop("URL", path.as_uri()),))
+    if graphic is None:
+        raise ValueError("Could not decode the staged Writer image")
+    pixels = graphic.SizePixel
+    if pixels.Width <= 0 or pixels.Height <= 0:
+        raise ValueError("Writer image has no raster dimensions")
+    style = writer_page_style(doc)
+    max_width = style.Width - style.LeftMargin - style.RightMargin
+    max_height = style.Height - style.TopMargin - style.BottomMargin
+    if max_width <= 0 or max_height <= 0:
+        raise ValueError("Writer page has no picture area")
+    scale = min(2540.0 / 96, max_width / pixels.Width, max_height / pixels.Height)
+    picture = doc.createInstance("com.sun.star.text.TextGraphicObject")
+    picture.AnchorType = uno.Enum("com.sun.star.text.TextContentAnchorType", "AS_CHARACTER")
+    picture.Graphic = graphic
+    picture.Width = max(1, round(pixels.Width * scale))
+    picture.Height = max(1, round(pixels.Height * scale))
+    return insert_writer_content(doc, picture, request["undo_label"])
+
+
+def writer_track(doc, enabled):
+    if doc.RecordChanges != enabled:
+        doc.RecordChanges = enabled
+        doc.setModified(True)
+    return {"enabled": bool(doc.RecordChanges)}
+
+
+def writer_review(doc, action, dispatcher):
+    commands = {
+        "next": ".uno:NextTrackedChange",
+        "previous": ".uno:PreviousTrackedChange",
+        "accept": ".uno:AcceptTrackedChange",
+        "reject": ".uno:RejectTrackedChange",
+    }
+    if not doc.Redlines.createEnumeration().hasMoreElements():
+        return {"applied": False}
+    result = dispatcher.executeDispatch(doc.CurrentController.Frame, commands[action], "", 0, ())
+    success = uno.getConstantByName("com.sun.star.frame.DispatchResultState.SUCCESS")
+    return {"applied": result is not None and result.State == success}
+
+
+def writer_style(doc, request):
+    names = {"body": "Text body", "title": "Title", "h1": "Heading 1", "h2": "Heading 2", "h3": "Heading 3"}
+    style = names[request["style"]]
+    if text_selection(doc) is None:
+        raise ValueError("Expected a Writer text position")
+    cursor = doc.CurrentController.getViewCursor()
+    if cursor.ParaStyleName != style:
+        with text_undo(doc, request["undo_label"]):
+            cursor.ParaStyleName = style
+    return {}
+
+
+def writer_spell(doc, checker):
+    controller = doc.CurrentController
+    if text_selection(doc) is None:
+        return {"state": "empty"}
+    view = controller.getViewCursor()
+    word_range = view
+    if view.isCollapsed():
+        start = view.getStart()
+        word_range = start.getText().createTextCursorByRange(start)
+        if not word_range.isStartOfWord() and not word_range.gotoStartOfWord(False):
+            return {"state": "empty"}
+        if not word_range.gotoEndOfWord(True):
+            return {"state": "empty"}
+    word = word_range.String
+    if not word or len(word) > 64 or any(character.isspace() for character in word):
+        return {"state": "empty"}
+    arabic = any(unicodedata.bidirectional(character) == "AL" for character in word)
+    locale = view.CharLocaleComplex if arabic else view.CharLocale
+    preferred = "ar" if arabic else "en"
+    if not locale or locale.Language != preferred or not checker.hasLocale(locale):
+        locale = uno.createUnoStruct("com.sun.star.lang.Locale")
+        locale.Language, locale.Country = ("ar", "EG") if arabic else ("en", "US")
+    if not checker.hasLocale(locale):
+        return {"state": "dictionary"}
+    if checker.isValid(word, locale, ()):
+        return {"state": "valid"}
+    alternatives = checker.spell(word, locale, ())
+    suggestions = alternatives.getAlternatives()[:10] if alternatives else ()
+    if not suggestions or (word_range is not view and not controller.select(word_range)):
+        return {"state": "missing"}
+    return {"state": "suggestions", "word": word, "suggestions": suggestions}
+
+
+def writer_page_style(doc):
+    name = doc.CurrentController.getViewCursor().PageStyleName
+    return doc.getStyleFamilies().getByName("PageStyles").getByName(name)
+
+
+def writer_rtl_defaults(doc):
+    mode = uno.getConstantByName("com.sun.star.text.WritingMode2.RL_TB")
+    undo = doc.UndoManager
+    undo.lock()
+    try:
+        writer_page_style(doc).WritingMode = mode
+        standard = doc.StyleFamilies.getByName("ParagraphStyles").getByName("Standard")
+        standard.WritingMode = mode
+    finally:
+        undo.unlock()
+    doc.setModified(False)
+
+
+def writer_page(doc, request):
+    mode = request["mode"]
+    cursor = doc.CurrentController.getViewCursor()
+    style = writer_page_style(doc)
+    if mode == "measure":
+        return {"style": cursor.PageStyleName, "width": style.Width, "height": style.Height,
+                "left": style.LeftMargin, "right": style.RightMargin, "top": style.TopMargin, "bottom": style.BottomMargin}
+    with text_undo(doc, request["undo_label"]):
+        if mode in ("portrait", "landscape"):
+            landscape = mode == "landscape"
+            if style.IsLandscape != landscape:
+                style.setPropertyValues(("IsLandscape", "Width", "Height"), (landscape, style.Height, style.Width))
+        elif mode == "header":
+            style.HeaderIsOn = True
+            cursor.gotoRange(style.HeaderText.getEnd(), False)
+        elif mode == "footer":
+            style.FooterIsOn = True
+            cursor.gotoRange(style.FooterText.getEnd(), False)
+        elif mode == "margins":
+            left, right, top, bottom = (request[name] for name in ("left", "right", "top", "bottom"))
+            if (request["style"] != cursor.PageStyleName or min(left, right, top, bottom) < 0
+                    or left + right >= style.Width or top + bottom >= style.Height):
+                raise ValueError("Writer margins exceed the current page style")
+            style.setPropertyValues(("LeftMargin", "RightMargin", "TopMargin", "BottomMargin"), (left, right, top, bottom))
+        else:
+            raise ValueError("Unknown Writer page action")
+    return {}
+
+
 class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
-    def __init__(self, tab):
+    def __init__(self, tab, extension):
         self.tab = tab
         self.generation = 0
         self.saved = 0
@@ -49,10 +264,15 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
             for key, command in [("O", "open"), ("N", "new"), ("S", "save"),
                                  ("W", "close"), ("P", "print"), ("TAB", "next"), ("K", "search")]
         }
+        if extension in WRITER_FORMATS:
+            self.shortcuts[uno.getConstantByName("com.sun.star.awt.Key.H")] = "writerSearch"
+            self.shortcuts[uno.getConstantByName("com.sun.star.awt.Key.F7")] = "writerSpell"
         self.shift_shortcuts = {
             uno.getConstantByName("com.sun.star.awt.Key." + key): command
             for key, command in [("S", "saveAs"), ("TAB", "previous"), ("A", "findTab"), ("T", "reopenTab")]
         }
+        if extension in WRITER_PACKAGE_FORMATS:
+            self.shift_shortcuts[uno.getConstantByName("com.sun.star.awt.Key.E")] = "writerTrack"
         self.view_shortcuts = {
             uno.getConstantByName("com.sun.star.awt.Key.F11"): "fullScreen",
             uno.getConstantByName("com.sun.star.awt.Key.F12"): "distractionFree",
@@ -130,10 +350,13 @@ class Editor:
         frame = peer = None
         try:
             ext = ".docx"
+            template_filter = None
             url = "private:factory/swriter"
             if req.get("path"):
                 copy = snapshot(req["path"], folder)
                 url, ext = copy.as_uri(), copy.suffix
+                if ext in WRITER_TEMPLATES:
+                    template_filter, ext = WRITER_TEMPLATES[ext]
             else:
                 template = req.get("template", "blank")
                 if template in ("sheet", "budget"):
@@ -142,6 +365,12 @@ class Editor:
                     url, ext = "private:factory/simpress", ".pptx"
                 elif template == "text":
                     ext = ".txt"
+                elif template == "odt":
+                    ext = ".odt"
+                elif template == "rtf":
+                    ext = ".rtf"
+                elif template == "doc":
+                    ext = ".doc"
                 elif template not in ("blank", "minutes"):
                     raise ValueError("Unknown template")
             snapshot_ms = int((time.monotonic() - opened) * 1000)
@@ -160,8 +389,12 @@ class Editor:
             options = (prop("MacroExecutionMode", uno.getConstantByName("com.sun.star.document.MacroExecMode.NEVER_EXECUTE")),
                        prop("UpdateDocMode", uno.getConstantByName("com.sun.star.document.UpdateDocMode.NO_UPDATE")),
                        prop("PickListEntry", False), prop("Silent", True), prop("ReadOnly", ext in VIEW_ONLY))
-            if ext == ".txt" and req.get("path"):
+            if template_filter:
+                options += (prop("FilterName", template_filter), prop("AsTemplate", True))
+            elif ext == ".txt" and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]), prop("FilterOptions", "UTF8"),)
+            elif ext in (".odt", ".rtf", ".doc") and req.get("path"):
+                options += (prop("FilterName", FORMATS[ext]),)
             load_start = time.monotonic()
             doc = frame.loadComponentFromURL(url, "_self", 0, options)
             if doc is None or doc.CurrentController.Frame != frame:
@@ -173,6 +406,8 @@ class Editor:
             frame.LayoutManager.hideElement("private:resource/toolbar/standardbar")
             if not req.get("path"):
                 arabic = req.get("arabic", False)
+                if arabic and ext in WRITER_FORMATS:
+                    writer_rtl_defaults(doc)
                 if template == "minutes":
                     doc.Text.String = ("محضر اجتماع\n\nجدول الأعمال\n\nالقرارات\n\nالإجراءات التالية" if arabic
                                        else "Meeting notes\n\nAgenda\n\nDecisions\n\nNext actions")
@@ -192,11 +427,12 @@ class Editor:
                     page.add(shape)
                     shape.String = "عنوان العرض" if arabic else "Presentation title"
                     shape.CharHeight = 32
-            events = TabEvents(tab)
+            events = TabEvents(tab, ext)
             doc.addModifyListener(events)
             doc.CurrentController.addKeyHandler(events)
             self.tabs[tab] = (doc, frame, events, ext, folder, hwnd)
-            return {"hwnd": hwnd, "snapshot_ms": snapshot_ms, "model_ms": int((time.monotonic() - load_start) * 1000),
+            return {"hwnd": hwnd, "tracking_changes": ext in WRITER_PACKAGE_FORMATS and bool(doc.RecordChanges),
+                    "snapshot_ms": snapshot_ms, "model_ms": int((time.monotonic() - load_start) * 1000),
                     "uno_connect_ms": self.connection_ms, "import_ms": IMPORT_MS}
         except Exception:
             try:
@@ -248,6 +484,40 @@ class Editor:
             result = edit_arabic(doc, events, req)
             trace("arabic-" + req["action"], tab=tab, state=result["state"])
             return result
+        elif cmd in ("writer_search", "writer_insert", "writer_page", "writer_style"):
+            if ext not in WRITER_FORMATS:
+                raise ValueError("Expected an editable Writer format")
+            if cmd == "writer_insert" and req["kind"] == "contents" and ext not in WRITER_PACKAGE_FORMATS:
+                raise ValueError("Expected a Writer format with table of contents support")
+            self.toolkit.reschedule()
+            self.toolkit.waitUntilAllIdlesDispatched()
+            operations = {"writer_search": writer_search, "writer_insert": writer_insert,
+                          "writer_page": writer_page, "writer_style": writer_style}
+            return operations[cmd](doc, req)
+        elif cmd == "writer_track":
+            if ext not in WRITER_PACKAGE_FORMATS:
+                raise ValueError("Expected a Writer format with tracked changes")
+            return writer_track(doc, bool(req["enabled"]))
+        elif cmd == "writer_review":
+            if ext not in WRITER_PACKAGE_FORMATS:
+                raise ValueError("Expected a Writer format with tracked changes")
+            return writer_review(doc, req["action"], self.service("com.sun.star.frame.DispatchHelper"))
+        elif cmd == "writer_picture":
+            if ext not in WRITER_PACKAGE_FORMATS:
+                raise ValueError("Expected a Writer format with embedded picture support")
+            return writer_picture(doc, req, self.service("com.sun.star.graphic.GraphicProvider"))
+        elif cmd == "writer_contents_update":
+            if ext not in WRITER_PACKAGE_FORMATS:
+                raise ValueError("Expected a Writer format with table of contents support")
+            return writer_contents_update(doc)
+        elif cmd == "writer_spell":
+            if ext not in WRITER_FORMATS:
+                raise ValueError("Expected an editable Writer format")
+            # The manager exposes both XSpellChecker and the older numeric
+            # XSpellChecker1 overloads. The bundled Hunspell implementation
+            # exposes the Locale-based interface directly.
+            checker = self.service("org.openoffice.lingu.MySpellSpellChecker")
+            return {"state": "dictionary"} if checker is None else writer_spell(doc, checker)
         elif cmd == "dirty":
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
@@ -265,12 +535,11 @@ class Editor:
             save_copy(str(target), ext, lambda staged: doc.storeToURL(staged.as_uri(), options))
             return {"changed": True, "generation": generation}
         elif cmd == "export_pdf":
-            filters = {".docx": "writer_pdf_Export", ".txt": "writer_pdf_Export",
-                       ".xlsx": "calc_pdf_Export", ".pptx": "impress_pdf_Export"}
+            pdf_filter = {".xlsx": "calc_pdf_Export", ".pptx": "impress_pdf_Export"}.get(ext, "writer_pdf_Export")
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
             was_dirty = events.generation != events.saved or doc.isModified()
-            options = (prop("FilterName", filters[ext]), prop("Overwrite", False))
+            options = (prop("FilterName", pdf_filter), prop("Overwrite", False))
             save_copy(req["path"], ".pdf", lambda target: doc.storeToURL(target.as_uri(), options))
             preserve_dirty_state(was_dirty)
         elif cmd in ("save", "save_copy", "update"):

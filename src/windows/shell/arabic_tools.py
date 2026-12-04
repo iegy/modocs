@@ -26,9 +26,9 @@ def selection(doc):
 
 
 @contextmanager
-def grouped(doc):
+def grouped(doc, label="Mo Arabic"):
     manager = doc.UndoManager
-    manager.enterUndoContext("Mo Arabic")
+    manager.enterUndoContext(label)
     try:
         yield
     finally:

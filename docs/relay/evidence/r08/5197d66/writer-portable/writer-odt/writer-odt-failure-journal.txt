@@ -1,0 +1,16 @@
+version=0.7.1 os-build=26100 cpu=Intel(R) Xeon(R) 6973P-C logical-cpus=4 total-MiB=16378 available-MiB=12116 shell-private-MiB=35
+--- session ---
+2026-12-03T22:25:27.0579575Z session start version=0.7.1 os-build=26100 cpu=Intel(R) Xeon(R) 6973P-C logical-cpus=4 total-MiB=16378 available-MiB=12286 shell-private-MiB=25
+2026-12-03T22:25:27.0599755Z memory-mode standard
+2026-12-03T22:25:27.9807594Z open start
+2026-12-03T22:25:34.4243169Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,40,17,249,4810,0,992
+2026-12-03T22:25:34.4342367Z open completed duration-ms=6453
+2026-12-03T22:25:35.0048255Z save start
+2026-12-03T22:25:35.1341847Z save completed duration-ms=129
+2026-12-03T22:25:35.1891932Z close start
+2026-12-03T22:25:35.2643619Z close completed duration-ms=75
+2026-12-03T22:25:35.2643619Z open start
+2026-12-03T22:25:35.4970261Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,6,200
+2026-12-03T22:25:35.5031188Z open completed duration-ms=238
+2026-12-03T22:25:35.7648260Z save start
+2026-12-03T22:25:35.8564889Z save completed duration-ms=92

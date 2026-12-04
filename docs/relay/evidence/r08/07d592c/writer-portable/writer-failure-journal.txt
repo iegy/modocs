@@ -1,0 +1,14 @@
+version=0.7.1 os-build=26100 cpu=AMD EPYC 9V74 80-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12388 shell-private-MiB=35
+--- session ---
+2026-12-03T22:15:08.5090488Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 9V74 80-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12430 shell-private-MiB=25
+2026-12-03T22:15:08.5110580Z memory-mode standard
+2026-12-03T22:15:09.4264112Z open start
+2026-12-03T22:15:17.1250468Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,55,11,234,5995,0,917
+2026-12-03T22:15:17.1645012Z open completed duration-ms=7737
+2026-12-03T22:15:17.6240974Z save start
+2026-12-03T22:15:17.7232857Z save completed duration-ms=98
+2026-12-03T22:15:17.7707409Z close start
+2026-12-03T22:15:17.8362054Z close completed duration-ms=64
+2026-12-03T22:15:17.8362054Z open start
+2026-12-03T22:15:18.0187787Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,4,158
+2026-12-03T22:15:18.0245707Z open completed duration-ms=188

@@ -1,0 +1,7 @@
+Close new binary Word document: tab=1 busy=False dirty=False selected=True embedded=True enginePID=1676 foreground=5505888
+Close new binary Word document: closed=True error=(none)
+Close edited binary Word document: tab=2 busy=False dirty=False selected=True embedded=True enginePID=1676 foreground=5505888
+Close edited binary Word document: closed=True error=(none)
+Close verified binary Word document: tab=3 busy=False dirty=False selected=True embedded=True enginePID=1676 foreground=5505888
+Close verified binary Word document: closed=True error=(none)
+PASS Arabic Writer DOC create, edit, protected copy and native round trip

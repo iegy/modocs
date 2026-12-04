@@ -32,7 +32,7 @@ $nativeProbe = Join-Path $PSScriptRoot native_toolbar.py
 Add-Type -Path "$PSScriptRoot/DisplayScale.cs"
 $allScenarios = 'protected-restore','hybrid-layout','localized-setup','native-hover','scaled-layout'
 $scenarios = if ($env:MODOCS_R072_SCENARIOS) { $env:MODOCS_R072_SCENARIOS.Split(',') } else { $allScenarios }
-if (@($scenarios | Where-Object { $_ -cnotin $allScenarios }).Count) { throw 'Unknown R07.2 desktop scenario' }
+if (@($scenarios | Where-Object { $_ -cnotin ($allScenarios + 'writer-toolbar') }).Count) { throw 'Unknown R07.2 desktop scenario' }
 $failures = @()
 foreach ($scenario in $scenarios) {
     Write-Output "Starting isolated R07.2 scenario: $scenario"

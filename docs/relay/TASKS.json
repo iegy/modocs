@@ -278,15 +278,68 @@
       ],
       "work": "DOCX, ODT, DOC and RTF editing, safe save and fidelity; text/paragraph/table/image formatting, page layout, headers/footer, search/replace, print/export, comments, track changes, spelling and TOC where supported. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Round-trip and fidelity fixture matrix including Arabic; explicit unsupported gaps.",
+      "status": "done",
+      "evidence": [
+        "Started from the owner-approved R07.2 merge 12927e8. First R08 increment adds ODT to the embedded Writer, protected save and recovery paths, bilingual creation, live PDF export and bounded preflight. Windows and fidelity evidence are pending.",
+        "Eleven focused file-safety tests and two localization checks pass locally. Added the Windows Server installed and portable Writer case for Arabic RTL creation, keyboard input, save/reopen, dirty recovery, live PDF and exact source preservation. Windows results are pending. https://github.com/iegy/modocs/pull/17",
+        "WIP: added native Rich Text Format open/create/save/recovery/live PDF, bounded RTF preflight and an independent Windows RichEdit round-trip assertion. Improved ODT preflight for real LibreOffice packages with empty default accelerator XML. Thirteen file-safety tests and two localization tests passed locally. The original ODT Windows run is still in progress. https://github.com/iegy/modocs/actions/runs/47210706592",
+        "WIP: the translated Writer-only Find and Replace dialog is available from the ribbon, command search and Ctrl+H. It searches the native model, wraps at the end and replaces only an exact live selection in one undo context. The ODT scenario checks a missing query and a real Arabic replacement. Local compilation of Python and the catalog test passed; Windows runtime is pending.",
+        "Draft R08 now runs the Writer desktop test on the actual installed and portable packages with outbound blocks and digest checks. The ordinary staged native regressions still run. Ready-for-review R08 retains the complete packaged integration, printing and performance jobs.",
+        "WIP: added native Word 97–2003 DOC creation, protected open/save/recovery and a staged Windows bilingual round trip. The bounded binary preflight validates the FIB and refuses fields, linked templates, mail merge, protection and unverified binary objects. Pinned olefile 0.47 is loaded only for DOC and ships with its BSD license. Fifteen focused safety tests passed; the new DOC package and output fidelity are pending.",
+        "Writer now inserts a bounded native table and an Arabic comment through localized RTL dialogs. Pinned LibreOffice 26.8.3.1 on Linux verified genuine ODT/RTF/DOC export, preflight and bilingual readback. A live UNO replay confirmed search, replace, single-group undo/redo, 2-by-3 table and Arabic comment with independent ODF inspection. Windows packaged evidence is still pending.",
+        "The 70c03c8 candidate passed the real Arabic ODT desktop sequence in installed and portable Windows Server packages with outbound blocks. Archived screenshots show correct bilingual layout. Independently checked the exact logical paragraphs in both edited ODTs and English/Arabic markers in the live PDFs. https://github.com/iegy/modocs/actions/runs/47210706592/artifacts/15777316955",
+        "Added native page orientation, header/footer editing and tracked changes. The Linux UNO replay changed actual page dimensions, edited Arabic headers and footers, tracked a real Arabic insertion and independently checked the saved ODF XML. Windows verification of the newer application controls remains pending.",
+        "The 70c03c8 Windows workflow completed package verification and published standalone development artifacts. Under a 900 MiB Server cap, ten samples measured 214 ms median shell ready, 29.8 MiB idle private memory, 5038.5 ms and 406.8 MiB private at first Writer, and 418.5 ms warm Writer. UNO connection and model load medians were 2733.5 ms and 1500.5 ms. Owner reference PC targets remain open.",
+        "WIP: PNG/JPEG picture insertion normalizes via the existing WIC decoder and disposes the decode before native Office import. Headless Writer saved and independently verified the embedded PNG after the staged file was removed. Verified localized margin controls against actual UNO page properties and rejected unprintable dimensions. Windows GUI on this revision remains pending.",
+        "WIP: localized native paragraph styles and table of contents insertion and update. Linux LibreOffice verified a heading and refreshed Arabic table of contents through saved ODF XML. The bundled Windows runtime includes Arabic and English dictionaries. The new word-spelling UI is wired, but the headless checker found a PyUNO spell-service overload conversion error. Fix that call and verify direct Arabic and English corrections before claiming acceptance.",
+        "The 07d592c scoped Windows candidate compiled and saved a real Arabic comment and table, but the portable ODT case stopped at Find because it did not locate the keyboard-paste marker after reopen. Preserved the screenshot, original ODT and diagnostics. Added a physical body hit test and a pre-search ODT inspection to prove the marker is actually present. ODT, RTF and DOC now run separately on both packages so a failure produces evidence for all cases. https://github.com/iegy/modocs/actions/runs/47214005872/artifacts/15779326780",
+        "Resolved spelling by using the bundled Locale-based Hunspell implementation rather than the overloaded manager. Native LibreOffice suggested and applied Arabic and English corrections that were independently verified from saved ODF. Windows now exercises the real Ctrl+F7 suggestion path.",
+        "WIP: protected DOTX and OTT template loads create new DOCX and ODT documents. Native LibreOffice replay verified an untitled model, exact bilingual saved content and unchanged template bytes. Added isolated Windows template, image and Writer preview/virtual-print checks. The next packaged run exercises Portable in low-memory mode and Setup in standard mode.",
+        "WIP: app-owned Print Preview uses the existing isolated renderer with localized RTL chrome, four-theme colors, page controls, zoom and the Windows print dialog. Added an Arabic title assertion and kept the print-helper ownership and timeout guards. Writer preflight now distinguishes unsupported fidelity cases from encrypted and active content. All 35 local tests passed. Windows GUI verification is pending.",
+        "The 5197d66 Windows Server candidate independently passed editable binary DOC create/reopen/save on Portable and Setup. ODT and RTF both saved their initial bilingual source but the second clipboard edit was absent from the saved bytes. The next harness uses the same paced native Unicode input as the accepted GUI smoke and checks actual keyboard focus. The current shell and both GUI runners compile locally as C# 5 x64 against .NET Framework 4.8. https://github.com/iegy/modocs/actions/runs/47215945525/artifacts/15780097939",
+        "Pinned Arabic native command catalog replay for start/end alignment, outline format and style from selection at evidence/r08/linux-writer/replay-arabic-commands.py. Rendered controls still need Windows visual verification.",
+        "Native Linux Mo Arabic selection, undo/redo, save/reopen and independent PDF markers across DOCX, ODT, DOC and RTF. Compound DOCX independently checked against its OOXML parts at evidence/r08/linux-writer/formats.",
+        "Added a dedicated R08 Windows pointer gate for four Arabic native toolbar fallbacks using the accepted R07.2 geometry and capture harness. Inspect the four tooltip crops before marking visual verification.",
+        "Native review navigation, accept/reject, undo/redo and independently parsed DOCX/ODT outputs at evidence/r08/linux-writer/replay-review.py. Windows app-owned review menu verification pending.",
+        "d957083 installed and portable verified RTF and DOC keyboard round trips, DOTX/OTT creation and original preservation; advanced ODT stalled at native picker. The exact package evidence with screenshots and saved inputs is at evidence/r08/d957083.",
+        "The draft Windows path now isolates the advanced ODT case while the ready-for-review and client paths retain all four eligible Writer format scenarios.",
+        "A fresh Arabic Writer document now starts RTL at the page and body styles. All four native filter outputs reopen RTL and preserve mixed text in Linux. Windows ODT checks the actual page direction on the next candidate.",
+        "Independent Windows advanced ODT, image and preview/print scenarios, plus an artifact-based Poppler Writer print comparison. Retrieve all three outcomes per package even when a scenario fails.",
+        "Actual Windows pointer crops at 04c8a89 verify Arabic start/end alignment and outline-format tooltips. Style-from-selection hover reached font color after moving the frame. Archived the mismatch and corrected the relative coordinate calculation.",
+        "Print Preview now emits only the selected page in its native render job and keeps all pages for real printing. C# 5 compile verified. Native multi-page interaction and measurement remain open.",
+        "Added real two-page preview navigation assertions and separate screenshot content/Poppler checks. They require the page-on-demand candidate after the current f500ee0 run.",
+        "Four rendered Arabic native Writer tooltips independently verified after actual pointer interactions at f500ee0. The fourth crop now shows Style from Selection with Shift+F11. Archived exact digests, coordinates and crops at evidence/r08/f500ee0.",
+        "f500ee0 Setup and Portable passed advanced Arabic ODT and independent Writer virtual printing. Setup showed a real rendered preview. Image picker and visible Portable preview remain open. The next harness uses real filename typing, a pointer click and a rendered-paper condition.",
+        "e832f5c first staged attempt retained the keyboard burst but did not show the Ctrl+S save dialog. Preserved screenshot and logs and reran failed jobs on the same SHA. Image and multi-page preview verification remains pending.",
+        "e832f5c same-SHA attempt two passed the staged GUI, including the unmodified Ctrl+S assertion. Independently verified exact Arabic/English and the full burst in the saved OOXML. The packaged cases followed.",
+        "Windows e832f5c passed the real image picker and independent embedded PNG inspection on Setup and Portable. One-page preview and virtual output were generated. The Portable two-page preview stayed blank, and independent inspection exposed the Setup fixture as one page. Retain the multi-page gate.",
+        "Replaced the intermittently blank print preview with bounded PDFium bitmap rendering off the isolated helper UI thread. Printing keeps its full vector path. Pinned a real two-page ODT fixture and independently verified both source pages. Windows visual navigation remains pending.",
+        "4c9727a Setup and Portable verified real multi-page Arabic PDFium preview forward and return, independent one-page virtual print, and protected source. Scoped Windows and Linux development evidence is complete. Full integration and owner review remain.",
+        "ad704b9 passed full Windows integration, both 100-cycle suites, independent preview/printing, engine proof and general CI. Exact Setup and Portable were published as development artifacts. The complete evidence and raw benchmarks are archived at evidence/r08/integration-ad704b9. Owner review and merge remain pending.",
+        "The owner authorized integration of PR #17 after verified development checks on 2026-12-04. R08 is accepted for development function and fidelity. Premium visual acceptance is a separate R07.3 gate and native client, physical-print, reference performance, security and production release requirements remain open."
+      ],
+      "blocker": null
+    },
+    {
+      "id": "R07.3",
+      "title": "Premium UI/UX and Visual Identity",
+      "deps": [
+        "R08"
+      ],
+      "work": "Use verified Windows screenshots to audit the current product, distinguish historical test failures, and prepare a separate review for the native Hybrid home, horizontal and vertical document tabs, contextual tools, panels, dialogs, status and icons. Align app-owned and supported embedded Office visuals, Arabic localization and RTL. Preserve the working engine, offline security, all four themes, accessibility, document state and low-spec performance.",
+      "acceptance": "Owner-approved visual direction followed by separate visual and functional acceptance on actual Windows Setup and Portable captures. Preserve all existing quality and release gates. Approval of a design brief alone does not close the phase.",
       "status": "pending",
-      "evidence": [],
+      "evidence": [
+        "Owner review of R07–R08 screenshots requires this phase before R09 expansion. R08 functional acceptance does not satisfy R07.3."
+      ],
       "blocker": null
     },
     {
       "id": "R09",
       "title": "Spreadsheets",
       "deps": [
-        "R07"
+        "R07",
+        "R07.3"
       ],
       "work": "XLSX/ODS/XLS/CSV/TSV; formula calculation, cell formatting, sheets, charts, sort/filter, conditional formatting, pivot, freeze/protection. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Formula and fidelity checks; no data loss.",

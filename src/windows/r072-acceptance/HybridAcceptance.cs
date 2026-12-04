@@ -36,7 +36,8 @@ internal static partial class HybridAcceptance
                     if(scenario=="protected-restore") await CheckProtectedRestore(shell,evidence);
                     else if(scenario=="hybrid-layout" || scenario=="scaled-layout")
                         await CheckHybridLayout(shell,evidence,fixtures,scenario=="scaled-layout");
-                    else if(scenario=="native-hover") await CheckNativeHover(shell,evidence,fixtures,args[3]);
+                    else if(scenario=="native-hover" || scenario=="writer-toolbar")
+                        await CheckNativeHover(shell,evidence,fixtures,args[3],scenario=="writer-toolbar");
                     else throw new ArgumentException(scenario);
                     await CloseSyntheticTabs(shell,evidence);
                 } catch(Exception error) {

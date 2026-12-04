@@ -26,7 +26,7 @@ internal sealed class DocumentTab : Panel
     internal System.Diagnostics.Process PrintProcess;
     public PdfViewer PdfView;
     public ImageViewer ImageView;
-    public bool ReadOnly, Dirty, Opening, CancelOpen, HasSaveTarget;
+    public bool ReadOnly, Dirty, Opening, CancelOpen, HasSaveTarget, TrackingChanges;
     TaskCompletionSource<bool> operation;
     public Task WhenIdle { get { return operation == null ? Task.FromResult(true) : operation.Task; } }
     public bool Busy
@@ -144,7 +144,7 @@ internal sealed partial class Shell : Form
         StartPosition = FormStartPosition.CenterScreen;
         AllowDrop = true;
         Icon = Icon.ExtractAssociatedIcon(typeof(Shell).Assembly.Location);
-        foreach (string id in new[] { "new", "open", "save", "saveAs", "copy", "print", "preview", "close", "export", "convert", "language" })
+        foreach (string id in new[] { "new", "open", "save", "saveAs", "copy", "writerSearch", "writerTrack", "print", "preview", "close", "export", "convert", "language" })
         {
             string action = id;
             var button = new ToolStripButton { DisplayStyle = ToolStripItemDisplayStyle.Text, Margin = new Padding(4, 1, 4, 1) };
@@ -261,6 +261,8 @@ internal sealed partial class Shell : Form
         buttons["open"].Text = L("Open…");
         buttons["save"].Text = L("Save");
         buttons["saveAs"].Text = L("Save as…");
+        buttons["writerSearch"].Text = L("Find and replace…");
+        buttons["writerSearch"].ToolTipText = buttons["writerSearch"].Text + " (Ctrl+H)";
         buttons["print"].Text = L("Print…");
         buttons["preview"].Text = L("Print preview…");
         buttons["copy"].Text = L("Save a copy…");
@@ -295,8 +297,10 @@ internal sealed partial class Shell : Form
     {
         if (closing) return false;
         if (tabs.Pages.Count >= 5) { message.Text = L("Close a tab to open another."); return false; }
-        string ext = path == null ? ((template == "budget" || template == "sheet") ? ".xlsx" : (template == "slides" || template == "presentation") ? ".pptx" : template == "text" ? ".txt" : ".docx") : Path.GetExtension(path).ToLowerInvariant();
-        if (!new[] { ".docx", ".xlsx", ".pptx", ".txt", ".pdf", ".png", ".jpg", ".jpeg" }.Contains(ext))
+        string ext = path == null ? NewDocumentExtension(template) : Path.GetExtension(path).ToLowerInvariant();
+        if (ext == ".dotx") ext = ".docx";
+        else if (ext == ".ott") ext = ".odt";
+        if (!WriterFormat(ext) && !new[] { ".xlsx", ".pptx", ".txt", ".pdf", ".png", ".jpg", ".jpeg" }.Contains(ext))
         { message.Text = L("Unsupported file type."); return false; }
         if (lowMemory) {
             var memory = OperationJournal.ReadMemory();
@@ -365,6 +369,7 @@ internal sealed partial class Shell : Form
             journal.Write("office lease,integrity,launch,imports,uno,snapshot,model-ms=" + tab.OpeningTimes);
             loading.Dispose();
             tab.Child = new IntPtr(Convert.ToInt64(result["hwnd"]));
+            tab.TrackingChanges = result.ContainsKey("tracking_changes") && (bool)result["tracking_changes"];
             if (!IsChild(parent, tab.Child)) throw new IOException("NativeParent");
             Fit(tab);
             tab.Opening = false;
@@ -533,6 +538,8 @@ internal sealed partial class Shell : Form
         if (LastError == null) return;
         if (LastError.StartsWith("ActiveContentError@"))
             message.Text = L("This document contains encrypted or active content. Its original was preserved.");
+        else if (LastError.StartsWith("UnsupportedWriterContentError@"))
+            message.Text = L("Mo Writer cannot safely save some content in this format. Its original was preserved.");
         else if (LastError.StartsWith("ExternalLinkError@"))
             message.Text = L("External document links are blocked in offline mode.");
         else if (LastError.StartsWith("ConcurrentSaveError@"))
@@ -615,7 +622,7 @@ internal sealed partial class Shell : Form
                     box.AutoSize=true;box.AutoSizeMode=AutoSizeMode.GrowAndShrink;
                     var choices = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(12) };
                     box.Controls.Add(choices);
-                    foreach (string type in new[] { "blank", "sheet", "presentation", "text", "minutes", "budget", "slides" }) {
+                    foreach (string type in new[] { "blank", "odt", "rtf", "doc", "sheet", "presentation", "text", "minutes", "budget", "slides" }) {
                         var choice = HomeButton(TemplateLabel(type),false);
                         choice.Name=type;choice.DialogResult=DialogResult.OK;
                         string selected = type;
@@ -629,7 +636,7 @@ internal sealed partial class Shell : Form
                 break;
             case "open":
                 using (var dialog = new OpenFileDialog { Multiselect = true,
-                    Filter = L("Supported files") + "|*.docx;*.xlsx;*.pptx;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
+                    Filter = L("Supported files") + "|*.docx;*.odt;*.rtf;*.doc;*.dotx;*.ott;*.xlsx;*.pptx;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
                     if (dialog.ShowDialog(this) == DialogResult.OK)
                         foreach (string file in dialog.FileNames) await OpenDocument(file);
                 break;
@@ -646,6 +653,12 @@ internal sealed partial class Shell : Form
                 }
                 break;
             case "close": await CloseDocument(tab); break;
+            case "writerSearch": await FindAndReplace(tab); break;
+            case "writerTable": await InsertWriterTable(tab); break;
+            case "writerComment": await AddWriterComment(tab); break;
+            case "writerPicture": await InsertWriterPicture(tab); break;
+            case "writerTrack": await TrackWriterChanges(tab); break;
+            case "writerSpell": await CheckWriterWord(tab); break;
             case "arabic":
                 if (arabicMenu.Available && arabicMenu.Enabled) {
                     tools.Focus();
@@ -674,6 +687,14 @@ internal sealed partial class Shell : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if(keyData==(Keys.Control | Keys.H) && CanUseWriterTools(Current)) {
+            BeginInvoke((Action)(async delegate {await Command("writerSearch");}));
+            return true;
+        }
+        if(keyData==(Keys.Control | Keys.F7) && CanUseWriterTools(Current)) {
+            BeginInvoke((Action)(async delegate {await Command("writerSpell");}));
+            return true;
+        }
         if(keyData==(Keys.Control | Keys.Alt | Keys.Shift | Keys.F11) || keyData==(Keys.Control | Keys.Alt | Keys.Shift | Keys.F12)) {
             WorkspaceViewCommand((keyData & Keys.KeyCode)==Keys.F11 ? "fullScreen" : "distractionFree");
             return true;
@@ -684,6 +705,7 @@ internal sealed partial class Shell : Form
                 case Keys.S: action="saveAs";break;
                 case Keys.A: action="findTab";break;
                 case Keys.T: action="reopenTab";break;
+                case Keys.E: if(WriterPackageFormat(Current) && CanUseWriterTools(Current)) action="writerTrack";break;
                 case Keys.Tab: action="previous";break;
             }
             if(action!=null) {

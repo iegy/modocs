@@ -1,0 +1,3 @@
+PASS PDFium page 1, 1187x1536, 7292928 bytes, 0.9 ms
+PASS PDFium page 2, 1187x1536, 7292928 bytes, 0.3 ms
+PASS pinned Linux PDFium renders different content for the two real Windows snapshot pages

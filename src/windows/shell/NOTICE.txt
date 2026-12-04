@@ -4,7 +4,10 @@ MoDocs source and MPL-2.0 license: https://github.com/iegy/modocs
 This test build uses the Windows .NET Framework 4.8 runtime.
 
 The app-local LibreOffice 26.8.3 Windows x64 runtime comes from the
-unmodified files of The Document Foundation's signed upstream MSI.
+The Document Foundation's signed upstream MSI.
+Staging supplements four Arabic Writer command translations in the bundled
+registry_ar.xcd. MoDocs source for this resource change is included in the
+source link shipped with the app at src/windows/shell/stage_writer_arabic.py.
 The runtime directory carries the original notices including LICENSE.html,
 fonts, dictionaries and Python component licenses. LibreOffice is a
 trademark of The Document Foundation.
@@ -24,3 +27,8 @@ Its PDFium build is 153.0.7999.0 (pdfium-binaries). Bundled license texts cover
 Abseil, AGG, fast_float, FreeType, ICU, LCMS, OpenJPEG, PNG, TIFF, LLVM libc,
 PDFium, its binary distribution, simdutf and zlib. Full upstream license texts
 and conditions apply. WIC, WinForms and DPAPI are Windows platform components.
+
+Binary Word preflight uses the unmodified olefile 0.47 wheel under its BSD
+license. The distribution includes controller/olefile/LICENSE.txt and the
+upstream wheel metadata. Source and license: https://github.com/decalage2/olefile
+Published source and wheel: https://pypi.org/project/olefile/0.47/

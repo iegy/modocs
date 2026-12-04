@@ -1,0 +1,7 @@
+PASS XLSX print cancellation, timeout, immediate close and unavailable printer
+Poppler to PDFium glyph coverage: 527
+PDFium to Poppler glyph coverage: 570
+Poppler to PDFium glyph coverage: 384
+PDFium to Poppler glyph coverage: 390
+PASS 100 mixed open/close cycles, cancellation and controller-loss isolation
+PASS shutdown during XLSX print in 2337 ms

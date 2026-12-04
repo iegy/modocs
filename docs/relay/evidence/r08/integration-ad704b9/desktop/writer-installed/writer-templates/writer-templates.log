@@ -1,0 +1,6 @@
+Close the new template-based document: tab=1 busy=False dirty=False selected=True embedded=True enginePID=1500 foreground=3474124
+Close the new template-based document: closed=True error=(none)
+PASS Writer created .odt from protected .ott template
+Close the new template-based document: tab=2 busy=False dirty=False selected=True embedded=True enginePID=1500 foreground=3474124
+Close the new template-based document: closed=True error=(none)
+PASS Writer created .docx from protected .dotx template

@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 from PIL import Image, ImageChops, ImageFilter
 
@@ -50,8 +51,53 @@ def verify(source, printed, temp, spreadsheet=False):
                 raise ValueError("Print glyph coverage")
 
 
+def count_preview_changes(first, second):
+    if first.size != second.size:
+        raise ValueError("Preview window geometry changed while paging")
+    width, height = first.size
+    content = (width // 12, height // 9, width * 11 // 12, height * 9 // 10)
+    difference = ImageChops.difference(first.crop(content), second.crop(content))
+    return sum(difference.histogram()[80:])
+
+
+def verify_writer_preview(folder):
+    source = folder / "writer-two-preview-pages.pdf"
+    metadata = subprocess.check_output(["pdfinfo", str(source)], text=True)
+    if not any(line.split() == ["Pages:", "2"] for line in metadata.splitlines()):
+        raise ValueError("Expected exactly two preview pages")
+    for number, marker in ((1, "Mo Writer virtual print"), (2, "Mo Writer second preview page")):
+        text = subprocess.check_output(["pdftotext", "-f", str(number), "-l", str(number), str(source), "-"], text=True)
+        if marker not in text:
+            raise ValueError(f"Missing distinct Writer preview source for page {number}")
+    pages = []
+    for name in ("one", "two", "one-return"):
+        with Image.open(folder / f"writer-preview-page-{name}.png") as image:
+            pages.append(image.convert("L"))
+    forward = count_preview_changes(pages[0], pages[1])
+    returned = count_preview_changes(pages[0], pages[2])
+    if forward < 100 or returned * 2 >= forward:
+        raise ValueError(f"Preview did not visibly switch pages and return: {forward}, {returned}")
+    print("PASS distinct two-page preview, forward and return", forward, returned, flush=True)
+
+
+def verify_writer(root, temp):
+    for distribution in ("installed", "portable"):
+        folder = root / f"writer-{distribution}" / "writer-print"
+        source = folder / "writer-print-source.pdf"
+        text = subprocess.check_output(["pdftotext", "-raw", str(source), "-"], text=True)
+        text = "".join(character for character in text if unicodedata.category(character) != "Cf")
+        if "Mo Writer virtual print" not in text or "عربي" not in text or "للطباعة" not in text:
+            raise ValueError(f"Missing bilingual Writer source markers in {distribution}")
+        verify(source, folder / "writer-print-output.pdf", temp)
+        verify_writer_preview(folder)
+        print("PASS independent Writer virtual printing", distribution, flush=True)
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
+        if sys.argv[1] == "--writer":
+            verify_writer(Path(sys.argv[2]), Path(folder))
+            sys.exit(0)
         for package in ["mixed-installed", "mixed-portable"]:
             root = Path(sys.argv[2]) / package
             verify(Path(sys.argv[1]), root / "virtual-print.pdf", Path(folder))

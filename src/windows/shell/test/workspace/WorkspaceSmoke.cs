@@ -26,6 +26,8 @@ internal static class WorkspaceSmoke
     [DllImport("user32.dll")]
     static extern bool SetCursorPos(int x,int y);
     [DllImport("user32.dll")]
+    static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")]
     static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
 
     // Queue hardware-style keys and let the normal UI loop open/close modal
@@ -52,8 +54,12 @@ internal static class WorkspaceSmoke
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindow callback, IntPtr context);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window, System.Text.StringBuilder buffer, int capacity);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr window, System.Text.StringBuilder buffer, int capacity);
+    [StructLayout(LayoutKind.Sequential)]
+    struct WindowRect { public int Left,Top,Right,Bottom; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out WindowRect bounds);
 
-    static IntPtr VisibleHelperWindow(Process helper, string className) {
+    static IntPtr VisibleHelperWindow(Process helper, string className,string caption=null) {
         if (helper == null || helper.HasExited) return IntPtr.Zero;
         IntPtr dialog = IntPtr.Zero;
         uint processId = (uint)helper.Id;
@@ -64,6 +70,11 @@ internal static class WorkspaceSmoke
             var name = new System.Text.StringBuilder(128);
             GetClassName(window,name,name.Capacity);
             if (className != null && name.ToString() != className) return true;
+            if (caption != null) {
+                var title=new System.Text.StringBuilder(128);
+                GetWindowText(window,title,title.Capacity);
+                if(title.ToString()!=caption) return true;
+            }
             dialog = window;
             return false;
         },IntPtr.Zero);
@@ -630,6 +641,419 @@ internal static class WorkspaceSmoke
         }
     }
 
+    static async Task<DocumentTab> CreateWriter(Shell shell,string format,string label) {
+        shell.Activate();
+        shell.BeginInvoke((Action)delegate { Key(Keys.N, true); });
+        await Wait(() => Application.OpenForms["NewDocument"] != null, "Open Arabic Writer creation chooser");
+        var chooser=Application.OpenForms["NewDocument"];
+        var choice=(Button)chooser.Controls.Find(format,true).Single();
+        Require(chooser.RightToLeft==RightToLeft.Yes && choice.AccessibilityObject.Name==label,
+            "Arabic RTL and accessible creation choice for " + format);
+        choice.PerformClick();
+        await Wait(()=>shell.Current!=null && !shell.Current.Busy && shell.Current.Child!=IntPtr.Zero,"Create native " + format,45000);
+        var tab=shell.Current;
+        Require(tab.Extension=="."+format && Shell.IsChild(tab.Surface.Handle,tab.Child),"Embedded Writer frame for " + format);
+        return tab;
+    }
+
+    static async Task TypeWriter(Shell shell,DocumentTab tab,string value,bool append=false) {
+        await shell.FocusTab(tab);
+        if(append) {
+            // The reopened document can retain focus in an annotation or a
+            // table control. Click the document area before sending body keys.
+            var point=tab.Surface.PointToScreen(new Point(tab.Surface.ClientSize.Width*2/5,
+                tab.Surface.ClientSize.Height*2/3));
+            Require(Shell.IsChild(tab.Surface.Handle,WindowFromPoint(point)),"Writer document area is visible and hit-testable");
+            Require(SetCursorPos(point.X,point.Y),"Move the real pointer into the Writer page");
+            mouse_event(2,0,0,0,UIntPtr.Zero);
+            mouse_event(4,0,0,0,UIntPtr.Zero);
+            await Wait(()=>NativeKeyboard.EditorFocused(tab),"Pointer activated the native Writer document");
+            NativeKeyboard.Send(new NativeKeyboard.KeyStroke {VirtualKey=0x11},
+                new NativeKeyboard.KeyStroke {VirtualKey=0x23,Flags=1},
+                new NativeKeyboard.KeyStroke {VirtualKey=0x23,Flags=3},
+                new NativeKeyboard.KeyStroke {VirtualKey=0x11,Flags=2});
+            await Task.Delay(50);
+            Key(Keys.Enter);
+        }
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Writer owns the keyboard before text input");
+        string[] lines=value.Split(new[]{"\r\n"},StringSplitOptions.None);
+        for(int line=0;line<lines.Length;line++) {
+            if(line>0) {Key(Keys.Enter);await Task.Delay(60);}
+            await NativeKeyboard.TypeText(lines[line],35);
+        }
+        await Wait(()=>tab.Dirty,"Unicode keystrokes modified the native Writer model");
+    }
+
+    static async Task ReplaceWriterText(Shell shell,DocumentTab tab,string source,string replacement) {
+        await shell.FocusTab(tab);
+        Key(Keys.H,true);
+        await Wait(()=>Application.OpenForms["WriterSearch"]!=null,"Ctrl+H opens the Writer search dialog");
+        var dialog=Application.OpenForms["WriterSearch"];
+        Require(dialog.Text=="بحث واستبدال…" && dialog.RightToLeft==RightToLeft.Yes,"Localized RTL Writer search");
+        var replace=(Button)dialog.Controls.Find("replace",true).Single();
+        var find=(Button)dialog.Controls.Find("find",true).Single();
+        var feedback=(Label)dialog.Controls.Find("feedback",true).Single();
+        var query=(TextBox)dialog.Controls.Find("query",true).Single();
+        query.Text="عبارة غير موجودة";
+        find.PerformClick();
+        await Wait(()=>feedback.Text=="لم يُعثر على النص."&&!replace.Enabled,"Missing text leaves replacement disabled");
+        query.Text=source;
+        ((TextBox)dialog.Controls.Find("replacement",true).Single()).Text=replacement;
+        find.PerformClick();
+        await Wait(()=>feedback.Text=="تم تحديد النص المطابق."&&replace.Enabled,"Find selects a live Writer match");
+        replace.PerformClick();
+        await Wait(()=>feedback.Text=="تم استبدال النص المحدد."&&!replace.Enabled,"Replace the live selection once");
+        ((Button)dialog.Controls.Find("close",true).Single()).PerformClick();
+        await Wait(()=>Application.OpenForms["WriterSearch"]==null,"Close Writer search");
+    }
+
+    static async Task InsertWriterContent(Shell shell,DocumentTab tab,string comment) {
+        shell.BeginInvoke((Action)(async delegate {await shell.Command("writerTable");}));
+        await Wait(()=>Application.OpenForms["WriterTable"]!=null,"Open Writer table dialog");
+        var table=Application.OpenForms["WriterTable"];
+        Require(table.Text=="إدراج جدول…" && table.RightToLeft==RightToLeft.Yes,"Arabic RTL table chooser");
+        ((NumericUpDown)table.Controls.Find("columns",true).Single()).Value=3;
+        ((Button)table.Controls.Find("confirm",true).Single()).PerformClick();
+        await Wait(()=>Application.OpenForms["WriterTable"]==null && !tab.Busy && shell.LastError==null,"Insert bounded Writer table");
+        shell.BeginInvoke((Action)(async delegate {await shell.Command("writerComment");}));
+        await Wait(()=>Application.OpenForms["WriterComment"]!=null,"Open Writer comment dialog");
+        var annotation=Application.OpenForms["WriterComment"];
+        Require(annotation.Text=="إضافة تعليق…" && annotation.RightToLeft==RightToLeft.Yes,"Arabic RTL comment chooser");
+        ((TextBox)annotation.Controls.Find("comment",true).Single()).Text=comment;
+        ((Button)annotation.Controls.Find("confirm",true).Single()).PerformClick();
+        await Wait(()=>Application.OpenForms["WriterComment"]==null && !tab.Busy && shell.LastError==null,"Insert Writer comment");
+    }
+
+    static async Task CorrectWriterSpelling(Shell shell,DocumentTab tab,string misspelling,string correct) {
+        await TypeWriter(shell,tab,misspelling,true);
+        var selected=await tab.Editor.Call(new {cmd="writer_search",tab=tab.Id,query=misspelling,
+            replacement=(string)null,match_case=true,undo_label=""});
+        Require((string)selected["state"]=="found","Select a real spelling fixture in the Writer body");
+        await shell.FocusTab(tab);
+        Key(Keys.F7,true);
+        await Wait(()=>Application.OpenForms["WriterSpell"]!=null,"Ctrl+F7 opens native dictionary suggestions");
+        var dialog=Application.OpenForms["WriterSpell"];
+        Require(dialog.RightToLeft==RightToLeft.Yes,"Arabic RTL spelling suggestions dialog");
+        var input=Children(dialog).OfType<TextBox>().Single();
+        var list=Children(dialog).OfType<ListBox>().Single();
+        input.Text=correct;
+        await Wait(()=>list.Items.Count>0 && list.GetItemText(list.SelectedItem)==correct,"Select the native spelling suggestion");
+        Key(Keys.Down);
+        await Wait(()=>list.Focused,"Keyboard focus reaches spelling suggestions");
+        Key(Keys.Enter);
+        await Wait(()=>Application.OpenForms["WriterSpell"]==null && !tab.Busy,"Apply the spelling correction to the native selection");
+    }
+
+    static async Task ReviewWriterInsertion(Shell shell,DocumentTab tab,string text,string action) {
+        await TypeWriter(shell,tab,text,true);
+        var range=await tab.Editor.Call(new {cmd="writer_search",tab=tab.Id,query=text,
+            match_case=true,undo_label=""});
+        Require((string)range["state"]=="found","Select an actual tracked Arabic insertion");
+        var review=(ToolStripDropDownButton)Item(shell,"مراجعة التغييرات");
+        review.ShowDropDown();
+        Require(review.DropDown.RightToLeft==RightToLeft.Yes,"Arabic review menu is right-to-left");
+        review.DropDownItems.Find(action,false).Single().PerformClick();
+        review.HideDropDown();
+        await Wait(()=>!tab.Busy && shell.LastError==null,"Apply native revision review from the Writer menu");
+    }
+
+    static async Task CheckWriterPrint(Shell shell,string evidence,string fixtures) {
+        Require(PrinterSettings.InstalledPrinters.Cast<string>().Contains("Microsoft Print to PDF"),
+            "The Writer virtual-print gate requires Microsoft Print to PDF");
+        var tab=await CreateWriter(shell,"odt","مستند نصي مفتوح (.odt)");
+        await TypeWriter(shell,tab,"Mo Writer virtual print\r\nمُستند عربي للطباعة");
+        await CheckWriterPreview(shell,tab,evidence,false);
+        var original=shell.PrintLauncher;
+        try {
+            shell.PrintLauncher=(path,isPreview)=>new ProcessStartInfo(Application.ExecutablePath,"virtual-printer \""+path+"\" writer") {
+                WorkingDirectory=evidence,UseShellExecute=false,RedirectStandardInput=true
+            };
+            await shell.PrintTab(tab,false);
+            Require(File.Exists(Path.Combine(evidence,"writer-print-output.pdf")) && shell.DiagnosticReport.Contains("print completed"),
+                "Writer printed the live snapshot through the Windows virtual driver");
+        } finally {shell.PrintLauncher=original;}
+        Require(tab.Dirty && await shell.SaveDocument(tab,Path.Combine(evidence,"writer-printed.odt")),
+            "Printing preserves the unsaved Writer changes and the original save path");
+        await CloseTemplate(shell,tab,"Close the one-page preview and print fixture");
+
+        string source=Path.GetFullPath(Path.Combine(fixtures,"..","windows-writer","preview-two-pages.odt"));
+        Require(await shell.OpenDocument(source),"Open the verified two-page Writer fixture "+shell.LastError);
+        tab=shell.Current;
+        string pages=Path.Combine(evidence,"writer-two-preview-pages.pdf");
+        Require(await shell.ExportDocument(tab,pages),"Publish the two-page Writer preview source");
+        await CheckWriterPreview(shell,tab,evidence,true);
+        await CloseTemplate(shell,tab,"Close the two-page preview fixture");
+        Console.WriteLine("PASS localized Writer preview and Windows virtual print");
+    }
+
+    static bool PreviewShowsPaper(IntPtr window) {
+        WindowRect bounds;
+        if(!GetWindowRect(window,out bounds) || !IsWindowVisible(window)) return false;
+        int width=bounds.Right-bounds.Left, y=(bounds.Top+bounds.Bottom)/2;
+        using(var sample=new Bitmap(2,1)) {
+            using(var paint=Graphics.FromImage(sample)) {
+                paint.CopyFromScreen(bounds.Left+width/2,y,0,0,new Size(1,1));
+                paint.CopyFromScreen(bounds.Left+width/8,y,1,0,new Size(1,1));
+            }
+            var paper=sample.GetPixel(0,0);
+            var canvas=sample.GetPixel(1,0);
+            return paper.R>=248 && paper.G>=248 && paper.B>=248 && paper.R-canvas.R>=12;
+        }
+    }
+
+    static async Task CheckWriterPreview(Shell shell,DocumentTab tab,string evidence,bool multiPage) {
+        var preview=shell.PrintTab(tab,true);
+        IntPtr window=IntPtr.Zero;
+        await Wait(()=>{
+            window=VisibleHelperWindow(tab.PrintProcess,null,"معاينة الطباعة");
+            return window!=IntPtr.Zero || preview.IsCompleted;
+        },"Show actual Writer print preview",45000);
+        Require(window!=IntPtr.Zero,"The actual Writer print preview displays the Arabic title");
+        await Wait(()=>PreviewShowsPaper(window),"The visible preview contains a rendered paper surface",15000);
+        Capture(shell,evidence,multiPage ? "writer-preview-page-one" : "writer-print-preview");
+        if(multiPage) {
+            await Wait(()=>GetForegroundWindow()==window,"Focus the actual preview window before paging");
+            Key(Keys.PageDown);
+            await Task.Delay(450);
+            await Wait(()=>PreviewShowsPaper(window),"Render the second preview page",15000);
+            Capture(shell,evidence,"writer-preview-page-two");
+            Key(Keys.PageUp);
+            await Task.Delay(450);
+            await Wait(()=>PreviewShowsPaper(window),"Render the first preview page again",15000);
+            Capture(shell,evidence,"writer-preview-page-one-return");
+        }
+        Require(PostMessage(window,0x0010,IntPtr.Zero,IntPtr.Zero),"Close the real print preview");
+        await Wait(()=>preview.IsCompleted,"Writer print preview dismissed");
+        await preview;
+        Require(shell.DiagnosticReport.Contains("print-preview completed") && !tab.Busy,"Writer preview leaves its editing tab available");
+    }
+
+    static async Task AddWriterPicture(Shell shell,DocumentTab tab,string evidence) {
+        string picture=Path.Combine(evidence,"writer-source.png");
+        using(var image=new Bitmap(50,30)) {
+            using(var canvas=Graphics.FromImage(image)) canvas.Clear(Color.FromArgb(32,64,110));
+            image.SetPixel(8,8,Color.FromArgb(210,85,64));
+            image.Save(picture,System.Drawing.Imaging.ImageFormat.Png);
+        }
+        var finished=new TaskCompletionSource<bool>();
+        shell.BeginInvoke((Action)(async delegate {
+            try {await shell.Command("writerPicture"); finished.TrySetResult(true);}
+            catch(Exception error) {finished.TrySetException(error);}
+        }));
+        IntPtr picker=IntPtr.Zero;
+        await Wait(()=>{
+            picker=GetForegroundWindow();
+            var name=new System.Text.StringBuilder(64);
+            uint owner;
+            GetWindowThreadProcessId(picker,out owner);
+            GetClassName(picker,name,name.Capacity);
+            return owner==(uint)Process.GetCurrentProcess().Id && name.ToString()=="#32770";
+        },"Open the actual local image picker");
+        SendKeys.SendWait("%n");
+        IntPtr filename=IntPtr.Zero;
+        await Wait(()=>{
+            filename=NativeKeyboard.FocusedWindow();
+            var name=new System.Text.StringBuilder(64);
+            GetClassName(filename,name,name.Capacity);
+            return Shell.IsChild(picker,filename) && name.ToString()=="Edit";
+        },"The actual file name field owns the keyboard");
+        picture=Path.GetFullPath(picture);
+        Require(File.Exists(picture),"The synthetic PNG exists at the full local path");
+        Key(Keys.A,true);
+        await NativeKeyboard.TypeText(picture,10);
+        var filenameText=new System.Text.StringBuilder(picture.Length+16);
+        GetWindowText(filename,filenameText,filenameText.Capacity);
+        Require(filenameText.ToString()==picture,"The native picker contains the full typed PNG path");
+        Capture(shell,evidence,"writer-picker-ready");
+        var open=GetDlgItem(picker,1);
+        WindowRect button=default(WindowRect);
+        Require(open!=IntPtr.Zero && IsWindowVisible(open) && GetWindowRect(open,out button),
+            "Locate the actual Open button");
+        var point=new Point((button.Left+button.Right)/2,(button.Top+button.Bottom)/2);
+        Require(WindowFromPoint(point)==open && SetCursorPos(point.X,point.Y),
+            "The real Open button is visible to the pointer");
+        mouse_event(2,0,0,0,UIntPtr.Zero);
+        mouse_event(4,0,0,0,UIntPtr.Zero);
+        await Wait(()=>finished.Task.IsCompleted,"Finish image normalization and insertion after the real picker closes",20000);
+        await finished.Task;
+        Require(!tab.Busy && shell.LastError==null,"Insert the image into Writer "+shell.LastError);
+    }
+
+    static async Task CheckWriterImage(Shell shell,string evidence) {
+        var tab=await CreateWriter(shell,"odt","مستند نصي مفتوح (.odt)");
+        await TypeWriter(shell,tab,"Mo Writer picture\r\nصورة داخل المستند");
+        await AddWriterPicture(shell,tab,evidence);
+        string source=Path.Combine(evidence,"writer-with-image.odt");
+        Require(await shell.SaveDocument(tab,source),"Publish the Writer picture test document "+shell.LastError);
+        XNamespace drawing="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0";
+        XNamespace link="http://www.w3.org/1999/xlink";
+        var images=Part(source,"content.xml").Descendants(drawing+"image").ToArray();
+        Require(images.Length==1,"The saved ODT contains exactly one real Writer image");
+        string asset=(string)images[0].Attribute(link+"href");
+        Require(asset.StartsWith("Pictures/",StringComparison.Ordinal),"Writer stores the image inside the ODT package");
+        using(var archive=ZipFile.OpenRead(source))
+        using(var stream=archive.GetEntry(asset).Open())
+        using(var image=new Bitmap(stream)) {
+            Require(image.Size==new Size(50,30) && image.GetPixel(8,8).ToArgb()==Color.FromArgb(210,85,64).ToArgb(),
+                "Independent image decode preserves the embedded pixels");
+        }
+        Capture(shell,evidence,"writer-picture-ar");
+        await CloseTemplate(shell,tab,"Close the picture fixture");
+        Console.WriteLine("PASS real Windows file picker and embedded Writer PNG fidelity");
+    }
+
+    static async Task CheckOdt(Shell shell, string evidence) {
+        var tab=await CreateWriter(shell,"odt","مستند نصي مفتوح (.odt)");
+        await TypeWriter(shell,tab,"Mo Writer 2026\r\nمُستند عربي مع التشكيل");
+        const string comment="تعليق على المحتوى";
+        await InsertWriterContent(shell,tab,comment);
+        var page=(ToolStripDropDownButton)Item(shell,"تخطيط الصفحة");
+        page.ShowDropDown();
+        Require(page.DropDown.RightToLeft==RightToLeft.Yes,"RTL Writer page menu");
+        page.DropDownItems.Find("landscape",false).Single().PerformClick();
+        await Wait(()=>!tab.Busy && shell.LastError==null,"Apply Writer landscape layout");
+        string source=Path.Combine(evidence,"writer-ar.odt");
+        Require(await shell.SaveDocument(tab,source),"Publish Writer-generated ODT " + shell.LastError);
+        XNamespace text="urn:oasis:names:tc:opendocument:xmlns:text:1.0";
+        XNamespace table="urn:oasis:names:tc:opendocument:xmlns:table:1.0";
+        XNamespace office="urn:oasis:names:tc:opendocument:xmlns:office:1.0";
+        XNamespace style="urn:oasis:names:tc:opendocument:xmlns:style:1.0";
+        Require(Part(source,"styles.xml").Descendants(style+"page-layout-properties")
+            .Any(props=>(string)props.Attribute(style+"print-orientation")=="landscape" &&
+                (string)props.Attribute(style+"writing-mode")=="rl-tb"),
+            "The saved Arabic ODF page is landscape and right-to-left");
+        var sourceXml=Part(source,"content.xml");
+        var grid=sourceXml.Descendants(table+"table").Single();
+        Require(grid.Descendants(table+"table-row").Sum(row=>(int?)row.Attribute(table+"number-rows-repeated")??1)==2 &&
+            grid.Descendants(table+"table-column").Sum(column=>(int?)column.Attribute(table+"number-columns-repeated")??1)==3,
+            "Independent ODF inspection finds the 2 × 3 table");
+        Require(sourceXml.Descendants(office+"annotation").Any(item=>item.Value.Contains(comment)),"ODF preserves the Arabic comment");
+        var paragraphs=WriterParagraphs(sourceXml,text,office);
+        Require(paragraphs.Contains("Mo Writer 2026") && paragraphs.Contains("مُستند عربي مع التشكيل"),
+            "Independent ODF inspection preserves both logical paragraphs and Arabic marks");
+        byte[] before=File.ReadAllBytes(source);
+        await CloseTemplate(shell,tab,"Close new ODT");
+
+        Require(await shell.OpenDocument(source),"Reopen the saved ODT " + shell.LastError);
+        tab=shell.Current;
+        Require(!tab.ReadOnly && Shell.IsChild(tab.Surface.Handle,tab.Child),"Reopened ODT remains editable in Writer");
+        const string second="مراجعة ثانية";
+        await TypeWriter(shell,tab,second,true);
+        string beforeSearch=Path.Combine(evidence,"writer-before-search.odt");
+        Require(await shell.SaveDocument(tab,beforeSearch,"save_copy"),"Capture the live body before searching");
+        Require(WriterParagraphs(Part(beforeSearch,"content.xml"),text,office).Contains(second),
+            "Physical keyboard edit placed the search marker in the Writer body");
+        const string edited="مراجعة نهائية";
+        await ReplaceWriterText(shell,tab,second,edited);
+        var tracking=(ToolStripButton)Item(shell,"تعقّب التغييرات");
+        tracking.PerformClick();
+        await Wait(()=>tracking.Checked && !tab.Busy,"Turn on editable Writer tracking");
+        await TypeWriter(shell,tab,"تغيير متعقّب",true);
+        await CorrectWriterSpelling(shell,tab,"العرببية","العربية");
+        await ReviewWriterInsertion(shell,tab,"مراجعة مقبولة","accept");
+        await ReviewWriterInsertion(shell,tab,"مراجعة مرفوضة","reject");
+        await shell.CheckpointEdits();
+        string recovery=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "MoDocs","Recovery",tab.RecoveryId+".odt.recovery");
+        Require(File.Exists(recovery),"Dirty ODT writes a protected recovery checkpoint");
+        Capture(shell,evidence,"writer-odt-ar");
+        string pdf=Path.Combine(evidence,"writer-ar.pdf");
+        Require(await shell.ExportDocument(tab,pdf) && tab.Dirty,"Export live ODT to PDF and retain the dirty state");
+        string copy=Path.Combine(evidence,"writer-edited.odt");
+        Require(await shell.SaveDocument(tab,copy),"Save reopened ODT to a new file " + shell.LastError);
+        var copiedXml=Part(copy,"content.xml");
+        paragraphs=WriterParagraphs(copiedXml,text,office);
+        Require(paragraphs.Contains("مُستند عربي مع التشكيل") && paragraphs.Contains(edited) && !paragraphs.Contains(second) &&
+            before.SequenceEqual(File.ReadAllBytes(source)),"Edited ODT copy preserves both Arabic paragraphs and the original bytes");
+        Require(copiedXml.Descendants(text+"changed-region").Any(revision=>revision.Element(text+"insertion")!=null) &&
+            paragraphs.Contains("تغيير متعقّب"),"ODF preserves the visible Arabic insertion and tracks it");
+        Require(paragraphs.Contains("العربية") && !paragraphs.Contains("العرببية"),"Saved Writer body contains the applied Arabic spelling correction");
+        Require(paragraphs.Contains("مراجعة مقبولة") && !paragraphs.Contains("مراجعة مرفوضة"),
+            "The actual review menu accepts one Arabic insertion and rejects another");
+        await CloseTemplate(shell,tab,"Close edited ODT");
+        Console.WriteLine("PASS Arabic Writer ODT creation, keyboard edit, reopen, protected recovery, export and package inspection");
+    }
+
+    static string[] WriterParagraphs(XDocument document,XNamespace text,XNamespace office) {
+        var body=new XDocument(document);
+        body.Descendants(office+"annotation").Remove();
+        body.Descendants(text+"tracked-changes").Remove();
+        return body.Descendants(text+"p").Select(p=>p.Value).ToArray();
+    }
+
+    static async Task CheckRtf(Shell shell, string evidence) {
+        var tab=await CreateWriter(shell,"rtf","تنسيق نص منسّق (.rtf)");
+        const string first="Mo Writer RTF\r\nمُستند عربي";
+        const string second="تعديل محفوظ";
+        await TypeWriter(shell,tab,first);
+        string source=Path.Combine(evidence,"writer-ar.rtf");
+        Require(await shell.SaveDocument(tab,source),"Publish Writer-generated RTF " + shell.LastError);
+        var original=File.ReadAllBytes(source);
+        await CloseTemplate(shell,tab,"Close new RTF");
+        Require(await shell.OpenDocument(source),"Reopen the saved RTF " + shell.LastError);
+        tab=shell.Current;
+        await TypeWriter(shell,tab,second,true);
+        string copy=Path.Combine(evidence,"writer-edited.rtf");
+        Require(await shell.SaveDocument(tab,copy),"Save reopened RTF " + shell.LastError);
+        using(var reader=new RichTextBox()) {
+            reader.LoadFile(copy,RichTextBoxStreamType.RichText);
+            Require(reader.Text.Contains("Mo Writer RTF") && reader.Text.Contains("مُستند عربي") && reader.Text.Contains(second),
+                "Windows RichEdit independently reads the bilingual edited RTF");
+        }
+        Require(original.SequenceEqual(File.ReadAllBytes(source)),"RTF edit preserves the original bytes");
+        await CloseTemplate(shell,tab,"Close edited RTF");
+        Console.WriteLine("PASS Arabic Writer RTF create, edit, reopen and independent RichEdit inspection");
+    }
+
+    static async Task CheckDoc(Shell shell,string evidence) {
+        const string arabic="مُستند وورد عربي";
+        const string edit="تعديل وورد محفوظ";
+        var tab=await CreateWriter(shell,"doc","مستند وورد ٩٧–٢٠٠٣ (.doc)");
+        await TypeWriter(shell,tab,"Mo Writer DOC\r\n"+arabic);
+        string source=Path.Combine(evidence,"writer-ar.doc");
+        Require(await shell.SaveDocument(tab,source),"Publish legacy Word document " + shell.LastError);
+        var original=File.ReadAllBytes(source);
+        await CloseTemplate(shell,tab,"Close new binary Word document");
+        Require(await shell.OpenDocument(source),"Reopen protected binary Word document " + shell.LastError);
+        tab=shell.Current;
+        await TypeWriter(shell,tab,edit,true);
+        string copy=Path.Combine(evidence,"writer-edited.doc");
+        Require(await shell.SaveDocument(tab,copy),"Publish an edited Word copy " + shell.LastError);
+        Require(original.SequenceEqual(File.ReadAllBytes(source)),"Legacy Word edit preserves the original bytes");
+        await CloseTemplate(shell,tab,"Close edited binary Word document");
+        Require(await shell.OpenDocument(copy),"Reopen the edited legacy copy " + shell.LastError);
+        tab=shell.Current;
+        Clipboard.Clear();
+        await shell.FocusTab(tab);
+        Key(Keys.A,true);
+        Key(Keys.C,true);
+        await Wait(()=>{
+            string text=Clipboard.GetText();
+            return text.Contains("Mo Writer DOC") && text.Contains(arabic) && text.Contains(edit);
+        },"Reopened binary Word document retained all logical bilingual text");
+        await CloseTemplate(shell,tab,"Close verified binary Word document");
+        Console.WriteLine("PASS Arabic Writer DOC create, edit, protected copy and native round trip");
+    }
+
+    static async Task CheckWriterTemplates(Shell shell,string evidence,string fixtures) {
+        string folder=Path.GetFullPath(Path.Combine(fixtures,"..","windows-writer"));
+        foreach(var format in new[]{new[]{".ott",".odt","content.xml"},new[]{".dotx",".docx","word/document.xml"}}) {
+            string source=Path.Combine(folder,"bilingual"+format[0]);
+            byte[] original=File.ReadAllBytes(source);
+            Require(await shell.OpenDocument(source),"Load the protected Writer template " + format[0] + " " + shell.LastError);
+            var tab=shell.Current;
+            Require(tab.Extension==format[1] && !tab.HasSaveTarget && !tab.ReadOnly && Shell.IsChild(tab.Surface.Handle,tab.Child),
+                "Template creates an editable document of the matching format");
+            string output=Path.Combine(evidence,"created-from-template"+format[1]);
+            Require(await shell.SaveDocument(tab,output),"Save the new template-based document " + shell.LastError);
+            var text=Part(output,format[2]).Root.Value;
+            Require(text.Contains("Mo Writer bilingual document") && text.Contains("مُستند عربي تجريبي") &&
+                original.SequenceEqual(File.ReadAllBytes(source)),"Template creation preserves bilingual content and the original bytes");
+            await CloseTemplate(shell,tab,"Close the new template-based document");
+            Console.WriteLine("PASS Writer created {0} from protected {1} template",format[1],format[0]);
+        }
+    }
+
     static async Task CheckImage(Shell shell, string evidence) {
         var source = Path.Combine(evidence,"transparent.png");
         using (var bmp = new Bitmap(20,12)) {
@@ -857,13 +1281,14 @@ internal static class WorkspaceSmoke
             }
         }
         if (args.Length == 1 && args[0] == "no-printer") return 3;
-        if (args.Length == 2 && args[0] == "virtual-printer") {
-            File.Copy(args[1], "calc-print-source.pdf");
+        if ((args.Length == 2 || args.Length == 3) && args[0] == "virtual-printer") {
+            string prefix=args.Length==3 && args[2]=="writer" ? "writer" : "calc";
+            File.Copy(args[1], prefix+"-print-source.pdf");
             using (var document = new PdfPrintDocument(args[1], "MoDocs synthetic")) {
                 document.PrintController = new StandardPrintController();
                 document.PrinterSettings.PrinterName = "Microsoft Print to PDF";
                 document.PrinterSettings.PrintToFile = true;
-                document.PrinterSettings.PrintFileName = Path.GetFullPath("calc-print-output.pdf");
+                document.PrinterSettings.PrintFileName = Path.GetFullPath(prefix+"-print-output.pdf");
                 document.Print();
             }
             return 0;
@@ -880,7 +1305,9 @@ internal static class WorkspaceSmoke
                 Shell.UseLowMemory("low",16UL << 30) && !Shell.UseLowMemory("standard",3UL << 30),"Automatic RAM threshold and overrides");
         }
         var activated = new List<Uri>();
-        var shell = new Shell(uri => activated.Add(uri));
+        string writerMemory=args[0].StartsWith("writer-",StringComparison.Ordinal)
+            ? Environment.GetEnvironmentVariable("MODOCS_WRITER_TEST_MEMORY") : null;
+        var shell = new Shell(uri => activated.Add(uri),writerMemory);
         Process exitPrinter = null;
         Task exitPrint = null;
         var shutdown = new Stopwatch();
@@ -914,7 +1341,17 @@ internal static class WorkspaceSmoke
                         await CloseTemplate(shell, shell.Current, "Immediate close " + (i + 1));
                     }
                     Console.WriteLine("PASS {0} immediate reopen/close cycles in {1}", cycles, args[0]);
-                } else if (args[0] == "workspace") await Exercise(shell, args[1]);
+                } else if (args[0].StartsWith("writer-",StringComparison.Ordinal)) {
+                    await SetOptions(shell,false,true,false,false);
+                    if(args[0]=="writer-odt") await CheckOdt(shell,args[1]);
+                    else if(args[0]=="writer-image") await CheckWriterImage(shell,args[1]);
+                    else if(args[0]=="writer-print") await CheckWriterPrint(shell,args[1],args[2]);
+                    else if(args[0]=="writer-rtf") await CheckRtf(shell,args[1]);
+                    else if(args[0]=="writer-doc") await CheckDoc(shell,args[1]);
+                    else if(args[0]=="writer-templates") await CheckWriterTemplates(shell,args[1],args[2]);
+                    else throw new ArgumentException("Unknown Writer scenario");
+                }
+                else if (args[0] == "workspace") await Exercise(shell, args[1]);
                 else if (args[0] == "restart") await Restart(shell, args[1]);
                 else throw new ArgumentException("Unknown workspace scenario");
                 shell.Close();

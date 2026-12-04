@@ -1,0 +1,5 @@
+Close the one-page preview and print fixture: tab=1 busy=False dirty=False selected=True embedded=True enginePID=4288 foreground=25559664
+Close the one-page preview and print fixture: closed=True error=(none)
+Close the two-page preview fixture: tab=2 busy=False dirty=False selected=True embedded=True enginePID=4288 foreground=25559664
+Close the two-page preview fixture: closed=True error=(none)
+PASS localized Writer preview and Windows virtual print

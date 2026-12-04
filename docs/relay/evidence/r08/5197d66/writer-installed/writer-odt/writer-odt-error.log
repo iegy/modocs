@@ -1,0 +1,6 @@
+System.InvalidOperationException: Physical keyboard edit placed the search marker in the Writer body
+   at WorkspaceSmoke.<CheckOdt>d__179.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at WorkspaceSmoke.<>c__DisplayClass218.<<Main>b__212>d__220.MoveNext()

@@ -1,0 +1,42 @@
+LibreOffice 26.8.3.1 861effc5289d539f15c4c18d1ba8579ffd78728b
+
+Linux x86-64 upstream archive SHA-256 e7cd3538e85818ff9dd9bb65386769fde927011242aace5a144989f4000dcabf
+PASS native Writer find, replace, one-group undo and redo
+PASS independent ODF inspection of the native table, Arabic comment and preserved bilingual text
+PASS odt genuine Writer export passes MoDocs preflight and native import preserves English, Arabic and the damma
+PASS rtf genuine Writer export passes MoDocs preflight and native import preserves English, Arabic and the damma
+PASS doc genuine Writer export passes MoDocs preflight and native import preserves English, Arabic and the damma
+PASS native page orientation and editable Arabic header and footer
+PASS independent ODF inspection of real tracked text, header and footer
+PASS native Writer embedded the exact PNG bytes and saved after the staging image was removed
+Embedded PNG SHA-256 d4d0ef3e3184542e6e881dfd435f38d7467096610ade0ba45585b1303c7b6ddb
+PASS native margins reject unprintable dimensions and the saved values reflect Writer unit rounding
+PASS native Writer heading style and an updated Arabic table of contents inspected in saved ODF XML
+Pinned LibreOffice Arabic dictionary extension 26.8.3.1 used for Linux spell replay.
+ar.aff SHA-256 cec30b8621001e49618feb05aec1984c5fcfbf7d2ec309901d5cbf66585217a3
+ar.dic SHA-256 2a3e5367f61c1583734db9d66734f5603e6be5c2d227cf5c5cd7e4ca586e34fe
+PASS native spelling finds and applies العربية
+PASS native spelling finds and applies document
+PASS independent ODF readback contains the applied Arabic and English spelling corrections
+PASS native .dotx created an untitled editable .docx without modifying the template
+PASS native .ott created an untitled editable .odt without modifying the template
+PASS .uno:StartPara البداية حاذِ إلى البداية
+PASS .uno:EndPara النهاية حاذِ إلى النهاية
+PASS .uno:SetOutline ~نسَق المخطط جدد نسَق المخطط
+PASS .uno:StyleNewByExample إنشاء طراز من التحديد [label fallback]
+PASS docx selection-only clear, unrelated marks, undo/redo, caret insertion and save/reopen
+PASS odt selection-only clear, unrelated marks, undo/redo, caret insertion and save/reopen
+PASS doc selection-only clear, unrelated marks, undo/redo, caret insertion and save/reopen
+PASS rtf selection-only clear, unrelated marks, undo/redo, caret insertion and save/reopen
+PASS native DOCX and independent OOXML inspection for layout, headers/footers, heading, bilingual table,
+comment, tracked Arabic insertion, embedded PNG, editable table of contents and unchanged template
+PASS Poppler mo-arabic-doc.pdf one page, English and the edited Arabic marker
+PASS Poppler mo-arabic-docx.pdf one page, English and the edited Arabic marker
+PASS Poppler mo-arabic-odt.pdf one page, English and the edited Arabic marker
+PASS Poppler mo-arabic-rtf.pdf one page, English and the edited Arabic marker
+PASS docx native review navigation, accept/reject, undo/redo and independent XML readback
+PASS odt native review navigation, accept/reject, undo/redo and independent XML readback
+PASS docx fresh RTL page and body survive protected write and native reopening
+PASS odt fresh RTL page and body survive protected write and native reopening
+PASS doc fresh RTL page and body survive protected write and native reopening
+PASS rtf fresh RTL page and body survive protected write and native reopening

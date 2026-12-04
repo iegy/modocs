@@ -1,0 +1,18 @@
+{"stage": "engine-connected", "pid": 2460, "time": 1796340953.0961342, "shared": false}
+{"stage": "before-store", "pid": 2460, "time": 1796340956.0081234, "tab": 1, "generation": 50, "saved": 0, "modified": true}
+{"stage": "after-store", "pid": 2460, "time": 1796340956.1075761, "tab": 1, "generation": 51, "saved": 0, "modified": true}
+{"stage": "store-idles-drained", "pid": 2460, "time": 1796340956.108583, "tab": 1, "generation": 51, "saved": 0, "modified": true}
+{"stage": "clean-baseline", "pid": 2460, "time": 1796340956.1098135, "tab": 1, "generation": 52, "saved": 52, "modified": false}
+{"stage": "dirty-query", "pid": 2460, "time": 1796340956.1459446, "tab": 1, "generation": 52, "saved": 52, "modified": false}
+{"stage": "frame-close-enter", "pid": 2460, "time": 1796340956.1503007, "tab": 1}
+{"stage": "frame-close-verified", "pid": 2460, "time": 1796340956.1721551, "tab": 1, "registered": false, "window_alive": false}
+{"stage": "frame-close-return", "pid": 2460, "time": 1796340956.1723506, "tab": 1}
+{"stage": "before-store", "pid": 2460, "time": 1796340957.130743, "tab": 2, "generation": 15, "saved": 0, "modified": true}
+{"stage": "before-store", "pid": 2460, "time": 1796340961.2809374, "tab": 2, "generation": 89, "saved": 0, "modified": true}
+{"stage": "after-store", "pid": 2460, "time": 1796340961.3701558, "tab": 2, "generation": 90, "saved": 0, "modified": true}
+{"stage": "store-idles-drained", "pid": 2460, "time": 1796340961.3730898, "tab": 2, "generation": 90, "saved": 0, "modified": true}
+{"stage": "clean-baseline", "pid": 2460, "time": 1796340961.374212, "tab": 2, "generation": 91, "saved": 91, "modified": false}
+{"stage": "dirty-query", "pid": 2460, "time": 1796340961.3791268, "tab": 2, "generation": 91, "saved": 91, "modified": false}
+{"stage": "frame-close-enter", "pid": 2460, "time": 1796340961.3825011, "tab": 2}
+{"stage": "frame-close-verified", "pid": 2460, "time": 1796340961.406644, "tab": 2, "registered": false, "window_alive": false}
+{"stage": "frame-close-return", "pid": 2460, "time": 1796340961.40684, "tab": 2}

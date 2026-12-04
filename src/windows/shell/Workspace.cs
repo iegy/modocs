@@ -177,6 +177,7 @@ internal sealed partial class Shell
         Bind(homeLink,"home"); Bind(findLink,"search"); Bind(settingsLink,"settings"); Bind(star,"star");
         InitTabs();
         InitWorkspaceView();
+        InitWriterTools();
         RefreshGlyphs();
         SystemEvents.UserPreferenceChanged += SystemAppearanceChanged;
         Disposed += delegate { SystemEvents.UserPreferenceChanged -= SystemAppearanceChanged; };
@@ -190,7 +191,7 @@ internal sealed partial class Shell
     void RefreshGlyphs()
     {
         var ink = AccentInk(Card);
-        var icons = new Dictionary<string,string> {{"new","\uE710"},{"open","\uE8E5"},{"save","\uE74E"},
+        var icons = new Dictionary<string,string> {{"new","\uE710"},{"open","\uE8E5"},{"save","\uE74E"},{"writerSearch","\uE721"},
             {"close","\uE711"},{"export","\uE72D"},{"language","\uE774"}};
         foreach (var pair in icons) SetGlyph(buttons[pair.Key],pair.Value,ink);
         SetGlyph(star,"\uE734",ink);
@@ -264,6 +265,7 @@ internal sealed partial class Shell
         section.ForeColor=AccentInk(Card);
         tools.AccessibleName=L("Contextual ribbon");
         foreach (string id in new[]{"save","saveAs","copy","print","preview","close","export"}) buttons[id].Visible=!showHome;
+        RefreshWriterTools(tab,showHome);
         arabicMenu.Visible=!showHome && tab!=null && !tab.ReadOnly;
         arabicMenu.Enabled=tab!=null && !tab.Busy && tab.Editor != null && !tab.Editor.IsDisconnected;
         arabicMenu.AccessibleName=L("Mo Arabic text tools");
@@ -344,8 +346,23 @@ internal sealed partial class Shell
         stack.Controls.Add(about);
         home.ResumeLayout(true);
     }
+    static string NewDocumentExtension(string template) {
+        switch (template) {
+            case "sheet": case "budget": return ".xlsx";
+            case "presentation": case "slides": return ".pptx";
+            case "text": return ".txt";
+            case "odt": return ".odt";
+            case "rtf": return ".rtf";
+            case "doc": return ".doc";
+            default: return ".docx";
+        }
+    }
+
     string TemplateLabel(string key) {
         switch(key) {
+            case "odt": return L("OpenDocument Text (.odt)");
+            case "rtf": return L("Rich Text Format (.rtf)");
+            case "doc": return L("Word 97–2003 document (.doc)");
             case "sheet": return L("Spreadsheet (.xlsx)");
             case "presentation": return L("Presentation (.pptx)");
             case "text": return L("Plain text (.txt)");
@@ -482,6 +499,12 @@ internal sealed partial class Shell
         items.Add(new KeyValuePair<string,string>("settings",settingsLink.Text));
         items.Add(new KeyValuePair<string,string>("home",homeLink.Text));
         if(arabicMenu.Available && arabicMenu.Enabled) items.Add(new KeyValuePair<string,string>("arabic","Mo Arabic · "+L("Text tools")));
+        if(CanUseWriterTools(Current)) {
+            items.Add(new KeyValuePair<string,string>("writerTable",L("Insert table…")));
+            items.Add(new KeyValuePair<string,string>("writerComment",L("Add comment…")));
+            items.Add(new KeyValuePair<string,string>("writerSpell",L("Check word spelling…")));
+            if(WriterPackageFormat(Current)) items.Add(new KeyValuePair<string,string>("writerPicture",L("Insert picture…")));
+        }
         if(star.Available) items.Add(new KeyValuePair<string,string>("star",star.Text));
         if(tabs.Pages.Count>0) items.Add(new KeyValuePair<string,string>("findTab",TabLabel("findTab")));
         if(recentlyClosed.Count>0) items.Add(new KeyValuePair<string,string>("reopenTab",TabLabel("reopenTab")));

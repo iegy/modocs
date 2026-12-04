@@ -1,0 +1,7 @@
+Writer attached after 6120 ms with 97 shell timer ticks
+Marked OOXML verified; closing marked document
+Reopening marked document
+selection-sent shellPID=7772 enginePID=5456 foregroundPID=7772 foregroundClass=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 popupClass=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 nativeFocus=True shellDirty=False
+Testing cancel and confirm in selection preview
+PASS: Mo Arabic nine marks, retained focus, reopen, confirmation/cancel, selected removal, undo/redo.
+PASS: embedded Writer/Calc, resize, tabs, bilingual keyboard input, save-copy, conflict and reopen.

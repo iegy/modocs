@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Evidence, [switch]$TemplateOnly, [switch]$MixedOnly)
+param([Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Evidence, [switch]$TemplateOnly, [switch]$MixedOnly, [switch]$WriterOnly)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 New-Item -ItemType Directory -Force $Evidence | Out-Null
@@ -25,21 +25,38 @@ if ($TemplateOnly) {
 }
 $runner = Join-Path $App 'MoDocs.GuiSmoke.exe'
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-& $csc /nologo /platform:x64 /codepage:65001 /target:exe "/out:$runner" "/r:$App\MoDocs.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Accessibility.dll /r:System.Security.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Xml.Linq.dll "$PSScriptRoot\WorkspaceSmoke.cs"
+& $csc /nologo /platform:x64 /codepage:65001 /target:exe "/out:$runner" "/r:$App\MoDocs.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Accessibility.dll /r:System.Security.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Xml.Linq.dll "$PSScriptRoot\WorkspaceSmoke.cs" "$PSScriptRoot\..\NativeKeyboard.cs"
 $fixtures = (Resolve-Path "$PSScriptRoot/../../../../../tests/fixtures/windows-engine").Path
-$phases = if ($MixedOnly) { "mixed" } elseif ($TemplateOnly) { 'immediate-close','template-close' } else { 'workspace','restart' }
+$phases = if ($WriterOnly -and $env:MODOCS_R08_SCOPED -ceq 'true') {
+    # Editing and image insertion passed on both distributions. Isolate the preview rendering change.
+    'writer-print'
+} elseif ($WriterOnly) {
+    'writer-odt','writer-image','writer-print','writer-rtf','writer-doc','writer-templates'
+} elseif ($MixedOnly) {
+    'mixed'
+} elseif ($TemplateOnly) {
+    'immediate-close','template-close'
+} else {
+    'workspace','restart'
+}
 $previousTrace = $env:MODOCS_GUI_DIAGNOSTICS
+$failed = @()
 try {
     foreach ($phase in $phases) {
+        $folder = if ($WriterOnly) { (New-Item -ItemType Directory -Path (Join-Path $Evidence $phase)).FullName } else { $Evidence }
         if ($phase -eq 'immediate-close') { Remove-Item Env:MODOCS_GUI_DIAGNOSTICS -ErrorAction SilentlyContinue }
-        else { $env:MODOCS_GUI_DIAGNOSTICS = $Evidence }
+        else { $env:MODOCS_GUI_DIAGNOSTICS = $folder }
         $started = Get-Date
-        $process = Start-Process $runner -ArgumentList "$phase `"$Evidence`" `"$fixtures`"" -NoNewWindow -PassThru -RedirectStandardOutput "$Evidence/$phase.log" -RedirectStandardError "$Evidence/$phase-error.log"
+        $process = Start-Process $runner -ArgumentList "$phase `"$folder`" `"$fixtures`"" -NoNewWindow -PassThru -RedirectStandardOutput "$folder/$phase.log" -RedirectStandardError "$folder/$phase-error.log"
         $completed = $process.WaitForExit($(if ($MixedOnly) { 300000 } else { 150000 }))
         if (!$completed) { $process.Kill($true); $process.WaitForExit() }
-        if (Test-Path "$Evidence/engine.jsonl") { Get-Content "$Evidence/engine.jsonl" }
-        if (!$completed) { Get-Content "$Evidence/$phase.log","$Evidence/$phase-error.log"; throw "$phase timed out" }
-        Get-Content "$Evidence/$phase.log","$Evidence/$phase-error.log"
+        if (Test-Path "$folder/engine.jsonl") { Get-Content "$folder/engine.jsonl" }
+        Get-Content "$folder/$phase.log","$folder/$phase-error.log"
+        if (!$completed) {
+            if (!$WriterOnly) { throw "$phase timed out" }
+            $failed += "$phase timed out"
+            continue
+        }
         if ($process.ExitCode -ne 0) {
             $errors = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000; StartTime=$started} -ErrorAction SilentlyContinue
             foreach ($event in $errors) {
@@ -47,12 +64,14 @@ try {
                 foreach ($entry in ([xml]$event.ToXml()).Event.EventData.Data) { $fields[$entry.Name] = $entry.'#text' }
                 if ($fields.AppName -in 'soffice.bin','soffice.exe') {
                     "Windows application error: $($fields.AppName) module=$($fields.ModuleName) code=$($fields.ExceptionCode) offset=$($fields.FaultingOffset)" |
-                        Tee-Object -Append "$Evidence/native-error.log"
+                        Tee-Object -Append "$folder/native-error.log"
                 }
             }
-            throw "$phase failed ($($process.ExitCode))"
+            if (!$WriterOnly) { throw "$phase failed ($($process.ExitCode))" }
+            $failed += "$phase exited $($process.ExitCode)"
         }
     }
+    if ($failed.Count) { throw ($failed -join ', ') }
 } finally {
     $env:MODOCS_GUI_DIAGNOSTICS = $previousTrace
     Remove-Item -LiteralPath $runner

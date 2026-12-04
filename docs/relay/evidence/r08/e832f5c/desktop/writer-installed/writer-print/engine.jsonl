@@ -1,0 +1,9 @@
+{"stage": "engine-connected", "pid": 4468, "time": 1796339630.2901356, "shared": false}
+{"stage": "before-store", "pid": 4468, "time": 1796339639.380928, "tab": 1, "generation": 110, "saved": 0, "modified": true}
+{"stage": "after-store", "pid": 4468, "time": 1796339639.4737349, "tab": 1, "generation": 111, "saved": 0, "modified": true}
+{"stage": "store-idles-drained", "pid": 4468, "time": 1796339639.4746828, "tab": 1, "generation": 111, "saved": 0, "modified": true}
+{"stage": "clean-baseline", "pid": 4468, "time": 1796339639.4759731, "tab": 1, "generation": 112, "saved": 112, "modified": false}
+{"stage": "dirty-query", "pid": 4468, "time": 1796339639.4983037, "tab": 1, "generation": 112, "saved": 112, "modified": false}
+{"stage": "frame-close-enter", "pid": 4468, "time": 1796339639.5032232, "tab": 1}
+{"stage": "frame-close-verified", "pid": 4468, "time": 1796339639.5245452, "tab": 1, "registered": false, "window_alive": false}
+{"stage": "frame-close-return", "pid": 4468, "time": 1796339639.5247383, "tab": 1}

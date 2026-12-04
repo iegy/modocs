@@ -1,0 +1,75 @@
+version=0.7.1 os-build=26100 cpu=AMD EPYC 7763 64-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12726 shell-private-MiB=42
+--- session ---
+2026-12-03T22:46:57.0107412Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 7763 64-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=13141 shell-private-MiB=25
+2026-12-03T22:46:57.0107412Z memory-mode standard
+2026-12-03T22:46:57.4204274Z open start
+2026-12-03T22:47:01.9282879Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,30,8,271,3441,0,653
+2026-12-03T22:47:01.9438617Z open completed duration-ms=4523
+2026-12-03T22:47:04.3532771Z save start
+2026-12-03T22:47:04.4683164Z save completed duration-ms=115
+--- session ---
+2026-12-03T22:46:48.5141864Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 7763 64-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=13135 shell-private-MiB=25
+2026-12-03T22:46:48.5149727Z memory-mode low
+2026-12-03T22:46:48.8863092Z open start
+2026-12-03T22:46:48.9260375Z office shared-start
+2026-12-03T22:46:53.6343643Z office lease,integrity,launch,imports,uno,snapshot,model-ms=398,0,2,256,2936,29,1018
+2026-12-03T22:46:53.6464712Z open completed duration-ms=4759
+2026-12-03T22:46:53.6464712Z save start
+2026-12-03T22:46:53.7495196Z save completed duration-ms=104
+2026-12-03T22:46:53.7613373Z close start
+2026-12-03T22:46:53.8427889Z close completed duration-ms=81
+2026-12-03T22:46:53.8448020Z open start
+2026-12-03T22:46:54.3296934Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,456
+2026-12-03T22:46:54.3367205Z open completed duration-ms=493
+2026-12-03T22:46:54.3367205Z save start
+2026-12-03T22:46:54.3745284Z save completed duration-ms=37
+2026-12-03T22:46:54.3765439Z close start
+2026-12-03T22:46:54.4424920Z close completed duration-ms=65
+2026-12-03T22:46:54.4479697Z office idle-release
+2026-12-03T22:46:56.6173907Z session clean-exit
+--- session ---
+2026-12-03T22:46:37.8312657Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 7763 64-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12908 shell-private-MiB=25
+2026-12-03T22:46:37.8332818Z memory-mode low
+2026-12-03T22:46:38.2770992Z open start
+2026-12-03T22:46:38.3124072Z office shared-start
+2026-12-03T22:46:42.8624402Z office lease,integrity,launch,imports,uno,snapshot,model-ms=414,0,2,272,3139,0,656
+2026-12-03T22:46:42.8767880Z open completed duration-ms=4599
+2026-12-03T22:46:44.3356679Z save start
+2026-12-03T22:46:44.4714115Z save completed duration-ms=135
+2026-12-03T22:46:44.4804116Z close start
+2026-12-03T22:46:44.5568595Z close completed duration-ms=77
+2026-12-03T22:46:44.5588781Z open start
+2026-12-03T22:46:44.7476056Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,4,160
+2026-12-03T22:46:44.7556868Z open completed duration-ms=196
+2026-12-03T22:46:45.6014809Z save start
+2026-12-03T22:46:45.6458813Z save completed duration-ms=45
+2026-12-03T22:46:45.6479008Z close start
+2026-12-03T22:46:45.7134690Z close completed duration-ms=66
+2026-12-03T22:46:45.7149857Z open start
+2026-12-03T22:46:45.9175965Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,173
+2026-12-03T22:46:45.9254388Z open completed duration-ms=210
+2026-12-03T22:46:46.1505521Z close start
+2026-12-03T22:46:46.2188654Z close completed duration-ms=68
+2026-12-03T22:46:46.2239047Z office idle-release
+2026-12-03T22:46:48.3966062Z session clean-exit
+--- session ---
+2026-12-03T22:46:25.1734879Z previous-session abnormal-exit
+2026-12-03T22:46:25.1775325Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 7763 64-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12748 shell-private-MiB=25
+2026-12-03T22:46:25.1788103Z memory-mode low
+2026-12-03T22:46:25.6208301Z open start
+2026-12-03T22:46:25.6566803Z office shared-start
+2026-12-03T22:46:29.9868309Z office lease,integrity,launch,imports,uno,snapshot,model-ms=421,0,5,261,2936,0,642
+2026-12-03T22:46:30.0083323Z open completed duration-ms=4386
+2026-12-03T22:46:31.2284331Z save start
+2026-12-03T22:46:31.3103095Z save completed duration-ms=81
+2026-12-03T22:46:31.3163888Z close start
+2026-12-03T22:46:31.3956754Z close completed duration-ms=80
+2026-12-03T22:46:31.3956754Z open start
+2026-12-03T22:46:34.5547196Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,3127
+2026-12-03T22:46:34.5627883Z open completed duration-ms=3165
+2026-12-03T22:46:35.1698690Z save start
+2026-12-03T22:46:35.2102813Z save completed duration-ms=40
+2026-12-03T22:46:35.4494067Z close start
+2026-12-03T22:46:35.5169766Z close completed duration-ms=67
+2026-12-03T22:46:35.5230606Z office idle-release
+2026-12-03T22:46:37.7176632Z session clean-exit

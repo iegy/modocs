@@ -68,16 +68,28 @@ try {
     $rules = @(Get-NetFirewallRule -PolicyStore ActiveStore -Group $group | Where-Object Enabled -eq 'True')
     if (!$rules.Count -or $rules.Count -ne $images.Count) { throw 'Missing active offline rules' }
     "$($rules.Count) outbound block rules for both package trees and their GUI harnesses" | Tee-Object "$evidence\offline.txt"
-    & "$PSScriptRoot/portable.ps1" -Work $Work -Fixture $fixture
-    & "$PSScriptRoot/workspace/run.ps1" -App (Join-Path $Work 'portable/MoDocs') -Evidence (Join-Path $evidence mixed-portable) -MixedOnly
-    & "$PSScriptRoot/workspace/run.ps1" -App $app -Evidence (Join-Path $evidence mixed-installed) -MixedOnly
-    if ($ServerSmoke) {
-        & "$PSScriptRoot\workspace\run.ps1" -App $app -Evidence (Join-Path $evidence template-close) -TemplateOnly
+    if (!$ServerSmoke -or $env:MODOCS_R08_SCOPED -ne 'true') {
+        & "$PSScriptRoot/portable.ps1" -Work $Work -Fixture $fixture
+        & "$PSScriptRoot/workspace/run.ps1" -App $portableApp -Evidence (Join-Path $evidence mixed-portable) -MixedOnly
+        & "$PSScriptRoot/workspace/run.ps1" -App $app -Evidence (Join-Path $evidence mixed-installed) -MixedOnly
+        if ($ServerSmoke) {
+            & "$PSScriptRoot\workspace\run.ps1" -App $app -Evidence (Join-Path $evidence template-close) -TemplateOnly
+        }
+        & "$PSScriptRoot\run.ps1" -App $app -Evidence $evidence
+        if ($ServerSmoke) {
+            & "$PSScriptRoot\workspace\run.ps1" -App $app -Evidence (Join-Path $evidence workspace)
+        }
     }
-    & "$PSScriptRoot\run.ps1" -App $app -Evidence $evidence
-    if ($ServerSmoke) {
-        & "$PSScriptRoot\workspace\run.ps1" -App $app -Evidence (Join-Path $evidence workspace)
-    }
+    $writerFailures = @()
+    $previousWriterMemory = $env:MODOCS_WRITER_TEST_MEMORY
+    try {
+        foreach ($writer in @(@{App = $portableApp; Kind = 'portable'; Memory = 'low'}, @{App = $app; Kind = 'installed'; Memory = 'standard'})) {
+            $env:MODOCS_WRITER_TEST_MEMORY = $writer.Memory
+            try { & "$PSScriptRoot/workspace/run.ps1" -App $writer.App -Evidence (Join-Path $evidence "writer-$($writer.Kind)") -WriterOnly }
+            catch { $writerFailures += "$($writer.Kind) Writer tests: $_" }
+        }
+    } finally { $env:MODOCS_WRITER_TEST_MEMORY = $previousWriterMemory }
+    if ($writerFailures.Count) { throw ($writerFailures -join '; ') }
     $prefixes = @((Join-Path $Work 'portable/MoDocs'), $app) | ForEach-Object { [IO.Path]::GetFullPath($_) + '\' }
     $deadline = [DateTime]::UtcNow.AddSeconds(10)
     do {

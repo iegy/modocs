@@ -1,0 +1,13 @@
+{"stage": "engine-connected", "pid": 4884, "time": 1796336740.5087547, "shared": false}
+{"stage": "before-store", "pid": 4884, "time": 1796336741.372666, "tab": 1, "generation": 1, "saved": 0, "modified": true}
+{"stage": "after-store", "pid": 4884, "time": 1796336741.408055, "tab": 1, "generation": 2, "saved": 0, "modified": true}
+{"stage": "store-idles-drained", "pid": 4884, "time": 1796336741.4097662, "tab": 1, "generation": 2, "saved": 0, "modified": true}
+{"stage": "clean-baseline", "pid": 4884, "time": 1796336741.4118538, "tab": 1, "generation": 3, "saved": 3, "modified": false}
+{"stage": "dirty-query", "pid": 4884, "time": 1796336741.439575, "tab": 1, "generation": 3, "saved": 3, "modified": false}
+{"stage": "frame-close-enter", "pid": 4884, "time": 1796336741.4434686, "tab": 1}
+{"stage": "frame-close-verified", "pid": 4884, "time": 1796336741.466629, "tab": 1, "registered": false, "window_alive": false}
+{"stage": "frame-close-return", "pid": 4884, "time": 1796336741.4667976, "tab": 1}
+{"stage": "before-store", "pid": 4884, "time": 1796336743.1354294, "tab": 2, "generation": 3, "saved": 0, "modified": true}
+{"stage": "after-store", "pid": 4884, "time": 1796336743.227364, "tab": 2, "generation": 3, "saved": 0, "modified": true}
+{"stage": "store-idles-drained", "pid": 4884, "time": 1796336743.2304738, "tab": 2, "generation": 3, "saved": 0, "modified": true}
+{"stage": "clean-baseline", "pid": 4884, "time": 1796336743.2318873, "tab": 2, "generation": 4, "saved": 4, "modified": false}
