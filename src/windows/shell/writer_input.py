@@ -16,6 +16,7 @@ OFFICE = "{urn:oasis:names:tc:opendocument:xmlns:office:1.0}"
 MANIFEST = "{urn:oasis:names:tc:opendocument:xmlns:manifest:1.0}"
 SCRIPT = "{urn:oasis:names:tc:opendocument:xmlns:script:1.0}"
 DRAW = "{urn:oasis:names:tc:opendocument:xmlns:drawing:1.0}"
+PRESENTATION = "{urn:oasis:names:tc:opendocument:xmlns:presentation:1.0}"
 FORM = "{urn:oasis:names:tc:opendocument:xmlns:form:1.0}"
 TEXT = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
 HREF = "{http://www.w3.org/1999/xlink}href"
@@ -64,6 +65,7 @@ class OdfXml:
         if (tag.startswith((SCRIPT, FORM)) or tag in {
                 OFFICE + "script", OFFICE + "event-listeners", MANIFEST + "encryption-data",
                 DRAW + "object-ole", DRAW + "plugin", DRAW + "applet", DRAW + "floating-frame",
+                PRESENTATION + "event-listener",
                 TEXT + "dde-connection", TEXT + "dde-connection-decl", TEXT + "execute-macro"}):
             raise ActiveContentError("Unsupported ODF active or encrypted content")
         if tag == DRAW + "object":

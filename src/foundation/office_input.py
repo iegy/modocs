@@ -12,6 +12,48 @@ class ExternalLinkError(ValueError):
     """An external relationship requires explicit product support."""
 
 
+SLIDE_NAVIGATION = {"ppaction://hlinksldjump"} | {
+    "ppaction://hlinkshowjump?jump=" + action for action in
+    ("firstslide", "lastslide", "nextslide", "previousslide", "lastslideviewed", "endshow")
+}
+
+
+class PresentationXml:
+    """Screen native presentation controls without building a second document model."""
+
+    def __init__(self):
+        self.depth = 0
+
+    def start(self, tag, attributes):
+        self.depth += 1
+        if self.depth > 256:
+            raise ValueError("Presentation XML nesting exceeds budget")
+        if tag.rsplit("}", 1)[-1] in {"oleObj", "control", "contentPart"}:
+            raise ActiveContentError("Unsupported embedded presentation object")
+        action = attributes.get("action", "")
+        if action and action.casefold() not in SLIDE_NAVIGATION:
+            raise ActiveContentError("Unsupported presentation action")
+
+    def end(self, tag):
+        self.depth -= 1
+
+    def close(self):
+        return None
+
+    def doctype(self, name, public_id, system_id):
+        raise ActiveContentError("Presentation document type declaration")
+
+
+def check_presentation_xml(package, entry):
+    if entry.file_size > 32 * 1024**2:
+        raise ValueError("Presentation XML part exceeds budget")
+    parser = ElementTree.XMLParser(target=PresentationXml())
+    with package.open(entry) as stream:
+        while chunk := stream.read(65536):
+            parser.feed(chunk)
+    parser.close()
+
+
 def package_entries(package):
     entries = package.infolist()
     if len(entries) > 4096 or sum(entry.file_size for entry in entries) > 256 * 1024**2:
@@ -31,6 +73,7 @@ def package_entries(package):
 
 def check_package(path):
     extension = path.suffix.lower()
+    presentation = extension in (".pptx", ".potx")
     main = {".docx": "word/document.xml", ".dotx": "word/document.xml", ".xlsx": "xl/workbook.xml",
             ".xltx": "xl/workbook.xml",
             ".pptx": "ppt/presentation.xml", ".potx": "ppt/presentation.xml"}[extension]
@@ -44,6 +87,10 @@ def check_package(path):
             key = entry.filename.casefold()
             if key.endswith("/vbaproject.bin") or "/activex/" in key or "/embeddings/" in key:
                 raise ActiveContentError("Encrypted or active package content")
+            if presentation and key.startswith("_xmlsignatures/"):
+                raise ActiveContentError("Presentation signature cannot survive editing")
+            if presentation and key.startswith("ppt/") and key.endswith(".xml"):
+                check_presentation_xml(package, entry)
             if key == "[content_types].xml":
                 if entry.file_size > 1024**2:
                     raise ValueError("Content type manifest exceeds budget")

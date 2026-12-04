@@ -377,6 +377,27 @@ class ShellFilesTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_directory(pack("<III", 0x200001, 0, 129), {0, 128})
 
+    def test_ooxml_slide_preflight_checks_actions_and_signatures(self):
+        fixture = ROOT / "tests/fixtures/windows-engine/impress.pptx"
+        for suffix, part in [
+                ("program", '<slide action="ppaction://program"/>'),
+                ("script", '<slide action="ppaction://macro"/>'),
+                ("declaration", '<!DOCTYPE slide><slide/>')]:
+            with self.subTest(suffix=suffix):
+                target = self.directory / (suffix + ".pptx")
+                with ZipFile(fixture) as original, ZipFile(target, "w") as deck:
+                    for name in original.namelist():
+                        data = part if name == "ppt/slides/slide1.xml" else original.read(name)
+                        deck.writestr(name, data)
+                with self.assertRaises(ActiveContentError):
+                    check_package(target)
+        signed = self.directory / "signed.pptx"
+        shutil.copyfile(fixture, signed)
+        with ZipFile(signed, "a") as deck:
+            deck.writestr("_xmlsignatures/sig1.xml", "<Signature/>")
+        with self.assertRaises(ActiveContentError):
+            check_package(signed)
+
     def test_active_content_declaration_is_refused_without_modifying_source(self):
         source = self.directory / "declared.docx"
         with ZipFile(source, "w") as package:

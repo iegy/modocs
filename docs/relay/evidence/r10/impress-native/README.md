@@ -1,0 +1,13 @@
+# Release-matched native Impress controls
+
+The controls ran on Linux LibreOffice 26.8.3.1, build `861effc5289d539f15c4c18d1ba8579ffd78728b`. The official Linux archive matched SHA-256 `e7cd3538e85818ff9dd9bb65386769fde927011242aace5a144989f4000dcabf`. An isolated native UNO profile exercised the same dispatch and protected publication paths used by the Windows controller. These are engine controls. The packaged Windows GUI runs have their own evidence.
+
+- In PPTX and ODP, native insert added a blank after the marked slide, move earlier changed the order, move later restored it and delete removed the correct slide. Duplicate preserved the source slide text. Native undo and redo changed the count from one to two and back as expected.
+- Both formats accepted the title-only layout. A normalized local PNG became an embedded GraphicObjectShape. Native undo removed it and redo restored it. Independent archive readers found both embedded images in the [PPTX control](photo.pptx) and [ODP control](photo.odp).
+- The bounded PPT control duplicated the bilingual test slide, saved and validated a protected PPT copy, reopened it in native Impress and exported a [rich PPTX](legacy-reopened.pptx). Both slides retained Mo Slides legacy and عرض قديم. The original PPT bytes were compared. Legacy picture streams and custom program/timeline payloads remained refused.
+- Mo Arabic removed only the selected damma from the plain text shape. Undo restored the mark and its distinct color, redo removed it, and caret insertion added fatha. The [saved ODP](arabic-slide.odp) contains A🟦 مَهندس ۖ سَ and the original green text run. Poppler extracted the Arabic word from the [slide PDF](arabic-slide.pdf).
+- The [notes control](notes-native.odp) stored Presenter cue · ملاحظات العرض, supported undo and redo, and kept the cue outside the default slide PDF.
+
+The [SHA-256 manifest](SHA256SUMS) covers these exact outputs. XML/media inspection and the PDF self-comparison ran locally. Native Windows virtual printing, physical printing and native client acceptance require their own results.
+
+[Mohammed Hussein | iegy.net](https://iegy.net)

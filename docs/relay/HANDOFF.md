@@ -16,6 +16,8 @@ Mo Arabic accepts one selected editable Impress text/notes shape without text fi
 
 The current gate adds bilingual notes on an empty native placeholder with UNO undo, native slideshow start and Escape return, Arabic print preview and real Microsoft Print to PDF from a saved slide. Pinned Linux passed the notes save and undo/redo. Independent Poppler extracted the Arabic presentation text. The new CI inspection verifies editable note text, PDF text and print ink. Existing spreadsheet and Writer inspectors also run on R10. Follow the latest source revision for packaged results and the owner kit for physical print.
 
+PPTX/POTX preflight rejects program and macro actions, signed presentations, embedded control objects and presentation XML document type declarations. Known internal slide navigation actions are allowed. ODF rejects presentation event listeners. Forty-eight local tests passed, including active-content controls. [Archived Linux outputs and hashes](evidence/r10/impress-native/)
+
 SHEET-13 physical name-box input, legacy XLS pivot caches, reference cold open under 3 s and memory under 300 MB, native Windows 10/11, physical printing, security and owner approval remain open.
 
 ## R09 development acceptance · PR #19
