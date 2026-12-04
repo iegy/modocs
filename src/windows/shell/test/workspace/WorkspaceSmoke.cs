@@ -2050,6 +2050,9 @@ internal static class WorkspaceSmoke
         await CloseTemplate(shell,tab,"Close pivot workbook");
         Require(await shell.OpenDocument(copy),"Reopen captioned pivot " + shell.LastError);
         tab=shell.Current;
+        string refreshed=Path.Combine(evidence,"refreshed-pivot.xlsx");
+        Require(await shell.SaveDocument(tab,refreshed),"Save As from the protected pivot workbook " + shell.LastError);
+        byte[] beforeRefresh=File.ReadAllBytes(refreshed);
         await shell.FocusTab(tab);
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus pivot source workbook");
         await SelectCalcCell(tab,1,1);
@@ -2060,13 +2063,24 @@ internal static class WorkspaceSmoke
         Key(Keys.PageDown,true);
         await WaitForCalcCell(tab,0,0,sheet:"Summary");
         await ClickCalcCommand(shell,tab,"refresh_pivot");
-        string refreshed=Path.Combine(evidence,"refreshed-pivot.xlsx");
-        Require(await shell.SaveDocument(tab,refreshed),"Save refreshed pivot " + shell.LastError);
-        var totals=Part(refreshed,"xl/worksheets/sheet2.xml");
-        var total=totals.Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")=="B4");
-        Require(total.Elements().Any(x=>x.Name.LocalName=="v" && x.Value=="21") &&
-            (string)Part(refreshed,"xl/pivotTables/pivotTable1.xml").Root.Attribute("grandTotalCaption")==caption,
-            "Refreshed pivot retains the new total and Arabic caption");
+        await Wait(()=>tab.Dirty,"Refreshed workbook has unsaved changes");
+        string savedCopy=Path.Combine(evidence,"refreshed-pivot-copy.xlsx");
+        Require(await shell.SaveDocument(tab,savedCopy,"save_copy"),"Save a Copy of the live pivot " + shell.LastError);
+        Require(tab.FilePath==refreshed && tab.Dirty && beforeRefresh.SequenceEqual(File.ReadAllBytes(refreshed)),
+            "Save a Copy keeps the active document, pending edits and published version");
+        await shell.Command("save");
+        await Wait(()=>!tab.Dirty || shell.LastError!=null,"Save to the published pivot workbook");
+        Require(shell.LastError==null,"Update the published pivot " + shell.LastError);
+        string previous=Directory.GetFiles(evidence,"refreshed-pivot.previous-*.xlsx").Single();
+        Require(beforeRefresh.SequenceEqual(File.ReadAllBytes(previous)) && original.SequenceEqual(File.ReadAllBytes(path)),
+            "Save preserves the exact previous version and original input");
+        foreach(string output in new[]{refreshed,savedCopy}) {
+            var totals=Part(output,"xl/worksheets/sheet2.xml");
+            var total=totals.Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")=="B4");
+            Require(total.Elements().Any(x=>x.Name.LocalName=="v" && x.Value=="21") &&
+                (string)Part(output,"xl/pivotTables/pivotTable1.xml").Root.Attribute("grandTotalCaption")==caption,
+                "Refreshed pivot retains the new total and Arabic caption in " + Path.GetFileName(output));
+        }
         await CloseTemplate(shell,tab,"Close refreshed pivot workbook");
         Require(await shell.OpenDocument(refreshed),"Reopen refreshed pivot workbook");
         await CloseTemplate(shell,shell.Current,"Close reopened refreshed pivot workbook");

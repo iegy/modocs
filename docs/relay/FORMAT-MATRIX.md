@@ -2,7 +2,7 @@
 
 This matrix distinguishes the shell from engine-only round trips. “Pending” requires fixture-based evidence. The native workstation gate is R23.
 
-R09 candidate f39460b passed staged Windows Sheets checks, including the refreshed XLSX pivot, and built Setup and Portable. Portable packaged acceptance stopped before the refresh when the native Calc grid landed on Sales!B3 after the name box showed B2. Installed mixed acceptance was not reached for this candidate. Both distributions and all downstream workbook and print inspections must pass on matching package hashes. [Candidate evidence and limitations](evidence/r09/packaged-f39460b/)
+R09 candidate f39460b passed staged Windows Sheets checks, including the refreshed XLSX pivot, and built Setup and Portable. Portable packaged acceptance stopped before the refresh when the native Calc grid landed on Sales!B3 after the name box showed B2. Installed mixed acceptance was not reached in the original run. Both distributions and all downstream workbook and print inspections must pass on matching package hashes. The extended XLSX test covers Save As, Save a Copy, Save, and exact previous-version retention. [Candidate evidence and limitations](evidence/r09/packaged-f39460b/)
 
 | Formats | Open in shell | Create / edit / save copy | PDF conversion | Print / preview |
 |---|---|---|---|---|

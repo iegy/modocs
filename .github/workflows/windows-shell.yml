@@ -50,6 +50,7 @@ jobs:
           SOURCE_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           R073_REVIEW: ${{ github.head_ref == 'feature/r07-3-premium-ui' }}
+          R09_SHEETS: ${{ github.head_ref == 'feature/r09-mo-sheets' }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           build=true
@@ -101,11 +102,13 @@ jobs:
                   echo "reuse_hybrid=true" >> "$GITHUB_OUTPUT"
                   echo "Reusing the targeted desktop results for this package from run $run." >> "$GITHUB_STEP_SUMMARY"
                 fi
-                if git diff --quiet "$sha" HEAD -- src/windows/shell/test/{Performance.cs,ReferencePerformance.cs,performance.ps1,reference-performance.ps1} && \
-                   jq -e 'any(.jobs[]; .name == "compare-performance" and .conclusion == "success")' <<< "$jobs" >/dev/null; then
-                  echo "reuse_performance=true" >> "$GITHUB_OUTPUT"
-                  echo "Reusing the comparison and low-memory samples for this package from run $run." >> "$GITHUB_STEP_SUMMARY"
-                fi
+              fi
+              if [[ "$R073_REVIEW" == true || "$R09_SHEETS" == true ]] && \
+                 git diff --quiet "$sha" HEAD -- src/windows/shell/test/{Performance.cs,ReferencePerformance.cs,performance.ps1,reference-performance.ps1} && \
+                 [[ $(git show "$sha:$wf" | yq -o=json -I=0 '.jobs["compare-performance"]') == "$(yq -o=json -I=0 '.jobs["compare-performance"]' "$wf")" ]] && \
+                 jq -e 'any(.jobs[]; .name == "compare-performance" and .conclusion == "success")' <<< "$jobs" >/dev/null; then
+                echo "reuse_performance=true" >> "$GITHUB_OUTPUT"
+                echo "Reusing the comparison and low-memory samples for this package from run $run." >> "$GITHUB_STEP_SUMMARY"
               fi
               break
             fi
@@ -356,7 +359,7 @@ jobs:
             python3 src/windows/shell/test/workspace/inspect_ods_chart.py "$folder/created-chart-pivot.ods"
             /usr/bin/python3 docs/relay/evidence/r09/linux-xls-chart/verify.py "$folder/reopened-chart.xlsx"
           done
-      - name: Independently inspect OpenDocument PDF exports and UTF-8 table round trips
+      - name: Independently inspect refreshed pivots, OpenDocument PDF exports and UTF-8 table round trips
         if: github.head_ref == 'feature/r09-mo-sheets'
         run: |
           python3 - <<'PYTHON'
@@ -364,8 +367,33 @@ jobs:
           import subprocess
           from pathlib import Path
           import csv
+          from xml.etree import ElementTree as ET
+          from zipfile import ZipFile
+
+          namespace = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+          caption = "إجمالي المبيعات"
+
+          def verify_pivot(path, sales_b2, summary_b4):
+              def cell(sheet, address):
+                  return sheet.find(f".//m:c[@r='{address}']/m:v", namespace).text
+
+              with ZipFile(path) as workbook:
+                  sales = ET.fromstring(workbook.read("xl/worksheets/sheet1.xml"))
+                  summary = ET.fromstring(workbook.read("xl/worksheets/sheet2.xml"))
+                  strings = ET.fromstring(workbook.read("xl/sharedStrings.xml"))
+                  pivot = ET.fromstring(workbook.read("xl/pivotTables/pivotTable1.xml"))
+                  assert cell(sales, "B2") == sales_b2 and cell(sales, "B3") == "6", path
+                  assert cell(summary, "B4") == summary_b4, path
+                  assert "".join(strings[int(cell(summary, "A4"))].itertext()) == caption, path
+                  assert pivot.get("grandTotalCaption") == caption, path
+
           for distribution in ("installed", "portable"):
-              pdf = Path("gui") / ("mixed-" + distribution) / "edited-budget.pdf"
+              folder = Path("gui") / ("mixed-" + distribution)
+              verify_pivot(folder / "refreshed-pivot.xlsx", "12", "21")
+              verify_pivot(folder / "refreshed-pivot-copy.xlsx", "12", "21")
+              previous, = folder.glob("refreshed-pivot.previous-*.xlsx")
+              verify_pivot(previous, "7", "16")
+              pdf = folder / "edited-budget.pdf"
               body = subprocess.check_output(["pdftotext", "-layout", str(pdf), "-"], text=True)
               assert "Materials" in body and re.search(r"(?<![0-9])16[.,]00(?![0-9])", body), distribution
               for ext, delimiter in (("csv", ","), ("tsv", "\t")):
