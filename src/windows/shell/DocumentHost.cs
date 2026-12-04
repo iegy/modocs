@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 
+internal sealed class DocumentTabButton : ToolStripButton { }
+
 // Keep each embedded HWND under a stable parent while mirroring the separate
 // navigation strip. Changing the RTL layout of a native TabControl recreates it.
 internal sealed class DocumentHost : Panel
@@ -10,9 +12,14 @@ internal sealed class DocumentHost : Panel
     internal readonly List<DocumentTab> Pages = new List<DocumentTab>();
     readonly Panel content = new Panel { Dock = DockStyle.Fill };
     readonly ToolStrip nav = new ToolStrip { Dock=DockStyle.Top,GripStyle=ToolStripGripStyle.Hidden,
-        AccessibleRole=AccessibleRole.PageTabList,TabStop=true,AllowDrop=true,CanOverflow=true };
+        AccessibleRole=AccessibleRole.PageTabList,TabStop=true,AllowDrop=true,CanOverflow=true,
+        Padding=new Padding(5,3,5,3) };
     readonly Dictionary<DocumentTab,ToolStripButton> labels = new Dictionary<DocumentTab,ToolStripButton>();
     readonly HashSet<DocumentTab> pinned = new HashSet<DocumentTab>();
+    readonly ToolStripButton closeSelected = new ToolStripButton {
+        Name="closeActiveDocument", Alignment=ToolStripItemAlignment.Right, Overflow=ToolStripItemOverflow.Never,
+        AutoSize=false, AutoToolTip=false
+    };
     Color tabSurface = SystemColors.Control;
     Color tabInk = SystemColors.ControlText;
     bool systemContrast = SystemInformation.HighContrast;
@@ -20,12 +27,15 @@ internal sealed class DocumentHost : Panel
     Point dragOrigin;
     internal event EventHandler SelectionChanged;
     internal event Action<DocumentTab,Point> TabMenuRequested;
+    internal event Action<DocumentTab> CloseRequested;
     internal event Action<string[]> FilesDropped;
     internal DocumentTab Selected { get; private set; }
     internal DocumentHost() {
         Dock=DockStyle.Fill;
         nav.Renderer=new WorkspaceStripRenderer();
         Controls.Add(content);Controls.Add(nav);
+        nav.Items.Add(closeSelected);
+        closeSelected.Click+=delegate { RequestClose(Selected); };
         nav.DragEnter+=CheckDrop;
         nav.DragOver+=CheckDrop;
         nav.DragDrop+=DropTab;
@@ -38,7 +48,10 @@ internal sealed class DocumentHost : Panel
     internal void SetStripRenderer(ToolStripRenderer renderer) { nav.Renderer=renderer; }
     internal void Add(DocumentTab page) {
         Pages.Add(page);page.Dock=DockStyle.Fill;content.Controls.Add(page);
-        var button=new ToolStripButton {AccessibleRole=AccessibleRole.PageTab,AutoToolTip=true,Overflow=ToolStripItemOverflow.AsNeeded};
+        var button=new DocumentTabButton {
+            AccessibleRole=AccessibleRole.PageTab,AutoToolTip=true,Overflow=ToolStripItemOverflow.AsNeeded,
+            AutoSize=false, Margin=new Padding(2,2,2,2), TextAlign=ContentAlignment.MiddleLeft
+        };
         SetFileIcon(button,page.Extension);
         button.Click+=delegate {SelectPage(page);};
         button.MouseDown+=(sender,e)=>{
@@ -48,6 +61,7 @@ internal sealed class DocumentHost : Panel
         button.MouseUp+=(sender,e)=>{
             dragTab=null;
             if(e.Button==MouseButtons.Right && TabMenuRequested!=null) TabMenuRequested(page,Cursor.Position);
+            if(e.Button==MouseButtons.Middle) RequestClose(page);
         };
         button.MouseMove+=(sender,e)=>{
             if (dragTab!=page || e.Button!=MouseButtons.Left) return;
@@ -60,7 +74,7 @@ internal sealed class DocumentHost : Panel
             try { nav.DoDragDrop(String.Empty,DragDropEffects.Move); }
             finally { draggingPage=null; }
         };
-        labels.Add(page,button);nav.Items.Add(button);
+        labels.Add(page,button);nav.Items.Insert(Pages.Count-1,button);
         SelectPage(page);
     }
     internal void Remove(DocumentTab page) {
@@ -80,6 +94,11 @@ internal sealed class DocumentHost : Panel
         }
         if(page!=null) page.BringToFront();
         if(SelectionChanged!=null) SelectionChanged(this,EventArgs.Empty);
+    }
+
+    void RequestClose(DocumentTab page)
+    {
+        if (page!=null && (!page.Busy || page.Opening) && CloseRequested!=null) CloseRequested(page);
     }
 
     void SetFileIcon(ToolStripButton button,string extension) {
@@ -138,7 +157,8 @@ internal sealed class DocumentHost : Panel
         nav.Items.Remove(label);nav.Items.Insert(destination,label);
     }
 
-    internal void UpdateHeaders(RightToLeft dir, Color surface, Color ink, string title, bool vertical,string pinnedLabel) {
+    internal void UpdateHeaders(RightToLeft dir, Color surface, Color ink, string title, bool vertical,
+        string pinnedLabel,string dirtyLabel,string closeLabel) {
         bool contrast = SystemInformation.HighContrast;
         bool redrawIcons = surface != tabSurface || ink != tabInk || contrast != systemContrast;
         tabSurface=surface; tabInk=ink; systemContrast=contrast;
@@ -146,18 +166,36 @@ internal sealed class DocumentHost : Panel
         nav.Dock=vertical ? dir==RightToLeft.Yes ? DockStyle.Right : DockStyle.Left : DockStyle.Top;
         nav.LayoutStyle=vertical ? ToolStripLayoutStyle.VerticalStackWithOverflow : ToolStripLayoutStyle.HorizontalStackWithOverflow;
         nav.AutoSize=!vertical;
-        if (vertical) nav.Width=Math.Max(140,TextRenderer.MeasureText("MMMMMMMMMMMM",Font).Width);
+        float scale=nav.DeviceDpi/96f;
+        int height=(int)Math.Round(32*scale);
+        if (vertical) nav.Width=(int)Math.Round(164*scale);
+        closeSelected.Size=new Size(height,height);
+        closeSelected.Enabled=Selected!=null && (!Selected.Busy || Selected.Opening);
+        closeSelected.AccessibleName=closeSelected.ToolTipText=closeLabel;
+        if (redrawIcons || closeSelected.Image==null) {
+            WorkspaceIcons.Set(closeSelected,WorkspaceIcons.Kind.Close,ink);
+            closeSelected.DisplayStyle=ToolStripItemDisplayStyle.Image;
+        }
         foreach(var pair in labels) {
             pair.Value.Text=(pinned.Contains(pair.Key) ? "● " : "")+pair.Key.Text;
             pair.Value.ForeColor=ink;
             if (redrawIcons) SetFileIcon(pair.Value,pair.Key.Extension);
-            pair.Value.AccessibleName=(pinned.Contains(pair.Key) ? pinnedLabel+" " : "")+pair.Key.Text;
+            int preferred=TextRenderer.MeasureText(pair.Value.Text,nav.Font).Width+(int)(30*scale);
+            int width=vertical ? nav.Width-nav.Padding.Horizontal-pair.Value.Margin.Horizontal :
+                Math.Min((int)(218*scale),Math.Max((int)(116*scale),preferred));
+            pair.Value.Size=new Size(width,height);
+            pair.Value.TextAlign=dir==RightToLeft.Yes ? ContentAlignment.MiddleRight : ContentAlignment.MiddleLeft;
+            pair.Value.AccessibleName=(pinned.Contains(pair.Key) ? pinnedLabel+": " : "")+pair.Key.Title+
+                (pair.Key.Dirty ? ", "+dirtyLabel : "");
             pair.Value.ToolTipText=pair.Key.FilePath==null ? pair.Key.Title : pair.Key.Title+Environment.NewLine+pair.Key.FilePath;
         }
     }
 
     protected override void Dispose(bool disposing) {
-        if(disposing) foreach(var label in labels.Values) if(label.Image!=null) label.Image.Dispose();
+        if(disposing) {
+            foreach(var label in labels.Values) if(label.Image!=null) label.Image.Dispose();
+            if(closeSelected.Image!=null) closeSelected.Image.Dispose();
+        }
         base.Dispose(disposing);
     }
 }

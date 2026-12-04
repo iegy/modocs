@@ -116,7 +116,19 @@ internal sealed class WorkspaceStripRenderer : ToolStripSystemRenderer
     }
     protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e)
     {
-        if (Highlighted(e.Item))
+        if (e.Item is DocumentTabButton && !(e.ToolStrip is ToolStripDropDown)) {
+            var bounds=new Rectangle(0,0,e.Item.Width-1,e.Item.Height-1);
+            using(var path=Rounded(bounds,7))
+            using(var fill=new SolidBrush(Highlighted(e.Item) ? selectedSurface : menuSurface))
+            using(var outline=new Pen(selectedInk)) {
+                var mode=e.Graphics.SmoothingMode;
+                e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
+                e.Graphics.FillPath(fill,path);
+                if (Highlighted(e.Item)) e.Graphics.DrawPath(outline,path);
+                e.Graphics.SmoothingMode=mode;
+            }
+        }
+        else if (Highlighted(e.Item))
             PaintHighlight(e);
         else base.OnRenderButtonBackground(e);
     }
@@ -158,6 +170,7 @@ internal sealed class WorkspaceStripRenderer : ToolStripSystemRenderer
     }
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
+        if(e.Item is DocumentTabButton) e.TextFormat|=TextFormatFlags.EndEllipsis;
         if (Highlighted(e.Item)) e.TextColor = selectedInk;
         else if(e.Item.Enabled && e.ToolStrip is ToolStripDropDown) e.TextColor=menuInk;
         base.OnRenderItemText(e);
@@ -204,6 +217,7 @@ internal sealed partial class Shell
         InitTabs();
         InitWorkspaceView();
         InitWriterTools();
+        GroupWorkspaceCommands();
         RefreshGlyphs();
         SystemEvents.UserPreferenceChanged += SystemAppearanceChanged;
         Disposed += delegate { SystemEvents.UserPreferenceChanged -= SystemAppearanceChanged; homePaths.Dispose(); };
@@ -221,7 +235,6 @@ internal sealed partial class Shell
         WorkspaceIcons.Set(buttons["open"], WorkspaceIcons.Kind.Open, ink);
         WorkspaceIcons.Set(buttons["save"], WorkspaceIcons.Kind.Save, ink);
         WorkspaceIcons.Set(buttons["writerSearch"], WorkspaceIcons.Kind.Search, ink);
-        WorkspaceIcons.Set(buttons["close"], WorkspaceIcons.Kind.Close, ink);
         WorkspaceIcons.Set(buttons["export"], WorkspaceIcons.Kind.Export, ink);
         WorkspaceIcons.Set(buttons["language"], WorkspaceIcons.Kind.Language, ink);
         WorkspaceIcons.Set(star, WorkspaceIcons.Kind.Favorite, ink);
@@ -274,7 +287,8 @@ internal sealed partial class Shell
         if(tools.OverflowButton.HasDropDownItems) tools.OverflowButton.DropDown.Renderer=workspaceRenderer;
         tabs.BackColor=Canvas;
         foreach (var page in tabs.Pages) page.BackColor=page.Surface.BackColor=Canvas;
-        tabs.UpdateHeaders(dir,Card,Ink,L("Open documents"),verticalTabs,TabLabel("pinned"));
+        tabs.UpdateHeaders(dir,Card,Ink,L("Open documents"),verticalTabs,TabLabel("pinned"),
+            L("Unsaved changes"),TabLabel("closeTab")+" (Ctrl+W)");
         header.AccessibleName=L("Workspace navigation");
         home.AccessibleName=homeLink.Text=L("Home");
         findLink.Text=L("Find a tool");
@@ -286,8 +300,9 @@ internal sealed partial class Shell
         section.Text=showHome ? L("Workspace") : tab == null ? "" : tab.Extension.Substring(1).ToUpperInvariant();
         section.ForeColor=AccentInk(Card);
         tools.AccessibleName=L("Contextual ribbon");
-        foreach (string id in new[]{"save","saveAs","copy","print","preview","close","export"}) buttons[id].Visible=!showHome;
+        foreach (string id in new[]{"save","saveAs","copy","print","preview","export"}) buttons[id].Visible=!showHome;
         RefreshWriterTools(tab,showHome);
+        RefreshRibbonGroups(tab);
         arabicMenu.Visible=!showHome && tab!=null && !tab.ReadOnly;
         arabicMenu.Enabled=tab!=null && !tab.Busy && tab.Editor != null && !tab.Editor.IsDisconnected;
         arabicMenu.AccessibleName=L("Mo Arabic text tools");
@@ -634,6 +649,8 @@ internal sealed partial class Shell
         items.Add(new KeyValuePair<string,string>("settings",settingsLink.Text));
         items.Add(new KeyValuePair<string,string>("home",homeLink.Text));
         if (home.Visible) items.Add(new KeyValuePair<string,string>("findFile",L("Find a local file")));
+        if (!home.Visible && Current!=null && (!Current.Busy || Current.Opening))
+            items.Add(new KeyValuePair<string,string>("close",TabLabel("closeTab")));
         if(arabicMenu.Available && arabicMenu.Enabled) items.Add(new KeyValuePair<string,string>("arabic","Mo Arabic · "+L("Text tools")));
         if(CanUseWriterTools(Current)) {
             items.Add(new KeyValuePair<string,string>("writerTable",L("Insert table…")));

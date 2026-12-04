@@ -144,7 +144,7 @@ internal sealed partial class Shell : Form
         StartPosition = FormStartPosition.CenterScreen;
         AllowDrop = true;
         Icon = Icon.ExtractAssociatedIcon(typeof(Shell).Assembly.Location);
-        foreach (string id in new[] { "new", "open", "save", "saveAs", "copy", "writerSearch", "writerTrack", "print", "preview", "close", "export", "convert", "language" })
+        foreach (string id in new[] { "new", "open", "save", "saveAs", "copy", "writerSearch", "writerTrack", "print", "preview", "export", "convert", "language" })
         {
             string action = id;
             var button = new ToolStripButton { DisplayStyle = ToolStripItemDisplayStyle.Text, Margin = new Padding(4, 1, 4, 1) };
@@ -263,7 +263,6 @@ internal sealed partial class Shell : Form
         buttons["print"].Text = L("Print…");
         buttons["preview"].Text = L("Print preview…");
         buttons["copy"].Text = L("Save a copy…");
-        buttons["close"].Text = L("Close tab");
         buttons["export"].Text = L("Export document to PDF…");
         buttons["convert"].Text = exportResult == null ? L("Convert external file…") : L("Cancel export");
         buttons["language"].Text = L("العربية");
@@ -278,7 +277,6 @@ internal sealed partial class Shell : Form
         if (tab != null && tab.ImageView != null) buttons["save"].Enabled = !tab.Busy;
         buttons["saveAs"].Enabled = buttons["copy"].Enabled = buttons["save"].Enabled;
         buttons["export"].Enabled = buttons["save"].Enabled && tab.Editor != null && !homeSelected;
-        buttons["close"].Enabled = tab != null && (!tab.Busy || tab.Opening);
         foreach (DocumentTab page in tabs.Pages)
             page.Text = (page.Dirty ? "* " : "") + page.Title + (page.ReadOnly && page.ImageView == null ? L(" (view)") : "");
         Text = tab == null ? "MoDocs" : tab.Title + " — MoDocs";

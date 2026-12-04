@@ -12,6 +12,9 @@ internal sealed partial class Shell
     readonly TextBox propertiesPath = new TextBox { Dock=DockStyle.Top,ReadOnly=true,TabStop=true,RightToLeft=RightToLeft.No };
     readonly Label propertiesName = new Label { Dock=DockStyle.Top,AutoEllipsis=true,Height=30 };
     readonly Label propertiesState = new Label { Dock=DockStyle.Top,AutoEllipsis=true,Height=28 };
+    readonly ToolStripSeparator editingGroup = new ToolStripSeparator();
+    readonly ToolStripSeparator outputGroup = new ToolStripSeparator();
+    readonly ToolStripSeparator utilityGroup = new ToolStripSeparator();
     bool compactRibbon, showNavigation, showProperties, propertiesFirst, distractionFree, fullScreen, updatingNavigator;
     int normalStyle;
     Rectangle normalBounds;
@@ -86,6 +89,19 @@ internal sealed partial class Shell
         return !previous;
     }
 
+    void GroupWorkspaceCommands()
+    {
+        tools.Items.Insert(tools.Items.IndexOf(writerInsert),editingGroup);
+        tools.Items.Insert(tools.Items.IndexOf(buttons["print"]),outputGroup);
+        tools.Items.Insert(tools.Items.IndexOf(buttons["convert"]),utilityGroup);
+    }
+
+    void RefreshRibbonGroups(DocumentTab tab)
+    {
+        editingGroup.Available=WriterDocument(tab) && !homeSelected;
+        outputGroup.Available=utilityGroup.Available=tab!=null && !homeSelected;
+    }
+
     void ToggleFullScreen()
     {
         const int styleIndex=-16;
@@ -111,9 +127,10 @@ internal sealed partial class Shell
     {
         viewLink.Text=viewLink.AccessibleName=L("View");
         bool showChrome=!distractionFree || showHome;
-        header.Visible=tools.Visible=showChrome;
+        header.Visible=showChrome;
+        tools.Visible=showChrome && !showHome;
         tabs.ShowTabStrip(showChrome);
-        tools.Padding=compactRibbon ? new Padding(4,1,4,1) : new Padding(8,4,8,4);
+        tools.Padding=compactRibbon ? new Padding(5,1,5,1) : new Padding(9,5,9,5);
         foreach(ToolStripItem item in tools.Items)
             if(item is ToolStripButton && item.Image!=null) item.DisplayStyle=compactRibbon ? ToolStripItemDisplayStyle.Image : ToolStripItemDisplayStyle.ImageAndText;
         navigator.Dock=arabic ? DockStyle.Right : DockStyle.Left;

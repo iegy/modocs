@@ -46,6 +46,7 @@ internal sealed partial class Shell
             tabContext.Show(point);
         };
         tabs.FilesDropped+=async paths=>{ foreach(string path in paths) await OpenDocument(path); };
+        tabs.CloseRequested+=async page=>{ await TabCommand("closeTab",page); };
         Disposed+=delegate { tabContext.Dispose(); };
     }
 

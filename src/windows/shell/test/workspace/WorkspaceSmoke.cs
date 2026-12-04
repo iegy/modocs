@@ -436,7 +436,11 @@ internal static class WorkspaceSmoke
         Key(Keys.T,true,true);
         await Wait(()=>host.Pages.Count==2 && !shell.Current.Busy,"Reopen the last closed file");
         Require(shell.Current.FilePath==sheet,"Reopen resolved the last closed Calc path");
-        Require(await shell.CloseDocument(shell.Current) && shell.Current==writer && writer.Child==handle,"Close reopened tab without replacing Writer");
+        var close=strip.Items.Find("closeActiveDocument",false).Single() as ToolStripButton;
+        Require(close!=null && close.Enabled && close.AccessibilityObject.Name.Contains("Close tab"),"Visible accessible close action");
+        close.PerformClick();
+        await Wait(()=>shell.Current==writer && host.Pages.Count==1,"Close reopened tab from native rail");
+        Require(writer.Child==handle,"Closing from the rail preserves Writer");
         Console.WriteLine("PASS pin, reorder, vertical layout, tab search, close others and reopen.");
     }
 
