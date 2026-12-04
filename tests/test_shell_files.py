@@ -171,6 +171,18 @@ class ShellFilesTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=self.directory) as folder, self.assertRaises(ValueError):
             snapshot(mislabeled, Path(folder))
 
+    def test_calc_template_cannot_be_reopened_or_published_as_an_ordinary_workbook(self):
+        template = ROOT / "tests/fixtures/windows-sheets/budget.xltx"
+        source = self.directory / "renamed.xlsx"
+        shutil.copyfile(template, source)
+        with self.assertRaises(ValueError):
+            snapshot(source, self.session)
+        target = self.directory / "copy.xlsx"
+        with self.assertRaises(ValueError):
+            save_copy(target, ".xlsx", lambda staged: shutil.copyfile(template, staged))
+        self.assertFalse(target.exists())
+        self.assertEqual(source.read_bytes(), template.read_bytes())
+
     def test_native_writer_templates_require_real_template_media_types(self):
         for extension in (".ott", ".dotx"):
             with self.subTest(extension=extension):

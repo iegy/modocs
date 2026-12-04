@@ -22,6 +22,7 @@ internal sealed partial class Shell
 
     static readonly string[][] CalcFormatGroups = {
         new[]{"currency", "Currency format", "percent", "Percent", "wrap", "Wrap cell text"},
+        new[]{"freeze", "Freeze rows and columns"},
         new[]{"undo", "Undo", "redo", "Redo"}
     };
 
@@ -181,7 +182,7 @@ internal sealed partial class Shell
             foreach(var command in commands) {
                 var state=(Dictionary<string,object>)states[command.Key];
                 command.Value.Enabled=(bool)state["enabled"];
-                bool toggle=command.Key=="bold" || command.Key=="italic" || command.Key=="underline" || command.Key=="wrap";
+                bool toggle=command.Key=="bold" || command.Key=="italic" || command.Key=="underline" || command.Key=="wrap" || command.Key=="freeze";
                 if(toggle && command.Value.Enabled)
                     command.Value.CheckState=state["checked"]==null ? CheckState.Indeterminate :
                         (bool)state["checked"] ? CheckState.Checked : CheckState.Unchecked;

@@ -1412,6 +1412,22 @@ internal static class WorkspaceSmoke
         await Wait(()=>wrap.Enabled && wrap.Checked,"Native selection reports wrapped text");
         Capture(shell,evidence,"calc-cell-formatting");
         menu.HideDropDown();
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus Calc before selecting B2");
+        Key(Keys.Home,true);
+        Key(Keys.Right);
+        Key(Keys.Down);
+        menu.ShowDropDown();
+        var freeze=(ToolStripMenuItem)menu.DropDownItems.Find("freeze",false).Single();
+        await Wait(()=>freeze.Enabled,"Read native Calc freeze state");
+        Require(freeze.CheckState==CheckState.Unchecked,"Budget starts without frozen panes");
+        freeze.PerformClick();
+        menu.HideDropDown();
+        await Wait(()=>!tab.Busy && NativeKeyboard.EditorFocused(tab),"Restore Calc focus after freezing panes");
+        menu.ShowDropDown();
+        freeze=(ToolStripMenuItem)menu.DropDownItems.Find("freeze",false).Single();
+        await Wait(()=>freeze.Enabled && freeze.Checked,"Native selection reports frozen rows and columns");
+        menu.HideDropDown();
         string copy=Path.Combine(evidence,"budget-from-template.xlsx");
         Require(await shell.SaveDocument(tab,copy),"Publish the new workbook " + shell.LastError);
         var cell=Part(copy,"xl/worksheets/sheet1.xml").Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")=="B4");
@@ -1422,6 +1438,10 @@ internal static class WorkspaceSmoke
         var cellFormats=Part(copy,"xl/styles.xml").Descendants().Single(x=>x.Name.LocalName=="cellXfs");
         Require(cellFormats.Elements().ElementAt(style).Elements().Any(x=>x.Name.LocalName=="alignment" &&
             (bool?)x.Attribute("wrapText")==true),"Saved A1 style retains native Wrap Text");
+        var pane=Part(copy,"xl/worksheets/sheet1.xml").Descendants().Single(x=>x.Name.LocalName=="pane");
+        Require((string)pane.Attribute("state")=="frozen" && (string)pane.Attribute("topLeftCell")=="B2" &&
+            (double?)pane.Attribute("xSplit")==1 && (double?)pane.Attribute("ySplit")==1,
+            "Saved B2 freeze retains the first row and first column");
         Require(original.SequenceEqual(File.ReadAllBytes(source)),"Calc template bytes preserved");
         await CloseTemplate(shell,tab,"Close new workbook");
         Require(await shell.OpenDocument(copy),"Reopen the calculated workbook " + shell.LastError);

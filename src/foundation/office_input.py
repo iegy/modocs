@@ -35,9 +35,10 @@ def check_package(path):
             ".xltx": "xl/workbook.xml",
             ".pptx": "ppt/presentation.xml"}[extension]
     with ZipFile(path) as package:
-        template_types = {".dotx": "wordprocessingml.template", ".xltx": "spreadsheetml.template"}
-        expected_type = template_types.get(extension)
-        template_main = False
+        main_types = {".dotx": "wordprocessingml.template", ".xltx": "spreadsheetml.template",
+                      ".xlsx": "spreadsheetml.sheet"}
+        expected_type = main_types.get(extension)
+        declared_main = []
         for entry in package_entries(package):
             key = entry.filename.casefold()
             if key.endswith("/vbaproject.bin") or "/activex/" in key or "/embeddings/" in key:
@@ -49,9 +50,10 @@ def check_package(path):
                     content_type = declaration.get("ContentType", "").casefold()
                     if any(kind in content_type for kind in ("macroenabled", "vbaproject", "activex", "oleobject")):
                         raise ActiveContentError("Unsupported active content type")
-                    if expected_type and declaration.get("PartName") == "/" + main and content_type == (
-                            "application/vnd.openxmlformats-officedocument." + expected_type + ".main+xml"):
-                        template_main = True
+                    if expected_type and declaration.get("PartName") == "/" + main:
+                        if declaration.tag != "{http://schemas.openxmlformats.org/package/2006/content-types}Override":
+                            raise ValueError("Invalid Office main part declaration")
+                        declared_main.append(content_type)
             if key.endswith(".rels"):
                 if entry.file_size > 1024**2:
                     raise ValueError("Relationship part exceeds budget")
@@ -64,5 +66,6 @@ def check_package(path):
                         raise ActiveContentError("Unsupported active relationship")
         if main not in package.namelist() or "[Content_Types].xml" not in package.namelist():
             raise ValueError("Missing Office package part")
-        if expected_type and not template_main:
-            raise ValueError("Expected the matching Office template media type")
+        if expected_type and declared_main != [
+                "application/vnd.openxmlformats-officedocument." + expected_type + ".main+xml"]:
+            raise ValueError("Expected one matching Office main part media type")

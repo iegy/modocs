@@ -78,6 +78,7 @@ internal static class WorkspaceText
         { "Flip horizontally", "انعكاس" },
         { "Cell formatting", "تنسيق الخلايا" },
         { "Currency format", "تنسيق العملة" },
+        { "Freeze rows and columns", "تجميد الصفوف والأعمدة" },
         { "Wrap cell text", "التفاف نص الخلية" },
         { "Formatting", "التنسيق" },
         { "Full screen", "ملء الشاشة" },

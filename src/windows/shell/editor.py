@@ -39,7 +39,7 @@ WRITER_FORMAT_COMMANDS = {
 
 CALC_FORMAT_COMMANDS = {
     "wrap": ".uno:WrapText", "currency": ".uno:NumberFormatCurrency",
-    "percent": ".uno:NumberFormatPercent", "undo": ".uno:Undo", "redo": ".uno:Redo",
+    "percent": ".uno:NumberFormatPercent", "freeze": ".uno:FreezePanes", "undo": ".uno:Undo", "redo": ".uno:Redo",
 }
 
 
