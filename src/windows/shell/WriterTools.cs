@@ -22,7 +22,8 @@ internal sealed partial class Shell
 
     static readonly string[][] CalcFormatGroups = {
         new[]{"currency", "Currency format", "percent", "Percent", "wrap", "Wrap cell text"},
-        new[]{"freeze", "Freeze rows and columns"},
+        new[]{"freeze", "Freeze rows and columns", "sheet_rtl", "Right-to-left sheet"},
+        new[]{"sort_ascending", "Sort ascending", "sort_descending", "Sort descending", "autofilter", "AutoFilter"},
         new[]{"undo", "Undo", "redo", "Redo"}
     };
 
@@ -132,7 +133,7 @@ internal sealed partial class Shell
         formattingMenu.Visible=!showHome && (WriterDocument(tab) || CalcDocument(tab));
         formattingMenu.Enabled=CanFormat(tab);
         formattingMenu.Name=CalcDocument(tab) ? "calcFormatting" : "writerFormatting";
-        formattingMenu.Text=formattingMenu.AccessibleName=CalcDocument(tab) ? L("Cell formatting") : L("Formatting");
+        formattingMenu.Text=formattingMenu.AccessibleName=CalcDocument(tab) ? L("Sheet tools") : L("Formatting");
         writerInsert.Text=writerInsert.AccessibleName=L("Insert");
         writerInsert.DropDown.RightToLeft=arabic ? RightToLeft.Yes : RightToLeft.No;
         writerPage.Text=writerPage.AccessibleName=L("Page layout");
@@ -183,7 +184,8 @@ internal sealed partial class Shell
             foreach(var command in commands) {
                 var state=(Dictionary<string,object>)states[command.Key];
                 command.Value.Enabled=(bool)state["enabled"];
-                bool toggle=command.Key=="bold" || command.Key=="italic" || command.Key=="underline" || command.Key=="wrap" || command.Key=="freeze";
+                bool toggle=command.Key=="bold" || command.Key=="italic" || command.Key=="underline" || command.Key=="wrap" ||
+                    command.Key=="freeze" || command.Key=="sheet_rtl" || command.Key=="autofilter";
                 if(toggle && command.Value.Enabled)
                     command.Value.CheckState=state["checked"]==null ? CheckState.Indeterminate :
                         (bool)state["checked"] ? CheckState.Checked : CheckState.Unchecked;

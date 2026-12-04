@@ -42,7 +42,10 @@ WRITER_FORMAT_COMMANDS = {
 
 CALC_FORMAT_COMMANDS = {
     "wrap": ".uno:WrapText", "currency": ".uno:NumberFormatCurrency",
-    "percent": ".uno:NumberFormatPercent", "freeze": ".uno:FreezePanes", "undo": ".uno:Undo", "redo": ".uno:Redo",
+    "percent": ".uno:NumberFormatPercent", "freeze": ".uno:FreezePanes",
+    "sheet_rtl": ".uno:SheetRightToLeft", "sort_ascending": ".uno:SortAscending",
+    "sort_descending": ".uno:SortDescending", "autofilter": ".uno:DataFilterAutoFilter",
+    "undo": ".uno:Undo", "redo": ".uno:Redo",
 }
 
 

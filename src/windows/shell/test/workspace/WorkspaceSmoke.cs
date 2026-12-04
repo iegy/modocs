@@ -1450,6 +1450,53 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS protected XLTX creation, formula result and XLSX reopen");
     }
 
+    static async Task ClickCalcCommand(Shell shell,DocumentTab tab,string action,bool enableOnly=false)
+    {
+        var menu=Children(shell).OfType<ToolStrip>().SelectMany(bar=>bar.Items.OfType<ToolStripDropDownButton>())
+            .Single(item=>item.Name=="calcFormatting");
+        menu.ShowDropDown();
+        var command=(ToolStripMenuItem)menu.DropDownItems.Find(action,false).Single();
+        await Wait(()=>command.Enabled,"Enable Calc command " + action);
+        if(!enableOnly || !command.Checked) command.PerformClick();
+        menu.HideDropDown();
+        await Wait(()=>!tab.Busy,"Complete Calc command " + action);
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Restore Calc focus after " + action);
+    }
+
+    static async Task CheckSortFilterDirection(Shell shell,string evidence)
+    {
+        string original=Path.Combine(evidence,"sort-source.csv");
+        const string rows="ID,الاسم\r\n002,ثانٍ\r\n001,أوّل\r\n";
+        File.WriteAllText(original,rows,new System.Text.UTF8Encoding(false));
+        Require(await shell.OpenDocument(original),"Open Arabic sort fixture " + shell.LastError);
+        var tab=shell.Current;
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus Arabic sort fixture");
+        Key(Keys.Home,true);
+        Key(Keys.End,true,true);
+        await ClickCalcCommand(shell,tab,"autofilter");
+        Key(Keys.Home,true);
+        Key(Keys.Down);
+        await ClickCalcCommand(shell,tab,"sort_ascending");
+        await ClickCalcCommand(shell,tab,"sheet_rtl",true);
+        string saved=Path.Combine(evidence,"sorted-rtl.xlsx");
+        Require(await shell.SaveDocument(tab,saved),"Save filtered RTL workbook " + shell.LastError);
+        var sheet=Part(saved,"xl/worksheets/sheet1.xml");
+        Require(sheet.Descendants().Any(x=>x.Name.LocalName=="sheetView" && (bool?)x.Attribute("rightToLeft")==true),
+            "Saved worksheet uses right-to-left layout");
+        Require(sheet.Descendants().Any(x=>x.Name.LocalName=="autoFilter" && (string)x.Attribute("ref")=="A1:B3"),
+            "Saved filter covers the header and both records");
+        await CloseTemplate(shell,tab,"Close sorted workbook");
+        Require(await shell.OpenDocument(saved),"Reopen sorted RTL workbook");
+        string csv=Path.Combine(evidence,"sorted.csv");
+        Require(await shell.ExportDocument(shell.Current,csv),"Export reopened sorted worksheet");
+        Require(File.ReadAllText(csv)=="ID,الاسم\r\n001,أوّل\r\n002,ثانٍ\r\n",
+            "Ascending order preserves leading zeros, Arabic marks and record pairing");
+        Require(File.ReadAllText(original)==rows,"Original sorting fixture preserved");
+        await CloseTemplate(shell,shell.Current,"Close reopened sorted workbook");
+    }
+
     static async Task CheckFeatureWorkbook(Shell shell,string evidence,string fixtures)
     {
         string source=Path.GetFullPath(Path.Combine(fixtures,"..","..","..","docs","relay","evidence",
@@ -1598,6 +1645,7 @@ internal static class WorkspaceSmoke
         await CheckDelimitedSheets(shell,evidence,fixtures);
         await CheckBinarySheet(shell,evidence,fixtures);
         await CheckFeatureWorkbook(shell,evidence,fixtures);
+        await CheckSortFilterDirection(shell,evidence);
         await CheckPrintLifecycle(shell,evidence,fixtures);
         await CheckNew(shell,evidence);
         await CheckImage(shell,evidence);
@@ -1778,6 +1826,7 @@ internal static class WorkspaceSmoke
                     await CheckDelimitedSheets(shell,args[1],args[2]);
                     await CheckBinarySheet(shell,args[1],args[2]);
                     await CheckFeatureWorkbook(shell,args[1],args[2]);
+                    await CheckSortFilterDirection(shell,args[1]);
                 }
                 else if (args[0] == "tab-layout") await CheckTabLayoutAfterLocaleSwitch(shell,args[1],args[2]);
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);
