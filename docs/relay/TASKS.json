@@ -331,7 +331,8 @@
       "status": "in_progress",
       "evidence": [
         "Owner review of R07–R08 screenshots requires this phase before R09 expansion. R08 functional acceptance does not satisfy R07.3.",
-        "R08 merged at 3c73246f12bb08f02a853a850f3c4703ce2eb8c1. The separate R07.3 phase starts from that verified development base. Screenshot findings, ownership and historical capture exclusions are documented in R07.3-PREMIUM-UI.md."
+        "R08 merged at 3c73246f12bb08f02a853a850f3c4703ce2eb8c1. The separate R07.3 phase starts from that verified development base. Screenshot findings, ownership and historical capture exclusions are documented in R07.3-PREMIUM-UI.md.",
+        "Draft PR #18 contains an offline four-state visual study, audited screenshots, proposed native change order and separate owner visual/functional acceptance. Layout rendered and inspected with both directions and all four palettes represented. Production visuals have not entered acceptance."
       ],
       "blocker": null
     },

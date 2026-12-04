@@ -2,9 +2,9 @@
 
 ## Active shift · R07.3 Premium UI/UX and Visual Identity
 
-R08 is accepted as a functional development milestone. PR #17 merged into verified remote develop `3c73246f12bb08f02a853a850f3c4703ce2eb8c1`. R07.3 runs on `feature/r07-3-premium-ui` and is required before R09 expands. The current checkpoint prepares an owner-reviewable visual direction from verified screenshot evidence. [R08 merge](https://github.com/iegy/modocs/pull/17) · [R08 functional evidence](evidence/r08/integration-ad704b9) · [R07.3 visual review](R07.3-PREMIUM-UI.md)
+R08 is accepted as a functional development milestone. PR #17 merged into verified remote develop `3c73246f12bb08f02a853a850f3c4703ce2eb8c1`. R07.3 runs on `feature/r07-3-premium-ui` and is required before R09 expands. Draft PR #18 holds the owner-reviewable visual audit and four proposed board captures. The boards were rendered with the existing brand icon and checked for RTL, compact editor space and Arabic confirmation text. [R08 merge](https://github.com/iegy/modocs/pull/17) · [R08 functional evidence](evidence/r08/integration-ad704b9) · [R07.3 visual review](R07.3-PREMIUM-UI.md) · [Draft PR #18](https://github.com/iegy/modocs/pull/18)
 
-Continue the design preparation in this branch, then review the design with the owner before changing live UI. Capture stable rendered Windows frames, keep historical harness failures distinct and preserve the current Office engine, security, measured budgets and complete roadmap. Push meaningful checkpoints within five minutes.
+Review the proposed direction with the owner. Begin the scoped native changes in this same phase after design approval. Capture stable rendered Windows frames, keep historical harness failures distinct and preserve the current Office engine, security, measured budgets and complete roadmap. Push meaningful checkpoints within five minutes.
 
 ## Previous shifts
 

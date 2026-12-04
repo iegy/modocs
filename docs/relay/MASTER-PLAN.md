@@ -36,7 +36,7 @@ After R07.2, complete R08 Writer development acceptance, then R07.3 Premium UI/U
 
 ## R07.3 Premium UI/UX and Visual Identity
 
-The owner accepted integrating verified R08 functionality and required a separate visual milestone before R09. Prepare and review an original native Hybrid design for the home, responsive horizontal and vertical document navigation, contextual tools, side panels, dialogs, status, typography and icons. Apply the four themes and Arabic/English direction consistently across app-owned controls and supported embedded Office surfaces. Keep the existing embedded Office engine, offline architecture, security policy, feature scope and reference-device budgets. Use supported native APIs and lightweight existing dependencies. Electron and a mandatory WebView are outside this phase.
+The owner accepted integrating verified R08 functionality and required a separate visual milestone before R09. Prepare and review an original native Hybrid design for the home, responsive horizontal and vertical document navigation, contextual tools, side panels, dialogs, status, typography and icons. Apply the four themes and Arabic/English direction consistently across app-owned controls and supported embedded Office surfaces. Keep the existing embedded Office engine, offline architecture, security policy, feature scope and reference-device budgets. Use supported native APIs and lightweight existing dependencies. Electron and a mandatory WebView are outside this phase. Use the [R07.3 design review and visual study](R07.3-PREMIUM-UI.md) for the observed baseline, proposed layouts and native implementation sequence.
 
 ## R15 Mo Archive
 
