@@ -1,5 +1,11 @@
 # Current handoff — Windows First (2026-12-03)
 
+## Arabic spreadsheet printing
+
+Replayed all seven spreadsheet exports from Installed and Portable in [47365202840](https://github.com/iegy/modocs/actions/runs/47365202840/artifacts/15858648097). Every export and print snapshot retained the expected logical Arabic words and embedded Unicode-mapped fonts. The Microsoft virtual printer produces image pages. The independent inspector now checks the printed ink at each Arabic word's position in both directions. Erasing just بند، from the CSV print still passed the old two-region coverage and failed the new word-level comparison. The top spreadsheet rows in FORMAT-MATRIX.md now distinguish these results from the later BIFF8 staging and the native R23 gates.
+
+The [f2b6b37 Windows run](https://github.com/iegy/modocs/actions/runs/47382910620) exercises the app's pivot-refresh command through the keyboard scenario. Follow its own output for verification. On the earlier constrained Server host, opening Calc as the second Office tab took a median 832.5 ms with 454.38 MiB private for the entire process tree (ten samples). Raw samples are in the [performance artifact](https://github.com/iegy/modocs/actions/runs/47365202840/artifacts/15857464721).
+
 ## Packaged pivot-refresh test revision
 
 The [4e1a62b run](https://github.com/iegy/modocs/actions/runs/47382783531) contains the refresh command and Linux evidence. Its Windows scenario still stopped after reopening the original pivot. This revision adds the actual keyboard edit, switch to Summary, native refresh, save and second reopen to that scenario. Inspect its refreshed-pivot.xlsx for total 21.
