@@ -52,7 +52,7 @@ internal sealed partial class Shell : Form
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint flags);
     readonly DocumentHost tabs = new DocumentHost();
     readonly ToolStrip tools = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(8, 4, 8, 4) };
-    readonly StatusStrip status = new StatusStrip();
+    readonly WorkspaceFooter status;
     readonly ToolStripStatusLabel message = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
     EditorBridge idleEditor, sharedOffice;
     Task<Dictionary<string, object>> sharedStartup;
@@ -163,12 +163,9 @@ internal sealed partial class Shell : Form
                 if (exportResult != null) exportResult.TrySetResult("failed");
             });
         };
-        status.Items.Add(message);
-        status.Items.Add(exportStatus);
-        status.TabStop = true;
-        var credit = new ToolStripButton(Credit) { AccessibleRole = AccessibleRole.Link, AccessibleName = Credit };
-        credit.Click += delegate { OpenCredit(); };
-        status.Items.Add(credit);
+        status = CreateFooter();
+        status.Items.Insert(0, message);
+        status.Items.Insert(1, exportStatus);
         InitWorkspace();
         Controls.Add(tabs);
         Controls.Add(home);
@@ -254,7 +251,7 @@ internal sealed partial class Shell : Form
     void RefreshUI()
     {
         tools.RightToLeft = arabic ? RightToLeft.Yes : RightToLeft.No;
-        status.RightToLeft = tools.RightToLeft;
+        message.TextAlign = arabic ? ContentAlignment.MiddleRight : ContentAlignment.MiddleLeft;
         buttons["new"].Enabled = true;
         buttons["open"].Enabled = true;
         buttons["new"].Text = L("New");

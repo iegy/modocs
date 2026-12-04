@@ -111,7 +111,7 @@ internal sealed partial class Shell
     {
         viewLink.Text=viewLink.AccessibleName=L("View");
         bool showChrome=!distractionFree || showHome;
-        header.Visible=tools.Visible=status.Visible=showChrome;
+        header.Visible=tools.Visible=showChrome;
         tabs.ShowTabStrip(showChrome);
         tools.Padding=compactRibbon ? new Padding(4,1,4,1) : new Padding(8,4,8,4);
         foreach(ToolStripItem item in tools.Items)

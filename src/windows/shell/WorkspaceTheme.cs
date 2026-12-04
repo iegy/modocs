@@ -52,11 +52,20 @@ internal sealed class WorkspaceTheme
         return dark ? Blend(Primary, Color.White, 0.06) : Color.White;
     }
 
+    internal Color Ink(bool dark) { return dark ? Color.WhiteSmoke : Primary; }
+    internal Color Outline(bool dark) { return Blend(Card(dark), Ink(dark), dark ? 0.25 : 0.16); }
+    internal Color Selection(bool dark) { return Blend(Card(dark), Accent, dark ? 0.28 : 0.16); }
+
     internal Color AccentText(Color background)
+    {
+        return ReadableAccent(Accent, background);
+    }
+
+    internal static Color ReadableAccent(Color accent, Color background)
     {
         var target = Contrast(Color.Black, background) > Contrast(Color.White, background) ? Color.Black : Color.White;
         for (int percent = 0; percent < 100; percent += 5) {
-            var candidate = Blend(Accent, target, percent / 100.0);
+            var candidate = Blend(accent, target, percent / 100.0);
             if (Contrast(candidate, background) >= 4.5) return candidate;
         }
         return target;

@@ -154,7 +154,7 @@ internal sealed partial class Shell
     string appearance;
     Color Canvas { get { return highContrast ? SystemColors.Window : theme.Canvas(dark); } }
     Color Card { get { return highContrast ? SystemColors.Window : theme.Card(dark); } }
-    Color Ink { get { return highContrast ? SystemColors.WindowText : dark ? Color.WhiteSmoke : theme.Primary; } }
+    Color Ink { get { return highContrast ? SystemColors.WindowText : theme.Ink(dark); } }
     Color HeaderInk { get { return highContrast ? SystemColors.WindowText : Color.White; } }
     Color AccentInk(Color background) { return highContrast ? SystemColors.HotTrack : theme.AccentText(background); }
 
@@ -191,13 +191,17 @@ internal sealed partial class Shell
     void RefreshGlyphs()
     {
         var ink = AccentInk(Card);
-        var icons = new Dictionary<string,string> {{"new","\uE710"},{"open","\uE8E5"},{"save","\uE74E"},{"writerSearch","\uE721"},
-            {"close","\uE711"},{"export","\uE72D"},{"language","\uE774"}};
-        foreach (var pair in icons) SetGlyph(buttons[pair.Key],pair.Value,ink);
-        SetGlyph(star,"\uE734",ink);
-        SetGlyph(homeLink,"\uE80F",HeaderInk);
-        SetGlyph(findLink,"\uE721",HeaderInk);
-        SetGlyph(settingsLink,"\uE713",HeaderInk);
+        WorkspaceIcons.Set(buttons["new"], WorkspaceIcons.Kind.New, ink);
+        WorkspaceIcons.Set(buttons["open"], WorkspaceIcons.Kind.Open, ink);
+        WorkspaceIcons.Set(buttons["save"], WorkspaceIcons.Kind.Save, ink);
+        WorkspaceIcons.Set(buttons["writerSearch"], WorkspaceIcons.Kind.Search, ink);
+        WorkspaceIcons.Set(buttons["close"], WorkspaceIcons.Kind.Close, ink);
+        WorkspaceIcons.Set(buttons["export"], WorkspaceIcons.Kind.Export, ink);
+        WorkspaceIcons.Set(buttons["language"], WorkspaceIcons.Kind.Language, ink);
+        WorkspaceIcons.Set(star, WorkspaceIcons.Kind.Favorite, ink);
+        WorkspaceIcons.Set(homeLink, WorkspaceIcons.Kind.Home, HeaderInk);
+        WorkspaceIcons.Set(findLink, WorkspaceIcons.Kind.Search, HeaderInk);
+        WorkspaceIcons.Set(settingsLink, WorkspaceIcons.Kind.Settings, HeaderInk);
     }
 
     void SystemAppearanceChanged(object sender, UserPreferenceChangedEventArgs e)
@@ -224,17 +228,6 @@ internal sealed partial class Shell
         NewHome();
     }
 
-    internal static void SetGlyph(ToolStripButton button, string glyph, Color color) {
-        var image = new Bitmap(20,20);
-        using (var g=Graphics.FromImage(image))
-        using (var font=new Font("Segoe MDL2 Assets",11))
-        using (var brush=new SolidBrush(color))
-            g.DrawString(glyph,font,brush,0,0);
-        var previous=button.Image;
-        button.Image=image;
-        if(previous!=null) previous.Dispose();
-        button.DisplayStyle=ToolStripItemDisplayStyle.ImageAndText;
-    }
     void Bind(ToolStripButton button, string action) {
         button.Click += async delegate { await Command(action); };
     }
@@ -243,12 +236,13 @@ internal sealed partial class Shell
         bool showHome = tabs.Pages.Count == 0 || homeSelected;
         home.Visible = showHome; tabs.Visible = !showHome;
         var dir = arabic ? RightToLeft.Yes : RightToLeft.No;
-        workspaceRenderer.SetColors(Card,Ink,highContrast ? SystemColors.Highlight : AccentInk(Card),
-            highContrast ? SystemColors.HighlightText : Card);
+        workspaceRenderer.SetColors(Card,Ink,highContrast ? SystemColors.Highlight : theme.Selection(dark),
+            highContrast ? SystemColors.HighlightText : Ink);
         header.RightToLeft = home.RightToLeft = dir;
         header.BackColor=highContrast ? SystemColors.Window : theme.Primary; header.ForeColor=HeaderInk;
-        home.BackColor=BackColor=Canvas; tools.BackColor=status.BackColor=Card;
-        tools.ForeColor=status.ForeColor=Ink;
+        home.BackColor=BackColor=Canvas; tools.BackColor=Card;
+        tools.ForeColor=Ink;
+        StyleFooter(status);
         if(tools.OverflowButton.HasDropDownItems) tools.OverflowButton.DropDown.Renderer=workspaceRenderer;
         tabs.BackColor=Canvas;
         foreach (var page in tabs.Pages) page.BackColor=page.Surface.BackColor=Canvas;
@@ -286,18 +280,15 @@ internal sealed partial class Shell
         }
         WorkspaceSettings.Write("Language",ar ? "ar" : "en");
     }
-    const string Credit = "Mohammed Hussein | iegy.net";
-
     void OpenCredit() {
-        try { launchPublisher(new Uri("https://iegy.net")); }
+        try { launchPublisher(WorkspaceFooter.Publisher); }
         catch (System.ComponentModel.Win32Exception) { message.Text = L("Could not open the default browser."); }
     }
 
-    LinkLabel CreditLink() {
-        var link = new LinkLabel { Text = Credit, AccessibleName = Credit, AutoSize = true, TabStop = true,
-            LinkColor = AccentInk(Canvas), VisitedLinkColor = AccentInk(Canvas), Margin = new Padding(4, 8, 4, 8) };
-        link.LinkClicked += delegate { OpenCredit(); };
-        return link;
+    WorkspaceFooter CreateFooter() { return new WorkspaceFooter(OpenCredit); }
+
+    void StyleFooter(WorkspaceFooter footer) {
+        footer.Apply(arabic ? RightToLeft.Yes : RightToLeft.No, workspaceRenderer, Card, Ink, AccentInk(Card));
     }
 
     void BuildHome()
@@ -329,17 +320,17 @@ internal sealed partial class Shell
         var recover = HomeButton(L("Recover a document…"), false);
         recover.Click += async delegate { await RestoreCopy(); };
         stack.Controls.Add(recover);
-        stack.Controls.Add(CreditLink());
         var about = HomeButton(L("About MoDocs"), false);
         about.Click += delegate {
             using (var box = Dialog(about.Text)) {
                 var layout = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Padding = new Padding(12) };
                 layout.Controls.Add(new Label { Text = "MoDocs", AutoSize = true });
-                layout.Controls.Add(CreditLink());
                 var logs = HomeButton(L("Export error log…"), false);
                 logs.Click += delegate { ExportErrorLog(); };
                 layout.Controls.Add(logs);
                 box.Controls.Add(layout);
+                box.Controls.Add(CreateFooter());
+                Colorize(box);
                 box.ShowDialog(this);
             }
         };
@@ -425,7 +416,9 @@ internal sealed partial class Shell
             layout.Controls.AddRange(new Control[]{new Label {Text=palette.AccessibleName,AutoSize=true},palette,
                 new Label {Text=mode.AccessibleName,AutoSize=true},mode,reset,rtl,officeLanguage,remember,saveTabs,clear,memoryLabel,memory,actions});
             box.Height = 550;
-            box.Controls.Add(layout); box.AcceptButton=ok; box.CancelButton=cancel;Colorize(box);
+            box.Controls.Add(layout);
+            box.Controls.Add(CreateFooter());
+            box.AcceptButton=ok; box.CancelButton=cancel;Colorize(box);
             EventHandler preview=delegate {
                 ApplyAppearance(WorkspaceTheme.Choices[palette.SelectedIndex],modes[mode.SelectedIndex]);
                 Colorize(box);
@@ -460,6 +453,11 @@ internal sealed partial class Shell
 
     void Colorize(Control control) {
         if (control is PictureBox) return;
+        var footer=control as WorkspaceFooter;
+        if (footer != null) {
+            StyleFooter(footer);
+            return;
+        }
         var strip=control as ToolStrip;
         if (strip != null) {
             strip.Renderer=tools.Renderer;
@@ -472,7 +470,7 @@ internal sealed partial class Shell
         var button=control as Button;
         if (button != null) {
             button.FlatStyle=FlatStyle.Flat;
-            button.FlatAppearance.BorderColor=AccentInk(Card);
+            button.FlatAppearance.BorderColor=highContrast ? SystemColors.WindowText : theme.Outline(dark);
         }
         control.BackColor=button!=null || strip!=null || control is TextBoxBase || control is ComboBox || control is ListBox ? Card : Canvas;
         control.ForeColor=Ink;

@@ -1315,13 +1315,13 @@ internal static class WorkspaceSmoke
             try {
                 if (args[0] == "mixed") {
                     const string credit = "Mohammed Hussein | iegy.net";
-                    var link = Children(shell).OfType<LinkLabel>().Single(item => item.Text == credit && item.Visible);
-                    Require(activated.Count == 0 && link.AccessibilityObject.Name == credit && link.TabStop, "Accessible publisher link; no automatic request");
-                    link.Focus(); Key(Keys.Enter);
+                    var footer = Children(shell).OfType<WorkspaceFooter>().Single();
+                    var link = footer.Items.OfType<ToolStripButton>().Single(item => item.AccessibleRole == AccessibleRole.Link);
+                    Require(activated.Count == 0 && link.Text == credit && link.AccessibilityObject.Name == credit &&
+                        link.RightToLeft == RightToLeft.No && footer.Visible && footer.TabStop, "Accessible publisher link; no automatic request");
+                    footer.Focus(); link.Select(); Key(Keys.Enter);
                     await Wait(() => activated.Count == 1, "Keyboard publisher activation");
-                    var status = Children(shell).OfType<StatusStrip>().Single();
-                    status.Items.OfType<ToolStripButton>().Single(item => item.AccessibleRole == AccessibleRole.Link && item.Text == credit).PerformClick();
-                    Require(activated.Count == 2 && activated.All(uri => uri.AbsoluteUri == "https://iegy.net/"), "Default-browser handoff destination");
+                    Require(activated.Single().AbsoluteUri == "https://iegy.net/", "Default-browser handoff destination");
                     await Mixed(shell, args[1], args[2]);
                     Require(await shell.OpenDocument(Path.Combine(args[2], "calc.xlsx")), "Open XLSX for shutdown");
                     var tab = shell.Current;

@@ -13,6 +13,9 @@ internal sealed class DocumentHost : Panel
         AccessibleRole=AccessibleRole.PageTabList,TabStop=true,AllowDrop=true,CanOverflow=true };
     readonly Dictionary<DocumentTab,ToolStripButton> labels = new Dictionary<DocumentTab,ToolStripButton>();
     readonly HashSet<DocumentTab> pinned = new HashSet<DocumentTab>();
+    Color tabSurface = SystemColors.Control;
+    Color tabInk = SystemColors.ControlText;
+    bool systemContrast = SystemInformation.HighContrast;
     DocumentTab dragTab, draggingPage;
     Point dragOrigin;
     internal event EventHandler SelectionChanged;
@@ -79,14 +82,17 @@ internal sealed class DocumentHost : Panel
         if(SelectionChanged!=null) SelectionChanged(this,EventArgs.Empty);
     }
 
-    static void SetFileIcon(ToolStripButton button,string extension) {
+    void SetFileIcon(ToolStripButton button,string extension) {
+        WorkspaceIcons.Kind icon;
+        Color accent;
         switch (extension) {
-            case ".xlsx": Shell.SetGlyph(button,"\uE80A",Color.SeaGreen);break;
-            case ".pptx": Shell.SetGlyph(button,"\uE7F4",Color.Sienna);break;
-            case ".pdf": Shell.SetGlyph(button,"\uEA90",Color.Firebrick);break;
-            case ".png":case ".jpg":case ".jpeg": Shell.SetGlyph(button,"\uEB9F",Color.Teal);break;
-            default: Shell.SetGlyph(button,"\uE8A5",Color.RoyalBlue);break;
+            case ".xlsx": icon=WorkspaceIcons.Kind.Sheet; accent=Color.SeaGreen; break;
+            case ".pptx": icon=WorkspaceIcons.Kind.Slide; accent=Color.Sienna; break;
+            case ".pdf": icon=WorkspaceIcons.Kind.Pdf; accent=Color.Firebrick; break;
+            case ".png": case ".jpg": case ".jpeg": icon=WorkspaceIcons.Kind.Image; accent=Color.Teal; break;
+            default: icon=WorkspaceIcons.Kind.Document; accent=Color.RoyalBlue; break;
         }
+        WorkspaceIcons.Set(button, icon, systemContrast ? tabInk : WorkspaceTheme.ReadableAccent(accent, tabSurface));
     }
 
     void CheckDrop(object sender,DragEventArgs e) {
@@ -133,6 +139,9 @@ internal sealed class DocumentHost : Panel
     }
 
     internal void UpdateHeaders(RightToLeft dir, Color surface, Color ink, string title, bool vertical,string pinnedLabel) {
+        bool contrast = SystemInformation.HighContrast;
+        bool redrawIcons = surface != tabSurface || ink != tabInk || contrast != systemContrast;
+        tabSurface=surface; tabInk=ink; systemContrast=contrast;
         nav.RightToLeft=dir;nav.BackColor=surface;nav.ForeColor=ink;nav.AccessibleName=title;
         nav.Dock=vertical ? dir==RightToLeft.Yes ? DockStyle.Right : DockStyle.Left : DockStyle.Top;
         nav.LayoutStyle=vertical ? ToolStripLayoutStyle.VerticalStackWithOverflow : ToolStripLayoutStyle.HorizontalStackWithOverflow;
@@ -141,6 +150,7 @@ internal sealed class DocumentHost : Panel
         foreach(var pair in labels) {
             pair.Value.Text=(pinned.Contains(pair.Key) ? "● " : "")+pair.Key.Text;
             pair.Value.ForeColor=ink;
+            if (redrawIcons) SetFileIcon(pair.Value,pair.Key.Extension);
             pair.Value.AccessibleName=(pinned.Contains(pair.Key) ? pinnedLabel+" " : "")+pair.Key.Text;
             pair.Value.ToolTipText=pair.Key.FilePath==null ? pair.Key.Title : pair.Key.Title+Environment.NewLine+pair.Key.FilePath;
         }

@@ -36,6 +36,8 @@ After R07.2, complete R08 Writer development acceptance, then R07.3 Premium UI/U
 
 ## R07.3 Premium UI/UX and Visual Identity
 
+The owner authorized native implementation with the saved Home, Writer and Sheets concepts as visual direction and written QA as the scope authority. Start with shared chrome and exact clickable credit in every main workspace and Settings/About, then Home, navigation and Writer before unifying current viewer chrome. The owner reviews the packaged Windows UI separately before integration and R09. [Owner decision](https://github.com/iegy/modocs/pull/18#issuecomment-7410601752)
+
 The owner accepted integrating verified R08 functionality and required a separate visual milestone before R09. Prepare and review an original native Hybrid design for the home, responsive horizontal and vertical document navigation, contextual tools, side panels, dialogs, status, typography and icons. Apply the four themes and Arabic/English direction consistently across app-owned controls and supported embedded Office surfaces. Keep the existing embedded Office engine, offline architecture, security policy, feature scope and reference-device budgets. Use supported native APIs and lightweight existing dependencies. Electron and a mandatory WebView are outside this phase. Use the [R07.3 design review and visual study](R07.3-PREMIUM-UI.md) for the observed baseline, proposed layouts and native implementation sequence.
 
 ## R15 Mo Archive
