@@ -23,6 +23,7 @@ from com.sun.star.util import XModifyListener
 
 from editor_trace import ENABLED, trace
 from delimited import SEPARATORS, copy_display_values, import_rows
+from calc_table import edit_table, table_selection, table_states
 from calc_pivot import load_captions, save_captions
 from arabic_tools import edit_cell, prepare_cell, edit as edit_arabic
 from arabic_tools import grouped as text_undo, selection as text_selection
@@ -43,8 +44,7 @@ WRITER_FORMAT_COMMANDS = {
 CALC_FORMAT_COMMANDS = {
     "wrap": ".uno:WrapText", "currency": ".uno:NumberFormatCurrency",
     "percent": ".uno:NumberFormatPercent", "freeze": ".uno:FreezePanes",
-    "sheet_rtl": ".uno:SheetRightToLeft", "sort_ascending": ".uno:SortAscending",
-    "sort_descending": ".uno:SortDescending", "autofilter": ".uno:DataFilterAutoFilter",
+    "sheet_rtl": ".uno:SheetRightToLeft",
     "undo": ".uno:Undo", "redo": ".uno:Redo",
 }
 
@@ -610,10 +610,11 @@ class Editor:
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
             selected = doc.CurrentSelection
-            if hasattr(selected, "getCellAddress"):
-                cell = selected.CellAddress
-                return {"column": cell.Column, "row": cell.Row}
-            return {"column": -1, "row": -1}
+            if hasattr(selected, "getRangeAddress"):
+                area = selected.RangeAddress
+                return {"column": area.StartColumn, "row": area.StartRow,
+                        "endColumn": area.EndColumn, "endRow": area.EndRow}
+            return {"column": -1, "row": -1, "endColumn": -1, "endRow": -1}
         elif cmd in ("writer_format_state", "writer_format", "calc_format_state", "calc_format"):
             if cmd.startswith("calc_") and ext in (".xls", ".ods", ".xlsx"):
                 commands = CALC_FORMAT_COMMANDS
@@ -627,7 +628,12 @@ class Editor:
             self.toolkit.waitUntilAllIdlesDispatched()
             transformer = self.service("com.sun.star.util.URLTransformer")
             if cmd.endswith("_state"):
-                return format_selection(frame, transformer, None, commands)
+                result = format_selection(frame, transformer, None, commands)
+                if cmd == "calc_format_state":
+                    result["states"].update(table_states(table_selection(doc)))
+                return result
+            if cmd == "calc_format" and req["action"] in ("autofilter", "sort_ascending", "sort_descending"):
+                return edit_table(doc, table_selection(doc), req["action"])
             return format_selection(frame, transformer, self.service("com.sun.star.frame.DispatchHelper"),
                                     commands, req["action"])
         elif cmd == "writer_picture":

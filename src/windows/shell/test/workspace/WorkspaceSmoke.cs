@@ -1385,7 +1385,7 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS XLSX print cancellation, timeout, immediate close and unavailable printer");
     }
 
-    static async Task WaitForCalcCell(DocumentTab tab,int column,int row)
+    static async Task WaitForCalcCell(DocumentTab tab,int column,int row,int? endColumn=null,int? endRow=null)
     {
         var clock=Stopwatch.StartNew();
         int actualColumn=-1,actualRow=-1;
@@ -1393,7 +1393,8 @@ internal static class WorkspaceSmoke
             var result=await tab.Editor.Call(new {cmd="calc_selection",tab=tab.Id});
             actualColumn=Convert.ToInt32(result["column"]);
             actualRow=Convert.ToInt32(result["row"]);
-            if(actualColumn==column && actualRow==row) return;
+            if(actualColumn==column && actualRow==row && Convert.ToInt32(result["endColumn"])==(endColumn ?? column) &&
+                Convert.ToInt32(result["endRow"])==(endRow ?? row)) return;
             await Task.Delay(40);
         } while(clock.ElapsedMilliseconds<10000);
         throw new InvalidOperationException(String.Format("Expected cell ({0},{1}), found ({2},{3})",column,row,actualColumn,actualRow));
@@ -1542,9 +1543,11 @@ internal static class WorkspaceSmoke
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus Arabic sort fixture");
         Key(Keys.Home,true);
         Key(Keys.End,true,true);
+        await WaitForCalcCell(tab,0,0,1,2);
         await ClickCalcCommand(shell,tab,"autofilter");
         Key(Keys.Home,true);
         Key(Keys.Down);
+        await WaitForCalcCell(tab,0,1);
         await ClickCalcCommand(shell,tab,"sort_ascending");
         await ClickCalcCommand(shell,tab,"sheet_rtl",true);
         string saved=Path.Combine(evidence,"sorted-rtl.xlsx");

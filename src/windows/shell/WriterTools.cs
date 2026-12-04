@@ -23,7 +23,7 @@ internal sealed partial class Shell
     static readonly string[][] CalcFormatGroups = {
         new[]{"currency", "Currency format", "percent", "Percent", "wrap", "Wrap cell text"},
         new[]{"freeze", "Freeze rows and columns", "sheet_rtl", "Right-to-left sheet"},
-        new[]{"sort_ascending", "Sort ascending", "sort_descending", "Sort descending", "autofilter", "AutoFilter"},
+        new[]{"sort_ascending", "Sort ascending below header", "sort_descending", "Sort descending below header", "autofilter", "Filter table with header"},
         new[]{"undo", "Undo", "redo", "Redo"}
     };
 
