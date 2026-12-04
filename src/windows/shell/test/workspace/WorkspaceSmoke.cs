@@ -451,6 +451,7 @@ internal static class WorkspaceSmoke
         TabMenu(shell,"pinTab");
         Require(host.IsPinned(presentation) && host.Pages[0]==presentation && shell.Current==presentation,"Pin keeps the same active editor and moves only the header");
         var strip=Children(host).OfType<ToolStrip>().Single(item=>item.AccessibleRole==AccessibleRole.PageTabList);
+        Capture(shell,evidence,"tab-strip-before-drag");
         await DragTab(strip,writer,calc);
         await Wait(()=>host.Pages[2]==writer,"Drag places Writer after Calc");
         Require(writer.Child==handle && presentation.Child==slideHandle,"Reorder leaves native children attached");
@@ -486,10 +487,21 @@ internal static class WorkspaceSmoke
 
     static Task DragTab(ToolStrip strip,DocumentTab from,DocumentTab after)
     {
-        var source=strip.Items.Cast<ToolStripItem>().Single(item=>item.Text==from.Text).Bounds;
-        var target=strip.Items.Cast<ToolStripItem>().Single(item=>item.Text==after.Text).Bounds;
-        var start=strip.PointToScreen(new Point(source.Left+source.Width/4,source.Top+source.Height/2));
-        var end=strip.PointToScreen(new Point(target.Right-3,target.Top+target.Height/2));
+        var source=strip.Items.Cast<ToolStripItem>().Single(item=>item.Text==from.Text);
+        var target=strip.Items.Cast<ToolStripItem>().Single(item=>item.Text==after.Text);
+        var start=strip.PointToScreen(new Point(source.Bounds.Left+source.Width/4,source.Bounds.Top+source.Height/2));
+        var end=strip.PointToScreen(new Point(target.Bounds.Right-5,target.Bounds.Top+target.Height/2));
+        var hitStart=WindowFromPoint(start);
+        var hitEnd=WindowFromPoint(end);
+        var host=strip.Parent;
+        Console.WriteLine("Tab drag geometry: form={0} host={1} strip={2} visible={3} dock={4} RTL={5} DPI={6} HWND={7}",
+            strip.FindForm().Bounds,host.Bounds,strip.RectangleToScreen(strip.ClientRectangle),strip.Visible,
+            strip.Dock,strip.RightToLeft,strip.DeviceDpi,strip.Handle);
+        Console.WriteLine("Drag source={0}/{1} point={2} hit={3} target={4}/{5} point={6} hit={7} sameAsStrip={8}/{9}",
+            source.Bounds,source.Placement,start,hitStart,target.Bounds,target.Placement,end,hitEnd,
+            hitStart==strip.Handle,hitEnd==strip.Handle);
+        Require(strip.Visible && source.Placement==ToolStripItemPlacement.Main && target.Placement==ToolStripItemPlacement.Main &&
+            hitStart==strip.Handle && hitEnd==strip.Handle,"Visible native tab strip owns both pointer hit points");
         Require(SetCursorPos(start.X,start.Y),"Move pointer to Writer tab");
         int threshold=SystemInformation.DragSize.Width+4;
         Console.WriteLine("Start hardware-style tab drag");
@@ -1386,6 +1398,10 @@ internal static class WorkspaceSmoke
         }
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        if (args[0]=="workspace") Console.WriteLine("Workspace startup settings: language={0} tabs={1} theme={2}/{3} navigation={4} properties={5}",
+            WorkspaceSettings.Read("Language","default"),WorkspaceSettings.Read("TabLayout","horizontal"),
+            WorkspaceSettings.Read("ThemePalette","ocean"),WorkspaceSettings.Read("Theme","auto"),
+            WorkspaceSettings.Read("NavigationPanel","off"),WorkspaceSettings.Read("PropertiesPanel","off"));
         if (args[0] == "abnormal-exit") {
             using (var interrupted = new Shell()) Environment.Exit(17);
         }

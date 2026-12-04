@@ -68,18 +68,40 @@ try {
     $rules = @(Get-NetFirewallRule -PolicyStore ActiveStore -Group $group | Where-Object Enabled -eq 'True')
     if (!$rules.Count -or $rules.Count -ne $images.Count) { throw 'Missing active offline rules' }
     "$($rules.Count) outbound block rules for both package trees and their GUI harnesses" | Tee-Object "$evidence\offline.txt"
+    $workspaceFailures = @()
     if (!$ServerSmoke -or $env:MODOCS_R08_SCOPED -ne 'true') {
         & "$PSScriptRoot/portable.ps1" -Work $Work -Fixture $fixture
-        & "$PSScriptRoot/workspace/run.ps1" -App $portableApp -Evidence (Join-Path $evidence mixed-portable) -MixedOnly
-        & "$PSScriptRoot/workspace/run.ps1" -App $app -Evidence (Join-Path $evidence mixed-installed) -MixedOnly
+        $prior = Join-Path $Work previous-gui
+        $reuseMixed = $ServerSmoke -and $env:MODOCS_R073_VISUAL -eq 'true' -and (Test-Path "$prior/verified-SHA256SUMS")
+        if ($reuseMixed) {
+            $reuseMixed = -not (Compare-Object (Get-Content "$prior/verified-SHA256SUMS") (Get-Content "$evidence/verified-SHA256SUMS"))
+        }
+        foreach ($test in @(@{App=$portableApp; Kind='portable'},@{App=$app; Kind='installed'})) {
+            $folder = "mixed-$($test.Kind)"
+            $priorLog = Join-Path $prior "$folder/mixed.log"
+            $samples = Join-Path $prior "$folder/mixed-timings.csv"
+            if ($reuseMixed -and (Test-Path $priorLog) -and (Test-Path $samples) -and
+                (Select-String -LiteralPath $priorLog -SimpleMatch 'PASS 100 mixed open/close cycles, cancellation and controller-loss isolation') -and
+                (Select-String -LiteralPath $priorLog -SimpleMatch 'PASS shutdown during XLSX print') -and
+                @(Import-Csv -LiteralPath $samples).Count -eq 100) {
+                Copy-Item -LiteralPath "$prior/$folder" -Destination "$evidence/$folder" -Recurse
+                "Reused the passing $folder results for the exact Setup and Portable digests." | Tee-Object -Append "$evidence/reused-desktop-evidence.txt"
+            } else {
+                & "$PSScriptRoot/workspace/run.ps1" -App $test.App -Evidence (Join-Path $evidence $folder) -MixedOnly
+            }
+        }
         if ($ServerSmoke) {
             & "$PSScriptRoot\workspace\run.ps1" -App $app -Evidence (Join-Path $evidence template-close) -TemplateOnly
         }
         & "$PSScriptRoot\run.ps1" -App $app -Evidence $evidence
         if ($ServerSmoke) {
-            & "$PSScriptRoot\workspace\run.ps1" -App $app -Evidence (Join-Path $evidence workspace)
             if ($env:MODOCS_R073_VISUAL -eq 'true') {
-                & "$PSScriptRoot\workspace\run.ps1" -App $portableApp -Evidence (Join-Path $evidence workspace-portable)
+                foreach ($test in @(@{App=$app; Folder='workspace'},@{App=$portableApp; Folder='workspace-portable'})) {
+                    try { & "$PSScriptRoot\workspace\run.ps1" -App $test.App -Evidence (Join-Path $evidence $test.Folder) }
+                    catch { $workspaceFailures += "$($test.Folder): $_" }
+                }
+            } else {
+                & "$PSScriptRoot\workspace\run.ps1" -App $app -Evidence (Join-Path $evidence workspace)
             }
         }
     }
@@ -92,7 +114,7 @@ try {
             catch { $writerFailures += "$($writer.Kind) Writer tests: $_" }
         }
     } finally { $env:MODOCS_WRITER_TEST_MEMORY = $previousWriterMemory }
-    if ($writerFailures.Count) { throw ($writerFailures -join '; ') }
+    if ($workspaceFailures.Count -or $writerFailures.Count) { throw (($workspaceFailures + $writerFailures) -join '; ') }
     $prefixes = @((Join-Path $Work 'portable/MoDocs'), $app) | ForEach-Object { [IO.Path]::GetFullPath($_) + '\' }
     $deadline = [DateTime]::UtcNow.AddSeconds(10)
     do {
