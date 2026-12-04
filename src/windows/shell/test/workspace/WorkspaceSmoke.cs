@@ -2200,7 +2200,7 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS 100 mixed open/close cycles, cancellation and controller-loss isolation");
     }
 
-    static async Task CheckSlideStructure(Shell shell,string evidence,string fixtures,bool notes=true,bool slideshow=true)
+    static async Task CheckSlideStructure(Shell shell,string evidence,string fixtures)
     {
         const string marker="Original slide";
         bool startArabic=WorkspaceSettings.Read("Language","en")=="ar";
@@ -2238,7 +2238,7 @@ internal static class WorkspaceSmoke
             }
             await ClickFormattingCommand(shell,tab,"slideFormatting","slide_notes");
             await ClickFormattingCommand(shell,tab,"slideFormatting","normal_slides");
-            if (notes) await CheckSlideNotes(shell,tab);
+            await CheckSlideNotes(shell,tab);
             await ClickFormattingCommand(shell,tab,"slideFormatting","slide_title_layout");
             await AddOfficePicture(shell,tab,evidence,"slide-"+suffix.Substring(1),
                 ()=>ClickFormattingCommand(shell,tab,"slideFormatting","slide_picture"));
@@ -2267,7 +2267,7 @@ internal static class WorkspaceSmoke
             Require(await shell.OpenDocument(output),"Reopen reordered presentation " + suffix);
             tab=shell.Current;
             Require((await read()).SequenceEqual(new[]{true,true}),"Reopened presentation preserves both slides " + suffix);
-            if(suffix==".pptx" && slideshow) await CheckSlideShow(shell,tab,evidence);
+            if(suffix==".pptx") await CheckSlideShow(shell,tab,evidence);
             await CloseTemplate(shell,tab,"Close reopened presentation " + suffix);
             Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve the original presentation " + suffix);
         }
@@ -2305,6 +2305,13 @@ internal static class WorkspaceSmoke
         ((Button)dialog.Controls.Find("insert",true).Single()).PerformClick();
         await opened.Task;
         Require(shell.LastError==null,"Add bilingual presenter notes " + shell.LastError);
+        await ClickFormattingCommand(shell,tab,"slideFormatting","undo");
+        var menu=(ToolStripDropDownButton)Item(shell,"Slide tools");
+        menu.ShowDropDown();
+        var add=(ToolStripMenuItem)menu.DropDownItems.Find("slide_add_notes",false).Single();
+        await Wait(()=>add.Enabled,"Undo restores the empty native notes placeholder");
+        menu.HideDropDown();
+        await ClickFormattingCommand(shell,tab,"slideFormatting","redo");
     }
 
     static async Task CheckSlideShow(Shell shell,DocumentTab tab,string evidence)
@@ -2568,11 +2575,10 @@ internal static class WorkspaceSmoke
                     await CheckSortFilterDirection(shell,args[1]);
                     await CheckArabicCell(shell,args[1],args[2]);
                 }
-                else if (args[0].StartsWith("slide-close",StringComparison.Ordinal)) {
+                else if (args[0] == "slide-close") {
                     await CheckPresentationFormats(shell,args[1],args[2]);
-                    await CheckSlideStructure(shell,args[1],args[2],
-                        notes:args[0]!="slide-close-without-notes",slideshow:args[0]!="slide-close-without-show");
-                    Console.WriteLine("PASS native presentation teardown in "+args[0]);
+                    await CheckSlideStructure(shell,args[1],args[2]);
+                    Console.WriteLine("PASS native presentation teardown with presenter notes and slideshow");
                 }
                 else if (args[0] == "tab-layout") await CheckTabLayoutAfterLocaleSwitch(shell,args[1],args[2]);
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);

@@ -2,7 +2,7 @@
 import unohelper
 from com.sun.star.document import XUndoAction
 
-from arabic_tools import CHARACTERS, HARAKAT, cell_range, clearable_runs, clear_marks
+from arabic_tools import CHARACTERS, HARAKAT, cell_range, clearable_runs, clear_marks, grouped
 
 
 def selected_shape(doc):
@@ -92,29 +92,7 @@ class SlideTextUndo(unohelper.Base, XUndoAction):
         self.change(self.before, self.removing)
 
 
-class NewNotesUndo(unohelper.Base, XUndoAction):
-    def __init__(self, notes, text, title):
-        self.notes = notes
-        self.text = text
-        self.title = title
-
-    @property
-    def Title(self):
-        return self.title
-
-    def undo(self):
-        if self.notes.String != self.text:
-            raise ValueError("Presenter notes changed since the undo operation")
-        self.notes.String = ""
-
-    def redo(self):
-        if self.notes.String:
-            raise ValueError("Presenter notes are no longer empty")
-        self.notes.String = self.text
-
-
-def notes_shape(doc):
-    page = doc.CurrentController.CurrentPage
+def notes_shape(page):
     if not hasattr(page, "getNotesPage"):
         return None
     shapes = [shape for shape in page.getNotesPage()
@@ -123,16 +101,26 @@ def notes_shape(doc):
 
 
 def add_notes(doc, text, title):
-    notes = notes_shape(doc)
+    page = doc.CurrentController.CurrentPage
+    notes = notes_shape(page)
     if notes is None or notes.String or not text.strip() or len(text) > 4096:
         raise ValueError("Expected an empty notes placeholder and bounded note text")
-    entry = NewNotesUndo(notes, text, title)
-    entry.redo()
-    try:
-        doc.UndoManager.addUndoAction(entry)
-    except Exception:
-        entry.undo()
-        raise
+    notes_page = page.getNotesPage()
+    position, size, style = notes.Position, notes.Size, notes.Style
+    replacement = doc.createInstance("com.sun.star.presentation.NotesShape")
+    # The draw layer records shape insertion and removal in the native undo
+    # history. Direct writes to the notes text do not create a native entry.
+    with grouped(doc, title):
+        notes_page.add(replacement)
+        try:
+            replacement.Position = position
+            replacement.Size = size
+            replacement.Style = style
+            replacement.String = text
+            notes_page.remove(notes)
+        except Exception:
+            notes_page.remove(replacement)
+            raise
     return {}
 
 

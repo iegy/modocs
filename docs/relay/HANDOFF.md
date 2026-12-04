@@ -36,6 +36,8 @@ The bilingual owner kit now contains SLIDE-01 through SLIDE-04 and exact fixture
 
 The exact-package Windows close probe captured the CloseEditor prompt in under two seconds in each distribution. The shell saw a DisposedException while enumerating frames after closing; the Portable runner recorded a native soffice.bin error and both screenshots showed the disconnected editor. A follow-up probe holds the package fixed and compares skipping notes versus skipping the earlier fullscreen slideshow. [Native exit, dialog and journal](evidence/r10/windows-ace4225/)
 
+The same-package comparison at `2e08617` passed both Windows desktops when running the slideshow and omitting Add presenter notes. Both lost Office after adding notes with the slideshow omitted. The product now uses a native draw-layer undo transaction for adding notes to a blank placeholder. Pinned Linux verified exact bilingual text, style and shape geometry, native undo/redo and save/reopen in both presentation formats. The new package must pass the combined Windows scenario with notes and slideshow. [Comparison](evidence/r10/windows-2e08617/) · [Native note evidence](evidence/r10/impress-native/)
+
 SHEET-13 physical name-box input, legacy XLS pivot caches, reference cold open under 3 s and memory under 300 MB, native Windows 10/11, physical printing, security and owner approval remain open.
 
 ## R09 development acceptance · PR #19

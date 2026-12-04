@@ -713,7 +713,7 @@ class Editor:
                     normal = result["states"]["normal_slides"]["checked"] is True
                     result["states"]["slide_picture"] = {
                         "enabled": ext != ".ppt" and normal, "checked": None}
-                    notes = notes_shape(doc) if normal else None
+                    notes = notes_shape(doc.CurrentController.CurrentPage) if normal else None
                     result["states"]["slide_add_notes"] = {"enabled": notes is not None and not notes.String, "checked": None}
                 return result
             if cmd == "calc_format" and req["action"] == "column_chart":
