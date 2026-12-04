@@ -361,6 +361,15 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y poppler-utils python3-pil
           /usr/bin/python3 src/windows/shell/test/inspect_print.py tests/fixtures/pdf/bilingual.pdf gui
+      - name: Verify workbook data, chart ranges, filter, formatting, panes and sheet protection
+        if: github.head_ref == 'feature/r09-mo-sheets'
+        run: |
+          sudo apt-get install -y python3-openpyxl
+          for distribution in installed portable; do
+            folder="gui/mixed-$distribution"
+            /usr/bin/python3 docs/relay/evidence/r09/linux-calc-baseline/verify.py --edited \
+              --budget "$folder/budget-from-template.xlsx" --feature "$folder/edited-features.xlsx"
+          done
       - name: Independently inspect OpenDocument PDF exports and UTF-8 table round trips
         if: github.head_ref == 'feature/r09-mo-sheets'
         run: |

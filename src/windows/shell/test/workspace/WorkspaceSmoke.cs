@@ -1450,6 +1450,30 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS protected XLTX creation, formula result and XLSX reopen");
     }
 
+    static async Task CheckFeatureWorkbook(Shell shell,string evidence,string fixtures)
+    {
+        string source=Path.GetFullPath(Path.Combine(fixtures,"..","..","..","docs","relay","evidence",
+            "r09","linux-calc-baseline","feature-input.xlsx"));
+        byte[] original=File.ReadAllBytes(source);
+        Require(await shell.OpenDocument(source),"Open the Arabic chart and filter workbook " + shell.LastError);
+        var tab=shell.Current;
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus the feature workbook");
+        Key(Keys.Home,true);
+        Key(Keys.Tab);
+        Key(Keys.Down);
+        await NativeKeyboard.TypeText("10",35);
+        Key(Keys.Enter);
+        await Wait(()=>tab.Dirty,"Change chart source cell B2");
+        string copy=Path.Combine(evidence,"edited-features.xlsx");
+        Require(await shell.SaveDocument(tab,copy),"Save workbook with updated chart data " + shell.LastError);
+        Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve original feature workbook bytes");
+        await CloseTemplate(shell,tab,"Close edited feature workbook");
+        Require(await shell.OpenDocument(copy),"Reopen edited feature workbook " + shell.LastError);
+        Capture(shell,evidence,"reopened-features");
+        await CloseTemplate(shell,shell.Current,"Close reopened feature workbook");
+    }
+
     static async Task CheckBinarySheet(Shell shell,string evidence,string fixtures)
     {
         string path=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","budget.xls"));
@@ -1573,6 +1597,7 @@ internal static class WorkspaceSmoke
         await CheckOpenDocumentSheet(shell,evidence,fixtures);
         await CheckDelimitedSheets(shell,evidence,fixtures);
         await CheckBinarySheet(shell,evidence,fixtures);
+        await CheckFeatureWorkbook(shell,evidence,fixtures);
         await CheckPrintLifecycle(shell,evidence,fixtures);
         await CheckNew(shell,evidence);
         await CheckImage(shell,evidence);
@@ -1752,6 +1777,7 @@ internal static class WorkspaceSmoke
                     await CheckOpenDocumentSheet(shell,args[1],args[2]);
                     await CheckDelimitedSheets(shell,args[1],args[2]);
                     await CheckBinarySheet(shell,args[1],args[2]);
+                    await CheckFeatureWorkbook(shell,args[1],args[2]);
                 }
                 else if (args[0] == "tab-layout") await CheckTabLayoutAfterLocaleSwitch(shell,args[1],args[2]);
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);

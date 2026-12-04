@@ -65,3 +65,5 @@ The [R09 Linux Calc comparison](evidence/r09/linux-calc-baseline/) inspected raw
 The [Linux filter comparison](evidence/r09/linux-calc-filters/) lost frozen panes through XLS and ODS. ODS also changed two protection permissions on return to XLSX. The direct XLSX control passed. The [Windows engine proof](evidence/r09/windows-fa2bbc4/) separately retained the multiplication formula and cached result 42.
 
 The [same-format pivot comparison](evidence/r09/linux-pivot-caption/) lost an explicitly stored Arabic grand-total caption while retaining its numeric totals. R09 pivot fidelity remains open.
+
+After changing B2 to 10, the Linux XLSX filter retained the SUM formula, cached 16, chart ranges, conditional rule, filter, frozen pane and sheet protection. The native Windows edit and same-format save/reopen require both package outputs. [Independent inspection and output](evidence/r09/linux-feature-edit/)
