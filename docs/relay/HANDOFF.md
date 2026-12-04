@@ -30,6 +30,10 @@ The bounded PPT checkpoint `7c58916` passed both full Windows desktops, active e
 
 The `fee51c7` Windows screenshots show that Ctrl+A selected the bilingual text box and both layout placeholders. Mo Arabic correctly requires one object. A native Linux input replay with the same fixture and pinned Impress selects the intended shape on the third Tab after Escape. The harness uses this keyboard path and requires exact shape text before continuing. The corrected desktop run can reuse the `23b054d` package when its producer completes. [Two Windows failures and the native keyboard replay](evidence/r10/windows-fee51c7/)
 
+The `f8ece63` and `6272e814` Windows runs saved the slide with notes and image, confirmed clean state, then stopped at the native ODP `CloseFrame` dispatch in both distributions. The earlier PPTX slideshow and Escape transition passed on both. The same sequence passed on isolated Linux Impress. A scoped Windows diagnostic using the same package now collects popup identity, elapsed time, screenshot and the shell journal in addition to the full acceptance suite. The Windows close failure remains open. [Windows logs, saved ODP, slideshow and Linux replay](evidence/r10/windows-f8ece63/)
+
+The bilingual owner kit now contains SLIDE-01 through SLIDE-04 and exact fixture hashes, with one blank result per Windows client and distribution. Added the missing result rows for existing SHEET-12 and SHEET-13. The packaged Windows Server evidence is tracked separately. [Owner acceptance kit](OWNER-ACCEPTANCE.md)
+
 SHEET-13 physical name-box input, legacy XLS pivot caches, reference cold open under 3 s and memory under 300 MB, native Windows 10/11, physical printing, security and owner approval remain open.
 
 ## R09 development acceptance · PR #19

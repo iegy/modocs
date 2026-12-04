@@ -36,6 +36,8 @@ R10 Mo Arabic supports a single selected Impress text or notes shape with plain 
 
 Windows Server `4402c1e` verified the native file picker and embedded PNG pixels in PPTX and ODP in both distributions. Legacy PPT recovery uses a protected PPTX checkpoint. Installed and Portable DPAPI round-trip verification remains pending. [Windows picture and regression evidence](evidence/r10/windows-4402c1e/)
 
+Windows Server `f8ece63` confirmed the native PPTX slideshow and keyboard return, but the next ODP tab stopped closing after notes, picture and a successful clean save. The scoped close test is in progress. [Exact Windows outputs and close traces](evidence/r10/windows-f8ece63/)
+
 PPTX and POTX preflight rejects program and macro actions, signed packages, OLE and control objects, XML document types and external relationships. Ordinary internal slide navigation is allowed. [Release-matched native outputs](evidence/r10/impress-native/)
 
 Release-matched Impress preserved editable bilingual tables, text boxes, rectangles, ellipses, the applied master and a crossfade in PPTX and ODP. Independent markup inspection and rendered bilingual text checks passed. [Native control files and PDF comparisons](evidence/r10/impress-native/)

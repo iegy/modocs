@@ -68,6 +68,16 @@ try {
     $rules = @(Get-NetFirewallRule -PolicyStore ActiveStore -Group $group | Where-Object Enabled -eq 'True')
     if (!$rules.Count -or $rules.Count -ne $images.Count) { throw 'Missing active offline rules' }
     "$($rules.Count) outbound block rules for both package trees and their GUI harnesses" | Tee-Object "$evidence\offline.txt"
+    if ($ServerSmoke -and $env:MODOCS_R10_CLOSE_PROBE -eq 'true') {
+        $failures = @()
+        foreach ($test in @(@{App=$portableApp; Kind='portable'},@{App=$app; Kind='installed'})) {
+            $folder = Join-Path $evidence "slide-close-$($test.Kind)"
+            try { & "$PSScriptRoot/workspace/run.ps1" -App $test.App -Evidence $folder -SlideCloseOnly }
+            catch { $failures += "$($test.Kind): $_" }
+        }
+        if ($failures.Count) { throw ($failures -join '; ') }
+        return
+    }
     if ($ServerSmoke -and $env:MODOCS_R073_LAYOUT_BASELINE -eq 'true') {
         $results = @()
         foreach ($distribution in @(@{App=$app; Name='installed'},@{App=$portableApp; Name='portable'})) {

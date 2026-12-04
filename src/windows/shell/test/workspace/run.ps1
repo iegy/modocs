@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Evidence, [switch]$TemplateOnly, [switch]$MixedOnly, [switch]$WriterOnly, [switch]$LayoutOnly, [switch]$SheetsOnly)
+param([Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Evidence, [switch]$TemplateOnly, [switch]$MixedOnly, [switch]$WriterOnly, [switch]$LayoutOnly, [switch]$SheetsOnly, [switch]$SlideCloseOnly)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 New-Item -ItemType Directory -Force $Evidence | Out-Null
@@ -32,6 +32,8 @@ $phases = if ($WriterOnly -and $env:MODOCS_R08_SCOPED -ceq 'true') {
     'writer-print'
 } elseif ($SheetsOnly) {
     'sheets'
+} elseif ($SlideCloseOnly) {
+    'slide-close'
 } elseif ($LayoutOnly) {
     'tab-layout'
 } elseif ($WriterOnly) {

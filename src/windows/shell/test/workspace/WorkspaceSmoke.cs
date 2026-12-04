@@ -109,12 +109,26 @@ internal static class WorkspaceSmoke
         Console.WriteLine("{0}: tab={1} busy={2} dirty={3} selected={4} embedded={5} enginePID={6} foreground={7}",
             stage, tab.Id, tab.Busy, tab.Dirty, shell.Current == tab,
             Shell.IsChild(tab.Surface.Handle, tab.Child), enginePid, GetForegroundWindow());
+        var elapsed=Stopwatch.StartNew();
         using (var timer = new Timer { Interval = 100 }) {
             timer.Tick += delegate {
                 var popup = GetLastActivePopup(shell.Handle);
-                if (popup != shell.Handle && popup != IntPtr.Zero) {
+                if (popup != shell.Handle && popup != IntPtr.Zero && IsWindowVisible(popup)) {
                     timer.Stop();
-                    Console.WriteLine("{0}: popup={1} foreground={2}", stage, popup, GetForegroundWindow());
+                    var caption=new System.Text.StringBuilder(128);
+                    GetWindowText(popup,caption,caption.Capacity);
+                    var dialog=Application.OpenForms.Cast<Form>().FirstOrDefault(form=>form.Handle==popup);
+                    Console.WriteLine("{0}: popup={1} foreground={2} form={3} title={4} elapsed-ms={5}",
+                        stage,popup,GetForegroundWindow(),dialog==null ? "native" : dialog.Name,caption,elapsed.ElapsedMilliseconds);
+                    if (tab.Extension==".odp" || tab.Extension==".pptx" || tab.Extension==".ppt") {
+                        string folder=Environment.GetEnvironmentVariable("MODOCS_GUI_DIAGNOSTICS");
+                        string name="presentation-close-"+tab.Id.ToString();
+                        shell.ExportDiagnosticReport(Path.Combine(folder,name+".txt"));
+                        Capture(shell,folder,name);
+                        // Preserve the failure and release only the shell's unexpected confirmation.
+                        if (dialog!=null && (dialog.Name=="CloseEditor" || dialog.Name=="SaveCopyBeforeClosing"))
+                            ((Button)dialog.Controls.Find("cancel",true).Single()).PerformClick();
+                    }
                 }
             };
             timer.Start();
@@ -2553,6 +2567,10 @@ internal static class WorkspaceSmoke
                     await CheckChartPivotCreation(shell,args[1],args[2]);
                     await CheckSortFilterDirection(shell,args[1]);
                     await CheckArabicCell(shell,args[1],args[2]);
+                }
+                else if (args[0] == "slide-close") {
+                    await CheckPresentationFormats(shell,args[1],args[2]);
+                    await CheckSlideStructure(shell,args[1],args[2]);
                 }
                 else if (args[0] == "tab-layout") await CheckTabLayoutAfterLocaleSwitch(shell,args[1],args[2]);
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);
