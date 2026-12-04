@@ -1,5 +1,9 @@
 # Current handoff — Windows First (2026-12-03)
 
+## Current Windows diagnosis
+
+Staged Windows run 47359986480 at 6f89f44 timed out closing the edited chart workbook. The archived artifact SHA-256 matches d1768d87d907c571422d6b3d6da550a3a4101aa58c6e77127e12463ac74f707a. Independent inspection passed B2=10, SUM=16, chart, filter, panes, conditional rule and protection. Tab 17 remained native-modified immediately after setModified(False), with saved and current generations both 3. The shell opened its dirty-close prompt. Preserve that safeguard. Check the embedded chart modification state and verify later edits still prompt. See evidence/r09/staged-6f89f44. Combined run 47361439793 is in progress and its engine proof passed.
+
 ## Operator handoff · 4 December 2026
 
 **Resume R09 on draft [PR #19](https://github.com/iegy/modocs/pull/19), branch `feature/r09-mo-sheets`.** Verified implementation SHA `0073f420165aa674c845a87750af88217be55a58`; develop is still `74659ef27e070737f8b5ceff58a16ac28c95b981`. The following checkpoint adds evidence and relay records. Fetch the branch head and match it to the latest PR checkpoint comment. R09 is in progress; R10 is pending.
