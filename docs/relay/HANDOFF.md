@@ -1,5 +1,11 @@
 # Current handoff — Windows First (2026-12-03)
 
+## Chart save correction
+
+The release-matched Linux engine reproduced the staged Windows dirty-close failure. After protected publication, the workbook still reported modified because its embedded chart remained modified. Resetting the saved chart and workbook cleared the native flag, and a subsequent B2 edit set it again. The independent advanced-workbook inspector passed on evidence/r09/linux-chart-save/edited-features.xlsx. The editor now establishes the chart baseline after successful publication while input is disabled. The Windows gate checks native dirty state before close; verify on the changed binary in both packages.
+
+Both requested Windows runs reproduced the same dirty-close popup on tab 17. The combined 0073f42 staged archive matches SHA-256 4a3798915e036b1e7ec9225dbbd5352253a27480f9add61de53aed8d7cb1dc13. Its saved workbook passed the independent inspector. See evidence/r09/staged-0073f42. Neither run reached the subsequent table and Arabic scenarios or produced packages. Follow the corrected build from this checkpoint.
+
 ## Current Windows diagnosis
 
 Staged Windows run 47359986480 at 6f89f44 timed out closing the edited chart workbook. The archived artifact SHA-256 matches d1768d87d907c571422d6b3d6da550a3a4101aa58c6e77127e12463ac74f707a. Independent inspection passed B2=10, SUM=16, chart, filter, panes, conditional rule and protection. Tab 17 remained native-modified immediately after setModified(False), with saved and current generations both 3. The shell opened its dirty-close prompt. Preserve that safeguard. Check the embedded chart modification state and verify later edits still prompt. See evidence/r09/staged-6f89f44. Combined run 47361439793 is in progress and its engine proof passed.

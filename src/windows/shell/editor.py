@@ -738,6 +738,16 @@ class Editor:
             self.toolkit.waitUntilAllIdlesDispatched()
             model("store-idles-drained")
             doc.setModified(False)
+            # Calc includes embedded chart models when querying the workbook's
+            # modified flag. Reset only charts covered by this successful save,
+            # while native input is still disabled.
+            if ext in (".xlsx", ".ods") and doc.isModified():
+                for sheet in doc.Sheets:
+                    for chart in sheet.Charts:
+                        component = chart.EmbeddedObject
+                        if component.isModified():
+                            component.setModified(False)
+                doc.setModified(False)
             events.saved = events.generation
             model("clean-baseline")
             send(event="clean", tab=tab)

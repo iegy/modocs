@@ -1591,6 +1591,8 @@ internal static class WorkspaceSmoke
             cells["B4"].Elements().Any(x=>x.Name.LocalName=="v" && (double)x==16),
             "Native edit reached B2 and recalculated B4 before packaging");
         Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve original feature workbook bytes");
+        var state=await tab.Editor.Call(new {cmd="dirty",tab=tab.Id});
+        Require(!(bool)state["dirty"],"Published chart workbook closes without a save prompt");
         await CloseTemplate(shell,tab,"Close edited feature workbook");
         Require(await shell.OpenDocument(copy),"Reopen edited feature workbook " + shell.LastError);
         Capture(shell,evidence,"reopened-features");
