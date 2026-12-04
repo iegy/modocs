@@ -1385,8 +1385,30 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS XLSX print cancellation, timeout, immediate close and unavailable printer");
     }
 
+    static async Task CheckCalcTemplate(Shell shell,string evidence,string fixtures)
+    {
+        string source=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","budget.xltx"));
+        byte[] original=File.ReadAllBytes(source);
+        Require(await shell.OpenDocument(source),"Open the protected Calc template " + shell.LastError);
+        var tab=shell.Current;
+        Require(tab.Extension==".xlsx" && !tab.HasSaveTarget && !tab.ReadOnly && Shell.IsChild(tab.Surface.Handle,tab.Child),
+            "Template creates an editable embedded workbook");
+        string copy=Path.Combine(evidence,"budget-from-template.xlsx");
+        Require(await shell.SaveDocument(tab,copy),"Publish the new workbook " + shell.LastError);
+        var cell=Part(copy,"xl/worksheets/sheet1.xml").Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")=="B4");
+        Require(cell.Elements().Any(x=>x.Name.LocalName=="f" && x.Value=="SUM(B2:B3)") &&
+            cell.Elements().Any(x=>x.Name.LocalName=="v" && x.Value=="13"),"Published workbook preserves the calculated budget");
+        Require(original.SequenceEqual(File.ReadAllBytes(source)),"Calc template bytes preserved");
+        await CloseTemplate(shell,tab,"Close new workbook");
+        Require(await shell.OpenDocument(copy),"Reopen the calculated workbook " + shell.LastError);
+        Capture(shell,evidence,"reopened-budget");
+        await CloseTemplate(shell,shell.Current,"Close reopened workbook");
+        Console.WriteLine("PASS protected XLTX creation, formula result and XLSX reopen");
+    }
+
     static async Task Mixed(Shell shell, string evidence, string fixtures)
     {
+        await CheckCalcTemplate(shell,evidence,fixtures);
         await CheckPrintLifecycle(shell,evidence,fixtures);
         await CheckNew(shell,evidence);
         await CheckImage(shell,evidence);

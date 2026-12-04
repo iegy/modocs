@@ -291,6 +291,7 @@ internal sealed partial class Shell : Form
         string ext = path == null ? NewDocumentExtension(template) : Path.GetExtension(path).ToLowerInvariant();
         if (ext == ".dotx") ext = ".docx";
         else if (ext == ".ott") ext = ".odt";
+        else if (ext == ".xltx") ext = ".xlsx";
         if (!WriterFormat(ext) && !new[] { ".xlsx", ".pptx", ".txt", ".pdf", ".png", ".jpg", ".jpeg" }.Contains(ext))
         { message.Text = L("Unsupported file type."); return false; }
         if (lowMemory) {
@@ -588,7 +589,7 @@ internal sealed partial class Shell : Form
     {
         if (closing) return;
         using (var dialog = new OpenFileDialog { Multiselect = true, Filter = filter ??
-            L("Supported files")+"|*.docx;*.odt;*.rtf;*.doc;*.dotx;*.ott;*.xlsx;*.pptx;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
+            L("Supported files")+"|*.docx;*.odt;*.rtf;*.doc;*.dotx;*.ott;*.xlsx;*.xltx;*.pptx;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
             if (dialog.ShowDialog(this)==DialogResult.OK)
                 foreach (string file in dialog.FileNames) await OpenDocument(file);
     }

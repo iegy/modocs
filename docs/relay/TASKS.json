@@ -377,8 +377,10 @@
       ],
       "work": "XLSX/ODS/XLS/CSV/TSV; formula calculation, cell formatting, sheets, charts, sort/filter, conditional formatting, pivot, freeze/protection. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Formula and fidelity checks; no data loss.",
-      "status": "pending",
-      "evidence": [],
+      "status": "in_progress",
+      "evidence": [
+        "Started on verified develop merge 74659ef27e070737f8b5ceff58a16ac28c95b981. Protected XLTX uses the native Calc template filter, a private snapshot and create-only XLSX output. Local tests passed. Windows must verify B4 formula SUM(B2:B3), cached result 13, original bytes and reopen in Setup and Portable."
+      ],
       "blocker": null
     },
     {

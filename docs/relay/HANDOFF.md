@@ -1,6 +1,10 @@
 # Current handoff — Windows First (2026-12-03)
 
-## Active shift · R07.3 Premium UI/UX and Visual Identity
+## Active shift · R09 Mo Sheets
+
+R07.3 merged for development in PR #18 at verified develop `74659ef27e070737f8b5ceff58a16ac28c95b981`. Continue on `feature/r09-mo-sheets`. The first R09 increment opens a real XLTX template privately and publishes an editable XLSX. The Windows mixed suite checks the formula, recalculated result, original template bytes and reopening for both distributions. Inspect that run before another build. XLS/ODS/CSV/TSV, OTS and advanced spreadsheet features need their own fidelity and format-specific protection evidence. The bilingual final owner kit and cold Writer, native client and physical print gates remain active.
+
+## R07.3 development acceptance
 
 ## Current operator
 

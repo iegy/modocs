@@ -163,6 +163,14 @@ class ShellFilesTest(unittest.TestCase):
         with self.assertRaises(ExternalLinkError):
             check_doc_associations(head + pack("<HHH", 0, 1, ord("x")) + bytes(32))
 
+    def test_calc_template_is_a_private_snapshot_and_requires_template_type(self):
+        fixture = ROOT / "tests/fixtures/windows-sheets/budget.xltx"
+        self.assertEqual(snapshot(fixture, self.session).read_bytes(), fixture.read_bytes())
+        mislabeled = self.directory / "renamed.xltx"
+        shutil.copyfile(ROOT / "tests/fixtures/windows-engine/calc.xlsx", mislabeled)
+        with tempfile.TemporaryDirectory(dir=self.directory) as folder, self.assertRaises(ValueError):
+            snapshot(mislabeled, Path(folder))
+
     def test_native_writer_templates_require_real_template_media_types(self):
         for extension in (".ott", ".dotx"):
             with self.subTest(extension=extension):

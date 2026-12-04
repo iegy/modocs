@@ -24,7 +24,7 @@ from editor_trace import ENABLED, trace
 from arabic_tools import edit as edit_arabic
 from arabic_tools import grouped as text_undo, selection as text_selection
 from office_profile import prepare_profile
-from session_files import FORMATS, VIEW_ONLY, WRITER_TEMPLATES, local_path, save_copy, snapshot, update_owned_copy
+from session_files import FORMATS, VIEW_ONLY, OFFICE_TEMPLATES, local_path, save_copy, snapshot, update_owned_copy
 from worker import contain_process_tree
 
 PRINT_LOCK = threading.Lock()
@@ -400,8 +400,8 @@ class Editor:
             if req.get("path"):
                 copy = snapshot(req["path"], folder)
                 url, ext = copy.as_uri(), copy.suffix
-                if ext in WRITER_TEMPLATES:
-                    template_filter, ext = WRITER_TEMPLATES[ext]
+                if ext in OFFICE_TEMPLATES:
+                    template_filter, ext = OFFICE_TEMPLATES[ext]
             else:
                 template = req.get("template", "blank")
                 if template in ("sheet", "budget"):
