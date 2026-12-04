@@ -2,6 +2,8 @@
 
 ## Active shift · R09 Mo Sheets
 
+General CI and the Windows engine proof passed for bb86ceda. Independent inspection of the Windows XLSX found the updated formula A2*B2 and cached result 42. Setup and Portable staging passed. Both-distribution template confirmation runs in job 145102719997. [Original measurements and manifest](evidence/r09/windows-bb86ced/)
+
 R07.3 merged for development in PR #18 at verified develop `74659ef27e070737f8b5ceff58a16ac28c95b981`. Continue on `feature/r09-mo-sheets`. The first R09 increment opens a real XLTX template privately and publishes an editable XLSX. The Windows mixed suite checks the formula, recalculated result, original template bytes and reopening for both distributions. Follow [PR #19](https://github.com/iegy/modocs/pull/19), [Windows run 47349887182](https://github.com/iegy/modocs/actions/runs/47349887182) and [engine proof](https://github.com/iegy/modocs/actions/runs/47349887239) before another build. The [Linux Calc comparison](evidence/r09/linux-calc-baseline/) preserves the actual template and feature round trips, inspector and engine version. XLS/ODS/CSV/TSV, OTS and advanced spreadsheet features need their own fidelity and format-specific protection evidence. The bilingual final owner kit and cold Writer, native client and physical print gates remain active.
 
 ## R07.3 development acceptance

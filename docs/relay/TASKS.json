@@ -380,7 +380,8 @@
       "status": "in_progress",
       "evidence": [
         "Started on verified develop merge 74659ef27e070737f8b5ceff58a16ac28c95b981. Protected XLTX uses the native Calc template filter, a private snapshot and create-only XLSX output. Local tests passed. Windows must verify B4 formula SUM(B2:B3), cached result 13, original bytes and reopen in Setup and Portable.",
-        "PR #19. Preliminary Linux Calc comparison retained the fixture formula and cached result, freeze panes, filter range, number format, one conditional rule, chart series count and protection flags. Independent openpyxl inspection passed. Evidence in evidence/r09/linux-calc-baseline. Follow Windows run 47349887182 on implementation bb86ceda."
+        "PR #19. Preliminary Linux Calc comparison retained the fixture formula and cached result, freeze panes, filter range, number format, one conditional rule, chart series count and protection flags. Independent openpyxl inspection passed. Evidence in evidence/r09/linux-calc-baseline. Follow Windows run 47349887182 on implementation bb86ceda.",
+        "General CI and the Windows engine proof passed for bb86ceda. Independent inspection of the Windows XLSX found the updated formula A2*B2 and cached result 42. Setup and Portable staging passed. Both-distribution template confirmation runs in job 145102719997. [Original measurements and manifest](evidence/r09/windows-bb86ced/)"
       ],
       "blocker": null
     },
