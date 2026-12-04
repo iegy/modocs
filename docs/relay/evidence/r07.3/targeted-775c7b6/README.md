@@ -1,0 +1,5 @@
+# Refreshed R07.3 targeted Windows evidence
+
+The Windows Server 2025 x64 targeted job verified the Setup and Portable bytes compiled at `775c7b6974448bb647c616f89fb3ece43fd01807`. Both package SHA-256 values match the staged job manifest. The original 21 screenshots and normalized raw scenario logs were recovered from GitHub artifact 15839962659. [Targeted Windows job](https://github.com/iegy/modocs/actions/runs/47333525915/job/145046871694) · [Original archive](https://github.com/iegy/modocs/actions/runs/47333525915/artifacts/15839962659) · [Package hashes](SHA256SUMS)
+
+The live Arabic editor passed all four themes in both tab orientations, RTL menus and panes, protected restore and native installer pointer checks. At 96 DPI the minimum 640 × 420 frame held a 255 × 286 native editor viewport. At measured 120 DPI the 796 × 513 scaled minimum held a 294 × 352 viewport. The physical pointer triggered the real native Writer tooltip «اضبط تباعد الأسطر». [Arabic tabs and palettes](hybrid-layout/) · [125% DPI](scaled-layout/) · [Tooltip crop](native-hover/ar-native-line-spacing-tooltip.png) · [Arabic Setup](localized-setup/)

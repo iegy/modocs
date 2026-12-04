@@ -25,6 +25,8 @@ jobs:
       package_run: ${{ steps.check.outputs.package_run }}
       baseline: ${{ steps.check.outputs.baseline }}
       writer_only: ${{ steps.scope.outputs.writer_only }}
+      reuse_hybrid: ${{ steps.check.outputs.reuse_hybrid }}
+      reuse_performance: ${{ steps.check.outputs.reuse_performance }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -48,6 +50,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           SOURCE_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          R073_REVIEW: ${{ github.head_ref == 'feature/r07-3-premium-ui' }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           build=true
@@ -109,6 +112,18 @@ jobs:
               build=false
               package_run=$run
               echo "Using package and x64 GUI evidence from run $run ($sha)." >> "$GITHUB_STEP_SUMMARY"
+              if [[ "$R073_REVIEW" == true ]]; then
+                if git diff --quiet "$sha" HEAD -- src/windows/r072-acceptance && \
+                   jq -e 'any(.jobs[]; .name == "hybrid-acceptance" and .conclusion == "success")' <<< "$jobs" >/dev/null; then
+                  echo "reuse_hybrid=true" >> "$GITHUB_OUTPUT"
+                  echo "Reusing the targeted desktop results for this package from run $run." >> "$GITHUB_STEP_SUMMARY"
+                fi
+                if git diff --quiet "$sha" HEAD -- src/windows/shell/test/{Performance.cs,ReferencePerformance.cs,performance.ps1,reference-performance.ps1} && \
+                   jq -e 'any(.jobs[]; .name == "compare-performance" and .conclusion == "success")' <<< "$jobs" >/dev/null; then
+                  echo "reuse_performance=true" >> "$GITHUB_OUTPUT"
+                  echo "Reusing the comparison and low-memory samples for this package from run $run." >> "$GITHUB_STEP_SUMMARY"
+                fi
+              fi
               break
             fi
           done < <(jq -r --argjson repo "$SOURCE_REPO_ID" '.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == $repo) | [.workflow_run.id,.workflow_run.head_sha] | @tsv' <<< "$artifacts")
@@ -158,6 +173,9 @@ jobs:
           if ($failed.Count) { throw "Isolated gates failed ($($failed -join ', '))" }
       - name: Exercise native editor and keyboard input
         run: ./src/windows/shell/test/run.ps1 -App "$env:RUNNER_TEMP/r05/MoDocs" -Evidence "$env:RUNNER_TEMP/r05/gui"
+      - name: Verify real tab reordering after an Arabic startup
+        if: github.head_ref == 'feature/r07-3-premium-ui'
+        run: ./src/windows/shell/test/workspace/run.ps1 -App "$env:RUNNER_TEMP/r05/MoDocs" -Evidence "$env:RUNNER_TEMP/r05/gui/tab-layout" -LayoutOnly
       - name: Package EXE and portable ZIP
         run: ./src/windows/shell/package.ps1 -Work "$env:RUNNER_TEMP/r05"
       - name: Upload test packages
@@ -194,9 +212,19 @@ jobs:
           path: ${{ runner.temp }}/r05/packages
           github-token: ${{ github.token }}
           run-id: ${{ needs.inputs.outputs.package_run || github.run_id }}
+      - name: Retrieve earlier packaged results for identical package digests
+        if: github.head_ref == 'feature/r07-3-premium-ui' && needs.inputs.outputs.package_run != ''
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: R05-GUI-packaged-Server-x64
+          path: ${{ runner.temp }}/r05/previous-gui
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.inputs.outputs.package_run }}
       - name: Exercise packaged x64 app on an isolated Windows Server desktop
         env:
           MODOCS_R08_SCOPED: ${{ needs.inputs.outputs.writer_only }}
+          MODOCS_R073_VISUAL: ${{ github.head_ref == 'feature/r07-3-premium-ui' }}
         run: ./src/windows/shell/test/client.ps1 -ServerSmoke -Work "$env:RUNNER_TEMP/r05"
       - name: Upload packaged Server evidence
         if: always()
@@ -208,8 +236,9 @@ jobs:
   hybrid-acceptance:
     needs: [inputs, package]
     if: >-
-      always() && !cancelled() &&
-      (github.head_ref == 'feature/r07-2-hybrid-design' || github.head_ref == 'feature/r08-mo-writer') &&
+      always() && !cancelled() && needs.inputs.outputs.reuse_hybrid != 'true' &&
+      (github.head_ref == 'feature/r07-2-hybrid-design' || github.head_ref == 'feature/r08-mo-writer' ||
+        github.head_ref == 'feature/r07-3-premium-ui') &&
       needs.inputs.result == 'success' && (needs.package.result == 'success' || needs.inputs.outputs.package_run != '')
     permissions:
       contents: read
@@ -241,6 +270,7 @@ jobs:
     needs: [inputs, package]
     if: >-
       always() && !cancelled() && needs.inputs.result == 'success' && needs.inputs.outputs.writer_only != 'true' &&
+      needs.inputs.outputs.reuse_performance != 'true' &&
       (needs.package.result == 'success' || needs.inputs.outputs.package_run != '')
     runs-on: windows-2025
     timeout-minutes: 40
@@ -331,7 +361,7 @@ jobs:
   inspect-writer-print:
     needs: packaged-server-smoke
     if: >-
-      !cancelled() && github.head_ref == 'feature/r08-mo-writer' &&
+      !cancelled() && (github.head_ref == 'feature/r08-mo-writer' || github.head_ref == 'feature/r07-3-premium-ui') &&
       (needs.packaged-server-smoke.result == 'success' || needs.packaged-server-smoke.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -348,12 +378,14 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y poppler-utils python3-pil
           /usr/bin/python3 src/windows/shell/test/inspect_print.py --writer gui
   verified-packages:
-    needs: [inputs, packaged-server-smoke, inspect-active-export, inspect-printed-pages, inspect-writer-print, compare-performance]
+    needs: [inputs, packaged-server-smoke, hybrid-acceptance, inspect-active-export, inspect-printed-pages, inspect-writer-print, compare-performance]
     if: >-
       !cancelled() && needs.inputs.result == 'success' && needs.packaged-server-smoke.result == 'success' &&
       needs.inspect-active-export.result == 'success' && needs.inspect-printed-pages.result == 'success' &&
+      (github.head_ref != 'feature/r07-3-premium-ui' || needs.hybrid-acceptance.result == 'success' ||
+        needs.inputs.outputs.reuse_hybrid == 'true') &&
       (needs.inspect-writer-print.result == 'success' || needs.inspect-writer-print.result == 'skipped') &&
-      needs.compare-performance.result == 'success'
+      (needs.compare-performance.result == 'success' || needs.inputs.outputs.reuse_performance == 'true')
     runs-on: ubuntu-latest
     permissions:
       actions: read

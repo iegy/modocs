@@ -17,6 +17,7 @@ jobs:
     outputs:
       package_run: ${{ steps.inputs.outputs.package_run }}
       artifact_id: ${{ steps.inputs.outputs.artifact_id }}
+      r073_layout_baseline: ${{ steps.inputs.outputs.r073_layout_baseline }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -32,9 +33,14 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           SOURCE_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           wf=.github/workflows/windows-shell.yml
           api="repos/$GITHUB_REPOSITORY/actions"
+          if [[ "$HEAD_REF" == 'feature/r07-3-premium-ui' && -n "$BEFORE" ]] && git cat-file -e "$BEFORE^{commit}" && \
+              ! git diff --quiet "$BEFORE" "$HEAD_SHA" -- .github/workflows/r072-acceptance.yml; then
+            echo "r073_layout_baseline=true" >> "$GITHUB_OUTPUT"
+          fi
           if [[ -n "$BEFORE" ]] && git cat-file -e "$BEFORE^{commit}" && \
               git diff --quiet "$BEFORE" "$HEAD_SHA" -- src/windows/r072-acceptance; then
             echo "No targeted desktop checks changed in this increment." >> "$GITHUB_STEP_SUMMARY"
@@ -60,6 +66,45 @@ jobs:
             exit 0
           done < <(jq -r --argjson repo "$SOURCE_REPO_ID" '.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == $repo) | [.id,.workflow_run.id,.workflow_run.head_sha] | @tsv' <<< "$artifacts")
           echo "No matching package exists yet. The Windows shell workflow owns the build and desktop checks for changed application inputs." >> "$GITHUB_STEP_SUMMARY"
+  r073-layout-baseline:
+    needs: inputs
+    if: needs.inputs.outputs.r073_layout_baseline == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Retrieve the earlier package with the observed rail overlap
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: 15841561547
+          run-id: 47333525915
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/r073-baseline/packages
+      - name: Compare Installed and Portable startup language and palette on the old package
+        env:
+          MODOCS_R073_LAYOUT_BASELINE: true
+        run: |
+          $packages = "$env:RUNNER_TEMP/r073-baseline/packages"
+          $known = @{
+            'MoDocs-portable-x64.zip' = '105d8b4a4f92d115d1185c95a0e8cddd14ef2fa830fec66bb414e7689b825453'
+            'MoDocs-setup-x64.exe' = '1feb2daaa05f60ca92a00f9699204f79a0f364149e2323dde4b54f5eae6f824f'
+          }
+          foreach ($package in $known.Keys) {
+            if ((Get-FileHash "$packages/$package").Hash.ToLowerInvariant() -cne $known[$package]) {
+              throw "Layout baseline package digest mismatch for $package"
+            }
+          }
+          ./src/windows/shell/test/client.ps1 -ServerSmoke -Work "$env:RUNNER_TEMP/r073-baseline"
+          Get-Content "$env:RUNNER_TEMP/r073-baseline/gui/layout-cases.csv"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: R07.3-tab-layout-baseline-775c7b6
+          path: ${{ runner.temp }}/r073-baseline/gui/
+          retention-days: 14
+          if-no-files-found: error
   desktop:
     needs: inputs
     if: needs.inputs.outputs.package_run != ''

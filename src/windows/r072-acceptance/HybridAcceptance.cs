@@ -82,7 +82,6 @@ internal static partial class HybridAcceptance
 
     [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
     [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr window);
-    [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr window,int item);
 
     static async Task CloseSyntheticTabs(Shell shell,string evidence) {
         var host=Children(shell).OfType<DocumentHost>().Single();
@@ -94,10 +93,12 @@ internal static partial class HybridAcceptance
                 return closing.IsCompleted || popup!=IntPtr.Zero && popup!=shell.Handle && IsWindowVisible(popup);
             },"Close the synthetic editor fixture",18000);
             if(!closing.IsCompleted) {
-                var text=VisibleChildren(popup).Select(WindowText);
-                Require(text.Contains("حفظ نسخة قبل الإغلاق؟"),"Only the expected Arabic save-copy prompt can be dismissed");
+                var dialog=Application.OpenForms["SaveCopyBeforeClosing"];
+                var discard=dialog==null ? null : dialog.Controls.Find("discard",true).SingleOrDefault();
+                Require(discard!=null && discard.Text=="تجاهل التعديلات" && dialog.RightToLeftLayout,
+                    "Only the expected mirrored Arabic Save Copy prompt can be dismissed");
                 SaveScreen(WindowBounds(popup),Path.Combine(evidence,"ar-discard-synthetic-tab-"+document.Id+".png"));
-                ClickWindow(GetDlgItem(popup,7));
+                ClickWindow(discard.Handle);
                 await Wait(()=>closing.IsCompleted,"Close synthetic fixture after choosing No",18000);
             }
             Require(await closing,"Synthetic fixture closed through the normal workspace action");
@@ -224,6 +225,8 @@ internal static partial class HybridAcceptance
         Console.WriteLine("PASS four palettes in both Arabic tab orientations on a live editor.");
     }
 
+    [DllImport("dwmapi.dll")] static extern int DwmFlush();
+
     static async Task CheckCompactWorkspace(Shell shell,string evidence,DocumentHost host,ToolStrip strip,DocumentTab editor,IntPtr handle,uint dpi)
     {
         shell.Size=new Size(Math.Max(shell.MinimumSize.Width,640),Math.Max(shell.MinimumSize.Height,420));
@@ -234,6 +237,12 @@ internal static partial class HybridAcceptance
         Console.WriteLine("Compact frame {0} preserves editor viewport {1}",shell.Size,editor.Surface.ClientSize);
         Require(editor.Child==handle && Shell.IsChild(host.Handle,handle) && strip.Visible,"Compact layout preserves native attachment and tab access");
         var dialog=await OpenArabicSettings(shell);
+        var apply=(Button)dialog.Controls.Find("apply",true).Single();
+        var center=new Point(apply.ClientSize.Width/2,apply.ClientSize.Height/2);
+        await Wait(()=>apply.Visible && WindowFromPoint(apply.PointToScreen(center))==apply.Handle,
+            "Visible Arabic Settings Apply button owns its screen position");
+        dialog.Refresh();
+        Require(DwmFlush()==0,"Wait for the composed Settings frame");
         Capture(dialog,evidence,"ar-compact-settings");
         bool mirroredAndContained=dialog.RightToLeft==RightToLeft.Yes && dialog.RightToLeftLayout
             && Screen.FromHandle(dialog.Handle).WorkingArea.Contains(dialog.Bounds);

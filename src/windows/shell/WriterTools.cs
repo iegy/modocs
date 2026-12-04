@@ -13,6 +13,12 @@ internal sealed partial class Shell
     readonly ToolStripDropDownButton writerPage=new ToolStripDropDownButton();
     readonly ToolStripDropDownButton writerStyles=new ToolStripDropDownButton();
     readonly ToolStripDropDownButton writerReview=new ToolStripDropDownButton();
+    readonly ToolStripDropDownButton writerFormatting=new ToolStripDropDownButton { Name="writerFormatting" };
+    static readonly string[][] WriterFormatGroups = {
+        new[]{"cut", "Cut", "copy", "Copy", "paste", "Paste"},
+        new[]{"bold", "Bold", "italic", "Italic", "underline", "Underline"},
+        new[]{"undo", "Undo", "redo", "Redo"}
+    };
 
     static bool WriterFormat(string extension) {
         return extension==".docx" || extension==".odt" || extension==".rtf" || extension==".doc";
@@ -30,12 +36,15 @@ internal sealed partial class Shell
     }
 
     void InitWriterTools() {
+        tools.Items.Insert(tools.Items.IndexOf(buttons["writerSearch"]),writerFormatting);
         tools.Items.Insert(tools.Items.IndexOf(buttons["writerSearch"]),writerInsert);
         tools.Items.Insert(tools.Items.IndexOf(buttons["writerSearch"]),writerPage);
         tools.Items.Insert(tools.Items.IndexOf(buttons["writerSearch"]),writerStyles);
         writerInsert.DropDown.Renderer=workspaceRenderer;
         writerPage.DropDown.Renderer=workspaceRenderer;
         writerStyles.DropDown.Renderer=workspaceRenderer;
+        writerFormatting.DropDown.Renderer=workspaceRenderer;
+        writerFormatting.DropDownOpening+=async delegate { await OpenWriterFormatting(); };
         tools.Items.Insert(tools.Items.IndexOf(buttons["writerTrack"])+1,writerReview);
         writerReview.DropDown.Renderer=workspaceRenderer;
         writerReview.DropDownOpening+=delegate {
@@ -105,13 +114,15 @@ internal sealed partial class Shell
     }
 
     void RefreshWriterTools(DocumentTab tab,bool showHome) {
-        writerStyles.Visible=writerPage.Visible=writerInsert.Visible=buttons["writerSearch"].Visible=!showHome && WriterDocument(tab);
-        writerStyles.Enabled=writerPage.Enabled=writerInsert.Enabled=buttons["writerSearch"].Enabled=CanUseWriterTools(tab);
+        writerFormatting.Visible=writerStyles.Visible=writerPage.Visible=writerInsert.Visible=buttons["writerSearch"].Visible=!showHome && WriterDocument(tab);
+        writerFormatting.Enabled=writerStyles.Enabled=writerPage.Enabled=writerInsert.Enabled=buttons["writerSearch"].Enabled=CanUseWriterTools(tab);
+        writerFormatting.Text=writerFormatting.AccessibleName=L("Formatting");
         writerInsert.Text=writerInsert.AccessibleName=L("Insert");
         writerInsert.DropDown.RightToLeft=arabic ? RightToLeft.Yes : RightToLeft.No;
         writerPage.Text=writerPage.AccessibleName=L("Page layout");
         writerStyles.Text=writerStyles.AccessibleName=L("Paragraph styles");
         writerStyles.DropDown.RightToLeft=writerPage.DropDown.RightToLeft=writerInsert.DropDown.RightToLeft;
+        writerFormatting.DropDown.RightToLeft=writerInsert.DropDown.RightToLeft;
         var tracking=buttons["writerTrack"];
         tracking.Text=tracking.AccessibleName=L("Track changes");
         tracking.Visible=!showHome && WriterPackageFormat(tab);
@@ -119,9 +130,49 @@ internal sealed partial class Shell
         tracking.Checked=tab!=null && tab.TrackingChanges;
         tracking.ToolTipText=tracking.Text+" (Ctrl+Shift+E)";
         writerReview.Text=writerReview.AccessibleName=L("Review changes");
-        writerReview.Visible=tracking.Visible;
+        writerReview.Available=tracking.Available;
         writerReview.Enabled=tracking.Enabled;
         writerReview.DropDown.RightToLeft=writerInsert.DropDown.RightToLeft;
+    }
+
+    async Task OpenWriterFormatting()
+    {
+        var tab=Current;
+        var items=writerFormatting.DropDownItems;
+        while(items.Count>0) items[0].Dispose();
+        if(!CanUseWriterTools(tab)) return;
+        var commands=new Dictionary<string,ToolStripMenuItem>();
+        foreach(var group in WriterFormatGroups) {
+            if(items.Count>0) items.Add(new ToolStripSeparator());
+            for(int i=0;i<group.Length;i+=2) {
+                string action=group[i];
+                string label=L(group[i+1]);
+                var item=new ToolStripMenuItem(label) { Name=action,AccessibleName=label,Enabled=false };
+                item.Click+=async delegate {
+                    if (Current!=tab) return;
+                    await ExecuteWriterCommand(tab,new {cmd="writer_format",tab=tab.Id,action});
+                    await FocusTab(tab);
+                };
+                commands.Add(action,item);
+                items.Add(item);
+            }
+        }
+        try {
+            var result=await tab.Editor.Call(new {cmd="writer_format_state",tab=tab.Id});
+            if(Current!=tab || !CanUseWriterTools(tab) || !writerFormatting.DropDown.Visible ||
+                !items.Contains(commands["bold"])) return;
+            var states=(Dictionary<string,object>)result["states"];
+            foreach(var command in commands) {
+                var state=(Dictionary<string,object>)states[command.Key];
+                command.Value.Enabled=(bool)state["enabled"];
+                bool toggle=command.Key=="bold" || command.Key=="italic" || command.Key=="underline";
+                if(toggle && command.Value.Enabled)
+                    command.Value.CheckState=state["checked"]==null ? CheckState.Indeterminate :
+                        (bool)state["checked"] ? CheckState.Checked : CheckState.Unchecked;
+            }
+        } catch (Exception ex) {
+            if (Current==tab && !tab.IsDisposed) Error(ex);
+        }
     }
 
     async Task InsertWriterContents(DocumentTab tab) {

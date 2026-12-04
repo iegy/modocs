@@ -1,0 +1,41 @@
+Apply settings dark=False arabic=False
+Capture en-light | 1040x720 | DPI 96 | en | ocean | light
+Apply settings dark=True arabic=False
+Capture en-dark | 1040x720 | DPI 96 | en | ocean | dark
+Apply settings dark=False arabic=True
+Capture ar-light | 1040x720 | DPI 96 | ar | ocean | light
+Apply settings dark=True arabic=True
+Capture ar-dark | 1040x720 | DPI 96 | ar | ocean | dark
+Capture ar-about | 460x300 | DPI 96 | ar | ocean | dark
+Capture ar-settings | 460x550 | DPI 96 | ar | ocean | dark
+Search for الرئيسية
+Open template محضر اجتماع
+Close saved template: tab=1 busy=False dirty=False selected=True embedded=True enginePID=7440 foreground=3932684
+Close saved template: closed=True error=(none)
+Close reopened template: tab=2 busy=False dirty=False selected=True embedded=True enginePID=7440 foreground=3932684
+Close reopened template: closed=True error=(none)
+Created, saved and reopened minutes.docx
+Search for Home
+Open template Expense sheet
+Close saved template: tab=3 busy=False dirty=False selected=True embedded=True enginePID=8224 foreground=3932684
+Close saved template: closed=True error=(none)
+Close reopened template: tab=4 busy=False dirty=False selected=True embedded=True enginePID=8224 foreground=3932684
+Close reopened template: closed=True error=(none)
+Created, saved and reopened budget.xlsx
+Open template Title slide
+Close saved template: tab=5 busy=False dirty=False selected=True embedded=True enginePID=8224 foreground=3932684
+Close saved template: closed=True error=(none)
+Close reopened template: tab=6 busy=False dirty=False selected=True embedded=True enginePID=8224 foreground=3932684
+Close reopened template: closed=True error=(none)
+Created, saved and reopened title.pptx
+PASS embedded Office interface locale en-US and line spacing tooltip metadata: Set Line Spacing
+Capture workspace-panels | 1040x720 | DPI 96 | en | ocean | light
+Start hardware-style tab drag
+Released hardware-style tab drag
+Capture vertical-tabs | 1040x720 | DPI 96 | en | ocean | light
+PASS pin, reorder, vertical layout, tab search, close others and reopen.
+Capture violet-live-editor | 1040x720 | DPI 96 | en | violet | light
+PASS embedded Office interface locale en-US and line spacing tooltip metadata: Set Line Spacing
+Capture writer-close-prompt | 456x203 | DPI 96 | ar | violet | dark
+PASS embedded Office interface locale ar and line spacing tooltip metadata: اضبط تباعد الأسطر
+PASS themes, RTL, templates, search, recent files, favorite and settings.

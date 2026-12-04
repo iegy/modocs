@@ -1,0 +1,1 @@
+Portable EXE opened the fixture from argv with a visible Office descendant and closed cleanly.

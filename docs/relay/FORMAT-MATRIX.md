@@ -42,3 +42,17 @@ All cells below describe approved work awaiting fixture and package evidence. R2
 | RAR | Pending entry browsing and workspace document opening | Creation outside R15 scope / Pending extraction | Pending selected extraction. Archive updates outside R15 scope | Pending compatible password-protected extraction. Encryption creation outside R15 scope |
 
 For every implemented format, record independently inspected outputs, integrity results, cancellation, atomic writes and resource/path safeguards in the R15 report. Advertise only proven operations.
+
+## Mo Automation and Mo Batch operation matrix
+
+The following approved rows await workflow evidence. In R13–R16 record exact input format, output format, verified operation and limits, adapter and version, preflight policy, a real fixture, result inspection and original hashes where applicable. Reuse the editor and tool capabilities above. A verified editor action becomes an Automation action after checking the adapter and chain end to end. [Owner approval](https://github.com/iegy/modocs/pull/18#issuecomment-7411401069)
+
+| Operation | First owning phase | Evidence to record |
+|---|---|---|
+| Rename and organize local images, documents and general files. Detect content duplicates | R13 | File scope and unchanged content, extension policy, metadata sort coverage, collisions, byte verification and recoverable journal |
+| Office/PDF and image conversion, compression, resize, watermark, explicit metadata cleaning, supported page/image/text extraction | R13 and the relevant editor/tool phase | Each input-output pair, formatting/quality limits and independent validation, explicit selection of any privacy removal |
+| Enhanced images or scans to OCR text or searchable PDF | R14 | Supported Arabic/English images, extraction accuracy, page order and verified searchable output |
+| ZIP/TAR/7Z/GZIP creation and verified read operations, RAR browse/extract, read-only Mo Rescue | R15 | The per-archive limitations above, integrity tests, supported damaged inputs and recoverable results |
+| Authorized encrypted backup through Mo Vault | R16 | Source and restored hashes, approved file scope, authenticated encryption and recovery evidence |
+
+R22 validates eligible chains with actual outputs from each adapter. R19 imports this verified matrix and supported limitations into both searchable manual editions. [Manual scope](MASTER-PLAN.md#r19-modocs-comprehensive-user-manual)

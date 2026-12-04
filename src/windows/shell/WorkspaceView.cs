@@ -12,6 +12,9 @@ internal sealed partial class Shell
     readonly TextBox propertiesPath = new TextBox { Dock=DockStyle.Top,ReadOnly=true,TabStop=true,RightToLeft=RightToLeft.No };
     readonly Label propertiesName = new Label { Dock=DockStyle.Top,AutoEllipsis=true,Height=30 };
     readonly Label propertiesState = new Label { Dock=DockStyle.Top,AutoEllipsis=true,Height=28 };
+    readonly ToolStripSeparator editingGroup = new ToolStripSeparator();
+    readonly ToolStripSeparator outputGroup = new ToolStripSeparator();
+    readonly ToolStripSeparator utilityGroup = new ToolStripSeparator();
     bool compactRibbon, showNavigation, showProperties, propertiesFirst, distractionFree, fullScreen, updatingNavigator;
     int normalStyle;
     Rectangle normalBounds;
@@ -21,6 +24,31 @@ internal sealed partial class Shell
     static extern int GetWorkspaceWindowStyle(IntPtr window,int request);
     [DllImport("user32.dll", EntryPoint="SetWindowLongW")]
     static extern int SetWorkspaceWindowStyle(IntPtr window,int request,int style);
+
+    void InstallWorkspaceLayout()
+    {
+        // The chrome can recreate WinForms handles when switching direction.
+        // Explicit rows keep the document host out of the chrome's hit area.
+        var layout=new TableLayoutPanel {
+            Dock=DockStyle.Fill,ColumnCount=1,RowCount=4,GrowStyle=TableLayoutPanelGrowStyle.FixedSize,
+            Margin=Padding.Empty,Padding=Padding.Empty
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var body=new Panel { Dock=DockStyle.Fill,Margin=Padding.Empty };
+        body.Controls.Add(tabs);
+        body.Controls.Add(home);
+        header.Margin=tools.Margin=status.Margin=Padding.Empty;
+        header.Dock=tools.Dock=status.Dock=DockStyle.Fill;
+        layout.Controls.Add(header,0,0);
+        layout.Controls.Add(tools,0,1);
+        layout.Controls.Add(body,0,2);
+        layout.Controls.Add(status,0,3);
+        Controls.Add(layout);
+    }
 
     void InitWorkspaceView()
     {
@@ -86,6 +114,19 @@ internal sealed partial class Shell
         return !previous;
     }
 
+    void GroupWorkspaceCommands()
+    {
+        tools.Items.Insert(tools.Items.IndexOf(writerFormatting),editingGroup);
+        tools.Items.Insert(tools.Items.IndexOf(buttons["print"]),outputGroup);
+        tools.Items.Insert(tools.Items.IndexOf(buttons["convert"]),utilityGroup);
+    }
+
+    void RefreshRibbonGroups(DocumentTab tab)
+    {
+        editingGroup.Available=WriterDocument(tab) && !homeSelected;
+        outputGroup.Available=utilityGroup.Available=tab!=null && !homeSelected;
+    }
+
     void ToggleFullScreen()
     {
         const int styleIndex=-16;
@@ -111,9 +152,10 @@ internal sealed partial class Shell
     {
         viewLink.Text=viewLink.AccessibleName=L("View");
         bool showChrome=!distractionFree || showHome;
-        header.Visible=tools.Visible=status.Visible=showChrome;
+        header.Visible=showChrome;
+        tools.Visible=showChrome && !showHome;
         tabs.ShowTabStrip(showChrome);
-        tools.Padding=compactRibbon ? new Padding(4,1,4,1) : new Padding(8,4,8,4);
+        tools.Padding=compactRibbon ? new Padding(5,1,5,1) : new Padding(9,5,9,5);
         foreach(ToolStripItem item in tools.Items)
             if(item is ToolStripButton && item.Image!=null) item.DisplayStyle=compactRibbon ? ToolStripItemDisplayStyle.Image : ToolStripItemDisplayStyle.ImageAndText;
         navigator.Dock=arabic ? DockStyle.Right : DockStyle.Left;

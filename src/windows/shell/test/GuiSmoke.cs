@@ -102,9 +102,6 @@ internal static class GuiSmoke
             return String.Concat(XDocument.Load(xml).Descendants().Where(x=>x.Name.LocalName=="t").Select(x=>x.Value));
     }
     [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr owner);
-    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
-    [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr hwnd,int id);
-    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd,uint message,IntPtr wParam,IntPtr lParam);
     static string WindowClass(IntPtr hwnd) {
         var name=new StringBuilder(80); GetClassName(hwnd,name,name.Capacity); return name.ToString();
     }
@@ -120,12 +117,11 @@ internal static class GuiSmoke
         TraceWindow(shell,tab,"close-request");
         using(var timer=new Timer {Interval=40}) {
             timer.Tick+=delegate {
-                var dialog=GetLastActivePopup(shell.Handle);
-                if(dialog==shell.Handle || !IsWindowVisible(dialog) || WindowClass(dialog)!="#32770" ||
-                   GetDlgItem(dialog,6)==IntPtr.Zero || GetDlgItem(dialog,7)==IntPtr.Zero) return;
+                var dialog=Application.OpenForms["SaveCopyBeforeClosing"];
+                if(dialog==null || !dialog.Visible) return;
                 prompted=true;timer.Stop();
                 TraceWindow(shell,tab,"dirty-close-dialog");
-                PostMessage(dialog,0x0111,new IntPtr(2),GetDlgItem(dialog,2)); // IDCANCEL, keep the document.
+                ((Button)dialog.Controls.Find("cancel",true).Single()).PerformClick();
             };
             timer.Start();
             bool closed=await shell.CloseDocument(tab);

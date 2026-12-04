@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MoDocs R07.3 visual study</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    color-scheme: light;
+    --frame: #15243b;
+    --accent: #2464b7;
+    --select: #e7f0fc;
+    --working: #eef2f8;
+    --panel: #fff;
+    --muted-panel: #f7f9fc;
+    --ink: #14243c;
+    --muted: #53627a;
+    --edge: #d8e0eb;
+    --warning-bg: #fff5db;
+    --warning-ink: #674709;
+    --focus: #2464b7;
+    --paper: #fff;
+    --paper-ink: #222b39;
+    font: 14px/1.5 "Segoe UI", "Noto Sans Arabic", Arial, sans-serif;
+  }
+  :root[data-theme="graphite"] { --frame: #172c30; --accent: #11695e; --select: #e4f2ee; --focus: #11695e; }
+  :root[data-theme="violet"] { --frame: #2e2144; --accent: #6439af; --select: #f1eafa; --focus: #6439af; }
+  :root[data-theme="amber"] { --frame: #352a22; --accent: #8c4b12; --select: #f9eee0; --focus: #8c4b12; }
+  :root[data-mode="dark"] {
+    color-scheme: dark;
+    --working: #131c29; --panel: #1b2738; --muted-panel: #202e40; --ink: #f0f4fc;
+    --muted: #bdc8db; --edge: #39485f; --select: #263b58; --accent: #9ec6ff; --focus: #a7d0ff;
+    --warning-bg: #493b24; --warning-ink: #ffe2a0;
+  }
+  :root[data-theme="graphite"][data-mode="dark"] { --select: #23423d; --accent: #8dd8c8; --focus: #8dd8c8; }
+  :root[data-theme="violet"][data-mode="dark"] { --select: #3a2e56; --accent: #d1b8ff; --focus: #d1b8ff; }
+  :root[data-theme="amber"][data-mode="dark"] { --select: #49372a; --accent: #ffc68d; --focus: #ffc68d; }
+  body { margin: 0; background: var(--working); color: var(--ink); }
+  bdi { unicode-bidi: isolate; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+  .study { background: var(--muted-panel); padding: 7px 20px; border-block-end: 1px solid var(--edge); color: var(--muted); font-size: 12px; }
+  .app { height: calc(100vh - 33px); display: flex; flex-direction: column; }
+  .header { display: flex; align-items: center; gap: 22px; background: var(--frame); color: #f3f7ff; padding: 10px 20px; min-height: 54px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 700; white-space: nowrap; }
+  .brand img { width: 31px; height: 31px; border-radius: 6px; }
+  .global { display: flex; align-items: center; flex: 1; gap: 17px; flex-wrap: wrap; }
+  .global .global-fill { margin-inline-start: auto; }
+  .global span { padding: 4px 0; white-space: nowrap; }
+  .pill { display: inline-flex; min-height: 34px; padding: 6px 12px; align-items: center; justify-content: center; border: 1px solid var(--edge); border-radius: 7px; color: var(--ink); background: var(--panel); white-space: nowrap; }
+  .primary { border-color: var(--accent); background: var(--accent); color: var(--panel); font-weight: 700; }
+  .home { overflow: auto; width: min(100%, 1090px); padding: 27px 28px 36px; margin-inline: auto; flex: 1; }
+  .home-heading { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center; margin-block-end: 18px; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: 28px; letter-spacing: -.02em; }
+  h2 { font-size: 17px; }
+  .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .home-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .section { border: 1px solid var(--edge); border-radius: 12px; background: var(--panel); padding: 15px 17px; }
+  .section + .section { margin-block-start: 14px; }
+  .file { display: flex; align-items: center; gap: 11px; padding: 11px 0; border-block-end: 1px solid var(--edge); min-width: 0; }
+  .file:last-child { border-block-end: 0; padding-block-end: 0; }
+  .file .name { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .file .meta { color: var(--muted); font-size: 12px; display: block; }
+  .file > span:nth-child(2) { min-width: 0; }
+  .glyph { width: 28px; height: 30px; display: inline-grid; place-items: center; flex: 0 0 auto; border-radius: 6px; font-size: 12px; font-weight: 700; }
+  .doc { background: #dce9ff; color: #204878; }
+  .sheet { background: #d5eee3; color: #16654e; }
+  .slide { background: #fae6d9; color: #803911; }
+  .editor { min-height: 0; flex: 1; display: flex; flex-direction: column; }
+  .horizontal { display: flex; align-items: end; padding: 7px 15px 0; gap: 5px; background: var(--muted-panel); border-block-end: 1px solid var(--edge); }
+  .tab { display: flex; gap: 7px; align-items: center; min-width: 0; padding: 7px 10px; border: 1px solid transparent; color: var(--muted); font-weight: 550; white-space: nowrap; }
+  .tab .glyph { width: 21px; height: 21px; border-radius: 4px; font-size: 10px; }
+  .tab .name { overflow: hidden; text-overflow: ellipsis; }
+  .tab .close { margin-inline-start: auto; padding-inline: 3px; }
+  .horizontal .tab { border-radius: 8px 8px 0 0; min-height: 38px; min-width: 96px; }
+  .tab.active { background: var(--select); color: var(--ink); border-color: var(--edge); box-shadow: inset 0 -2px 0 var(--accent); }
+  .dirty { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .body { min-width: 0; min-height: 0; flex: 1; display: flex; }
+  .rail { width: 160px; flex: 0 0 auto; display: flex; flex-direction: column; padding: 10px 8px; gap: 4px; background: var(--muted-panel); border-inline-end: 1px solid var(--edge); }
+  .rail .rail-label { font-size: 12px; color: var(--muted); margin: 2px 5px 5px; }
+  .rail .tab { border-radius: 7px; }
+  .rail .tab.active { box-shadow: none; border-inline-start: 3px solid var(--accent); }
+  .main { min-width: 0; min-height: 0; flex: 1; display: flex; flex-direction: column; }
+  .ribbon { padding: 0 13px 7px; background: var(--panel); border-block-end: 1px solid var(--edge); }
+  .categories { display: flex; gap: 17px; align-items: center; color: var(--muted); min-height: 33px; }
+  .categories .active { color: var(--accent); font-weight: 700; border-block-end: 2px solid var(--accent); padding: 5px 0; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .toolbar .pill { min-height: 29px; padding: 3px 8px; font-size: 13px; }
+  .toolbar .separator { height: 20px; width: 1px; background: var(--edge); margin-inline: 4px; }
+  .toolbar .push { margin-inline-start: auto; }
+  .document { flex: 1; display: flex; justify-content: center; background: var(--working); padding: 20px 24px 0; min-width: 0; min-height: 0; overflow: auto; align-items: flex-start; }
+  .page { min-height: 505px; width: min(100%, 620px); padding: 44px 46px; border: 1px solid #cfd6df; border-radius: 2px; background: var(--paper); color: var(--paper-ink); }
+  .page h2 { margin-block-end: 18px; font-size: 23px; }
+  .page p { margin-block-end: 12px; color: #4e5866; }
+  .page table { width: 100%; margin-block-start: 20px; }
+  table { border-collapse: collapse; color: inherit; }
+  td, th { text-align: start; border: 1px solid #c7d0db; padding: 5px 10px; }
+  .sheet-canvas { display: block; padding: 0; background: var(--paper); color: var(--paper-ink); }
+  .sheet-canvas table { width: 100%; table-layout: fixed; }
+  .sheet-canvas th { background: #e9eef5; font-size: 12px; color: #516175; }
+  .sheet-canvas td { height: 31px; }
+  .sheet-canvas .selected { outline: 2px solid #337d96; outline-offset: -2px; background: #e7f3f8; }
+  .status { display: flex; align-items: center; gap: 12px; padding: 6px 16px; background: var(--panel); border-block-start: 1px solid var(--edge); color: var(--muted); min-height: 35px; font-size: 12px; }
+  .status .credit { margin-inline-start: auto; white-space: nowrap; }
+  .security { color: var(--warning-ink); background: var(--warning-bg); border-radius: 5px; padding: 1px 6px; min-width: 0; }
+  .shade { position: fixed; inset: 0; display: grid; place-items: center; padding: 18px; background: #0c162d70; }
+  .dialog { width: min(100%, 434px); border: 1px solid var(--edge); border-radius: 13px; background: var(--panel); padding: 22px; box-shadow: 0 10px 30px #121c3033; }
+  .dialog h2 { font-size: 20px; margin-block-end: 8px; }
+  .dialog p { color: var(--muted); margin-block-end: 17px; }
+  .dialog .cancel { outline: 2px solid var(--focus); outline-offset: 2px; }
+  @media (max-width: 720px) {
+    .header { gap: 12px; padding-inline: 12px; }
+    .global { gap: 10px; }
+    .home { padding: 16px; }
+    .home-grid { grid-template-columns: 1fr; }
+    .toolbar .optional { display: none; }
+    .toolbar .push { margin-inline-start: 0; }
+    .rail { width: 115px; }
+    .rail .tab { padding-inline: 5px; gap: 4px; }
+    .document { padding-inline: 12px; }
+    .sheet-canvas { padding-inline: 0; }
+    .page { padding-inline: 23px; }
+  }
+  @media (max-width: 490px) {
+    .global .wide, .status .extra { display: none; }
+    .rail { width: 52px; padding-inline: 5px; }
+    .rail .name, .rail .close, .rail .rail-label { display: none; }
+    .rail .tab { justify-content: center; }
+  }
+</style>
+</head>
+<body>
+<div class="study" id="study"></div>
+<div class="app">
+  <header class="header">
+    <div class="brand"><img src="../../../../brand/generated/web/icon-180.png" alt=""><bdi>MoDocs</bdi></div>
+    <nav class="global" id="global"></nav>
+  </header>
+  <main id="scene"></main>
+  <footer class="status" id="status"></footer>
+</div>
+<script>
+  const query = new URLSearchParams(location.search);
+  const rtl = query.get("lang") === "ar";
+  const choice = query.get("view");
+  const view = ["home", "writer", "calc", "close"].includes(choice) ? choice : "home";
+  const theme = query.get("theme");
+  document.documentElement.lang = rtl ? "ar" : "en";
+  document.documentElement.dir = rtl ? "rtl" : "ltr";
+  document.documentElement.dataset.theme = ["ocean", "graphite", "violet", "amber"].includes(theme) ? theme : "ocean";
+  document.documentElement.dataset.mode = query.get("mode") === "dark" ? "dark" : "light";
+
+  const t = (english, arabic) => rtl ? arabic : english;
+  const pill = (label, variant = "") => `<span class="pill ${variant}">${label}</span>`;
+  const glyph = (type, letter) => `<span class="glyph ${type}" aria-hidden="true">${letter}</span>`;
+  const docs = [
+    {type: "doc", letter: "W", name: "Meeting notes.docx", location: t("Projects / Planning", "المشاريع / التخطيط")},
+    {type: "sheet", letter: "S", name: "Quarterly budget.xlsx", location: t("Finance / 2026", "المالية / 2026")},
+    {type: "slide", letter: "P", name: "Product outline.pptx", location: t("Projects / Design", "المشاريع / التصميم")}
+  ];
+  const row = (item, label) => `<div class="file">${glyph(item.type, item.letter)}
+    <span><span class="name">${label}</span><span class="meta">${item.location}</span></span></div>`;
+  const tab = (item, selected, dirty = false) => `<span class="tab ${selected ? "active" : ""}" title="${item.name}">
+    ${glyph(item.type, item.letter)}<bdi class="name">${item.name}</bdi>
+    ${dirty ? '<i class="dirty" aria-hidden="true"></i>' : ''}${selected ? '<span class="close" aria-hidden="true">×</span>' : ''}
+    </span>`;
+  const credit = '<a class="credit" href="https://iegy.net"><bdi>Mohammed Hussein | iegy.net</bdi></a>';
+  document.getElementById("study").textContent = t("R07.3 visual study · proposed states", "دراسة التصميم R07.3 · حالات مقترحة");
+  document.getElementById("global").innerHTML = `
+    <span>${t("Home", "الرئيسية")}</span><span>${t("Find a command", "بحث عن أمر")}</span>
+    <span class="wide">${t("View", "عرض")}</span><span class="global-fill">${t("Settings", "الإعدادات")}</span>`;
+
+  const scene = document.getElementById("scene");
+  const status = document.getElementById("status");
+  if (view === "home") {
+    scene.className = "home";
+    scene.innerHTML = `
+      <div class="home-heading"><h1>${t("Workspace", "مساحة العمل")}</h1><div class="actions">
+      ${pill(t("New document", "مستند جديد"), "primary")}${pill(t("Open file", "فتح ملف"))}</div></div>
+      <div class="home-grid"><div>
+      <section class="section"><h2>${t("Recent files", "الملفات الأخيرة")}</h2>
+      ${docs.map(item => row(item, `<bdi>${item.name}</bdi>`)).join("")}</section>
+      <section class="section"><h2>${t("Favorites", "المفضلة")}</h2>${row(docs[0], '<bdi>Meeting notes.docx</bdi>')}</section></div>
+      <section class="section"><h2>${t("Templates", "القوالب")}</h2>
+      ${row({...docs[0], location:"DOCX"}, t("Meeting notes", "محضر اجتماع"))}
+      ${row({...docs[1], location:"XLSX"}, t("Expense sheet", "جدول مصروفات"))}
+      ${row({...docs[2], location:"PPTX"}, t("Title slide", "شريحة عنوان"))}</section></div>`;
+    status.innerHTML = credit;
+  } else {
+    const calc = view === "calc";
+    scene.className = "editor";
+    const navigation = calc ? `<aside class="rail">
+      <span class="rail-label">${t("Open documents", "المستندات المفتوحة")}</span>
+      ${tab(docs[1], true)}${tab(docs[0], false)}${tab(docs[2], false)}</aside>`
+      : `<div class="horizontal">${tab(docs[0], true, true)}${tab(docs[1], false)}
+      <span class="tab" aria-hidden="true">＋</span></div>`;
+    const sample = calc
+      ? `<div class="document sheet-canvas"><table aria-label="${t("Sheet sample", "نموذج الجدول")}">
+          <thead><tr>${["A", "B", "C", "D"].map(letter => `<th scope="col">${letter}</th>`).join("")}</tr></thead>
+          <tbody><tr><td class="selected">${t("Category", "البند")}</td><td>${t("Amount", "المبلغ")}</td><td></td><td></td></tr>
+          <tr><td>${t("Supplies", "المستلزمات")}</td><td><bdi>125</bdi></td><td></td><td></td></tr>
+          <tr><td>${t("Travel", "السفر")}</td><td><bdi>340</bdi></td><td></td><td></td></tr>
+          ${"<tr><td></td><td></td><td></td><td></td></tr>".repeat(7)}</tbody></table></div>`
+      : `<div class="document"><article class="page"><h2>${t("Meeting notes", "محضر اجتماع")}</h2>
+          <p>${t("Release planning", "تخطيط الإصدار")}</p><p>${t("Decisions and next steps", "القرارات والخطوات التالية")}</p>
+          <table><tr><th>${t("Item", "البند")}</th><th>${t("Owner", "المسؤول")}</th></tr>
+          <tr><td>${t("Review the bilingual layout", "مراجعة التصميم ثنائي اللغة")}</td><td>${t("Design", "التصميم")}</td></tr>
+          </table></article></div>`;
+    scene.innerHTML = `${calc ? "" : navigation}<div class="body">${calc ? navigation : ""}
+      <section class="main" aria-label="${t("Document workspace", "مساحة المستند")}">
+      <div class="ribbon"><div class="categories"><span class="active">${t("Edit", "تحرير")}</span>
+        <span>${calc ? t("Data", "البيانات") : t("Layout", "تخطيط")}</span>
+        <span>${t("Review", "مراجعة")}</span></div>
+      <div class="toolbar">${pill(t("Save", "حفظ"), "primary")}<span class="separator"></span>
+      ${pill(calc ? t("Number format", "تنسيق الرقم") : t("Body text", "متن النص"))}
+      ${pill(t("Bold", "غامق"), "optional")}${pill(t("Align", "محاذاة"))}
+      ${pill(t("Document tools", "أدوات المستند"), "push")}</div></div>${sample}</section></div>`;
+    status.innerHTML = `<span class="extra">${calc ? t("Sheet 1 of 1", "الورقة 1 من 1") : t("Page 1 of 1", "الصفحة 1 من 1")}</span>
+      <span class="security">${t("Macros disabled", "الماكرو معطّل")}</span>${credit}`;
+
+    if (view === "close") {
+      const overlay = document.createElement("div");
+      overlay.className = "shade";
+      overlay.innerHTML = `<section class="dialog" aria-label="${t("Close confirmation study", "نموذج تأكيد الإغلاق")}">
+        <h2>${t("Save a copy before closing?", "هل تريد حفظ نسخة قبل الإغلاق؟")}</h2>
+        <p><bdi>Meeting notes.docx</bdi> · ${t("Unsaved changes", "تغييرات غير محفوظة")}</p>
+        <div class="actions">${pill(t("Save a copy", "حفظ نسخة"), "primary")}
+        ${pill(t("Close without saving", "إغلاق دون حفظ"))}${pill(t("Cancel", "إلغاء"), "cancel")}</div></section>`;
+      document.body.append(overlay);
+    }
+  }
+</script>
+</body>
+</html>

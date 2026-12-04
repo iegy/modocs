@@ -1,0 +1,12 @@
+writer-print writer-print-output.pdf (663, 33) (816, 1056) (0, 0, 663, 16) 471 471
+writer-print writer-print-output.pdf (663, 33) (816, 1056) (0, 0, 663, 16) 507 507
+writer-print writer-print-output.pdf (663, 33) (816, 1056) (0, 16, 663, 33) 288 288
+writer-print writer-print-output.pdf (663, 33) (816, 1056) (0, 16, 663, 33) 298 298
+PASS distinct two-page preview, forward and return 291 0
+PASS independent Writer virtual printing installed
+writer-print writer-print-output.pdf (663, 33) (816, 1056) (0, 0, 663, 16) 471 471
+writer-print writer-print-output.pdf (663, 33) (816, 1056) (0, 0, 663, 16) 507 507
+writer-print writer-print-output.pdf (663, 33) (816, 1056) (0, 16, 663, 33) 288 288
+writer-print writer-print-output.pdf (663, 33) (816, 1056) (0, 16, 663, 33) 298 298
+PASS distinct two-page preview, forward and return 291 0
+PASS independent Writer virtual printing portable

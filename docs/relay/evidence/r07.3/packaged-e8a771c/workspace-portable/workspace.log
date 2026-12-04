@@ -1,0 +1,49 @@
+Workspace startup settings: language=ar tabs=horizontal theme=violet/dark navigation=off properties=off
+Apply settings dark=False arabic=False
+Capture en-light | 1040x720 | DPI 96 | en | violet | light
+Apply settings dark=True arabic=False
+Capture en-dark | 1040x720 | DPI 96 | en | violet | dark
+Apply settings dark=False arabic=True
+Capture ar-light | 1040x720 | DPI 96 | ar | violet | light
+Apply settings dark=True arabic=True
+Capture ar-dark | 1040x720 | DPI 96 | ar | violet | dark
+Capture ar-about | 460x300 | DPI 96 | ar | violet | dark
+Capture ar-settings | 460x550 | DPI 96 | ar | violet | dark
+Search for الرئيسية
+Open template محضر اجتماع
+Close saved template: tab=1 busy=False dirty=False selected=True embedded=True enginePID=2788 foreground=852846
+Close saved template: closed=True error=(none)
+Close reopened template: tab=2 busy=False dirty=False selected=True embedded=True enginePID=2788 foreground=852846
+Close reopened template: closed=True error=(none)
+Created, saved and reopened minutes.docx
+Search for Home
+Open template Expense sheet
+Close saved template: tab=3 busy=False dirty=False selected=True embedded=True enginePID=6104 foreground=852846
+Close saved template: closed=True error=(none)
+Close reopened template: tab=4 busy=False dirty=False selected=True embedded=True enginePID=6104 foreground=852846
+Close reopened template: closed=True error=(none)
+Created, saved and reopened budget.xlsx
+Open template Title slide
+Close saved template: tab=5 busy=False dirty=False selected=True embedded=True enginePID=6104 foreground=852846
+Close saved template: closed=True error=(none)
+Close reopened template: tab=6 busy=False dirty=False selected=True embedded=True enginePID=6104 foreground=852846
+Close reopened template: closed=True error=(none)
+Created, saved and reopened title.pptx
+PASS embedded Office interface locale en-US and line spacing tooltip metadata: Set Line Spacing
+Capture workspace-panels | 1040x720 | DPI 96 | en | violet | light
+Capture tab-strip-before-drag | 1040x720 | DPI 96 | en | violet | light
+Tab drag geometry: form={X=0,Y=0,Width=1040,Height=720} host={X=0,Y=0,Width=1024,Height=586} strip={X=8,Y=104,Width=1024,Height=42} visible=True dock=Top RTL=No DPI=96 HWND=36635270
+Drag source={X=127,Y=5,Width=116,Height=32}/Main point={X=193,Y=125} hit=36635270 target={X=247,Y=5,Width=116,Height=32}/Main point={X=366,Y=125} hit=36635270 sameAsStrip=True/True
+strip: handle=36635270 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=Open documents rect=8,104,1032,146 parent=24052252 zPrev=918442 zNext=1311660
+source hit: handle=36635270 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=Open documents rect=8,104,1032,146 parent=24052252 zPrev=918442 zNext=1311660
+Workspace navigation: handle=7340886 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=Workspace navigation rect=8,31,1032,71 parent=2950088 zPrev=0 zNext=9372342
+Contextual ribbon: handle=9372342 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=Contextual ribbon rect=8,71,1032,104 parent=2950088 zPrev=7340886 zNext=31523492
+Start hardware-style tab drag
+Released hardware-style tab drag
+Capture vertical-tabs | 1040x720 | DPI 96 | en | violet | light
+PASS pin, reorder, vertical layout, tab search, close others and reopen.
+Capture violet-live-editor | 1040x720 | DPI 96 | en | violet | light
+PASS embedded Office interface locale en-US and line spacing tooltip metadata: Set Line Spacing
+Capture writer-close-prompt | 456x203 | DPI 96 | ar | violet | dark
+PASS embedded Office interface locale ar and line spacing tooltip metadata: اضبط تباعد الأسطر
+PASS themes, RTL, templates, search, recent files, favorite and settings.

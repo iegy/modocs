@@ -21,7 +21,8 @@ internal sealed partial class Shell
     void BuildArabicMenu() {
         while(arabicMenu.DropDownItems.Count>0) arabicMenu.DropDownItems[0].Dispose();
         for(int i=0;i<ArabicGroups.Length;i++) {
-            var group=new ToolStripMenuItem(new[]{L("Diacritics"),L("Letters"),L("Punctuation")}[i]);
+            string label=L(new[]{"Diacritics","Letters","Punctuation"}[i]);
+            var group=new ToolStripMenuItem(label) {Name=new[]{"diacritics","letters","punctuation"}[i],AccessibleName=label};
             foreach(string entry in ArabicGroups[i]) {
                 string[] parts=entry.Split('|');string value=parts[0];
                 string name=L(parts[1]);

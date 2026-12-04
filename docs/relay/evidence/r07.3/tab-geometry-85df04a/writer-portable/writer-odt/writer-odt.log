@@ -1,0 +1,7 @@
+Capture writer-formatting-ar | 1040x720 | DPI 96 | ar | violet | light
+Close new ODT: tab=1 busy=False dirty=False selected=True embedded=True enginePID=8160 foreground=263064
+Close new ODT: closed=True error=(none)
+Capture writer-odt-ar | 1040x720 | DPI 96 | ar | violet | light
+Close edited ODT: tab=2 busy=False dirty=False selected=True embedded=True enginePID=8160 foreground=263064
+Close edited ODT: closed=True error=(none)
+PASS Arabic Writer ODT creation, keyboard edit, reopen, protected recovery, export and package inspection

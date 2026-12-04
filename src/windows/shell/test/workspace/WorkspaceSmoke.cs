@@ -58,6 +58,8 @@ internal static class WorkspaceSmoke
     [StructLayout(LayoutKind.Sequential)]
     struct WindowRect { public int Left,Top,Right,Bottom; }
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out WindowRect bounds);
+    [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr window);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window,uint relationship);
 
     static IntPtr VisibleHelperWindow(Process helper, string className,string caption=null) {
         if (helper == null || helper.HasExited) return IntPtr.Zero;
@@ -140,13 +142,16 @@ internal static class WorkspaceSmoke
             .Single(item => item.Available && item.Text == label);
     }
 
-    static void Capture(Shell shell, string evidence, string name)
+    static void Capture(Form shell, string evidence, string name)
     {
         using (var bitmap = new Bitmap(shell.Width, shell.Height))
         using (var graphics = Graphics.FromImage(bitmap)) {
             graphics.CopyFromScreen(shell.Location, Point.Empty, bitmap.Size);
             bitmap.Save(Path.Combine(evidence, name + ".png"));
         }
+        Console.WriteLine("Capture {0} | {1}x{2} | DPI {3} | {4} | {5} | {6}",name,
+            shell.Width,shell.Height,shell.DeviceDpi,WorkspaceSettings.Read("Language","en"),
+            WorkspaceSettings.Read("ThemePalette","ocean"),WorkspaceSettings.Read("Theme","auto"));
     }
 
     static async Task<Form> OpenSettings(Shell shell)
@@ -181,11 +186,15 @@ internal static class WorkspaceSmoke
         Require(cards.Length == 4, "Four visible creation choices");
         var first = cards.Single(c => c.Text == (arabic ? "مستند فارغ" : "Blank document"));
         var last = cards.Single(c => c.AccessibleDescription == "PPTX");
-        Require((first.Left > last.Left) == arabic && first.RightToLeft == (arabic ? RightToLeft.Yes : RightToLeft.No), "Physical template order and reading direction");
+        Require((first.Top<last.Top || (first.Top==last.Top && (first.Left>last.Left)==arabic)) &&
+            first.RightToLeft==(arabic ? RightToLeft.Yes : RightToLeft.No),"Physical template reading order across wrapped rows");
         Require((shell.BackColor.GetBrightness() < 0.4) == dark, "Visible workspace theme");
         foreach (var card in cards)
             Require(card.CanSelect && card.AccessibilityObject.Name == card.Text &&
                 card.AccessibilityObject.Role == AccessibleRole.PushButton, "Keyboard-accessible template button " + card.Text);
+        var editors=Children(shell).OfType<DashboardButton>().Where(card=>card.Visible && !(card is TemplateButton)).ToArray();
+        Require(editors.Length==6 && editors.All(card=>card.CanSelect && card.AccessibilityObject.Name==card.Text),
+            "Dashboard exposes six real editor routes with keyboard-accessible names");
         Require(Item(shell, arabic ? "بحث عن أداة" : "Find a tool").AccessibilityObject.Name.Length > 0, "Accessible command finder");
     }
 
@@ -297,7 +306,36 @@ internal static class WorkspaceSmoke
 
     static bool ShowsFile(Button button, string path)
     {
-        return button.Visible && button.Text == Path.GetFileName(path) + "     " + Path.GetDirectoryName(path);
+        return button.Visible && button.Text == Path.GetFileName(path) && Object.Equals(button.Tag,path);
+    }
+
+    static void CheckPublisherFooter(Form window,bool arabic)
+    {
+        const string credit="Mohammed Hussein | iegy.net";
+        var footer=Children(window).OfType<WorkspaceFooter>().Single();
+        var link=footer.Items.Find("publisherLink",false).Single();
+        Require(footer.Visible && footer.TabStop && footer.RightToLeft==(arabic ? RightToLeft.Yes : RightToLeft.No) &&
+            link.Available && link.Bounds.Width>0 && link.RightToLeft==RightToLeft.No && link.Text==credit &&
+            link.AccessibilityObject.Name==credit && link.AccessibilityObject.Role==AccessibleRole.Link,
+            "Visible, bidirectional, keyboard-accessible publisher footer in "+window.Name);
+    }
+
+    static async Task CheckHomeDialogs(Shell shell,string evidence)
+    {
+        var about=Children(shell).OfType<Button>().Single(button=>button.Name=="about");
+        shell.BeginInvoke((Action)(()=>about.PerformClick()));
+        await Wait(()=>Application.OpenForms["WorkspaceAbout"]!=null,"Open About from Home");
+        var dialog=Application.OpenForms["WorkspaceAbout"];
+        CheckPublisherFooter(dialog,true);
+        await Task.Delay(100);
+        Capture(dialog,evidence,"ar-about");
+        dialog.Close();
+        var settings=await OpenSettings(shell);
+        CheckPublisherFooter(settings,true);
+        await Task.Delay(100);
+        Capture(settings,evidence,"ar-settings");
+        Key(Keys.Escape);
+        await Wait(()=>Application.OpenForms["WorkspaceSettings"]==null,"Close Settings from keyboard");
     }
 
     static async Task Exercise(Shell shell, string evidence)
@@ -308,10 +346,13 @@ internal static class WorkspaceSmoke
                 Console.WriteLine("Apply settings dark={0} arabic={1}", dark, arabic);
                 await SetOptions(shell, dark, arabic, true, false);
                 CheckHome(shell, dark, arabic);
+                CheckPublisherFooter(shell,arabic);
                 await Task.Delay(150);
                 Capture(shell, evidence, (arabic ? "ar" : "en") + (dark ? "-dark" : "-light"));
             }
         }
+        await SetOptions(shell,true,true,true,false);
+        await CheckHomeDialogs(shell,evidence);
         await CancelDialogs(shell);
         await Search(shell, "الرئيسية", "الرئيسية");
         string notes = Path.Combine(evidence, "minutes.docx");
@@ -356,15 +397,19 @@ internal static class WorkspaceSmoke
         var tab=shell.Current;
         var sourceBytes=File.ReadAllBytes(original);
         var close=shell.CloseDocument(tab);
-        IntPtr dialog=IntPtr.Zero;
-        await Wait(()=>{
-            dialog=GetLastActivePopup(shell.Handle);
-            return close.IsCompleted || (dialog!=IntPtr.Zero && dialog!=shell.Handle && IsWindowVisible(dialog));
-        },"The Writer close completed or displayed a prompt");
+        await Wait(()=>close.IsCompleted || Application.OpenForms["SaveCopyBeforeClosing"]!=null,
+            "The Writer close completed or displayed a prompt");
         if(!close.IsCompleted) {
-            Capture(shell,evidence,"writer-close-prompt");
-            Require(GetDlgItem(dialog,2)!=IntPtr.Zero && PostMessage(dialog,0x0111,new IntPtr(2),IntPtr.Zero),
-                "Cancel the Writer save prompt");
+            var dialog=Application.OpenForms["SaveCopyBeforeClosing"];
+            var cancel=(Button)dialog.Controls.Find("cancel",true).Single();
+            Require(dialog.RightToLeft==RightToLeft.Yes && dialog.RightToLeftLayout &&
+                dialog.AcceptButton==cancel && dialog.CancelButton==cancel && cancel.Text=="إلغاء" &&
+                dialog.Controls.Find("discard",true).Single().Text=="تجاهل التعديلات" &&
+                dialog.Controls.Find("confirm",true).Single().Text==WorkspaceText.Get("Save a copy…",true),
+                "Arabic Save Copy prompt has mirrored controls and a safe localized default");
+            await Task.Delay(100);
+            Capture(dialog,evidence,"writer-close-prompt");
+            Key(Keys.Escape);
             await Wait(()=>close.IsCompleted,"The Writer close prompt accepted Cancel");
             Require(!await close && shell.Current==tab && Shell.IsChild(shell.Handle,tab.Child),"Cancel kept Writer attached");
             string saved=Path.Combine(evidence,"appearance-save.docx");
@@ -408,6 +453,7 @@ internal static class WorkspaceSmoke
         TabMenu(shell,"pinTab");
         Require(host.IsPinned(presentation) && host.Pages[0]==presentation && shell.Current==presentation,"Pin keeps the same active editor and moves only the header");
         var strip=Children(host).OfType<ToolStrip>().Single(item=>item.AccessibleRole==AccessibleRole.PageTabList);
+        Capture(shell,evidence,"tab-strip-before-drag");
         await DragTab(strip,writer,calc);
         await Wait(()=>host.Pages[2]==writer,"Drag places Writer after Calc");
         Require(writer.Child==handle && presentation.Child==slideHandle,"Reorder leaves native children attached");
@@ -433,18 +479,50 @@ internal static class WorkspaceSmoke
         Key(Keys.T,true,true);
         await Wait(()=>host.Pages.Count==2 && !shell.Current.Busy,"Reopen the last closed file");
         Require(shell.Current.FilePath==sheet,"Reopen resolved the last closed Calc path");
-        Require(await shell.CloseDocument(shell.Current) && shell.Current==writer && writer.Child==handle,"Close reopened tab without replacing Writer");
+        var close=strip.Items.Find("closeActiveDocument",false).Single() as ToolStripButton;
+        Require(close!=null && close.Enabled && close.AccessibilityObject.Name.Contains("Close tab"),"Visible accessible close action");
+        close.PerformClick();
+        await Wait(()=>shell.Current==writer && host.Pages.Count==1,"Close reopened tab from native rail");
+        Require(writer.Child==handle,"Closing from the rail preserves Writer");
         Console.WriteLine("PASS pin, reorder, vertical layout, tab search, close others and reopen.");
     }
 
     static Task DragTab(ToolStrip strip,DocumentTab from,DocumentTab after)
     {
-        var source=strip.Items.Cast<ToolStripItem>().Single(item=>item.Text==from.Text).Bounds;
-        var target=strip.Items.Cast<ToolStripItem>().Single(item=>item.Text==after.Text).Bounds;
-        var start=strip.PointToScreen(new Point(source.Left+source.Width/4,source.Top+source.Height/2));
-        var end=strip.PointToScreen(new Point(target.Right-3,target.Top+target.Height/2));
+        var source=strip.Items.Cast<ToolStripItem>().Single(item=>item.Text==from.Text);
+        var target=strip.Items.Cast<ToolStripItem>().Single(item=>item.Text==after.Text);
+        bool vertical=strip.Dock!=DockStyle.Top;
+        bool rtl=strip.RightToLeft==RightToLeft.Yes;
+        var start=strip.PointToScreen(new Point(source.Bounds.Left+source.Width/2,source.Bounds.Top+source.Height/2));
+        var destination=vertical ? new Point(target.Bounds.Left+target.Width/2,target.Bounds.Bottom-5) :
+            new Point(rtl ? target.Bounds.Left+5 : target.Bounds.Right-5,target.Bounds.Top+target.Height/2);
+        var end=strip.PointToScreen(destination);
+        var hitStart=WindowFromPoint(start);
+        var hitEnd=WindowFromPoint(end);
+        var host=strip.Parent;
+        Console.WriteLine("Tab drag geometry: form={0} host={1} strip={2} visible={3} dock={4} RTL={5} DPI={6} HWND={7}",
+            strip.FindForm().Bounds,host.Bounds,strip.RectangleToScreen(strip.ClientRectangle),strip.Visible,
+            strip.Dock,strip.RightToLeft,strip.DeviceDpi,strip.Handle);
+        Console.WriteLine("Drag source={0}/{1} point={2} hit={3} target={4}/{5} point={6} hit={7} sameAsStrip={8}/{9}",
+            source.Bounds,source.Placement,start,hitStart,target.Bounds,target.Placement,end,hitEnd,
+            hitStart==strip.Handle,hitEnd==strip.Handle);
+        WriteWindowGeometry("strip",strip.Handle);
+        WriteWindowGeometry("source hit",hitStart);
+        if(hitEnd!=hitStart) WriteWindowGeometry("target hit",hitEnd);
+        var visibleChrome=Children(strip.FindForm()).OfType<ToolStrip>()
+            .Where(bar=>bar.Visible && (bar.AccessibleName==WorkspaceText.Get("Workspace navigation",rtl) ||
+                bar.AccessibleName==WorkspaceText.Get("Contextual ribbon",rtl))).ToArray();
+        var stripArea=strip.RectangleToScreen(strip.ClientRectangle);
+        foreach(var bar in visibleChrome) WriteWindowGeometry(bar.AccessibleName,bar.Handle);
+        Require(visibleChrome.All(bar=>!stripArea.IntersectsWith(bar.RectangleToScreen(bar.ClientRectangle))),
+            "Document rail does not overlap workspace header or ribbon");
+        Require(strip.Visible && source.Placement==ToolStripItemPlacement.Main && target.Placement==ToolStripItemPlacement.Main &&
+            hitStart==strip.Handle && hitEnd==strip.Handle,"Visible native tab strip owns both pointer hit points");
         Require(SetCursorPos(start.X,start.Y),"Move pointer to Writer tab");
-        int threshold=SystemInformation.DragSize.Width+4;
+        var dragSize=SystemInformation.DragSize;
+        int threshold=(vertical ? dragSize.Height : dragSize.Width)+4;
+        var across=vertical ? new Point(start.X,start.Y+Math.Sign(end.Y-start.Y)*threshold) :
+            new Point(start.X+Math.Sign(end.X-start.X)*threshold,start.Y);
         Console.WriteLine("Start hardware-style tab drag");
         mouse_event(0x0002,0,0,0,UIntPtr.Zero);
         // Windows enters its OLE drag loop on the UI thread. Release the pointer
@@ -452,15 +530,85 @@ internal static class WorkspaceSmoke
         return Task.Run(delegate {
             try {
                 System.Threading.Thread.Sleep(80);
-                Require(SetCursorPos(start.X+threshold,start.Y),"Cross tab drag threshold");
+                Require(SetCursorPos(across.X,across.Y),"Cross tab drag threshold");
                 System.Threading.Thread.Sleep(120);
-                Require(SetCursorPos(end.X,end.Y),"Move pointer past Calc tab midpoint");
+                Require(SetCursorPos(end.X,end.Y),"Move pointer past the target's logical midpoint");
                 System.Threading.Thread.Sleep(120);
             } finally {
                 mouse_event(0x0004,0,0,0,UIntPtr.Zero);
                 Console.WriteLine("Released hardware-style tab drag");
             }
         });
+    }
+
+    static void WriteWindowGeometry(string label,IntPtr hwnd)
+    {
+        var windowClass=new System.Text.StringBuilder(128);
+        var caption=new System.Text.StringBuilder(128);
+        WindowRect rect;
+        GetClassName(hwnd,windowClass,windowClass.Capacity);
+        GetWindowText(hwnd,caption,caption.Capacity);
+        GetWindowRect(hwnd,out rect);
+        var managed=Control.FromHandle(hwnd);
+        const uint previousInZOrder=3,nextInZOrder=2;
+        Console.WriteLine("{0}: handle={1} class={2} title={3} accessible={4} rect={5},{6},{7},{8} parent={9} zPrev={10} zNext={11}",
+            label,hwnd,windowClass,caption,managed==null ? "" : managed.AccessibleName,
+            rect.Left,rect.Top,rect.Right,rect.Bottom,GetParent(hwnd),GetWindow(hwnd,previousInZOrder),GetWindow(hwnd,nextInZOrder));
+    }
+
+    static async Task CheckTabLayoutAfterLocaleSwitch(Shell shell,string evidence,string fixtures)
+    {
+        CheckPublisherFooter(shell,WorkspaceSettings.Read("Language","ar")=="ar");
+        await SetOptions(shell,false,false,true,false);
+        Require(await shell.OpenDocument(Path.Combine(fixtures,"writer.docx")),"Open Writer after the locale switch");
+        var writer=shell.Current;
+        Require(await shell.OpenDocument(Path.Combine(fixtures,"calc.xlsx")),"Open Calc for pointer reorder");
+        var calc=shell.Current;
+        Require(await shell.OpenDocument(Path.Combine(fixtures,"impress.pptx")),"Open Slides for the pinned group");
+        var slides=shell.Current;
+        var handles=new[]{writer.Child,calc.Child,slides.Child};
+        var host=Children(shell).OfType<DocumentHost>().Single();
+        var strip=Children(host).OfType<ToolStrip>().Single(bar=>bar.AccessibleRole==AccessibleRole.PageTabList);
+        TabMenu(shell,"pinTab");
+        foreach (bool rtl in new[]{false,true}) {
+            if(rtl) await shell.Command("language");
+            foreach (bool vertical in new[]{false,true}) {
+                if (vertical!=(strip.Dock!=DockStyle.Top)) TabMenu(shell,vertical ? "vertical" : "horizontal");
+                shell.Size=new Size(640,420);
+                await Task.Delay(120);
+                Require(strip.Dock==(vertical ? (rtl ? DockStyle.Right : DockStyle.Left) : DockStyle.Top) &&
+                    strip.RightToLeft==(rtl ? RightToLeft.Yes : RightToLeft.No),"Native rail orientation and direction");
+                var a=host.Pages[1];
+                var b=host.Pages[2];
+                Require(host.Pages[0]==slides && host.IsPinned(slides),"Pinned group remains first");
+                Capture(shell,evidence,(rtl ? "ar" : "en")+(vertical ? "-vertical" : "-horizontal")+"-before-drag");
+                await DragTab(strip,a,b);
+                await Wait(()=>host.Pages[1]==b && host.Pages[2]==a,"Real pointer reorders only the unpinned tabs");
+                Require(writer.Child==handles[0] && calc.Child==handles[1] && slides.Child==handles[2] &&
+                    handles.All(hwnd=>Shell.IsChild(host.Handle,hwnd)),"Reorder preserves each attached native editor");
+                Console.WriteLine("PASS native reorder {0}/{1} and preserved editor ancestry",rtl ? "RTL" : "LTR",
+                    vertical ? "vertical" : "horizontal");
+            }
+        }
+        foreach(var page in host.Pages.ToArray()) {
+            var source=page.FilePath;
+            byte[] original=File.ReadAllBytes(source);
+            var close=shell.CloseDocument(page);
+            await Wait(()=>close.IsCompleted || Application.OpenForms["SaveCopyBeforeClosing"]!=null,
+                "Close the synthetic layout fixture or show its protected prompt");
+            if(!close.IsCompleted) {
+                var prompt=Application.OpenForms["SaveCopyBeforeClosing"];
+                var discard=(Button)prompt.Controls.Find("discard",true).Single();
+                var cancel=(Button)prompt.Controls.Find("cancel",true).Single();
+                Require(prompt.AcceptButton==cancel && prompt.CancelButton==cancel &&
+                    discard.Text==WorkspaceText.Get("Discard changes",true),"Expected safe Arabic save-copy prompt for synthetic fixture");
+                Capture(prompt,evidence,"ar-layout-fixture-discard-"+page.Id);
+                discard.PerformClick();
+            }
+            Require(await close && page.IsDisposed && original.SequenceEqual(File.ReadAllBytes(source)),
+                "Closing the synthetic layout fixture preserves its bytes");
+        }
+        Console.WriteLine("PASS native pointer tab reorder in both directions and orientations after Arabic startup.");
     }
 
     static async Task CheckWorkspaceView(Shell shell,DocumentTab document,string evidence)
@@ -902,9 +1050,42 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS real Windows file picker and embedded Writer PNG fidelity");
     }
 
+    static async Task CheckWriterFormatting(Shell shell,DocumentTab tab,string evidence) {
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Writer focus before selecting bilingual text");
+        Key(Keys.A,true);
+        var format=(ToolStripDropDownButton)Item(shell,"التنسيق");
+        format.ShowDropDown();
+        Require(format.DropDown.RightToLeft==RightToLeft.Yes,"Arabic Writer formatting menu mirrors correctly");
+        var bold=(ToolStripMenuItem)format.DropDownItems.Find("bold",false).Single();
+        await Wait(()=>bold.Enabled,"UNO publishes selected Writer text status");
+        Require(bold.CheckState==CheckState.Unchecked && bold.AccessibilityObject.Name=="عريض","Native unformatted selection state");
+        bold.PerformClick();
+        format.HideDropDown();
+        await Wait(()=>!tab.Busy && NativeKeyboard.EditorFocused(tab),"Formatting restores native Writer focus");
+        format.ShowDropDown();
+        bold=(ToolStripMenuItem)format.DropDownItems.Find("bold",false).Single();
+        await Wait(()=>bold.Enabled && bold.CheckState==CheckState.Checked,"UNO reports bold after the ribbon command");
+        Capture(shell,evidence,"writer-formatting-ar");
+        var undo=(ToolStripMenuItem)format.DropDownItems.Find("undo",false).Single();
+        Require(undo.Enabled,"Native Undo is available");
+        undo.PerformClick();
+        format.HideDropDown();
+        await Wait(()=>!tab.Busy && NativeKeyboard.EditorFocused(tab),"Undo restores native Writer focus");
+        format.ShowDropDown();
+        bold=(ToolStripMenuItem)format.DropDownItems.Find("bold",false).Single();
+        await Wait(()=>bold.Enabled,"Read formatting after Undo");
+        Require(bold.CheckState==CheckState.Unchecked && format.DropDownItems.Find("redo",false).Single().Enabled,
+            "Native status reflects undo and redo");
+        format.HideDropDown();
+        await shell.FocusTab(tab);
+        Key(Keys.End);
+    }
+
     static async Task CheckOdt(Shell shell, string evidence) {
         var tab=await CreateWriter(shell,"odt","مستند نصي مفتوح (.odt)");
         await TypeWriter(shell,tab,"Mo Writer 2026\r\nمُستند عربي مع التشكيل");
+        await CheckWriterFormatting(shell,tab,evidence);
         const string comment="تعليق على المحتوى";
         await InsertWriterContent(shell,tab,comment);
         var page=(ToolStripDropDownButton)Item(shell,"تخطيط الصفحة");
@@ -1257,13 +1438,24 @@ internal static class WorkspaceSmoke
         await Wait(() => victim.Editor.IsDisconnected, "Controller failure reported");
         var surviving = Path.Combine(evidence, "survivor.xlsx");
         Require(await shell.SaveDocument(survivor, surviving), "Other editor survives injected failure");
+        bool confirmed=false;
         using (var timer = new Timer { Interval = 100 }) {
             timer.Tick += delegate {
-                var popup = GetLastActivePopup(shell.Handle);
-                if (popup != IntPtr.Zero && popup != shell.Handle) { PostMessage(popup, 0x111, new IntPtr(6), IntPtr.Zero); timer.Stop(); }
+                var dialog=Application.OpenForms["EditorStopped"];
+                if(dialog==null || !dialog.Visible) return;
+                timer.Stop();
+                var confirm=dialog.Controls.Find("confirm",true).SingleOrDefault() as Button;
+                var cancel=dialog.Controls.Find("cancel",true).SingleOrDefault() as Button;
+                bool rtl=dialog.RightToLeft==RightToLeft.Yes;
+                confirmed=confirm!=null && cancel!=null && dialog.RightToLeftLayout==rtl &&
+                    dialog.AcceptButton==cancel && dialog.CancelButton==cancel &&
+                    confirm.Text==WorkspaceText.Get("Close tab",rtl) && cancel.Text==WorkspaceText.Get("Cancel",rtl);
+                Capture(dialog,evidence,"controller-loss-confirmation");
+                if(confirmed) confirm.PerformClick();
+                else dialog.DialogResult=DialogResult.Cancel;
             };
             timer.Start();
-            Require(await shell.CloseDocument(victim), "Confirm close after engine loss");
+            Require(await shell.CloseDocument(victim) && confirmed,"Confirm the localized close after engine loss");
         }
         Require(await shell.CloseDocument(survivor), "Close unaffected editor");
         Require(await shell.OpenDocument(writer) && await shell.CloseDocument(shell.Current), "Reopen after crash");
@@ -1295,6 +1487,23 @@ internal static class WorkspaceSmoke
         }
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        if (args[0]=="tab-layout") {
+            string startupLanguage=Environment.GetEnvironmentVariable("MODOCS_TAB_START_LANGUAGE");
+            string startupPalette=Environment.GetEnvironmentVariable("MODOCS_TAB_START_PALETTE");
+            WorkspaceSettings.Write("Language",startupLanguage=="en" ? "en" : "ar");
+            WorkspaceSettings.Write("TabLayout","horizontal");
+            WorkspaceSettings.Write("ThemePalette",startupPalette=="ocean" ? "ocean" : "violet");
+            WorkspaceSettings.Write("Theme","dark");
+            WorkspaceSettings.Write("NavigationPanel","off");
+            WorkspaceSettings.Write("PropertiesPanel","off");
+            WorkspaceSettings.Write("CompactRibbon","off");
+            WorkspaceSettings.Write("RememberWorkspace","off");
+            WorkspaceSettings.WritePaths("WorkspaceTabs",new string[0]);
+        }
+        if (args[0]=="workspace" || args[0]=="tab-layout") Console.WriteLine("Workspace startup settings: language={0} tabs={1} theme={2}/{3} navigation={4} properties={5}",
+            WorkspaceSettings.Read("Language","default"),WorkspaceSettings.Read("TabLayout","horizontal"),
+            WorkspaceSettings.Read("ThemePalette","ocean"),WorkspaceSettings.Read("Theme","auto"),
+            WorkspaceSettings.Read("NavigationPanel","off"),WorkspaceSettings.Read("PropertiesPanel","off"));
         if (args[0] == "abnormal-exit") {
             using (var interrupted = new Shell()) Environment.Exit(17);
         }
@@ -1315,13 +1524,13 @@ internal static class WorkspaceSmoke
             try {
                 if (args[0] == "mixed") {
                     const string credit = "Mohammed Hussein | iegy.net";
-                    var link = Children(shell).OfType<LinkLabel>().Single(item => item.Text == credit && item.Visible);
-                    Require(activated.Count == 0 && link.AccessibilityObject.Name == credit && link.TabStop, "Accessible publisher link; no automatic request");
-                    link.Focus(); Key(Keys.Enter);
+                    var footer = Children(shell).OfType<WorkspaceFooter>().Single();
+                    var link = footer.Items.OfType<ToolStripButton>().Single(item => item.AccessibleRole == AccessibleRole.Link);
+                    Require(activated.Count == 0 && link.Text == credit && link.AccessibilityObject.Name == credit &&
+                        link.RightToLeft == RightToLeft.No && footer.Visible && footer.TabStop, "Accessible publisher link; no automatic request");
+                    footer.Focus(); link.Select(); Key(Keys.Enter);
                     await Wait(() => activated.Count == 1, "Keyboard publisher activation");
-                    var status = Children(shell).OfType<StatusStrip>().Single();
-                    status.Items.OfType<ToolStripButton>().Single(item => item.AccessibleRole == AccessibleRole.Link && item.Text == credit).PerformClick();
-                    Require(activated.Count == 2 && activated.All(uri => uri.AbsoluteUri == "https://iegy.net/"), "Default-browser handoff destination");
+                    Require(activated.Single().AbsoluteUri == "https://iegy.net/", "Default-browser handoff destination");
                     await Mixed(shell, args[1], args[2]);
                     Require(await shell.OpenDocument(Path.Combine(args[2], "calc.xlsx")), "Open XLSX for shutdown");
                     var tab = shell.Current;
@@ -1351,6 +1560,7 @@ internal static class WorkspaceSmoke
                     else if(args[0]=="writer-templates") await CheckWriterTemplates(shell,args[1],args[2]);
                     else throw new ArgumentException("Unknown Writer scenario");
                 }
+                else if (args[0] == "tab-layout") await CheckTabLayoutAfterLocaleSwitch(shell,args[1],args[2]);
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);
                 else if (args[0] == "restart") await Restart(shell, args[1]);
                 else throw new ArgumentException("Unknown workspace scenario");

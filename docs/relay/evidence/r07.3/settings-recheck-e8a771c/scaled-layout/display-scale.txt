@@ -1,0 +1,2 @@
+Original display scale override: 0
+Active display scale override: 1

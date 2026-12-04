@@ -1,0 +1,7 @@
+Exception: D:\a\modocs\modocs\src\windows\shell\test\workspace\run.ps1:58
+Line |
+  58 |              if (!$WriterOnly) { throw "$phase timed out" }
+     |                                  ~~~~~~~~~~~~~~~~~~~~~~~~
+     | tab-layout timed out
+
+

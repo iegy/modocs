@@ -1,0 +1,35 @@
+Apply settings dark=False arabic=False
+Capture en-light | 1040x720 | DPI 96 | en | violet | light
+Apply settings dark=True arabic=False
+Capture en-dark | 1040x720 | DPI 96 | en | violet | dark
+Apply settings dark=False arabic=True
+Capture ar-light | 1040x720 | DPI 96 | ar | violet | light
+Apply settings dark=True arabic=True
+Capture ar-dark | 1040x720 | DPI 96 | ar | violet | dark
+Capture ar-about | 460x300 | DPI 96 | ar | violet | dark
+Capture ar-settings | 460x550 | DPI 96 | ar | violet | dark
+Search for الرئيسية
+Open template محضر اجتماع
+Close saved template: tab=1 busy=False dirty=False selected=True embedded=True enginePID=7376 foreground=394214
+Close saved template: closed=True error=(none)
+Close reopened template: tab=2 busy=False dirty=False selected=True embedded=True enginePID=7376 foreground=394214
+Close reopened template: closed=True error=(none)
+Created, saved and reopened minutes.docx
+Search for Home
+Open template Expense sheet
+Close saved template: tab=3 busy=False dirty=False selected=True embedded=True enginePID=8068 foreground=394214
+Close saved template: closed=True error=(none)
+Close reopened template: tab=4 busy=False dirty=False selected=True embedded=True enginePID=8068 foreground=394214
+Close reopened template: closed=True error=(none)
+Created, saved and reopened budget.xlsx
+Open template Title slide
+Close saved template: tab=5 busy=False dirty=False selected=True embedded=True enginePID=8068 foreground=394214
+Close saved template: closed=True error=(none)
+Close reopened template: tab=6 busy=False dirty=False selected=True embedded=True enginePID=8068 foreground=394214
+Close reopened template: closed=True error=(none)
+Created, saved and reopened title.pptx
+PASS embedded Office interface locale en-US and line spacing tooltip metadata: Set Line Spacing
+Capture workspace-panels | 1040x720 | DPI 96 | en | violet | light
+Start hardware-style tab drag
+Released hardware-style tab drag
+Capture workspace-failure | 1040x720 | DPI 96 | en | violet | light

@@ -1,0 +1,5 @@
+Close new RTF: tab=1 busy=False dirty=False selected=True embedded=True enginePID=5216 foreground=29360598
+Close new RTF: closed=True error=(none)
+Close edited RTF: tab=2 busy=False dirty=False selected=True embedded=True enginePID=5216 foreground=29360598
+Close edited RTF: closed=True error=(none)
+PASS Arabic Writer RTF create, edit, reopen and independent RichEdit inspection

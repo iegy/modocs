@@ -1,0 +1,37 @@
+Workspace startup settings: language=ar tabs=horizontal theme=violet/dark navigation=off properties=off
+Capture en-horizontal-before-drag | 640x420 | DPI 96 | en | violet | light
+Tab drag geometry: form={X=0,Y=0,Width=640,Height=420} host={X=0,Y=0,Width=624,Height=286} strip={X=8,Y=104,Width=624,Height=42} visible=True dock=Top RTL=No DPI=96 HWND=1245920
+Drag source={X=127,Y=5,Width=116,Height=32}/Main point={X=193,Y=125} hit=1245920 target={X=247,Y=5,Width=116,Height=32}/Main point={X=366,Y=125} hit=1245920 sameAsStrip=True/True
+strip: handle=1245920 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=Open documents rect=8,104,632,146 parent=1901298 zPrev=7406156 zNext=0
+source hit: handle=1245920 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=Open documents rect=8,104,632,146 parent=1901298 zPrev=7406156 zNext=0
+Workspace navigation: handle=1442256 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=Workspace navigation rect=8,31,632,71 parent=5505734 zPrev=0 zNext=5177990
+Contextual ribbon: handle=5177990 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=Contextual ribbon rect=8,71,632,104 parent=5505734 zPrev=1442256 zNext=1245826
+Start hardware-style tab drag
+Released hardware-style tab drag
+Capture en-vertical-before-drag | 640x420 | DPI 96 | en | violet | light
+Tab drag geometry: form={X=0,Y=0,Width=640,Height=420} host={X=0,Y=0,Width=624,Height=286} strip={X=8,Y=104,Width=164,Height=286} visible=True dock=Left RTL=No DPI=96 HWND=1245920
+Drag source={X=7,Y=41,Width=150,Height=32}/Main point={X=90,Y=161} hit=1245920 target={X=7,Y=77,Width=150,Height=32}/Main point={X=90,Y=208} hit=1245920 sameAsStrip=True/True
+strip: handle=1245920 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=Open documents rect=8,104,172,390 parent=1901298 zPrev=7406156 zNext=0
+source hit: handle=1245920 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=Open documents rect=8,104,172,390 parent=1901298 zPrev=7406156 zNext=0
+Workspace navigation: handle=1442256 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=Workspace navigation rect=8,31,632,71 parent=5505734 zPrev=0 zNext=5177990
+Contextual ribbon: handle=5177990 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=Contextual ribbon rect=8,71,632,104 parent=5505734 zPrev=1442256 zNext=1245826
+Start hardware-style tab drag
+Released hardware-style tab drag
+Capture ar-horizontal-before-drag | 640x420 | DPI 96 | ar | violet | light
+Tab drag geometry: form={X=0,Y=0,Width=640,Height=420} host={X=0,Y=0,Width=624,Height=286} strip={X=8,Y=104,Width=624,Height=42} visible=True dock=Top RTL=Yes DPI=96 HWND=1311456
+Drag source={X=381,Y=5,Width=116,Height=32}/Main point={X=447,Y=125} hit=1311456 target={X=261,Y=5,Width=116,Height=32}/Main point={X=274,Y=125} hit=1311456 sameAsStrip=True/True
+strip: handle=1311456 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=المستندات المفتوحة rect=8,104,632,146 parent=1901298 zPrev=7406156 zNext=0
+source hit: handle=1311456 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=المستندات المفتوحة rect=8,104,632,146 parent=1901298 zPrev=7406156 zNext=0
+التنقل في مساحة العمل: handle=1507792 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=التنقل في مساحة العمل rect=8,31,632,71 parent=5505734 zPrev=0 zNext=5243526
+شريط الأدوات السياقي: handle=5243526 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=شريط الأدوات السياقي rect=8,71,632,104 parent=5505734 zPrev=1507792 zNext=1245826
+Start hardware-style tab drag
+Released hardware-style tab drag
+Capture ar-vertical-before-drag | 640x420 | DPI 96 | ar | violet | light
+Tab drag geometry: form={X=0,Y=0,Width=640,Height=420} host={X=0,Y=0,Width=624,Height=286} strip={X=468,Y=104,Width=164,Height=286} visible=True dock=Right RTL=Yes DPI=96 HWND=1311456
+Drag source={X=7,Y=41,Width=150,Height=32}/Main point={X=550,Y=161} hit=1311456 target={X=7,Y=77,Width=150,Height=32}/Main point={X=550,Y=208} hit=1311456 sameAsStrip=True/True
+strip: handle=1311456 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=المستندات المفتوحة rect=468,104,632,390 parent=1901298 zPrev=7406156 zNext=0
+source hit: handle=1311456 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=المستندات المفتوحة rect=468,104,632,390 parent=1901298 zPrev=7406156 zNext=0
+التنقل في مساحة العمل: handle=1507792 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=التنقل في مساحة العمل rect=8,31,632,71 parent=5505734 zPrev=0 zNext=5243526
+شريط الأدوات السياقي: handle=5243526 class=WindowsForms10.Window.8.app.0.34f5582_r6_ad1 title= accessible=شريط الأدوات السياقي rect=8,71,632,104 parent=5505734 zPrev=1507792 zNext=1245826
+Start hardware-style tab drag
+Released hardware-style tab drag
