@@ -1,5 +1,9 @@
 # Current handoff — Windows First (2026-12-03)
 
+## Active filter compatibility
+
+A release-matched Linux replay reproduced an XLS import failure for an already-filtered Arabic table. A header with dropdowns and no criterion had passed earlier. XLSX and ODS preserved the active criterion. After the BIFF8 fix, all three formats completed protected edit/save/reopen with القاهرة selected, the أسوان record hidden and C2 changed to 20. Both inputs and outputs are in [active-filter](evidence/r09/active-filter/). Windows must exercise the new active XLS case on its own revision. The preceding runs [128e613](https://github.com/iegy/modocs/actions/runs/47380886516) and [ce1d174](https://github.com/iegy/modocs/actions/runs/47381165237) entered their package jobs concurrently, exercising the corrected concurrency key.
+
 ## Bilingual Sheets acceptance
 
 Checkpoint [128e613](https://github.com/iegy/modocs/commit/128e6132fb3e9ec92f70324e6abf8d9839d1402d) started a [fresh Windows build](https://github.com/iegy/modocs/actions/runs/47380886516) for the latest binary XLS changes. The run entered the package job. The next harness exercises chart creation in the English XLTX and Arabic OTS workspaces, checks the native UI locale, menu direction, translated accessible command and publisher link, captures both menus and saves/reopens the XLSX and ODS. The independent ODS inspector follows the embedded chart reference and checks categories, values, pivot source, SUM and saved total. It passed the archived native ODS control with total 17. The Windows budget fixture expects 13 in each distribution. Follow this harness revision's own run for results.

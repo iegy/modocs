@@ -1722,8 +1722,50 @@ internal static class WorkspaceSmoke
         await CloseTemplate(shell,shell.Current,"Close reopened feature workbook");
     }
 
+    static async Task CheckActiveBinaryFilter(Shell shell,string evidence,string fixtures)
+    {
+        string source=Path.GetFullPath(Path.Combine(fixtures,"..","..","..","docs","relay","evidence","r09","active-filter","input.xls"));
+        byte[] original=File.ReadAllBytes(source);
+        Require(await shell.OpenDocument(source),"Open filtered Arabic XLS " + shell.LastError);
+        var tab=shell.Current;
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus filtered worksheet");
+        Key(Keys.Home,true);
+        await WaitForCalcCell(tab,0,0);
+        Key(Keys.Tab);
+        await WaitForCalcCell(tab,1,0);
+        Key(Keys.Tab);
+        await WaitForCalcCell(tab,2,0);
+        Key(Keys.Down);
+        await WaitForCalcCell(tab,2,1);
+        await NativeKeyboard.TypeText("20",35);
+        Key(Keys.Enter);
+        await Wait(()=>tab.Dirty,"Edit visible filtered record");
+        string target=Path.Combine(evidence,"active-filter.xls");
+        Require(await shell.SaveDocument(tab,target),"Save filtered XLS " + shell.LastError);
+        await CloseTemplate(shell,tab,"Close filtered XLS");
+        Require(await shell.OpenDocument(target),"Reopen filtered XLS");
+        string rich=Path.Combine(evidence,"reopened-active-filter.xlsx");
+        Require(await shell.SaveDocument(shell.Current,rich,"save_copy"),"Inspect reopened filter " + shell.LastError);
+        XNamespace ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        var sheet=Part(rich,"xl/worksheets/sheet1.xml");
+        var filter=sheet.Descendants(ns+"autoFilter").Single();
+        var column=filter.Element(ns+"filterColumn");
+        Require((string)filter.Attribute("ref")=="A1:C4" && (int)column.Attribute("colId")==1 &&
+            (string)column.Descendants(ns+"filter").Single().Attribute("val")=="القاهرة","Arabic filter criterion survives");
+        var rows=sheet.Descendants(ns+"row").ToDictionary(x=>(int)x.Attribute("r"));
+        Require((bool?)rows[3].Attribute("hidden")==true &&
+            new[]{1,2,4}.All(i=>(bool?)rows[i].Attribute("hidden")!=true),"Only the excluded record stays hidden");
+        var values=sheet.Descendants(ns+"c").ToDictionary(x=>(string)x.Attribute("r"));
+        Require((double)values["C2"].Element(ns+"v")==20 && (double)values["C3"].Element(ns+"v")==11 &&
+            (double)values["C4"].Element(ns+"v")==15,"Retain edited, hidden and following amounts");
+        Require(original.SequenceEqual(File.ReadAllBytes(source)),"Keep source filter workbook intact");
+        await CloseTemplate(shell,shell.Current,"Close reopened active filter");
+    }
+
     static async Task CheckBinarySheet(Shell shell,string evidence,string fixtures)
     {
+        await CheckActiveBinaryFilter(shell,evidence,fixtures);
         string path=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","budget.xls"));
         byte[] original=File.ReadAllBytes(path);
         Require(await shell.OpenDocument(path),"Open BIFF8 budget " + shell.LastError);

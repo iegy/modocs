@@ -264,6 +264,22 @@ class ShellFilesTest(unittest.TestCase):
         with self.assertRaises(ActiveContentError):
             FilterButtons((0, 2, 0, 1)).object(bytes(70))
 
+    def test_active_text_filter_criteria_match_the_declared_column_and_text(self):
+        literal = "القاهرة".encode("utf-16le")
+        record = bytes.fromhex("01000000060200000000070000000002000000000000000001") + literal
+        buttons = FilterButtons((0, 3, 0, 2))
+        with self.assertRaises(ValueError):
+            buttons.text_criterion(record)
+        buttons.info = buttons.filtered = True
+        for invalid in (record[:-1], record + b"?", b"\x03" + record[1:],
+                        record[:4] + b"\x05" + record[5:]):
+            with self.assertRaises(ValueError):
+                buttons.text_criterion(invalid)
+        buttons.text_criterion(record)
+        self.assertEqual(buttons.criteria, {1})
+        with self.assertRaises(ValueError):
+            buttons.text_criterion(record)
+
     def test_biff_conditional_ranges_styles_and_both_operands(self):
         bounds = pack("<4H", 1, 2, 1, 1)
         region = pack("<HH", 1, 1) + bounds + pack("<H", 1) + bounds

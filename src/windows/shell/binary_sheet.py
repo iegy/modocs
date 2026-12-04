@@ -173,6 +173,24 @@ class FilterButtons:
         self.count = 0
         self.pending = False
         self.info = False
+        self.filtered = False
+        self.criteria = set()
+
+    def text_criterion(self, data):
+        # AutoFilter with one equality DOPER (text), an unused second DOPER,
+        # and one XLUnicodeStringNoCch. Only its text and encoding vary.
+        if not self.filtered or not self.info or self.count or len(data) < 25:
+            raise ValueError("Unexpected active filter criterion")
+        column, flags = unpack_from("<HH", data)
+        if (column >= self.width or column in self.criteria or flags != 0 or
+                data[4:10] != bytes.fromhex("060200000000") or
+                data[11:24] != bytes(4) + b"\x02" + bytes(8)):
+            raise ValueError("Unsupported binary filter criterion")
+        count, wide = data[10], data[24]
+        if not count or wide not in (0, 1) or len(data) != 25 + count * (1 + wide):
+            raise ValueError("Invalid binary filter text")
+        data[25:].decode("utf-16le" if wide else "latin-1")
+        self.criteria.add(column)
 
     def drawing(self, data):
         if self.pending or self.count >= self.width or not self.info:
@@ -195,7 +213,8 @@ class FilterButtons:
         # a linked input range. Reject controls with other subrecords.
         button = (bytes.fromhex("150012001400") + pack("<H", self.count + 1) +
                   bytes.fromhex("0121") + bytes(12) + bytes.fromhex("0c001400") + bytes(20) +
-                  bytes.fromhex("130010000000000000000103000002001400820000000000"))
+                  bytes.fromhex("1300100000000000000001030000") +
+                  pack("<H", 10 if self.count in self.criteria else 2) + bytes.fromhex("1400820000000000"))
         if not self.pending or data != button:
             raise ActiveContentError("Unsupported binary control")
         self.count += 1
@@ -432,7 +451,7 @@ def check_workbook(stream):
         elif kind == 0x000A and not size:
             if section == 5 and local_sheet_count is not None and local_sheet_count != len(expected):
                 raise ValueError("Internal worksheet count does not match workbook")
-            if buttons is not None and buttons.count != buttons.width:
+            if buttons is not None and (buttons.count != buttons.width or buttons.filtered != bool(buttons.criteria)):
                 raise ValueError("Incomplete filter header")
             if drawing is not None:
                 drawing.finish()
@@ -465,6 +484,12 @@ def check_workbook(stream):
                 filter_ranges[sheet] = area
             elif filter_ranges.get(sheet) != area:
                 raise ValueError("Filter alias does not match its built-in range")
+        elif kind == 0x009B and section == 0x10 and buttons is not None:
+            if size or buttons.filtered or buttons.info:
+                raise ValueError("Unexpected BIFF8 filter mode")
+            buttons.filtered = True
+        elif kind == 0x009E and section == 0x10 and buttons is not None:
+            buttons.text_criterion(data)
         elif kind == 0x009D and section == 0x10 and buttons is not None:
             if buttons.info or data != pack("<H", buttons.width):
                 raise ValueError("Invalid filter column count")
