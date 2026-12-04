@@ -402,17 +402,19 @@
     },
     {
       "id": "R13",
-      "title": "Conversion and batch",
+      "title": "Conversion, Mo Automation and Mo Batch",
       "deps": [
         "R08",
         "R09",
         "R10",
         "R11"
       ],
-      "work": "Offline import/export including PDF and supported office formats, batch processing, truthful conversion matrix and metadata cleaning. Mo Automation and Mo Toolbox: saved local batch recipes, sequential operations, per-file error handling, cancellation, independent output validation; supported format matrix. Mo Image: crop, resize, rotate, flip, color, brightness and contrast adjustments, bounded undo/redo, conversion and output quality settings. Mo Toolbox exposes the R15 Mo Archive workflows when the corresponding format and operation are verified.",
-      "acceptance": "Cross-format output and batch cancellation tests. Advanced image editing requires validated crop, resize and color adjustment with bounded undo and safe publication.",
+      "work": "Offline import/export including PDF and supported Office formats, verified conversion matrix and metadata cleaning. Implement Mo Automation — Smart Workflow Engine, one of the ten signature features, with integrated Mo Batch. Provide a bilingual supported-intent assistant, editable recipes and accessible visual workflow authoring with keyboard alternatives, typed chained operations, rules and bounded iteration, explicit parameters, scheduling and opt-in watching, local favorites/history, diagnosis, retry/skip/stop and localized reports. Mo Batch covers bounded rename/organize/deduplicate, resize/watermark, conversion/compression, explicit metadata cleaning and supported extraction with plan preview, original protection, a transactional journal and bounded recovery. Use verified adapter and format pairs only, and add dependent operations as R14–R16 and other prerequisites are verified. Preserve advanced Mo Image: crop, resize, rotate, flip, color, brightness and contrast, bounded undo/redo, conversion and output quality. See MASTER-PLAN.md and FORMAT-MATRIX.md.",
+      "acceptance": "Check all three offline authoring modes and actual cross-format image/Office/PDF outputs; verify recipe replay and ambiguity handling, schedule/watch consent and shutdown, Unicode numbering/order and conflicts, duplicate verification, safe atomic publication, pause/resume/cancel, rollback and crash recovery. Test thousands of files with bounded memory and workers. Exercise Arabic/English, keyboard RTL/LTR, four themes and all appearance modes. Verify image output and bounded undo. No arbitrary scripts, accounts, cloud or AI. Full integrated acceptance remains R22.",
       "status": "pending",
-      "evidence": [],
+      "evidence": [
+        "Owner approved expanded Mo Automation / Mo Batch and the searchable manual. Scope recorded while R07.3 remains active. https://github.com/iegy/modocs/pull/18#issuecomment-7411401069"
+      ],
       "blocker": null
     },
     {
@@ -421,7 +423,7 @@
       "deps": [
         "R11"
       ],
-      "work": "Windows camera/scanner/import where hardware permits, crop, deskew, enhance, Arabic/English local OCR, searchable PDF and optional languages. Record actual hardware coverage; no cloud. Mo Scan: local Arabic/English OCR with searchable PDF, imports and supported scanner/camera hardware.",
+      "work": "Windows camera/scanner/import where hardware permits, crop, deskew, enhance, Arabic/English local OCR, searchable PDF and optional languages. Record actual hardware coverage; no cloud. Mo Scan: local Arabic/English OCR with searchable PDF, imports and supported scanner/camera hardware. Expose the verified local OCR/searchable PDF adapter to Mo Automation once the scans and outputs are independently verified.",
       "acceptance": "Real scan fixtures and OCR metrics; no cloud dependency.",
       "status": "pending",
       "evidence": [],
@@ -434,7 +436,7 @@
         "R07",
         "R07.2"
       ],
-      "work": "TXT/Markdown/HTML/JSON/XML editor and safe previews, syntax highlighting, encoding/large file handling; EPUB/XPS reader where feasible, JPG/PNG/TIFF/WEBP image tools. Mo Rescue: read-only inspection and bounded best-effort recovery of recoverable content from damaged office/PDF inputs; never promise arbitrary repair or overwrite originals. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md. Mo Archive is the seventh dedicated editor and is available through Mo Toolbox. Create and extract ZIP, 7Z, TAR and GZIP, and browse and extract RAR. Browse container entries without full extraction and open supported documents in workspace tabs using a bounded private staging area. Add, remove, rename and extract selected entries, choose compression levels, and protect archives with passwords and encryption where the format and implementation support these operations. Test integrity and report progress and cancellation. Use lazy, bounded, redistributable offline readers and writers; publish safe archive updates atomically and protect against traversal, malicious links, decompression bombs and resource exhaustion. Arabic/English localization, RTL, all four themes and keyboard accessibility are mandatory.",
+      "work": "TXT/Markdown/HTML/JSON/XML editor and safe previews, syntax highlighting, encoding/large file handling; EPUB/XPS reader where feasible, JPG/PNG/TIFF/WEBP image tools. Mo Rescue: read-only inspection and bounded best-effort recovery of recoverable content from damaged office/PDF inputs; never promise arbitrary repair or overwrite originals. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md. Mo Archive is the seventh dedicated editor and is available through Mo Toolbox. Create and extract ZIP, 7Z, TAR and GZIP, and browse and extract RAR. Browse container entries without full extraction and open supported documents in workspace tabs using a bounded private staging area. Add, remove, rename and extract selected entries, choose compression levels, and protect archives with passwords and encryption where the format and implementation support these operations. Test integrity and report progress and cancellation. Use lazy, bounded, redistributable offline readers and writers; publish safe archive updates atomically and protect against traversal, malicious links, decompression bombs and resource exhaustion. Arabic/English localization, RTL, all four themes and keyboard accessibility are mandatory. Expose verified Archive steps and the read-only Rescue adapter to Mo Automation when their format and safety gates pass.",
       "acceptance": "Format fixtures, archive traversal/zip bomb tests; no external script execution. Independently verify create/extract round trips for ZIP/7Z/TAR/GZIP, RAR browse/extract, one-entry workspace open, and supported mutations, compression levels and encryption. Exercise wrong passwords, corrupted archives, cancellation and interrupted publication. Verify stable originals, bounded resources, safe output, accessible Arabic/English UI and the actual per-format capability matrix.",
       "status": "pending",
       "evidence": [
@@ -448,7 +450,7 @@
       "deps": [
         "R07"
       ],
-      "work": "Authenticated encryption, password/biometric integration where appropriate, auto recovery, version history, backups and local search. Mo Time Machine: local version snapshots, compare and restore copies, storage quotas and retention. Mo Vault: authenticated encryption and auto-lock. Mo Drop — Powered by Jisr: inspect the owner-approved Jisr source revision, protocol, dependencies, key handling and component licenses under ADR 0003. Reuse compatible, verified components wherever practical. Integrate bidirectional private-LAN transfers with the workspace and a phone browser, QR and PIN pairing, temporary expiring rooms, resume, SHA-256 integrity, authenticated confidential transport, progress and cancellation. Require Arabic/English, RTL, all four themes, offline operation and bounded low-memory behavior.",
+      "work": "Authenticated encryption, password/biometric integration where appropriate, auto recovery, version history, backups and local search. Mo Time Machine: local version snapshots, compare and restore copies, storage quotas and retention. Mo Vault: authenticated encryption and auto-lock. Mo Drop — Powered by Jisr: inspect the owner-approved Jisr source revision, protocol, dependencies, key handling and component licenses under ADR 0003. Reuse compatible, verified components wherever practical. Integrate bidirectional private-LAN transfers with the workspace and a phone browser, QR and PIN pairing, temporary expiring rooms, resume, SHA-256 integrity, authenticated confidential transport, progress and cancellation. Require Arabic/English, RTL, all four themes, offline operation and bounded low-memory behavior. Expose verified Mo Vault encrypted backup operations to Mo Automation only after their R16 authorization, security and format gates pass.",
       "acceptance": "Threat model, cryptographic and recovery tests; originals protected. Record Jisr source pin and licensing and verify real offline phone-browser transfer in both directions, QR and PIN pairing, room expiry, resume, exact digest, progress and cancellation, authenticated confidential browser transport and direct workspace workflows. Reject unauthorized requests, mismatched hashes and unsafe destinations. Verify staging cleanup, listener shutdown, bilingual RTL UI, four themes and existing memory budgets. Exercise the integrated workflow again in R22.",
       "status": "pending",
       "evidence": [
@@ -492,14 +494,16 @@
     },
     {
       "id": "R19",
-      "title": "Website and final acceptance",
+      "title": "Website, searchable user manual and final acceptance",
       "deps": [
         "R18"
       ],
-      "work": "Bilingual GitHub Pages site, Windows screenshots, exact per-format capability matrix, privacy, support, release links, documentation; owner-approved Windows release. Label Android and Store deferred.",
-      "acceptance": "Live verified site, validated artifacts, final acceptance report and release approval.",
+      "work": "Bilingual GitHub Pages site, Windows screenshots, exact per-format capability matrix, privacy, support, release links, documentation; owner-approved Windows release. Label Android and Store deferred. After feature freeze and actual Windows acceptance, deliver the MoDocs Comprehensive User Manual in Arabic and English. Include tagged searchable PDFs, standalone offline HTML and local full-text search, editable repository source, Help/website links, version/date, exact clickable credit, bookmarks/TOC/index/glossary, real final screenshots and a traceable checklist covering every released command and workflow. Collect evidence in preceding phases.",
+      "acceptance": "Live verified site, validated artifacts, final acceptance report and release approval. Verify offline Arabic and English search, selectable and correctly shaped Arabic PDF text with licensed fonts, accessible links and cross-references, RTL, printed/readable layout, capability and command coverage, and examples exercised on the shipped build.",
       "status": "pending",
-      "evidence": [],
+      "evidence": [
+        "Owner approved expanded Mo Automation / Mo Batch and the searchable manual. Scope recorded while R07.3 remains active. https://github.com/iegy/modocs/pull/18#issuecomment-7411401069"
+      ],
       "blocker": null
     },
     {
@@ -545,10 +549,12 @@
         "R15",
         "R16"
       ],
-      "work": "Integrate and execute all ten end-to-end scenarios in WINDOWS-QUALITY.md on actual Windows client. Fix defects, retain synthetic fixtures and output evidence, verify no cloud dependencies, no fake UI, no silent data loss. Not a documentation-only task.",
-      "acceptance": "All ten named feature scenarios pass; independently validate outputs and negative/failure cases, real GUI evidence in Arabic and English, original file hashes unchanged where appropriate. Unsupported subformats explicitly labeled; no signature feature omitted or silently weakened. The Mo Toolbox scenario includes the independently verified R15 archive workflow and its supported-format boundaries.",
+      "work": "Integrate and execute all ten end-to-end scenarios in WINDOWS-QUALITY.md on actual Windows client. Fix defects, retain synthetic fixtures and output evidence, verify no cloud dependencies, no fake UI, no silent data loss. Not a documentation-only task. Verify the complete Mo Automation Smart Workflow Engine and integrated Mo Batch using actual verified adapters and fixtures, including scheduled/watched lifecycles and cross-tool recipes spanning Office, PDF, images, OCR, archives, Vault and Rescue. Use the expanded WINDOWS-QUALITY.md cases.",
+      "acceptance": "All ten named feature scenarios pass; independently validate outputs and negative/failure cases, real GUI evidence in Arabic and English, original file hashes unchanged where appropriate. Unsupported subformats explicitly labeled; no signature feature omitted or silently weakened. The Mo Toolbox scenario includes the independently verified R15 archive workflow and its supported-format boundaries. Independently check output and original hashes as appropriate, bounded thousands-file batches, typed commands/rules, plan preview, scheduling consent, keyboard alternatives and responsive Arabic/English with all four palettes. Preserve the 100-document recipe and every other existing gate.",
       "status": "pending",
-      "evidence": [],
+      "evidence": [
+        "Owner approved expanded Mo Automation / Mo Batch and the searchable manual. Scope recorded while R07.3 remains active. https://github.com/iegy/modocs/pull/18#issuecomment-7411401069"
+      ],
       "blocker": null
     },
     {
