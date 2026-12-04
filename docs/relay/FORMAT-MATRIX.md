@@ -15,7 +15,7 @@ This matrix distinguishes the shell from engine-only round trips. “Pending” 
 | RTF (safe text and formatting subset) | Installed and portable Arabic Writer reopen verified on Windows Server at d957083 | Protected create, edit/save and bilingual text independently verified with RichEdit in both packages. Fields, objects and raw binary controls remain excluded | Pinned Linux Writer exported an independently checked one-page PDF. Packaged live export evidence pending | Pending |
 | DOC (Word 97–2003 subset) | Installed and portable Writer reopen verified on Windows Server at 5197d66 | Protected create/edit/save and bilingual native round trip verified in both packages at 5197d66. Fields, linked objects, attached templates and unverified binary data remain excluded | Live export implemented. DOC-specific output evidence pending | Pending |
 | DOTX, OTT | Native template load verified in installed and portable Windows Server at d957083 | New DOCX or ODT copies preserve the bilingual content and original template bytes | Uses the generated document path | Pending |
-| XLTX | Protected native template load implemented, Windows confirmation pending | Linux filter preserved SUM result 13, two-decimal format, Arabic sheet and text when creating XLSX | Pending | Pending |
+| XLTX | Protected native template load and XLSX reopen verified in Installed and Portable at bb86ceda | Both [Windows outputs](evidence/r09/desktop-bb86ced/) retained SUM result 13, two-decimal format and the Arabic worksheet name | Pending | Pending |
 | XLS, ODS, CSV, TSV, OTS | Pending R09 | Pending | Pending | Pending |
 | PPT, ODP, POTX, OTP | Pending R10 | Pending | Pending | Pending |
 | LOG, Markdown, HTML, XML, JSON, EPUB, XPS | Pending R15 | Pending per format | Pending | Pending |
@@ -61,3 +61,5 @@ R22 validates eligible chains with actual outputs from each adapter. R19 imports
 The [R09 Linux Calc comparison](evidence/r09/linux-calc-baseline/) inspected raw formula, cached result, freeze panes, autofilter range, one conditional rule, chart series count and sheet protection flags after XLSX round trip. Packaged Windows editing and broader fidelity gates remain open.
 
 The [Linux filter comparison](evidence/r09/linux-calc-filters/) lost frozen panes through XLS and ODS. ODS also changed two protection permissions on return to XLSX. The direct XLSX control passed. The [Windows engine proof](evidence/r09/windows-fa2bbc4/) separately retained the multiplication formula and cached result 42.
+
+The [same-format pivot comparison](evidence/r09/linux-pivot-caption/) lost an explicitly stored Arabic grand-total caption while retaining its numeric totals. R09 pivot fidelity remains open.

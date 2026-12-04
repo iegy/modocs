@@ -1,0 +1,65 @@
+version=0.7.1 os-build=26100 cpu=AMD EPYC 7763 64-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12671 shell-private-MiB=40
+--- session ---
+2026-12-04T14:13:05.2691135Z previous-session abnormal-exit
+2026-12-04T14:13:05.2751874Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 7763 64-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12834 shell-private-MiB=26
+2026-12-04T14:13:05.2759290Z memory-mode standard
+2026-12-04T14:13:06.0414043Z open start
+2026-12-04T14:13:11.6653936Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,24,3,243,3897,5,1208
+2026-12-04T14:13:11.7348227Z open completed duration-ms=5691
+2026-12-04T14:13:11.7348227Z save start
+2026-12-04T14:13:12.0360259Z save completed duration-ms=301
+2026-12-04T14:13:12.1926897Z close start
+2026-12-04T14:13:12.6592898Z close completed duration-ms=467
+2026-12-04T14:13:12.6610495Z open start
+2026-12-04T14:13:12.9017516Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,213
+2026-12-04T14:13:12.9118378Z open completed duration-ms=250
+2026-12-04T14:13:12.9548082Z close start
+2026-12-04T14:13:13.3994944Z close completed duration-ms=444
+2026-12-04T14:13:13.4111587Z open start
+2026-12-04T14:13:13.6285934Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,191
+2026-12-04T14:13:13.6366777Z open completed duration-ms=227
+2026-12-04T14:13:15.2175562Z print start
+2026-12-04T14:13:16.1248203Z print snapshot-ready duration-ms=908
+2026-12-04T14:13:16.7551193Z print cancelled duration-ms=1538
+2026-12-04T14:13:16.7715433Z print start
+2026-12-04T14:13:16.8233559Z print snapshot-ready duration-ms=51
+2026-12-04T14:13:17.2339250Z print cancelled duration-ms=463
+2026-12-04T14:13:17.2575699Z print start
+2026-12-04T14:13:17.3072371Z print snapshot-ready duration-ms=50
+2026-12-04T14:13:19.4513620Z print completed duration-ms=2193
+2026-12-04T14:13:19.4533723Z close start
+2026-12-04T14:13:19.9013166Z close completed duration-ms=446
+2026-12-04T14:13:19.9013166Z open start
+2026-12-04T14:13:20.1253498Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,195
+2026-12-04T14:13:20.1354394Z open completed duration-ms=234
+2026-12-04T14:13:20.1354394Z print start
+2026-12-04T14:13:20.3888095Z print snapshot-ready duration-ms=253
+2026-12-04T14:13:20.9980977Z error PrintTimeout
+2026-12-04T14:13:20.9980977Z print failure duration-ms=863
+2026-12-04T14:13:21.0001120Z print-preview start
+2026-12-04T14:13:21.0498307Z print-preview snapshot-ready duration-ms=49
+2026-12-04T14:13:21.0576782Z close start
+2026-12-04T14:13:21.0602181Z print-preview cancelled duration-ms=59
+2026-12-04T14:13:21.5030535Z close completed duration-ms=446
+2026-12-04T14:13:21.5030535Z open start
+2026-12-04T14:13:21.7152898Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,183
+2026-12-04T14:13:21.7231404Z open completed duration-ms=220
+2026-12-04T14:13:21.7231404Z print start
+2026-12-04T14:13:21.9552949Z print snapshot-ready duration-ms=231
+2026-12-04T14:13:21.9948911Z error PrinterUnavailable
+2026-12-04T14:13:21.9948911Z print failure duration-ms=271
+2026-12-04T14:13:21.9969039Z close start
+2026-12-04T14:13:22.4435783Z close completed duration-ms=446
+2026-12-04T14:13:32.3339973Z ui unresponsive
+2026-12-04T14:13:36.9496864Z ui responsive
+--- session ---
+2026-12-04T14:13:04.8433641Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 7763 64-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12801 shell-private-MiB=25
+2026-12-04T14:13:04.8446027Z memory-mode standard
+--- session ---
+2026-12-04T14:12:46.0671196Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 7763 64-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12456 shell-private-MiB=25
+2026-12-04T14:12:46.0676817Z memory-mode standard
+2026-12-04T14:12:47.7772246Z open start
+2026-12-04T14:12:58.1083496Z close start
+2026-12-04T14:13:00.7543724Z open declined-or-failed duration-ms=12977
+2026-12-04T14:13:00.7543724Z close completed duration-ms=2647
+2026-12-04T14:13:00.7584266Z session clean-exit
