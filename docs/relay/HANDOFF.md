@@ -4,7 +4,7 @@
 
 ## Current operator
 
-The owner authorized continuous development and a consolidated final owner test. The exact-package visual audit identified an early Settings screenshot at compact DPI. The targeted Windows harness now waits for the visible Apply button and composed dialog before capture. CI passed. Inspect the corrected image from [targeted Windows run 47348894766](https://github.com/iegy/modocs/actions/runs/47348894766) before development integration. The [technical comparison](R07.3-PREMIUM-UI.md#technical-review-at-724088a) records the exact native surfaces and remaining differences. Preserve existing Windows and physical workstation gates in [the acceptance kit](OWNER-ACCEPTANCE.md). [Owner decision](https://github.com/iegy/modocs/pull/18#issuecomment-7413505318)
+The owner authorized continuous development and a consolidated final owner test. The exact-package visual audit identified an early Settings screenshot at compact DPI. The targeted Windows harness now waits for the visible Apply button and composed dialog before capture. CI passed. Inspect the corrected image from [targeted Windows run 47348894766](https://github.com/iegy/modocs/actions/runs/47348894766) before development integration. The [technical comparison](R07.3-PREMIUM-UI.md#technical-review-at-724088a) records the exact native surfaces and remaining differences. The owner kit includes a fillable bilingual results sheet for each OS/distribution and SHA-256 checks for the original synthetic fixtures. Preserve existing Windows and physical workstation gates in [the acceptance kit](OWNER-ACCEPTANCE.md). [Owner decision](https://github.com/iegy/modocs/pull/18#issuecomment-7413505318)
 
 ## Verified development packages for owner review
 

@@ -515,7 +515,7 @@
         "R18"
       ],
       "work": "Bilingual GitHub Pages site, Windows screenshots, exact per-format capability matrix, privacy, support, release links, documentation; owner-approved Windows release. Label Android and Store deferred. After feature freeze and actual Windows acceptance, deliver the MoDocs Comprehensive User Manual in Arabic and English. Include tagged searchable PDFs, standalone offline HTML and local full-text search, editable repository source, Help/website links, version/date, exact clickable credit, bookmarks/TOC/index/glossary, real final screenshots and a traceable checklist covering every released command and workflow. Collect evidence in preceding phases.",
-      "acceptance": "Live verified site, validated artifacts, final acceptance report and release approval. Verify offline Arabic and English search, selectable and correctly shaped Arabic PDF text with licensed fonts, accessible links and cross-references, RTL, printed/readable layout, capability and command coverage, and examples exercised on the shipped build.",
+      "acceptance": "Live verified site, validated artifacts, final acceptance report and release approval. Verify offline Arabic and English search, selectable and correctly shaped Arabic PDF text with licensed fonts, accessible links and cross-references, RTL, printed/readable layout, capability and command coverage, and examples exercised on the shipped build. Close RC owner findings and rerun impacted and final regressions. Obtain explicit consolidated final owner acceptance before production publication.",
       "status": "pending",
       "evidence": [
         "Owner approved expanded Mo Automation / Mo Batch and the searchable manual. Scope recorded while R07.3 remains active. https://github.com/iegy/modocs/pull/18#issuecomment-7411401069"
@@ -579,7 +579,7 @@
       "deps": [
         "R22"
       ],
-      "work": "Run actual interactive packaged GUI on Windows 10 and 11 native Intel/AMD x64 clients, not Server or ARM emulation. Exercise focus, resize, tab switching, Arabic/English and IME input, all supported editable format save/reopen, dirty-close, cancellation, independent output checks, offline first run, install/update/uninstall and portable. Use current candidate packages; retain R05 test instructions as baseline, extend for new features. Record exact OS/hardware, package hashes, real logs and screenshots; fix failures. No paid services without approval.",
+      "work": "Run actual interactive packaged GUI on Windows 10 and 11 native Intel/AMD x64 clients, not Server or ARM emulation. Exercise focus, resize, tab switching, Arabic/English and IME input, all supported editable format save/reopen, dirty-close, cancellation, independent output checks, offline first run, install/update/uninstall and portable. Use current candidate packages; retain R05 test instructions as baseline, extend for new features. Record exact OS/hardware, package hashes, real logs and screenshots; fix failures. No paid services without approval. Execute the bilingual owner kit on the Windows 10 reference PC and obtain independent Windows 11 native x64 evidence. Record actual results, notes, evidence and issue IDs for each RC distribution.",
       "acceptance": "Verified native Windows 10 and 11 x64 workstation results and independent output validation; no substitute from Server or ARM. Block R17/R18/R19 release chain if client tests unavailable or fail. Do not claim client compatibility without evidence.",
       "status": "pending",
       "evidence": [],
