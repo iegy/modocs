@@ -109,7 +109,8 @@ try {
                 Copy-Item -LiteralPath "$prior/$folder" -Destination "$evidence/$folder" -Recurse
                 "Reused the passing $folder results for the exact Setup and Portable digests." | Tee-Object -Append "$evidence/reused-desktop-evidence.txt"
             } else {
-                & "$PSScriptRoot/workspace/run.ps1" -App $test.App -Evidence (Join-Path $evidence $folder) -MixedOnly
+                try { & "$PSScriptRoot/workspace/run.ps1" -App $test.App -Evidence (Join-Path $evidence $folder) -MixedOnly }
+                catch { $workspaceFailures += "${folder}: $_" }
             }
         }
         if ($ServerSmoke) {

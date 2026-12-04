@@ -1576,17 +1576,21 @@ internal static class WorkspaceSmoke
         Require(lockedBytes.SequenceEqual(File.ReadAllBytes(locked)),"Protected Arabic text fixture stays intact");
     }
 
-    static async Task WaitForAddressBox(DocumentTab tab,string text=null)
+    static async Task<string> WaitForAddressBox(DocumentTab tab,bool focused,string text=null)
     {
         var clock=Stopwatch.StartNew();
         string actual=null;
+        bool hasFocus=false;
         do {
             var state=await tab.Editor.Call(new {cmd="calc_address_box",tab=tab.Id});
             actual=(string)state["text"];
-            if((bool)state["focused"] && (text==null || actual==text)) return;
+            hasFocus=(bool)state["focused"];
+            if(hasFocus==focused && (text==null || actual==text)) return actual;
             await Task.Delay(40);
         } while(clock.ElapsedMilliseconds<10000);
-        throw new InvalidOperationException("Calc name box did not receive keyboard input: " + actual);
+        throw new InvalidOperationException(String.Format(
+            "Calc name box expected focus={0} text={1}, found focus={2} text={3}; foreground={4} nativeFocus={5}",
+            focused,text ?? "(any)",hasFocus,actual,GetForegroundWindow(),NativeKeyboard.FocusedWindow()));
     }
 
     static async Task SelectCalcCell(DocumentTab tab,int column,int row)
@@ -1595,12 +1599,24 @@ internal static class WorkspaceSmoke
         // Calc name box regardless of sheet direction or the previous cursor.
         string address=((char)('A'+column)).ToString()+(row+1).ToString(System.Globalization.CultureInfo.InvariantCulture);
         Key(Keys.F5,true,true);
-        await WaitForAddressBox(tab);
+        string initial=await WaitForAddressBox(tab,true);
         Key(Keys.A,true);
         await NativeKeyboard.TypeText(address,35);
-        await WaitForAddressBox(tab,address);
-        Key(Keys.Enter);
+        await WaitForAddressBox(tab,true,address);
+        Require(NativeKeyboard.EditorFocused(tab),"The embedded Calc window owns keyboard focus before committing " + address);
+        Console.WriteLine("Calc name box: initial={0} typed={1} foreground={2} nativeFocus={3}",
+            initial,address,GetForegroundWindow(),NativeKeyboard.FocusedWindow());
+        // Inject one physical Return press and release together. Windows inserts
+        // the pair serially without interleaving other input between the events.
+        const ushort returnScanCode=0x1c;
+        const uint scanCode=0x0008, keyUp=0x0002;
+        NativeKeyboard.Send(new NativeKeyboard.KeyStroke {Scan=returnScanCode,Flags=scanCode},
+            new NativeKeyboard.KeyStroke {Scan=returnScanCode,Flags=scanCode | keyUp});
+        string committed=await WaitForAddressBox(tab,false);
+        Console.WriteLine("Calc name box: after Return text={0} foreground={1} nativeFocus={2}",
+            committed,GetForegroundWindow(),NativeKeyboard.FocusedWindow());
         await WaitForCalcCell(tab,column,row);
+        Require(NativeKeyboard.EditorFocused(tab),"The embedded Calc window owns keyboard focus before editing " + address);
     }
 
     static async Task SelectThreeRowTable(DocumentTab tab)

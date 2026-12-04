@@ -1,5 +1,13 @@
 # Current handoff — Windows First (2026-12-03)
 
+## Active R09 continuation · PR #19
+
+Continue on `feature/r09-mo-sheets` from package producer `f39460b8e0ea8dffdaf953c7f26b3a5d73d7c0f7`, based on verified develop `74659ef27e070737f8b5ceff58a16ac28c95b981`. The staged Sheets suite passed, including pivot refresh. Packaged Portable stopped at Sales!B3 after typing B2 in the native name box. The screenshot, native range, unedited B3 value and active sheet agree. Installed acceptance was skipped after Portable aborted. [Original failure, hashes and diagnosis](evidence/r09/packaged-f39460b/) · [Producer run](https://github.com/iegy/modocs/actions/runs/47384075965)
+
+The harness now submits one checked Return make/break pair through Windows SendInput, verifies native focus and name-box handoff, and records the visible address before and after Return. Exact grid and saved-workbook assertions still apply. Packaged validation collects both distributions even if one mixed suite fails. The package recipe and runtime inputs are unchanged. Verify that the next run selects artifact 15868715153 from run 47384075965. Inspect the new input trace if an address fails. The mechanism that produced the extra row movement is still unconfirmed.
+
+Remaining development gates include both 100-cycle mixed suites, independent output and print inspection, and a verified package manifest. Legacy BIFF8 pivot caches remain unsupported. Record the existing Server performance independently of the native reference-PC targets. Per this continuation, leave PR #19 for owner review and wait for owner approval before R10. Native Windows 10/11 and physical printing remain in the consolidated workstation gate.
+
 ## Native name box after repeated relative-navigation failures
 
 Three independent staged runs (1bf59b0, 4e1a62b and f2b6b37) observed the template move from A1 to C1 when the fixture setup expected B1 after Tab. The screenshot and native range agreed. Earlier Installed 128e613 also stopped selecting B1 in the adjacent formula check while Portable completed. Incremental waits exposed the inconsistent relative navigation. Fixture setup now types an absolute address into Calc's visible name box using Ctrl+Shift+F5, verifies its real focus and text, presses Enter and checks the native selection. Cell edits, chart range extension by Shift+arrows, formula rejection and all saved-file assertions remain exercised. The pinned Linux UI control accepted B3 and selected native (1,2). Verify the desktop interaction on Windows.
