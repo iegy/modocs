@@ -1313,6 +1313,33 @@ internal static class WorkspaceSmoke
         };
     }
 
+    static async Task CheckSheetFormatPrints(Shell shell,string evidence,string fixtures)
+    {
+        string sources=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets"));
+        var files=new[] { Path.Combine(sources,"budget.xltx"),Path.Combine(evidence,"budget-from-template.xlsx"),
+            Path.Combine(sources,"budget.ots"),Path.Combine(evidence,"edited-budget.ods"),
+            Path.Combine(evidence,"edited-budget.xls"),Path.Combine(evidence,"edited-literal.csv"),
+            Path.Combine(evidence,"edited-literal.tsv") };
+        var launcher=shell.PrintLauncher;
+        try {
+            foreach(string file in files) {
+                byte[] original=File.ReadAllBytes(file);
+                Require(await shell.OpenDocument(file),"Open spreadsheet print source " + file);
+                var tab=shell.Current;
+                string folder=Directory.CreateDirectory(Path.Combine(evidence,"sheet-print",Path.GetExtension(file).Substring(1))).FullName;
+                shell.PrintLauncher=(snapshot,preview)=>new ProcessStartInfo(Application.ExecutablePath,
+                    "virtual-printer \""+snapshot+"\"") {
+                    WorkingDirectory=folder,UseShellExecute=false,RedirectStandardInput=true
+                };
+                Require(await shell.ExportDocument(tab,Path.Combine(folder,"export.pdf")),"Export spreadsheet to PDF " + shell.LastError);
+                await shell.PrintTab(tab,false);
+                Require(File.Exists(Path.Combine(folder,"calc-print-output.pdf")),"Print spreadsheet " + shell.LastError);
+                await CloseTemplate(shell,tab,"Close printed " + Path.GetExtension(file));
+                Require(original.SequenceEqual(File.ReadAllBytes(file)),"Spreadsheet print/export preserves input bytes");
+            }
+        } finally {shell.PrintLauncher=launcher;}
+    }
+
     static async Task CheckPrintLifecycle(Shell shell, string evidence, string fixtures) {
         string source = Path.Combine(fixtures, "calc.xlsx");
         Require(await shell.OpenDocument(source), "Open XLSX for printing");
@@ -1385,8 +1412,668 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS XLSX print cancellation, timeout, immediate close and unavailable printer");
     }
 
+    static async Task WaitForCalcCell(DocumentTab tab,int column,int row,int? endColumn=null,int? endRow=null,string sheet=null)
+    {
+        var clock=Stopwatch.StartNew();
+        int actualColumn=-1,actualRow=-1,actualEndColumn=-1,actualEndRow=-1;
+        string actualSheet=null;
+        do {
+            var result=await tab.Editor.Call(new {cmd="calc_selection",tab=tab.Id});
+            actualSheet=result.ContainsKey("sheet") ? (string)result["sheet"] : null;
+            actualColumn=Convert.ToInt32(result["column"]);
+            actualRow=Convert.ToInt32(result["row"]);
+            actualEndColumn=Convert.ToInt32(result["endColumn"]);
+            actualEndRow=Convert.ToInt32(result["endRow"]);
+            if(actualColumn==column && actualRow==row && actualEndColumn==(endColumn ?? column) &&
+                actualEndRow==(endRow ?? row) && (sheet==null || actualSheet==sheet)) return;
+            await Task.Delay(40);
+        } while(clock.ElapsedMilliseconds<10000);
+        throw new InvalidOperationException(String.Format("Expected range ({0},{1})-({2},{3}), found ({4},{5})-({6},{7}) on {8}",
+            column,row,endColumn ?? column,endRow ?? row,actualColumn,actualRow,actualEndColumn,actualEndRow,actualSheet));
+    }
+
+    static async Task CheckCalcTemplate(Shell shell,string evidence,string fixtures)
+    {
+        string source=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","budget.xltx"));
+        byte[] original=File.ReadAllBytes(source);
+        Require(await shell.OpenDocument(source),"Open the protected Calc template " + shell.LastError);
+        var tab=shell.Current;
+        Require(tab.Extension==".xlsx" && !tab.HasSaveTarget && !tab.ReadOnly && Shell.IsChild(tab.Surface.Handle,tab.Child),
+            "Template creates an editable embedded workbook");
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus the Calc template");
+        Key(Keys.Home,true);
+        var menu=Children(shell).OfType<ToolStrip>().SelectMany(bar=>bar.Items.OfType<ToolStripDropDownButton>())
+            .Single(item=>item.Name=="calcFormatting");
+        menu.ShowDropDown();
+        var wrap=(ToolStripMenuItem)menu.DropDownItems.Find("wrap",false).Single();
+        await Wait(()=>wrap.Enabled,"Read native Calc formatting state");
+        Require(wrap.CheckState==CheckState.Unchecked,"Initial A1 text is unwrapped");
+        Require(menu.DropDownItems.Find("percent",false).Single().Enabled &&
+            menu.DropDownItems.Find("currency",false).Single().Enabled,"Calc exposes native number formats");
+        wrap.PerformClick();
+        menu.HideDropDown();
+        await Wait(()=>!tab.Busy && NativeKeyboard.EditorFocused(tab),"Restore Calc focus after wrapping text");
+        menu.ShowDropDown();
+        wrap=(ToolStripMenuItem)menu.DropDownItems.Find("wrap",false).Single();
+        await Wait(()=>wrap.Enabled && wrap.Checked,"Native selection reports wrapped text");
+        Capture(shell,evidence,"calc-cell-formatting");
+        menu.HideDropDown();
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus Calc before selecting B2");
+        await SelectCalcCell(tab,1,1);
+        menu.ShowDropDown();
+        var freeze=(ToolStripMenuItem)menu.DropDownItems.Find("freeze",false).Single();
+        await Wait(()=>freeze.Enabled,"Read native Calc freeze state");
+        Require(freeze.CheckState==CheckState.Unchecked,"Budget starts without frozen panes");
+        freeze.PerformClick();
+        menu.HideDropDown();
+        await Wait(()=>!tab.Busy && NativeKeyboard.EditorFocused(tab),"Restore Calc focus after freezing panes");
+        menu.ShowDropDown();
+        freeze=(ToolStripMenuItem)menu.DropDownItems.Find("freeze",false).Single();
+        await Wait(()=>freeze.Enabled && freeze.Checked,"Native selection reports frozen rows and columns");
+        menu.HideDropDown();
+        string copy=Path.Combine(evidence,"budget-from-template.xlsx");
+        Require(await shell.SaveDocument(tab,copy),"Publish the new workbook " + shell.LastError);
+        var cell=Part(copy,"xl/worksheets/sheet1.xml").Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")=="B4");
+        Require(cell.Elements().Any(x=>x.Name.LocalName=="f" && x.Value=="SUM(B2:B3)") &&
+            cell.Elements().Any(x=>x.Name.LocalName=="v" && x.Value=="13"),"Published workbook preserves the calculated budget");
+        var a1=Part(copy,"xl/worksheets/sheet1.xml").Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")=="A1");
+        int style=(int)a1.Attribute("s");
+        var cellFormats=Part(copy,"xl/styles.xml").Descendants().Single(x=>x.Name.LocalName=="cellXfs");
+        Require(cellFormats.Elements().ElementAt(style).Elements().Any(x=>x.Name.LocalName=="alignment" &&
+            (bool?)x.Attribute("wrapText")==true),"Saved A1 style retains native Wrap Text");
+        var pane=Part(copy,"xl/worksheets/sheet1.xml").Descendants().Single(x=>x.Name.LocalName=="pane");
+        Require((string)pane.Attribute("state")=="frozen" && (string)pane.Attribute("topLeftCell")=="B2" &&
+            (double?)pane.Attribute("xSplit")==1 && (double?)pane.Attribute("ySplit")==1,
+            "Saved B2 freeze retains the first row and first column");
+        Require(original.SequenceEqual(File.ReadAllBytes(source)),"Calc template bytes preserved");
+        await CloseTemplate(shell,tab,"Close new workbook");
+        Require(await shell.OpenDocument(copy),"Reopen the calculated workbook " + shell.LastError);
+        Capture(shell,evidence,"reopened-budget");
+        await CloseTemplate(shell,shell.Current,"Close reopened workbook");
+        Console.WriteLine("PASS protected XLTX creation, formula result and XLSX reopen");
+    }
+
+    static async Task ClickCalcCommand(Shell shell,DocumentTab tab,string action,bool enableOnly=false)
+    {
+        var menu=Children(shell).OfType<ToolStrip>().SelectMany(bar=>bar.Items.OfType<ToolStripDropDownButton>())
+            .Single(item=>item.Name=="calcFormatting");
+        menu.ShowDropDown();
+        var command=(ToolStripMenuItem)menu.DropDownItems.Find(action,false).Single();
+        await Wait(()=>command.Enabled,"Enable Calc command " + action);
+        if(!enableOnly || !command.Checked) command.PerformClick();
+        menu.HideDropDown();
+        await Wait(()=>!tab.Busy,"Complete Calc command " + action);
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Restore Calc focus after " + action);
+    }
+
+    static async Task<bool> EditArabicCell(Shell shell,string action,string character,bool confirm)
+    {
+        var edited=shell.ArabicEdit(action,character);
+        await Wait(()=>Application.OpenForms["ArabicCellText"]!=null || edited.IsCompleted,"Open the cell text picker");
+        var dialog=Application.OpenForms["ArabicCellText"];
+        Require(dialog!=null,"Expected one editable text cell");
+        var text=(RichTextBox)dialog.Controls.Find("cellText",true).Single();
+        int start=text.Text.IndexOf("م",StringComparison.Ordinal);
+        Require(start>=0,"Locate the Arabic word in the mixed cell");
+        if(action=="clear") text.Select(start,"مُهندس".Length);
+        else text.Select(start+1,0);
+        ((Button)dialog.Controls.Find("apply",true).Single()).PerformClick();
+        if(action=="clear") {
+            await Wait(()=>Application.OpenForms["ArabicPreview"]!=null || edited.IsCompleted,"Preview the selected marks");
+            var preview=Application.OpenForms["ArabicPreview"];
+            Require(preview!=null,"Require confirmation before removing the selected mark");
+            ((Button)preview.Controls.Find(confirm ? "confirm" : "cancel",true).Single()).PerformClick();
+        }
+        return await edited;
+    }
+
+    static async Task CheckArabicCell(Shell shell,string evidence,string fixtures)
+    {
+        string source=Path.GetFullPath(Path.Combine(fixtures,"..","..","..","docs","relay","evidence",
+            "r09","linux-calc-arabic","marked.xlsx"));
+        byte[] original=File.ReadAllBytes(source);
+        Require(await shell.OpenDocument(source),"Open mixed Arabic text and a formula");
+        var tab=shell.Current;
+        await shell.FocusTab(tab);
+        Key(Keys.Home,true);
+        await WaitForCalcCell(tab,0,0);
+        Require(!await EditArabicCell(shell,"clear",null,false),"Cancel cell diacritic removal");
+        Require(await EditArabicCell(shell,"clear",null,true),"Remove only the selected cell mark");
+        Require(await shell.ArabicEdit("undo",null),"Undo cell text removal");
+        Require(await shell.ArabicEdit("redo",null),"Redo cell text removal");
+        Require(await EditArabicCell(shell,"insert","َ",true),"Insert fatha at the chosen cell caret");
+        string saved=Path.Combine(evidence,"arabic-cell.xlsx");
+        Require(await shell.SaveDocument(tab,saved),"Publish edited Arabic cell text");
+        Require(original.SequenceEqual(File.ReadAllBytes(source)),"Keep the original Arabic workbook intact");
+        await CloseTemplate(shell,tab,"Close edited Arabic workbook");
+        Require(await shell.OpenDocument(saved),"Reopen edited Arabic workbook");
+        var strings=Part(saved,"xl/sharedStrings.xml").Root.Elements().ToArray();
+        var cells=Part(saved,"xl/worksheets/sheet1.xml").Descendants().Where(x=>x.Name.LocalName=="c")
+            .ToDictionary(x=>(string)x.Attribute("r"));
+        var value=strings[(int)cells["A1"].Elements().Single(x=>x.Name.LocalName=="v")];
+        Require(value.Value=="A🟦 مَهندس ۖ سَ" && value.Descendants().Any(x=>x.Name.LocalName=="color" &&
+            ((string)x.Attribute("rgb") ?? "").EndsWith("157030",StringComparison.OrdinalIgnoreCase)),
+            "Original alphabet, neighboring marks, emoji and formatted run survive reopen");
+        Require(cells["B1"].Elements().Any(x=>x.Name.LocalName=="f" && x.Value=="1+2"),"Retain adjacent formula");
+        var reopened=shell.Current;
+        await shell.FocusTab(reopened);
+        await Wait(()=>NativeKeyboard.EditorFocused(reopened),"Focus reopened workbook before formula selection");
+        await SelectCalcCell(reopened,1,0);
+        Require(!await shell.ArabicEdit("insert","َ") && !reopened.Dirty,"Formula cell rejects text insertion");
+        await Wait(()=>NativeKeyboard.EditorFocused(reopened),"Restore focus after formula cell rejection");
+        await CloseTemplate(shell,reopened,"Close reopened Arabic workbook");
+
+        string locked=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","locked-arabic.xlsx"));
+        byte[] lockedBytes=File.ReadAllBytes(locked);
+        Require(await shell.OpenDocument(locked),"Open protected Arabic worksheet");
+        var protectedTab=shell.Current;
+        await WaitForCalcCell(protectedTab,0,0);
+        Require(!await shell.ArabicEdit("clear",null) && !protectedTab.Dirty,"Locked text rejects diacritic removal");
+        await CloseTemplate(shell,protectedTab,"Close protected Arabic worksheet");
+        Require(lockedBytes.SequenceEqual(File.ReadAllBytes(locked)),"Protected Arabic text fixture stays intact");
+    }
+
+    static async Task SelectCalcCell(DocumentTab tab,int column,int row,bool rightToLeft=false)
+    {
+        // The unfrozen fixtures use the first three rows and columns. Stay in
+        // the grid because Return from the name box moved one row past B2 in
+        // both packaged Windows tests. Check the full range after every key.
+        Require(NativeKeyboard.EditorFocused(tab),"The embedded Calc window owns keyboard focus");
+        Key(Keys.Home,true);
+        await WaitForCalcCell(tab,0,0);
+        for(int currentRow=1;currentRow<=row;currentRow++) {
+            Key(Keys.Down);
+            await WaitForCalcCell(tab,0,currentRow);
+        }
+        Keys nextColumn=rightToLeft ? Keys.Left : Keys.Right;
+        for(int currentColumn=1;currentColumn<=column;currentColumn++) {
+            Key(nextColumn);
+            await WaitForCalcCell(tab,currentColumn,row);
+        }
+    }
+
+    static async Task SelectThreeRowTable(DocumentTab tab)
+    {
+        Key(Keys.Home,true);
+        await WaitForCalcCell(tab,0,0);
+        Key(Keys.Right,false,true);
+        await WaitForCalcCell(tab,0,0,1,0);
+        Key(Keys.Down,false,true);
+        await WaitForCalcCell(tab,0,0,1,1);
+        Key(Keys.Down,false,true);
+        await WaitForCalcCell(tab,0,0,1,2);
+    }
+
+    static async Task CheckSortFilterDirection(Shell shell,string evidence)
+    {
+        string original=Path.Combine(evidence,"sort-source.csv");
+        const string rows="ID,الاسم\r\n002,ثانٍ\r\n001,أوّل\r\n";
+        File.WriteAllText(original,rows,new System.Text.UTF8Encoding(false));
+        Require(await shell.OpenDocument(original),"Open Arabic sort fixture " + shell.LastError);
+        var tab=shell.Current;
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus Arabic sort fixture");
+        await SelectThreeRowTable(tab);
+        await ClickCalcCommand(shell,tab,"autofilter");
+        await SelectCalcCell(tab,0,1);
+        await ClickCalcCommand(shell,tab,"sort_ascending");
+        await ClickCalcCommand(shell,tab,"sheet_rtl",true);
+        string saved=Path.Combine(evidence,"sorted-rtl.xlsx");
+        Require(await shell.SaveDocument(tab,saved),"Save filtered RTL workbook " + shell.LastError);
+        var sheet=Part(saved,"xl/worksheets/sheet1.xml");
+        Require(sheet.Descendants().Any(x=>x.Name.LocalName=="sheetView" && (bool?)x.Attribute("rightToLeft")==true),
+            "Saved worksheet uses right-to-left layout");
+        Require(sheet.Descendants().Any(x=>x.Name.LocalName=="autoFilter" && (string)x.Attribute("ref")=="A1:B3"),
+            "Saved filter covers the header and both records");
+        await CloseTemplate(shell,tab,"Close sorted workbook");
+        Require(await shell.OpenDocument(saved),"Reopen sorted RTL workbook");
+        string csv=Path.Combine(evidence,"sorted.csv");
+        Require(await shell.ExportDocument(shell.Current,csv),"Export reopened sorted worksheet");
+        Require(File.ReadAllText(csv)=="ID,الاسم\r\n001,أوّل\r\n002,ثانٍ\r\n",
+            "Ascending order preserves leading zeros, Arabic marks and record pairing");
+        Require(File.ReadAllText(original)==rows,"Original sorting fixture preserved");
+        await CloseTemplate(shell,shell.Current,"Close reopened sorted workbook");
+    }
+
+    static void CheckCreatedXlsx(string output)
+    {
+        var chart=Part(output,"xl/charts/chart1.xml");
+        var series=chart.Descendants().Single(x=>x.Name.LocalName=="ser");
+        Require(chart.Descendants().Any(x=>x.Name.LocalName=="barDir" && (string)x.Attribute("val")=="col") &&
+            series.Descendants().Any(x=>x.Name.LocalName=="f" && x.Value.EndsWith("!$B$2:$B$3")) &&
+            series.Descendants().Any(x=>x.Name.LocalName=="f" && x.Value.EndsWith("!$A$2:$A$3")),
+            "Created column chart retains selection values and categories");
+        var pivot=Part(output,"xl/pivotTables/pivotTable1.xml");
+        Require(pivot.Descendants().Any(x=>x.Name.LocalName=="dataField" &&
+            ((string)x.Attribute("subtotal") ?? "sum")=="sum"),"Created pivot uses SUM");
+        var summary=Part(output,"xl/worksheets/sheet2.xml");
+        Require(summary.Descendants().Any(x=>x.Name.LocalName=="v" && x.Value=="13" &&
+            (string)x.Parent.Attribute("t")!="s"),"Pivot summary contains the budget total");
+    }
+
+    static async Task CheckChartPivotCreation(Shell shell,string evidence,string fixtures)
+    {
+        bool initialArabic=WorkspaceSettings.Read("Language","en")=="ar";
+        foreach(bool arabic in new[] {false,true}) {
+            if((WorkspaceSettings.Read("Language","en")=="ar")!=arabic)
+                await SetSheetTestLanguage(shell,arabic);
+            string source=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets",arabic ? "budget.ots" : "budget.xltx"));
+            byte[] original=File.ReadAllBytes(source);
+            Require(await shell.OpenDocument(source),"Open chart source template " + shell.LastError);
+            var tab=shell.Current;
+            var locale=await tab.Editor.Call(new {cmd="ui_locale",tab=tab.Id});
+            Require((string)locale["locale"]==(arabic ? "ar" : "en-US"),"Calc UI locale " + locale["locale"]);
+            CheckPublisherFooter(shell,arabic);
+            await shell.FocusTab(tab);
+            await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus chart source worksheet");
+            await SelectThreeRowTable(tab);
+            var menu=(ToolStripDropDownButton)Item(shell,arabic ? "أدوات الورقة" : "Sheet tools");
+            menu.ShowDropDown();
+            var chart=(ToolStripMenuItem)menu.DropDownItems.Find("column_chart",false).Single();
+            await Wait(()=>chart.Enabled,"Enable chart for selected A1:B3");
+            Require(menu.DropDown.RightToLeft==(arabic ? RightToLeft.Yes : RightToLeft.No) &&
+                chart.AccessibleName==(arabic ? "إدراج مخطط أعمدة من التحديد" : "Insert column chart from selection"),
+                "Localized chart control and menu direction");
+            Capture(shell,evidence,arabic ? "sheet-tools-ar" : "sheet-tools-en");
+            chart.PerformClick();
+            menu.HideDropDown();
+            await Wait(()=>!tab.Busy,"Create selected column chart");
+            await shell.FocusTab(tab);
+            await Wait(()=>NativeKeyboard.EditorFocused(tab),"Restore focus before pivot");
+            await SelectThreeRowTable(tab);
+            await ClickCalcCommand(shell,tab,"sum_pivot");
+            string output=Path.Combine(evidence,arabic ? "created-chart-pivot.ods" : "created-chart-pivot.xlsx");
+            Require(await shell.SaveDocument(tab,output),"Save chart and pivot " + shell.LastError);
+            if(!arabic) CheckCreatedXlsx(output);
+            await CloseTemplate(shell,tab,"Close workbook with newly created chart and pivot");
+            Require(await shell.OpenDocument(output),"Reopen chart and pivot workbook");
+            await CloseTemplate(shell,shell.Current,"Close reopened chart and pivot workbook");
+            Require(original.SequenceEqual(File.ReadAllBytes(source)),"Chart creation preserves the template");
+        }
+        if(!initialArabic) await SetSheetTestLanguage(shell,false);
+    }
+
+    static async Task SetSheetTestLanguage(Shell shell,bool arabic)
+    {
+        var dialog=await OpenSettings(shell);
+        ((CheckBox)dialog.Controls.Find("language",true).Single()).Checked=arabic;
+        ((Button)dialog.Controls.Find("apply",true).Single()).PerformClick();
+        await Wait(()=>Application.OpenForms["WorkspaceSettings"]==null,"Apply spreadsheet UI language");
+
+    }
+
+    static async Task CheckFeatureWorkbook(Shell shell,string evidence,string fixtures)
+    {
+        string source=Path.GetFullPath(Path.Combine(fixtures,"..","..","..","docs","relay","evidence",
+            "r09","linux-calc-baseline","feature-input.xlsx"));
+        byte[] original=File.ReadAllBytes(source);
+        Require(await shell.OpenDocument(source),"Open the Arabic chart and filter workbook " + shell.LastError);
+        var tab=shell.Current;
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus the feature workbook");
+        // In this workbook the active pane begins at B2. Ctrl+Home selects its first cell.
+        Key(Keys.Home,true);
+        await WaitForCalcCell(tab,1,1);
+        await NativeKeyboard.TypeText("10",35);
+        Key(Keys.Enter);
+        await Wait(()=>tab.Dirty,"Change chart source cell B2");
+        string copy=Path.Combine(evidence,"edited-features.xlsx");
+        Require(await shell.SaveDocument(tab,copy),"Save workbook with updated chart data " + shell.LastError);
+        var cells=Part(copy,"xl/worksheets/sheet1.xml").Descendants().Where(x=>x.Name.LocalName=="c")
+            .ToDictionary(x=>(string)x.Attribute("r"));
+        Require(cells["B2"].Elements().Any(x=>x.Name.LocalName=="v" && (double)x==10) &&
+            cells["B4"].Elements().Any(x=>x.Name.LocalName=="f" && x.Value=="SUM(B2:B3)") &&
+            cells["B4"].Elements().Any(x=>x.Name.LocalName=="v" && (double)x==16),
+            "Native edit reached B2 and recalculated B4 before packaging");
+        Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve original feature workbook bytes");
+        var state=await tab.Editor.Call(new {cmd="dirty",tab=tab.Id});
+        Require(!(bool)state["dirty"],"Published chart workbook closes without a save prompt");
+        await CloseTemplate(shell,tab,"Close edited feature workbook");
+        Require(await shell.OpenDocument(copy),"Reopen edited feature workbook " + shell.LastError);
+        Capture(shell,evidence,"reopened-features");
+        await CloseTemplate(shell,shell.Current,"Close reopened feature workbook");
+    }
+
+    static async Task CheckActiveBinaryFilter(Shell shell,string evidence,string fixtures)
+    {
+        string source=Path.GetFullPath(Path.Combine(fixtures,"..","..","..","docs","relay","evidence","r09","active-filter","input.xls"));
+        byte[] original=File.ReadAllBytes(source);
+        Require(await shell.OpenDocument(source),"Open filtered Arabic XLS " + shell.LastError);
+        var tab=shell.Current;
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus filtered worksheet");
+        await SelectCalcCell(tab,2,1,rightToLeft:true);
+        await NativeKeyboard.TypeText("20",35);
+        Key(Keys.Enter);
+        await Wait(()=>tab.Dirty,"Edit visible filtered record");
+        string target=Path.Combine(evidence,"active-filter.xls");
+        Require(await shell.SaveDocument(tab,target),"Save filtered XLS " + shell.LastError);
+        await CloseTemplate(shell,tab,"Close filtered XLS");
+        Require(await shell.OpenDocument(target),"Reopen filtered XLS");
+        string rich=Path.Combine(evidence,"reopened-active-filter.xlsx");
+        Require(await shell.SaveDocument(shell.Current,rich,"save_copy"),"Inspect reopened filter " + shell.LastError);
+        XNamespace ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        var sheet=Part(rich,"xl/worksheets/sheet1.xml");
+        var filter=sheet.Descendants(ns+"autoFilter").Single();
+        var column=filter.Element(ns+"filterColumn");
+        Require((string)filter.Attribute("ref")=="A1:C4" && (int)column.Attribute("colId")==1 &&
+            (string)column.Descendants(ns+"filter").Single().Attribute("val")=="القاهرة","Arabic filter criterion survives");
+        var rows=sheet.Descendants(ns+"row").ToDictionary(x=>(int)x.Attribute("r"));
+        Require((bool?)rows[3].Attribute("hidden")==true &&
+            new[]{1,2,4}.All(i=>(bool?)rows[i].Attribute("hidden")!=true),"Only the excluded record stays hidden");
+        var values=sheet.Descendants(ns+"c").ToDictionary(x=>(string)x.Attribute("r"));
+        Require((double)values["C2"].Element(ns+"v")==20 && (double)values["C3"].Element(ns+"v")==11 &&
+            (double)values["C4"].Element(ns+"v")==15,"Retain edited, hidden and following amounts");
+        Require(original.SequenceEqual(File.ReadAllBytes(source)),"Keep source filter workbook intact");
+        await CloseTemplate(shell,shell.Current,"Close reopened active filter");
+    }
+
+    static async Task CheckBinarySheet(Shell shell,string evidence,string fixtures)
+    {
+        await CheckActiveBinaryFilter(shell,evidence,fixtures);
+        string path=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","budget.xls"));
+        byte[] original=File.ReadAllBytes(path);
+        Require(await shell.OpenDocument(path),"Open BIFF8 budget " + shell.LastError);
+        var tab=shell.Current;
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus native XLS grid");
+        await SelectCalcCell(tab,1,1);
+        await NativeKeyboard.TypeText("10",35);
+        Key(Keys.Enter);
+        await Wait(()=>tab.Dirty,"Edit native XLS budget");
+        string copy=Path.Combine(evidence,"edited-budget.xls");
+        Require(await shell.SaveDocument(tab,copy),"Publish BIFF8 budget " + shell.LastError);
+        Require(original.SequenceEqual(File.ReadAllBytes(path)),"Original XLS bytes preserved");
+        await CloseTemplate(shell,tab,"Close edited XLS");
+        Require(await shell.OpenDocument(copy),"Reopen edited XLS " + shell.LastError);
+        string rich=Path.Combine(evidence,"reopened-xls.xlsx");
+        Require(await shell.SaveDocument(shell.Current,rich,"save_copy"),"Read reopened XLS through rich workbook copy");
+        var cell=Part(rich,"xl/worksheets/sheet1.xml").Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")=="B4");
+        Require(cell.Elements().Any(x=>x.Name.LocalName=="f" && x.Value=="SUM(B2:B3)") &&
+            cell.Elements().Any(x=>x.Name.LocalName=="v" && x.Value=="16"),"BIFF8 formula and recalculated result survived reopen");
+        Require(await shell.ExportDocument(shell.Current,Path.Combine(evidence,"edited-xls.pdf")),"Live XLS PDF export");
+        await CloseTemplate(shell,shell.Current,"Close reopened XLS budget");
+
+        path=Path.Combine(Path.GetDirectoryName(path),"calculations.xls");
+        original=File.ReadAllBytes(path);
+        Require(await shell.OpenDocument(path),"Open RTL workbook with shared BIFF8 formulas");
+        tab=shell.Current;
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus shared formula inputs");
+        await SelectCalcCell(tab,1,1,rightToLeft:true);
+        await NativeKeyboard.TypeText("10",35);
+        Key(Keys.Enter);
+        await Wait(()=>tab.Dirty,"Change price used by shared ROUND formula");
+        copy=Path.Combine(evidence,"shared-formulas.xls");
+        Require(await shell.SaveDocument(tab,copy),"Publish shared formulas in BIFF8 " + shell.LastError);
+        Require(original.SequenceEqual(File.ReadAllBytes(path)),"Original BIFF8 formulas preserved");
+        await CloseTemplate(shell,tab,"Close shared formula workbook");
+        Require(await shell.OpenDocument(copy),"Reopen BIFF8 shared formulas");
+        rich=Path.Combine(evidence,"shared-formulas.xlsx");
+        Require(await shell.SaveDocument(shell.Current,rich,"save_copy"),"Inspect the reopened shared formulas");
+        var worksheet=Part(rich,"xl/worksheets/sheet1.xml");
+        var cells=worksheet.Descendants().Where(x=>x.Name.LocalName=="c").ToDictionary(x=>(string)x.Attribute("r"));
+        string[] formulas={"ROUND(A2*B2,2)","ROUND(A3*B3,2)","SUM(C2:C3)","AVERAGE(C2:C3)","COUNT(C2:C3)",
+            "MIN(C2:C3)","MAX(C2:C3)"};
+        double[] values={30,16,46,23,2,16,30};
+        for(int i=0;i<formulas.Length;i++) {
+            var current=cells["C"+(i+2)];
+            Require(current.Elements().Any(x=>x.Name.LocalName=="f" && x.Value==formulas[i]) &&
+                current.Elements().Any(x=>x.Name.LocalName=="v" && (double)x==values[i]),
+                "Reopened BIFF8 calculation " + formulas[i]);
+        }
+        Require(worksheet.Descendants().Any(x=>x.Name.LocalName=="sheetView" && (bool?)x.Attribute("rightToLeft")==true),
+            "Reopened BIFF8 retained the RTL sheet");
+        await CloseTemplate(shell,shell.Current,"Close reopened shared formulas");
+
+        path=Path.GetFullPath(Path.Combine(fixtures,"..","..","..","docs","relay","evidence",
+            "r09","linux-xls-conditional","input.xls"));
+        original=File.ReadAllBytes(path);
+        Require(await shell.OpenDocument(path),"Open conditional BIFF8 worksheet");
+        tab=shell.Current;
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus BIFF8 conditional worksheet");
+        await SelectCalcCell(tab,1,2);
+        await NativeKeyboard.TypeText("12",35);
+        Key(Keys.Enter);
+        await Wait(()=>tab.Dirty,"Edit value across conditional formatting threshold");
+        copy=Path.Combine(evidence,"conditional.xls");
+        Require(await shell.SaveDocument(tab,copy),"Publish conditional XLS " + shell.LastError);
+        await CloseTemplate(shell,tab,"Close conditional workbook");
+        Require(await shell.OpenDocument(copy),"Reopen conditional workbook");
+        rich=Path.Combine(evidence,"conditional.xlsx");
+        Require(await shell.SaveDocument(shell.Current,rich,"save_copy"),"Inspect conditional XLS rich copy");
+        var conditionSheet=Part(rich,"xl/worksheets/sheet1.xml");
+        var condition=conditionSheet.Descendants().Single(x=>x.Name.LocalName=="conditionalFormatting");
+        var rule=condition.Elements().Single();
+        Require((string)condition.Attribute("sqref")=="B2:B3" && (string)rule.Attribute("operator")=="greaterThan" &&
+            rule.Elements().Single(x=>x.Name.LocalName=="formula").Value=="6" &&
+            conditionSheet.Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")=="B3")
+            .Elements().Any(x=>x.Name.LocalName=="v" && x.Value=="12"),"Conditional rule and edited value survive BIFF8 reopen");
+        Require(original.SequenceEqual(File.ReadAllBytes(path)),"Conditional editing preserves original BIFF8 bytes");
+        await CloseTemplate(shell,shell.Current,"Close reopened conditional workbook");
+
+        foreach(string kind in new[]{"filter","internal"}) {
+            path=Path.GetFullPath(Path.Combine(fixtures,"..","..","..","docs","relay","evidence",
+                "r09","linux-xls-"+kind,"input.xls"));
+            original=File.ReadAllBytes(path);
+            Require(await shell.OpenDocument(path),"Open binary worksheet " + kind);
+            tab=shell.Current;
+            await shell.FocusTab(tab);
+            await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus binary worksheet " + kind);
+            bool filter=kind=="filter";
+            await SelectCalcCell(tab,filter ? 1 : 0,filter ? 2 : 0);
+            await NativeKeyboard.TypeText(filter ? "Updated" : "12",35);
+            Key(Keys.Enter);
+            await Wait(()=>tab.Dirty,"Edit binary worksheet " + kind);
+            copy=Path.Combine(evidence,kind+"-edit.xls");
+            Require(await shell.SaveDocument(tab,copy),"Save binary worksheet " + kind + " " + shell.LastError);
+            await CloseTemplate(shell,tab,"Close saved binary worksheet " + kind);
+            Require(await shell.OpenDocument(copy),"Reopen binary worksheet " + kind);
+            rich=Path.Combine(evidence,kind+"-reopened.xlsx");
+            Require(await shell.SaveDocument(shell.Current,rich,"save_copy"),"Inspect binary worksheet " + kind);
+            if(kind=="filter") {
+                var filtered=Part(rich,"xl/worksheets/sheet1.xml");
+                Require(filtered.Descendants().Any(x=>x.Name.LocalName=="autoFilter" && (string)x.Attribute("ref")=="A1:B3"),
+                    "Binary filter range survives reopen");
+                var strings=Part(rich,"xl/sharedStrings.xml").Root.Elements().ToArray();
+                var edited=filtered.Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")=="B3");
+                Require(strings[(int)edited.Elements().Single(x=>x.Name.LocalName=="v")].Value=="Updated",
+                    "Edit survives under reopened filter header");
+            } else {
+                var summary=Part(rich,"xl/worksheets/sheet2.xml");
+                foreach(var expected in new[]{new[]{"A1","22"},new[]{"A2","24"}}) {
+                    var item=summary.Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")==expected[0]);
+                    Require(item.Elements().Any(x=>x.Name.LocalName=="f" && x.Value.Contains("بيانات")) &&
+                        item.Elements().Any(x=>x.Name.LocalName=="v" && x.Value==expected[1]),
+                        "Cross-sheet BIFF8 formula and calculated value " + expected[0]);
+                }
+            }
+            await CloseTemplate(shell,shell.Current,"Close reopened binary worksheet " + kind);
+            Require(original.SequenceEqual(File.ReadAllBytes(path)),"Keep binary worksheet source " + kind);
+        }
+
+        path=Path.GetFullPath(Path.Combine(fixtures,"..","..","..","docs","relay","evidence",
+            "r09","linux-calc-controls","same.xls"));
+        original=File.ReadAllBytes(path);
+        Require(await shell.OpenDocument(path),"Open binary chart, filter and conditional rules");
+        tab=shell.Current;
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus binary chart worksheet");
+        await SelectCalcCell(tab,1,1);
+        await NativeKeyboard.TypeText("10",35);
+        Key(Keys.Enter);
+        await Wait(()=>tab.Dirty,"Edit binary chart data");
+        copy=Path.Combine(evidence,"edited-chart.xls");
+        Require(await shell.SaveDocument(tab,copy),"Save binary chart " + shell.LastError);
+        await CloseTemplate(shell,tab,"Close edited binary chart");
+        Require(await shell.OpenDocument(copy),"Reopen same-format chart");
+        rich=Path.Combine(evidence,"reopened-chart.xlsx");
+        Require(await shell.SaveDocument(shell.Current,rich,"save_copy"),"Inspect reopened binary chart");
+        var bar=Part(rich,"xl/charts/chart1.xml");
+        var series=bar.Descendants().Single(x=>x.Name.LocalName=="ser");
+        Require(series.Descendants().Any(x=>x.Name.LocalName=="f" && x.Value.EndsWith("!$B$2:$B$3")) &&
+            series.Descendants().Any(x=>x.Name.LocalName=="numCache" && x.Descendants().Any(v=>v.Name.LocalName=="v" && v.Value=="10")),
+            "Reopened BIFF8 chart retains series range and updated cache");
+        Require(original.SequenceEqual(File.ReadAllBytes(path)),"Editing BIFF8 chart preserves original bytes");
+        await CloseTemplate(shell,shell.Current,"Close reopened binary chart");
+
+        path=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","frozen.xls"));
+        original=File.ReadAllBytes(path);
+        Require(await shell.OpenDocument(path),"Open frozen RTL BIFF8 worksheet");
+        copy=Path.Combine(evidence,"frozen.xls");
+        Require(await shell.SaveDocument(shell.Current,copy),"Save frozen BIFF8 copy");
+        await CloseTemplate(shell,shell.Current,"Close frozen BIFF8 workbook");
+        Require(await shell.OpenDocument(copy),"Reopen frozen BIFF8 copy");
+        rich=Path.Combine(evidence,"frozen-from-xls.xlsx");
+        Require(await shell.SaveDocument(shell.Current,rich,"save_copy"),"Publish rich copy of frozen BIFF8");
+        var pane=Part(rich,"xl/worksheets/sheet1.xml").Descendants().Single(x=>x.Name.LocalName=="pane");
+        Require((string)pane.Attribute("state")=="frozen" && (double?)pane.Attribute("xSplit")==1 &&
+            (double?)pane.Attribute("ySplit")==1 && (string)pane.Attribute("topLeftCell")=="B2",
+            "Freeze row and column survive BIFF8 reopen and rich XLSX copy");
+        Require(original.SequenceEqual(File.ReadAllBytes(path)),"Original frozen BIFF8 workbook preserved");
+        await CloseTemplate(shell,shell.Current,"Close frozen BIFF8 copy");
+
+    }
+
+    static async Task CheckDelimitedSheets(Shell shell,string evidence,string fixtures)
+    {
+        foreach(string ext in new[]{"csv","tsv"}) {
+            string source=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","literal."+ext));
+            byte[] original=File.ReadAllBytes(source);
+            Require(await shell.OpenDocument(source),"Open literal UTF-8 " + ext + " " + shell.LastError);
+            var tab=shell.Current;
+            Require(tab.Extension==".xlsx" && !tab.ReadOnly && !tab.HasSaveTarget,"Editable private workbook for "+ext);
+            await shell.FocusTab(tab);
+            await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus imported " + ext);
+            Key(Keys.Home,true);
+            await NativeKeyboard.TypeText("Edited",35);
+            Key(Keys.Enter);
+            await Wait(()=>tab.Dirty,"Change the imported column header");
+            string copy=Path.Combine(evidence,"edited-literal."+ext);
+            Require(await shell.ExportDocument(tab,copy),"Export current sheet as " + ext + " " + shell.LastError);
+            Require(tab.Dirty && original.SequenceEqual(File.ReadAllBytes(source)),"Delimited export preserves dirty state and source");
+            string expected=File.ReadAllText(source).Replace("\r\n","\n");
+            Require(expected.StartsWith("Code",StringComparison.Ordinal) &&
+                File.ReadAllText(copy).Replace("\r\n","\n")=="Edited"+expected.Substring(4),
+                "Displayed fields retain the fixture's ragged rows and trailing empty records");
+            string rich=Path.Combine(evidence,"literal-"+ext+".xlsx");
+            Require(await shell.SaveDocument(tab,rich),"Save rich workbook after delimited export");
+            var cells=Part(rich,"xl/worksheets/sheet1.xml").Descendants().Where(x=>x.Name.LocalName=="c");
+            var text=cells.Single(x=>(string)x.Attribute("r")=="C2");
+            Require(!text.Elements().Any(x=>x.Name.LocalName=="f") && (string)text.Attribute("t")=="s",
+                "Formula-shaped input remains literal spreadsheet text");
+            await CloseTemplate(shell,tab,"Close imported " + ext);
+            Require(await shell.OpenDocument(copy),"Reopen edited " + ext);
+            await CloseTemplate(shell,shell.Current,"Close reopened " + ext);
+        }
+    }
+
+    static async Task CheckOpenDocumentSheet(Shell shell,string evidence,string fixtures)
+    {
+        string path=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","budget.ots"));
+        byte[] original=File.ReadAllBytes(path);
+        Require(await shell.OpenDocument(path),"Open protected OTS budget " + shell.LastError);
+        var tab=shell.Current;
+        Require(tab.Extension==".ods" && !tab.HasSaveTarget && !tab.ReadOnly &&
+            Shell.IsChild(tab.Surface.Handle,tab.Child),"New ODS from native template");
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus native ODS grid");
+        await SelectCalcCell(tab,1,1);
+        await NativeKeyboard.TypeText("10",35);
+        Key(Keys.Enter);
+        await Wait(()=>tab.Dirty,"Edit native ODS budget amount");
+        string copy=Path.Combine(evidence,"edited-budget.ods");
+        Require(await shell.SaveDocument(tab,copy),"Save ODS budget " + shell.LastError);
+        XNamespace table="urn:oasis:names:tc:opendocument:xmlns:table:1.0";
+        XNamespace office="urn:oasis:names:tc:opendocument:xmlns:office:1.0";
+        var sheet=Part(copy,"content.xml").Descendants(table+"table").Single();
+        var total=sheet.Descendants(table+"table-cell").Single(x=>(string)x.Attribute(table+"formula")=="of:=SUM([.B2:.B3])");
+        Require((string)sheet.Attribute(table+"name")=="ميزانية" && (string)total.Attribute(office+"value")=="16",
+            "Saved ODS retained the sheet, formula and recalculated total");
+        Require(original.SequenceEqual(File.ReadAllBytes(path)),"OTS source bytes preserved");
+        await CloseTemplate(shell,tab,"Close edited ODS");
+        Require(await shell.OpenDocument(copy),"Reopen edited ODS " + shell.LastError);
+        string pdf=Path.Combine(evidence,"edited-budget.pdf");
+        Require(await shell.ExportDocument(shell.Current,pdf),"Export reopened ODS to PDF " + shell.LastError);
+        Capture(shell,evidence,"reopened-ods");
+        await CloseTemplate(shell,shell.Current,"Close reopened ODS budget");
+    }
+
+    static async Task CheckPivotCaption(Shell shell,string evidence,string fixtures)
+    {
+        string path=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","region-totals.xlsx"));
+        byte[] original=File.ReadAllBytes(path);
+        Require(await shell.OpenDocument(path),"Open worksheet-backed pivot " + shell.LastError);
+        string copy=Path.Combine(evidence,"region-totals.xlsx");
+        var tab=shell.Current;
+        Require(await shell.SaveDocument(tab,copy),"Publish pivot workbook " + shell.LastError);
+        const string caption="إجمالي المبيعات";
+        var pivot=Part(copy,"xl/pivotTables/pivotTable1.xml").Root;
+        Require((string)pivot.Attribute("grandTotalCaption")==caption,"Saved pivot definition retains Arabic grand-total caption");
+        var cells=Part(copy,"xl/worksheets/sheet2.xml").Descendants().Where(x=>x.Name.LocalName=="c")
+            .ToDictionary(x=>(string)x.Attribute("r"));
+        var strings=Part(copy,"xl/sharedStrings.xml").Root.Elements().ToArray();
+        var label=cells["A4"];
+        var index=(int)label.Elements().Single(x=>x.Name.LocalName=="v");
+        Require((string)label.Attribute("t")=="s" && strings[index].Value==caption &&
+            cells["B4"].Elements().Any(x=>x.Name.LocalName=="v" && x.Value=="16"),
+            "Native sheet retains Arabic grand-total label and numeric total");
+        Require(original.SequenceEqual(File.ReadAllBytes(path)),"Source pivot workbook unchanged");
+        await CloseTemplate(shell,tab,"Close pivot workbook");
+        Require(await shell.OpenDocument(copy),"Reopen captioned pivot " + shell.LastError);
+        tab=shell.Current;
+        string refreshed=Path.Combine(evidence,"refreshed-pivot.xlsx");
+        Require(await shell.SaveDocument(tab,refreshed),"Save As from the protected pivot workbook " + shell.LastError);
+        byte[] beforeRefresh=File.ReadAllBytes(refreshed);
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus pivot source workbook");
+        await SelectCalcCell(tab,1,1);
+        await WaitForCalcCell(tab,1,1,sheet:"Sales");
+        await NativeKeyboard.TypeText("12",35);
+        Key(Keys.Enter);
+        await WaitForCalcCell(tab,1,2,sheet:"Sales");
+        Key(Keys.PageDown,true);
+        await WaitForCalcCell(tab,0,0,sheet:"Summary");
+        await ClickCalcCommand(shell,tab,"refresh_pivot");
+        await Wait(()=>tab.Dirty,"Refreshed workbook has unsaved changes");
+        string savedCopy=Path.Combine(evidence,"refreshed-pivot-copy.xlsx");
+        Require(await shell.SaveDocument(tab,savedCopy,"save_copy"),"Save a Copy of the live pivot " + shell.LastError);
+        Require(tab.FilePath==refreshed && tab.Dirty && beforeRefresh.SequenceEqual(File.ReadAllBytes(refreshed)),
+            "Save a Copy keeps the active document, pending edits and published version");
+        await shell.Command("save");
+        await Wait(()=>!tab.Dirty || shell.LastError!=null,"Save to the published pivot workbook");
+        Require(shell.LastError==null,"Update the published pivot " + shell.LastError);
+        string previous=Directory.GetFiles(evidence,"refreshed-pivot.previous-*.xlsx").Single();
+        Require(beforeRefresh.SequenceEqual(File.ReadAllBytes(previous)) && original.SequenceEqual(File.ReadAllBytes(path)),
+            "Save preserves the exact previous version and original input");
+        foreach(string output in new[]{refreshed,savedCopy}) {
+            var totals=Part(output,"xl/worksheets/sheet2.xml");
+            var total=totals.Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")=="B4");
+            Require(total.Elements().Any(x=>x.Name.LocalName=="v" && x.Value=="21") &&
+                (string)Part(output,"xl/pivotTables/pivotTable1.xml").Root.Attribute("grandTotalCaption")==caption,
+                "Refreshed pivot retains the new total and Arabic caption in " + Path.GetFileName(output));
+        }
+        await CloseTemplate(shell,tab,"Close refreshed pivot workbook");
+        Require(await shell.OpenDocument(refreshed),"Reopen refreshed pivot workbook");
+        await CloseTemplate(shell,shell.Current,"Close reopened refreshed pivot workbook");
+    }
+
     static async Task Mixed(Shell shell, string evidence, string fixtures)
     {
+        await CheckCalcTemplate(shell,evidence,fixtures);
+        await CheckPivotCaption(shell,evidence,fixtures);
+        await CheckOpenDocumentSheet(shell,evidence,fixtures);
+        await CheckDelimitedSheets(shell,evidence,fixtures);
+        await CheckBinarySheet(shell,evidence,fixtures);
+        await CheckFeatureWorkbook(shell,evidence,fixtures);
+        await CheckChartPivotCreation(shell,evidence,fixtures);
+        await CheckSortFilterDirection(shell,evidence);
+        await CheckArabicCell(shell,evidence,fixtures);
+        await CheckSheetFormatPrints(shell,evidence,fixtures);
         await CheckPrintLifecycle(shell,evidence,fixtures);
         await CheckNew(shell,evidence);
         await CheckImage(shell,evidence);
@@ -1559,6 +2246,17 @@ internal static class WorkspaceSmoke
                     else if(args[0]=="writer-doc") await CheckDoc(shell,args[1]);
                     else if(args[0]=="writer-templates") await CheckWriterTemplates(shell,args[1],args[2]);
                     else throw new ArgumentException("Unknown Writer scenario");
+                }
+                else if (args[0] == "sheets") {
+                    await CheckCalcTemplate(shell,args[1],args[2]);
+                    await CheckPivotCaption(shell,args[1],args[2]);
+                    await CheckOpenDocumentSheet(shell,args[1],args[2]);
+                    await CheckDelimitedSheets(shell,args[1],args[2]);
+                    await CheckBinarySheet(shell,args[1],args[2]);
+                    await CheckFeatureWorkbook(shell,args[1],args[2]);
+                    await CheckChartPivotCreation(shell,args[1],args[2]);
+                    await CheckSortFilterDirection(shell,args[1]);
+                    await CheckArabicCell(shell,args[1],args[2]);
                 }
                 else if (args[0] == "tab-layout") await CheckTabLayoutAfterLocaleSwitch(shell,args[1],args[2]);
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);

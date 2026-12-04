@@ -32,9 +32,13 @@ def package_entries(package):
 def check_package(path):
     extension = path.suffix.lower()
     main = {".docx": "word/document.xml", ".dotx": "word/document.xml", ".xlsx": "xl/workbook.xml",
+            ".xltx": "xl/workbook.xml",
             ".pptx": "ppt/presentation.xml"}[extension]
     with ZipFile(path) as package:
-        template_main = False
+        main_types = {".dotx": "wordprocessingml.template", ".xltx": "spreadsheetml.template",
+                      ".xlsx": "spreadsheetml.sheet"}
+        expected_type = main_types.get(extension)
+        declared_main = []
         for entry in package_entries(package):
             key = entry.filename.casefold()
             if key.endswith("/vbaproject.bin") or "/activex/" in key or "/embeddings/" in key:
@@ -46,9 +50,25 @@ def check_package(path):
                     content_type = declaration.get("ContentType", "").casefold()
                     if any(kind in content_type for kind in ("macroenabled", "vbaproject", "activex", "oleobject")):
                         raise ActiveContentError("Unsupported active content type")
-                    if declaration.get("PartName") == "/word/document.xml" and content_type == (
-                            "application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml"):
-                        template_main = True
+                    if extension in (".xlsx", ".xltx"):
+                        if content_type.endswith(("connections+xml", "externallink+xml", "querytable+xml")):
+                            raise ExternalLinkError("Unsupported workbook data connection")
+                        if content_type.endswith("pivotcachedefinition+xml"):
+                            part = declaration.get("PartName", "").removeprefix("/")
+                            with package.open(part) as stream:
+                                elements = ElementTree.iterparse(stream, events=("start",))
+                                root = next(elements)[1]
+                                source = next(elements, (None, None))[1]
+                                ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+                                if (root.tag != ns + "pivotCacheDefinition" or source is None
+                                        or source.tag != ns + "cacheSource"):
+                                    raise ValueError("Missing pivot cache source")
+                                if source.get("type") not in {"worksheet", "consolidation"} or source.get("connectionId"):
+                                    raise ExternalLinkError("Unsupported pivot data source")
+                    if expected_type and declaration.get("PartName") == "/" + main:
+                        if declaration.tag != "{http://schemas.openxmlformats.org/package/2006/content-types}Override":
+                            raise ValueError("Invalid Office main part declaration")
+                        declared_main.append(content_type)
             if key.endswith(".rels"):
                 if entry.file_size > 1024**2:
                     raise ValueError("Relationship part exceeds budget")
@@ -61,5 +81,6 @@ def check_package(path):
                         raise ActiveContentError("Unsupported active relationship")
         if main not in package.namelist() or "[Content_Types].xml" not in package.namelist():
             raise ValueError("Missing Office package part")
-        if extension == ".dotx" and not template_main:
-            raise ValueError("Expected a Word template")
+        if expected_type and declared_main != [
+                "application/vnd.openxmlformats-officedocument." + expected_type + ".main+xml"]:
+            raise ValueError("Expected one matching Office main part media type")

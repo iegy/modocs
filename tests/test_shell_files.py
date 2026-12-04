@@ -1,17 +1,23 @@
 """File safety boundaries used by the interactive Windows shell."""
 from pathlib import Path
+import csv
 import hashlib
+from io import BytesIO
 import os
 import shutil
 from struct import pack, pack_into
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src/windows/shell"), str(ROOT / "src/foundation")]
 from session_files import save_copy, snapshot
+from binary_sheet import (FilterButtons, SharedFormulas, check_conditional_rule, check_tokens,
+                          conditional_region, filter_name, local_sheet_references, read_chart)
+from calc_pivot import definitions, load_captions, save_captions
+from delimited import copy_display_values, import_rows, read_rows
 from office_input import ActiveContentError, ExternalLinkError, check_package
 from writer_input import check_doc_associations, doc_table_descriptor
 from zipfile import ZipFile
@@ -162,6 +168,175 @@ class ShellFilesTest(unittest.TestCase):
         check_doc_associations(head + bytes(36))
         with self.assertRaises(ExternalLinkError):
             check_doc_associations(head + pack("<HHH", 0, 1, ord("x")) + bytes(32))
+
+    def test_calc_template_is_a_private_snapshot_and_requires_template_type(self):
+        fixture = ROOT / "tests/fixtures/windows-sheets/budget.xltx"
+        self.assertEqual(snapshot(fixture, self.session).read_bytes(), fixture.read_bytes())
+        mislabeled = self.directory / "renamed.xltx"
+        shutil.copyfile(ROOT / "tests/fixtures/windows-engine/calc.xlsx", mislabeled)
+        with tempfile.TemporaryDirectory(dir=self.directory) as folder, self.assertRaises(ValueError):
+            snapshot(mislabeled, Path(folder))
+
+    def test_calc_template_cannot_be_reopened_or_published_as_an_ordinary_workbook(self):
+        template = ROOT / "tests/fixtures/windows-sheets/budget.xltx"
+        source = self.directory / "renamed.xlsx"
+        shutil.copyfile(template, source)
+        with self.assertRaises(ValueError):
+            snapshot(source, self.session)
+        target = self.directory / "copy.xlsx"
+        with self.assertRaises(ValueError):
+            save_copy(target, ".xlsx", lambda staged: shutil.copyfile(template, staged))
+        self.assertFalse(target.exists())
+        self.assertEqual(source.read_bytes(), template.read_bytes())
+
+    def test_pivot_caption_survives_native_export_without_changing_other_parts(self):
+        source = ROOT / "tests/fixtures/windows-sheets/region-totals.xlsx"
+        native = ROOT / "docs/relay/evidence/r09/linux-pivot-caption/saved.xlsx"
+        table = Mock(GrandTotalName=None)
+        tables = Mock(ElementNames=("RegionTotals",))
+        tables.getByName.return_value = table
+        sheet = Mock()
+        sheet.getDataPilotTables.return_value = tables
+        document = Mock(Sheets=[sheet])
+        document.isModified.return_value = False
+        working = snapshot(source, self.session)
+        load_captions(working, document)
+        self.assertEqual(table.GrandTotalName, "إجمالي المبيعات")
+        document.setModified.assert_called_once_with(False)
+        saved = self.directory / "pivot.xlsx"
+
+        def store(staged):
+            shutil.copyfile(native, staged)
+            save_captions(staged, document)
+
+        save_copy(saved, ".xlsx", store)
+        with ZipFile(native) as before, ZipFile(saved) as after:
+            self.assertEqual(after.testzip(), None)
+            self.assertEqual(before.namelist(), after.namelist())
+            [(member, attributes)] = definitions(after)
+            self.assertEqual(attributes["grandTotalCaption"], table.GrandTotalName)
+            for part in before.namelist():
+                if part != member:
+                    self.assertEqual(before.read(part), after.read(part), part)
+
+    def test_calc_odf_chart_and_template_snapshot_use_matching_media_types(self):
+        template = ROOT / "tests/fixtures/windows-sheets/budget.ots"
+        self.assertEqual(snapshot(template, self.session).read_bytes(), template.read_bytes())
+        chart = ROOT / "docs/relay/evidence/r09/linux-calc-filters/ods.ods"
+        target = self.directory / "chart.ods"
+        save_copy(target, ".ods", lambda staged: shutil.copyfile(chart, staged))
+        self.assertEqual(target.read_bytes(), chart.read_bytes())
+        wrong = self.directory / "mislabeled.ods"
+        shutil.copyfile(template, wrong)
+        with self.assertRaises(ValueError):
+            snapshot(wrong, self.session)
+
+    def test_binary_chart_requires_local_series_and_bounded_records(self):
+        def record(kind, data):
+            return pack("<HH", kind, len(data)) + data
+        local = bytes.fromhex("0102000000000b003b00000100020001000100")
+        linked = bytearray(local)
+        linked[9] = 1
+        series = record(0x1003, bytes(12)) + record(0x1017, bytes(6))
+        end = record(0x000A, b"")
+        categories = bytes([2]) + local[1:]
+        read_chart(BytesIO(series + record(0x1051, local) + record(0x1051, categories) + end), [(0, 0)])
+        with self.assertRaises(ExternalLinkError):
+            read_chart(BytesIO(series + record(0x1051, linked) + end), [(0, 0)])
+        for invalid in (record(0x1034, b""), record(0x1002, bytes(2)),
+                        record(0x1051, local[:-1]), record(0x1033, b"") + end):
+            with self.assertRaises(ValueError):
+                read_chart(BytesIO(series + invalid + end), [(0, 0)])
+
+    def test_binary_filter_names_resolve_only_to_their_own_worksheets(self):
+        references = local_sheet_references(pack("<4H", 1, 0, 1, 1), 2)
+        header = bytes.fromhex("210000010b000000020000000000000d3b")
+        area = pack("<5H", 0, 0, 2, 0, 1)
+        self.assertEqual(filter_name(header + area, references), (1, (0, 2, 0, 1), True))
+        with self.assertRaises(ValueError):
+            filter_name(header + area, [(0, 0)])
+        with self.assertRaises(ExternalLinkError):
+            local_sheet_references(pack("<4H", 1, 1, 0, 0), 2)
+        with self.assertRaises(ExternalLinkError):
+            local_sheet_references(pack("<4H", 1, 0, 2, 2), 2)
+        with self.assertRaises(ExternalLinkError):
+            check_tokens(bytes([0x3B]) + area, local_references=0)
+        with self.assertRaises(ActiveContentError):
+            FilterButtons((0, 2, 0, 1)).object(bytes(70))
+
+    def test_active_text_filter_criteria_match_the_declared_column_and_text(self):
+        literal = "القاهرة".encode("utf-16le")
+        record = bytes.fromhex("01000000060200000000070000000002000000000000000001") + literal
+        buttons = FilterButtons((0, 3, 0, 2))
+        with self.assertRaises(ValueError):
+            buttons.text_criterion(record)
+        buttons.info = buttons.filtered = True
+        for invalid in (record[:-1], record + b"?", b"\x03" + record[1:],
+                        record[:4] + b"\x05" + record[5:]):
+            with self.assertRaises(ValueError):
+                buttons.text_criterion(invalid)
+        buttons.text_criterion(record)
+        self.assertEqual(buttons.criteria, {1})
+        with self.assertRaises(ValueError):
+            buttons.text_criterion(record)
+
+    def test_biff_conditional_ranges_styles_and_both_operands(self):
+        bounds = pack("<4H", 1, 2, 1, 1)
+        region = pack("<HH", 1, 1) + bounds + pack("<H", 1) + bounds
+        self.assertEqual(conditional_region(region), 1)
+        for invalid in (region[:-1], region[:14] + pack("<4H", 0, 2, 1, 1)):
+            with self.assertRaises(ValueError):
+                conditional_region(invalid)
+        number = bytes.fromhex("1e0600")
+        pattern = bytes.fromhex("ffff382000000004951c")
+        compare = pack("<BBHH", 1, 5, 3, 0) + pattern + number
+        between = pack("<BBHH", 1, 1, 3, 3) + pattern + number + number
+        check_conditional_rule(compare)
+        check_conditional_rule(between)
+        for invalid in (compare[:-1], between[:-3], compare + number, compare[:6] + bytes(10) + number):
+            with self.assertRaises(ValueError):
+                check_conditional_rule(invalid)
+        with self.assertRaises(ActiveContentError):
+            check_conditional_rule(between[:-3] + bytes.fromhex("21ffff"))
+
+    def test_shared_formula_members_stay_with_their_definition(self):
+        # Calc's native BIFF8 layout for adjacent ROUND(A2*B2,2) formulas.
+        expression = bytes.fromhex("4c0000fec04c0000ffc0051e0200411b00")
+        definition = pack("<HHBBBBH", 1, 2, 2, 2, 0, 2, len(expression)) + expression
+
+        def member(row):
+            return pack("<HH10xH4xH", row, 2, 8, 5) + pack("<BHH", 1, 1, 2)
+
+        group = SharedFormulas()
+        group.formula(member(1))
+        with self.assertRaises(ValueError):
+            group.definition(definition[:-1])
+        group.definition(definition)
+        with self.assertRaises(ValueError):
+            group.formula(member(3))
+        group.formula(member(2))
+        self.assertFalse(group.groups)
+        with self.assertRaises(ValueError):
+            group.formula(member(2))
+
+    def test_delimited_export_restores_ragged_rows_and_literal_text(self):
+        for extension in ("csv", "tsv"):
+            with self.subTest(extension=extension):
+                fixture = ROOT / ("tests/fixtures/windows-sheets/literal." + extension)
+                rows = list(read_rows(fixture))
+                sheet = Mock()
+                area = sheet.getCellRangeByPosition.return_value
+                area.getDataArray.side_effect = lambda: area.setDataArray.call_args.args[0]
+                widths = import_rows(fixture, sheet)
+                self.assertEqual(list(widths), [4, 4, 2, 0, 1])
+                rendered = self.directory / ("native." + extension)
+                with rendered.open("w", encoding="utf-8", newline="") as stream:
+                    writer = csv.writer(stream, delimiter="," if extension == "csv" else "\t")
+                    writer.writerows(row + [""] * (4 - len(row)) for row in rows[:3])
+                copy = self.directory / ("table." + extension)
+                save_copy(copy, "." + extension,
+                          lambda staged: copy_display_values(rendered, staged, widths, 1024))
+                self.assertEqual(list(read_rows(copy)), rows)
 
     def test_native_writer_templates_require_real_template_media_types(self):
         for extension in (".ott", ".dotx"):

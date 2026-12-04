@@ -1,0 +1,14 @@
+System.InvalidOperationException: Expected cell (0,0), found (0,0)
+   at WorkspaceSmoke.<WaitForCalcCell>d__293.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at WorkspaceSmoke.<CheckChartPivotCreation>d__312.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at WorkspaceSmoke.<Mixed>d__3a2.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at WorkspaceSmoke.<>c__DisplayClass3bb.<<Main>b__3b7>d__3c1.MoveNext()

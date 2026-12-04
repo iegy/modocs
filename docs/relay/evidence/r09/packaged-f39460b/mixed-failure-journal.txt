@@ -1,0 +1,38 @@
+version=0.7.1 os-build=26100 cpu=AMD EPYC 9V74 80-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12553 shell-private-MiB=38
+--- session ---
+2026-12-04T17:20:14.9380897Z previous-session abnormal-exit
+2026-12-04T17:20:14.9421327Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 9V74 80-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12948 shell-private-MiB=26
+2026-12-04T17:20:14.9441419Z memory-mode standard
+2026-12-04T17:20:15.4283100Z open start
+2026-12-04T17:20:20.1443839Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,20,3,303,3197,5,1011
+2026-12-04T17:20:20.1878771Z open completed duration-ms=4759
+2026-12-04T17:20:20.8452072Z save start
+2026-12-04T17:20:20.9285223Z save completed duration-ms=84
+2026-12-04T17:20:21.2641462Z close start
+2026-12-04T17:20:21.5842852Z close completed duration-ms=319
+2026-12-04T17:20:21.5842852Z open start
+2026-12-04T17:20:21.7911165Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,184
+2026-12-04T17:20:21.7981515Z open completed duration-ms=214
+2026-12-04T17:20:21.8378476Z close start
+2026-12-04T17:20:22.1448218Z close completed duration-ms=307
+2026-12-04T17:20:22.1520921Z open start
+2026-12-04T17:20:22.3770624Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,3,199
+2026-12-04T17:20:22.3831092Z open completed duration-ms=231
+2026-12-04T17:20:22.3851305Z save start
+2026-12-04T17:20:22.4464619Z save completed duration-ms=62
+2026-12-04T17:20:22.4484764Z close start
+2026-12-04T17:20:22.7751024Z close completed duration-ms=324
+2026-12-04T17:20:22.7751024Z open start
+2026-12-04T17:20:22.9996916Z office lease,integrity,launch,imports,uno,snapshot,model-ms=0,0,0,0,0,2,203
+2026-12-04T17:20:23.0052184Z open completed duration-ms=231
+--- session ---
+2026-12-04T17:20:14.6055003Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 9V74 80-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12859 shell-private-MiB=25
+2026-12-04T17:20:14.6075084Z memory-mode standard
+--- session ---
+2026-12-04T17:19:43.4935699Z session start version=0.7.1 os-build=26100 cpu=AMD EPYC 9V74 80-Core Processor                 logical-cpus=4 total-MiB=16378 available-MiB=12378 shell-private-MiB=25
+2026-12-04T17:19:43.4969195Z memory-mode standard
+2026-12-04T17:19:52.0531927Z open start
+2026-12-04T17:20:08.4148909Z close start
+2026-12-04T17:20:10.9494456Z open declined-or-failed duration-ms=18895
+2026-12-04T17:20:10.9494456Z close completed duration-ms=2535
+2026-12-04T17:20:10.9532084Z session clean-exit

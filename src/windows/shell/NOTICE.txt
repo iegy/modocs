@@ -28,7 +28,7 @@ Abseil, AGG, fast_float, FreeType, ICU, LCMS, OpenJPEG, PNG, TIFF, LLVM libc,
 PDFium, its binary distribution, simdutf and zlib. Full upstream license texts
 and conditions apply. WIC, WinForms and DPAPI are Windows platform components.
 
-Binary Word preflight uses the unmodified olefile 0.47 wheel under its BSD
+Binary Word and Excel preflight uses the unmodified olefile 0.47 wheel under its BSD
 license. The distribution includes controller/olefile/LICENSE.txt and the
 upstream wheel metadata. Source and license: https://github.com/decalage2/olefile
 Published source and wheel: https://pypi.org/project/olefile/0.47/

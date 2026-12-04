@@ -453,8 +453,9 @@ internal sealed partial class Shell
         foreach (string key in new[]{"blank","minutes","budget","slides"}) {
             string template=key;
             var ext=NewDocumentExtension(template);
-            var icon=ext==".xlsx" ? WorkspaceIcons.Kind.Sheet : ext==".pptx" ? WorkspaceIcons.Kind.Slide : WorkspaceIcons.Kind.Document;
-            var accent=ext==".xlsx" ? Color.SeaGreen : ext==".pptx" ? Color.Sienna : Color.RoyalBlue;
+            bool sheet=CalcFormat(ext) || ext==".xltx" || ext==".ots" || ext==".csv" || ext==".tsv";
+            var icon=sheet ? WorkspaceIcons.Kind.Sheet : ext==".pptx" ? WorkspaceIcons.Kind.Slide : WorkspaceIcons.Kind.Document;
+            var accent=sheet ? Color.SeaGreen : ext==".pptx" ? Color.Sienna : Color.RoyalBlue;
             AddDashboardCard(templates,template,new TemplateButton(TemplateLabel(key),ext.Substring(1).ToUpperInvariant(),icon,
                 HomeAccent(accent),Card,Ink,OutlineSurface,SelectionSurface),async delegate { await OpenDocument(null,template); });
         }
@@ -541,6 +542,8 @@ internal sealed partial class Shell
             case "presentation": case "slides": return ".pptx";
             case "text": return ".txt";
             case "odt": return ".odt";
+            case "ods": return ".ods";
+            case "xls": return ".xls";
             case "rtf": return ".rtf";
             case "doc": return ".doc";
             default: return ".docx";
@@ -553,6 +556,8 @@ internal sealed partial class Shell
             case "rtf": return L("Rich Text Format (.rtf)");
             case "doc": return L("Word 97–2003 document (.doc)");
             case "sheet": return L("Spreadsheet (.xlsx)");
+            case "ods": return L("OpenDocument Spreadsheet (.ods)");
+            case "xls": return L("Excel 97–2003 workbook (.xls)");
             case "presentation": return L("Presentation (.pptx)");
             case "text": return L("Plain text (.txt)");
             case "minutes": return L("Meeting notes");

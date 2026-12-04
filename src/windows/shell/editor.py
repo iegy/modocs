@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import threading
+from tempfile import TemporaryDirectory
 import unicodedata
 import uuid
 
@@ -21,10 +22,14 @@ from com.sun.star.lang import DisposedException
 from com.sun.star.util import XModifyListener
 
 from editor_trace import ENABLED, trace
-from arabic_tools import edit as edit_arabic
+from delimited import SEPARATORS, copy_display_values, import_rows
+from calc_table import (edit_table, insert_column_chart, insert_sum_pivot, pivot_source, selected_data,
+                        table_selection, table_states)
+from calc_pivot import load_captions, save_captions
+from arabic_tools import edit_cell, prepare_cell, edit as edit_arabic
 from arabic_tools import grouped as text_undo, selection as text_selection
 from office_profile import prepare_profile
-from session_files import FORMATS, VIEW_ONLY, WRITER_TEMPLATES, local_path, save_copy, snapshot, update_owned_copy
+from session_files import MAX_BYTES, FORMATS, VIEW_ONLY, OFFICE_TEMPLATES, local_path, save_copy, snapshot, update_owned_copy
 from worker import contain_process_tree
 
 PRINT_LOCK = threading.Lock()
@@ -33,6 +38,14 @@ WRITER_PACKAGE_FORMATS = {".docx", ".odt"}
 WRITER_FORMAT_COMMANDS = {
     "cut": ".uno:Cut", "copy": ".uno:Copy", "paste": ".uno:Paste",
     "bold": ".uno:Bold", "italic": ".uno:Italic", "underline": ".uno:Underline",
+    "undo": ".uno:Undo", "redo": ".uno:Redo",
+}
+
+
+CALC_FORMAT_COMMANDS = {
+    "wrap": ".uno:WrapText", "currency": ".uno:NumberFormatCurrency",
+    "percent": ".uno:NumberFormatPercent", "freeze": ".uno:FreezePanes",
+    "sheet_rtl": ".uno:SheetRightToLeft", "refresh_pivot": ".uno:RecalcPivotTable",
     "undo": ".uno:Undo", "redo": ".uno:Redo",
 }
 
@@ -195,10 +208,14 @@ def writer_command_state(frame, transformer, command):
 
 
 def writer_format(frame, transformer, dispatcher, action=None):
+    return format_selection(frame, transformer, dispatcher, WRITER_FORMAT_COMMANDS, action)
+
+
+def format_selection(frame, transformer, dispatcher, commands, action=None):
     if action is None:
         return {"states": {key: writer_command_state(frame, transformer, command)
-                           for key, command in WRITER_FORMAT_COMMANDS.items()}}
-    command = WRITER_FORMAT_COMMANDS[action]
+                           for key, command in commands.items()}}
+    command = commands[action]
     if not writer_command_state(frame, transformer, command)["enabled"]:
         return {"dispatched": False}
     # UNO Undo and Redo can return an empty result after a successful mutation.
@@ -396,16 +413,21 @@ class Editor:
         try:
             ext = ".docx"
             template_filter = None
+            delimited = None
             url = "private:factory/swriter"
             if req.get("path"):
                 copy = snapshot(req["path"], folder)
                 url, ext = copy.as_uri(), copy.suffix
-                if ext in WRITER_TEMPLATES:
-                    template_filter, ext = WRITER_TEMPLATES[ext]
+                if ext in SEPARATORS:
+                    delimited = copy
+                    url, ext = "private:factory/scalc", ".xlsx"
+                elif ext in OFFICE_TEMPLATES:
+                    template_filter, ext = OFFICE_TEMPLATES[ext]
             else:
                 template = req.get("template", "blank")
-                if template in ("sheet", "budget"):
-                    url, ext = "private:factory/scalc", ".xlsx"
+                if template in ("sheet", "budget", "ods", "xls"):
+                    url = "private:factory/scalc"
+                    ext = {"ods": ".ods", "xls": ".xls"}.get(template, ".xlsx")
                 elif template in ("presentation", "slides"):
                     url, ext = "private:factory/simpress", ".pptx"
                 elif template == "text":
@@ -438,7 +460,7 @@ class Editor:
                 options += (prop("FilterName", template_filter), prop("AsTemplate", True))
             elif ext == ".txt" and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]), prop("FilterOptions", "UTF8"),)
-            elif ext in (".odt", ".rtf", ".doc") and req.get("path"):
+            elif ext in (".xls", ".ods", ".odt", ".rtf", ".doc") and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]),)
             load_start = time.monotonic()
             doc = frame.loadComponentFromURL(url, "_self", 0, options)
@@ -472,7 +494,27 @@ class Editor:
                     page.add(shape)
                     shape.String = "عنوان العرض" if arabic else "Presentation title"
                     shape.CharHeight = 32
+            if req.get("path") and ext == ".xlsx" and delimited is None:
+                load_captions(copy, doc)
             events = TabEvents(tab, ext)
+            events.delimited_page = None
+            events.delimited_widths = ()
+            if delimited is not None:
+                sheet = doc.Sheets.getByIndex(0)
+                # Calc returns different SheetCell wrappers for the same sheet. The drawing
+                # page retains its UNO identity through rename and move, and dies on deletion.
+                events.delimited_page = sheet.DrawPage
+                doc.lockControllers()
+                try:
+                    undo = doc.UndoManager
+                    undo.lock()
+                    try:
+                        events.delimited_widths = import_rows(delimited, sheet)
+                    finally:
+                        undo.unlock()
+                finally:
+                    doc.unlockControllers()
+                doc.setModified(False)
             doc.addModifyListener(events)
             doc.CurrentController.addKeyHandler(events)
             self.tabs[tab] = (doc, frame, events, ext, folder, hwnd)
@@ -509,6 +551,30 @@ class Editor:
                 events.saved = events.generation
                 send(event="clean", tab=tab)
 
+        def write_document(staged, options):
+            chart_counts = []
+            if staged.suffix == ".xls":
+                for sheet in doc.Sheets:
+                    cursor = sheet.createCursor()
+                    cursor.gotoEndOfUsedArea(False)
+                    area = cursor.RangeAddress
+                    if area.EndRow >= 65536 or area.EndColumn >= 256:
+                        raise ValueError("Worksheet exceeds Excel 97–2003 dimensions")
+                    charts = sheet.Charts
+                    chart_counts.append(charts.Count)
+                    if (sheet.getDataPilotTables().Count or sheet.DrawPage.Count != charts.Count or
+                            any(shape.ShapeType != "com.sun.star.drawing.OLE2Shape" or
+                                shape.CLSID.lower() != "12dcae26-281f-416f-a234-c3086127382e" for shape in sheet.DrawPage) or
+                            any(chart.EmbeddedObject.Diagram.DiagramType != "com.sun.star.chart.BarDiagram" for chart in charts)):
+                        raise ValueError("Binary workbook objects need a rich workbook copy")
+            doc.storeToURL(staged.as_uri(), options)
+            if any(chart_counts):
+                from binary_sheet import check_xls
+                if check_xls(staged) != chart_counts:
+                    raise ValueError("Binary export omitted a worksheet chart")
+            if staged.suffix == ".xlsx":
+                save_captions(staged, doc)
+
         if cmd == "focus":
             frame.activate()
             frame.getComponentWindow().setFocus()
@@ -526,6 +592,10 @@ class Editor:
                 raise ValueError("Read-only")
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
+            if req["action"].startswith("cell_") and ext in (".xls", ".xlsx", ".ods"):
+                if req["action"] == "cell_prepare":
+                    return prepare_cell(doc, events)
+                return edit_cell(doc, events, req)
             result = edit_arabic(doc, events, req)
             trace("arabic-" + req["action"], tab=tab, state=result["state"])
             return result
@@ -547,14 +617,52 @@ class Editor:
             if ext not in WRITER_PACKAGE_FORMATS:
                 raise ValueError("Expected a Writer format with tracked changes")
             return writer_review(doc, req["action"], self.service("com.sun.star.frame.DispatchHelper"))
-        elif cmd in ("writer_format_state", "writer_format"):
-            if ext not in WRITER_FORMATS or doc.isReadonly():
-                raise ValueError("Expected an editable Writer document")
+        elif cmd == "calc_address_box" and ENABLED and ext in (".xlsx", ".ods", ".xls"):
+            # Read the visible Calc name box while the desktop harness operates it.
+            self.toolkit.reschedule()
+            window = self.service("com.sun.star.ui.test.UITest").getTopFocusWindow()
+            box = window.getChild("pos_window")
+            state = {item.Name: item.Value for item in box.getState()}
+            return {"focused": state["HasFocus"] == "true", "text": state["Text"]}
+        elif cmd == "calc_selection" and ext in (".xlsx", ".ods", ".xls"):
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
-            return writer_format(frame, self.service("com.sun.star.util.URLTransformer"),
-                                 self.service("com.sun.star.frame.DispatchHelper") if cmd=="writer_format" else None,
-                                 req["action"] if cmd=="writer_format" else None)
+            selected = doc.CurrentSelection
+            if hasattr(selected, "getRangeAddress"):
+                area = selected.RangeAddress
+                return {"sheet": selected.Spreadsheet.Name, "column": area.StartColumn, "row": area.StartRow,
+                        "endColumn": area.EndColumn, "endRow": area.EndRow}
+            return {"column": -1, "row": -1, "endColumn": -1, "endRow": -1}
+        elif cmd in ("writer_format_state", "writer_format", "calc_format_state", "calc_format"):
+            if cmd.startswith("calc_") and ext in (".xls", ".ods", ".xlsx"):
+                commands = CALC_FORMAT_COMMANDS
+            elif cmd.startswith("writer_") and ext in WRITER_FORMATS:
+                commands = WRITER_FORMAT_COMMANDS
+            else:
+                raise ValueError("Formatting command does not match the active document")
+            if doc.isReadonly():
+                raise ValueError("Expected an editable document")
+            self.toolkit.reschedule()
+            self.toolkit.waitUntilAllIdlesDispatched()
+            transformer = self.service("com.sun.star.util.URLTransformer")
+            if cmd.endswith("_state"):
+                result = format_selection(frame, transformer, None, commands)
+                if cmd == "calc_format_state":
+                    result["states"].update(table_states(table_selection(doc)))
+                    source = selected_data(doc, ext)
+                    result["states"]["column_chart"] = {"enabled": source is not None, "checked": None}
+                    result["states"]["sum_pivot"] = {"enabled": ext != ".xls" and pivot_source(doc, source), "checked": None}
+                return result
+            if cmd == "calc_format" and req["action"] == "column_chart":
+                return insert_column_chart(doc, selected_data(doc, ext), req["undo_label"])
+            if cmd == "calc_format" and req["action"] == "sum_pivot":
+                if ext == ".xls":
+                    return {"dispatched": False}
+                return insert_sum_pivot(doc, selected_data(doc, ext), req["undo_label"], req["sheet_label"])
+            if cmd == "calc_format" and req["action"] in ("autofilter", "sort_ascending", "sort_descending"):
+                return edit_table(doc, table_selection(doc), req["action"])
+            return format_selection(frame, transformer, self.service("com.sun.star.frame.DispatchHelper"),
+                                    commands, req["action"])
         elif cmd == "writer_picture":
             if ext not in WRITER_PACKAGE_FORMATS:
                 raise ValueError("Expected a Writer format with embedded picture support")
@@ -580,15 +688,45 @@ class Editor:
             generation = events.generation
             if generation == req.get("generation"):
                 return {"changed": False}
-            target = folder / ("recovery" + ext)
+            recovery_ext = ".xlsx" if ext == ".xls" else ext
+            target = folder / ("recovery" + recovery_ext)
             target.unlink(missing_ok=True)
-            options = (prop("FilterName", FORMATS[ext]), prop("Overwrite", False))
+            options = (prop("FilterName", FORMATS[recovery_ext]), prop("Overwrite", False))
             if ext == ".txt":
                 options += (prop("FilterOptions", "UTF8"),)
-            save_copy(str(target), ext, lambda staged: doc.storeToURL(staged.as_uri(), options))
+            save_copy(str(target), recovery_ext, lambda staged: write_document(staged, options))
             return {"changed": True, "generation": generation}
+        elif cmd == "export_delimited":
+            target = Path(req["path"])
+            separator = SEPARATORS[target.suffix.lower()]
+            if ext not in (".xls", ".xlsx", ".ods"):
+                raise ValueError("Expected a spreadsheet")
+            self.toolkit.reschedule()
+            self.toolkit.waitUntilAllIdlesDispatched()
+            sheet = doc.CurrentController.ActiveSheet
+            index = sheet.getCellByPosition(0, 0).CellAddress.Sheet + 1
+            widths = events.delimited_widths if events.delimited_page is not None and sheet.DrawPage == events.delimited_page else ()
+            was_dirty = events.generation != events.saved or doc.isModified()
+
+            def export(staged):
+                with TemporaryDirectory(dir=folder) as temp:
+                    output = Path(temp) / ("table" + staged.suffix)
+                    # An explicit sheet number makes Calc emit table-SHEETNAME.
+                    # The private folder also isolates any empty base file.
+                    options = f"{ord(separator)},34,76,1,,0,true,false,true,false,false,{index}"
+                    doc.storeToURL(output.as_uri(), (prop("FilterName", "Text - txt - csv (StarCalc)"),
+                                   prop("FilterOptions", options), prop("Overwrite", False)))
+                    exports = [p for p in Path(temp).iterdir() if p != output and p.suffix == staged.suffix]
+                    if len(exports) != 1 or exports[0].stat().st_size > MAX_BYTES:
+                        raise ValueError("Expected one bounded selected-sheet export")
+                    copy_display_values(exports[0], staged, widths, MAX_BYTES)
+
+            try:
+                save_copy(target, target.suffix.lower(), export)
+            finally:
+                preserve_dirty_state(was_dirty)
         elif cmd == "export_pdf":
-            pdf_filter = {".xlsx": "calc_pdf_Export", ".pptx": "impress_pdf_Export"}.get(ext, "writer_pdf_Export")
+            pdf_filter = {".xls": "calc_pdf_Export", ".ods": "calc_pdf_Export", ".xlsx": "calc_pdf_Export", ".pptx": "impress_pdf_Export"}.get(ext, "writer_pdf_Export")
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
             was_dirty = events.generation != events.saved or doc.isModified()
@@ -599,20 +737,21 @@ class Editor:
             # Let native keystrokes already delivered to the frame reach the model.
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
-            options = (prop("FilterName", FORMATS[ext]), prop("Overwrite", False))
+            save_ext = ".xlsx" if cmd == "save_copy" and ext == ".xls" and Path(req["path"]).suffix.lower() == ".xlsx" else ext
+            options = (prop("FilterName", FORMATS[save_ext]), prop("Overwrite", False))
             if ext == ".txt":
                 options += (prop("FilterOptions", "UTF8"),)
             model("before-store")
             was_dirty = events.generation != events.saved or doc.isModified()
             target = Path(req["path"])
             def write(staged):
-                doc.storeToURL(staged.as_uri(), options)
+                write_document(staged, options)
             if cmd == "update":
                 if not events.published or target != events.published[0]:
                     raise ValueError("Choose a new destination")
                 digest = update_owned_copy(target, ext, events.published[1], write)
             else:
-                digest = save_copy(target, ext, write, track_digest=cmd == "save")
+                digest = save_copy(target, save_ext, write, track_digest=cmd == "save")
             if cmd == "save_copy":
                 preserve_dirty_state(was_dirty)
                 return {}
@@ -626,6 +765,16 @@ class Editor:
             self.toolkit.waitUntilAllIdlesDispatched()
             model("store-idles-drained")
             doc.setModified(False)
+            # Calc includes embedded chart models when querying the workbook's
+            # modified flag. Reset only charts covered by this successful save,
+            # while native input is still disabled.
+            if ext in (".xlsx", ".ods", ".xls") and doc.isModified():
+                for sheet in doc.Sheets:
+                    for chart in sheet.Charts:
+                        component = chart.EmbeddedObject
+                        if component.isModified():
+                            component.setModified(False)
+                doc.setModified(False)
             events.saved = events.generation
             model("clean-baseline")
             send(event="clean", tab=tab)

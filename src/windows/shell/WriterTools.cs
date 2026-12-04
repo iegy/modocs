@@ -13,12 +13,24 @@ internal sealed partial class Shell
     readonly ToolStripDropDownButton writerPage=new ToolStripDropDownButton();
     readonly ToolStripDropDownButton writerStyles=new ToolStripDropDownButton();
     readonly ToolStripDropDownButton writerReview=new ToolStripDropDownButton();
-    readonly ToolStripDropDownButton writerFormatting=new ToolStripDropDownButton { Name="writerFormatting" };
+    readonly ToolStripDropDownButton formattingMenu=new ToolStripDropDownButton { Name="formattingMenu" };
     static readonly string[][] WriterFormatGroups = {
         new[]{"cut", "Cut", "copy", "Copy", "paste", "Paste"},
         new[]{"bold", "Bold", "italic", "Italic", "underline", "Underline"},
         new[]{"undo", "Undo", "redo", "Redo"}
     };
+
+    static readonly string[][] CalcFormatGroups = {
+        new[]{"currency", "Currency format", "percent", "Percent", "wrap", "Wrap cell text"},
+        new[]{"column_chart", "Insert column chart from selection", "sum_pivot", "Pivot sum by first column",
+            "refresh_pivot", "Refresh selected pivot table"},
+        new[]{"freeze", "Freeze rows and columns", "sheet_rtl", "Right-to-left sheet"},
+        new[]{"sort_ascending", "Sort ascending below header", "sort_descending", "Sort descending below header", "autofilter", "Filter table with header"},
+        new[]{"undo", "Undo", "redo", "Redo"}
+    };
+
+    static bool CalcFormat(string extension) { return extension==".xlsx" || extension==".ods" || extension==".xls"; }
+    static bool CalcDocument(DocumentTab tab) { return tab!=null && CalcFormat(tab.Extension); }
 
     static bool WriterFormat(string extension) {
         return extension==".docx" || extension==".odt" || extension==".rtf" || extension==".doc";
@@ -31,20 +43,24 @@ internal sealed partial class Shell
     }
 
     bool CanUseWriterTools(DocumentTab tab) {
-        return !homeSelected && WriterDocument(tab) && !tab.ReadOnly && !tab.Busy &&
+        return WriterDocument(tab) && CanFormat(tab);
+    }
+
+    bool CanFormat(DocumentTab tab) {
+        return !homeSelected && (WriterDocument(tab) || CalcDocument(tab)) && !tab.ReadOnly && !tab.Busy &&
             tab.Editor!=null && !tab.Editor.IsDisconnected;
     }
 
     void InitWriterTools() {
-        tools.Items.Insert(tools.Items.IndexOf(buttons["writerSearch"]),writerFormatting);
+        tools.Items.Insert(tools.Items.IndexOf(buttons["writerSearch"]),formattingMenu);
         tools.Items.Insert(tools.Items.IndexOf(buttons["writerSearch"]),writerInsert);
         tools.Items.Insert(tools.Items.IndexOf(buttons["writerSearch"]),writerPage);
         tools.Items.Insert(tools.Items.IndexOf(buttons["writerSearch"]),writerStyles);
         writerInsert.DropDown.Renderer=workspaceRenderer;
         writerPage.DropDown.Renderer=workspaceRenderer;
         writerStyles.DropDown.Renderer=workspaceRenderer;
-        writerFormatting.DropDown.Renderer=workspaceRenderer;
-        writerFormatting.DropDownOpening+=async delegate { await OpenWriterFormatting(); };
+        formattingMenu.DropDown.Renderer=workspaceRenderer;
+        formattingMenu.DropDownOpening+=async delegate { await OpenFormatting(); };
         tools.Items.Insert(tools.Items.IndexOf(buttons["writerTrack"])+1,writerReview);
         writerReview.DropDown.Renderer=workspaceRenderer;
         writerReview.DropDownOpening+=delegate {
@@ -114,15 +130,18 @@ internal sealed partial class Shell
     }
 
     void RefreshWriterTools(DocumentTab tab,bool showHome) {
-        writerFormatting.Visible=writerStyles.Visible=writerPage.Visible=writerInsert.Visible=buttons["writerSearch"].Visible=!showHome && WriterDocument(tab);
-        writerFormatting.Enabled=writerStyles.Enabled=writerPage.Enabled=writerInsert.Enabled=buttons["writerSearch"].Enabled=CanUseWriterTools(tab);
-        writerFormatting.Text=writerFormatting.AccessibleName=L("Formatting");
+        writerStyles.Visible=writerPage.Visible=writerInsert.Visible=buttons["writerSearch"].Visible=!showHome && WriterDocument(tab);
+        writerStyles.Enabled=writerPage.Enabled=writerInsert.Enabled=buttons["writerSearch"].Enabled=CanUseWriterTools(tab);
+        formattingMenu.Visible=!showHome && (WriterDocument(tab) || CalcDocument(tab));
+        formattingMenu.Enabled=CanFormat(tab);
+        formattingMenu.Name=CalcDocument(tab) ? "calcFormatting" : "writerFormatting";
+        formattingMenu.Text=formattingMenu.AccessibleName=CalcDocument(tab) ? L("Sheet tools") : L("Formatting");
         writerInsert.Text=writerInsert.AccessibleName=L("Insert");
         writerInsert.DropDown.RightToLeft=arabic ? RightToLeft.Yes : RightToLeft.No;
         writerPage.Text=writerPage.AccessibleName=L("Page layout");
         writerStyles.Text=writerStyles.AccessibleName=L("Paragraph styles");
         writerStyles.DropDown.RightToLeft=writerPage.DropDown.RightToLeft=writerInsert.DropDown.RightToLeft;
-        writerFormatting.DropDown.RightToLeft=writerInsert.DropDown.RightToLeft;
+        formattingMenu.DropDown.RightToLeft=writerInsert.DropDown.RightToLeft;
         var tracking=buttons["writerTrack"];
         tracking.Text=tracking.AccessibleName=L("Track changes");
         tracking.Visible=!showHome && WriterPackageFormat(tab);
@@ -135,37 +154,40 @@ internal sealed partial class Shell
         writerReview.DropDown.RightToLeft=writerInsert.DropDown.RightToLeft;
     }
 
-    async Task OpenWriterFormatting()
+    async Task OpenFormatting()
     {
         var tab=Current;
-        var items=writerFormatting.DropDownItems;
+        var items=formattingMenu.DropDownItems;
         while(items.Count>0) items[0].Dispose();
-        if(!CanUseWriterTools(tab)) return;
+        if(!CanFormat(tab)) return;
         var commands=new Dictionary<string,ToolStripMenuItem>();
-        foreach(var group in WriterFormatGroups) {
+        bool calc=CalcDocument(tab);
+        string commandName=calc ? "calc_format" : "writer_format";
+        foreach(var group in (calc ? CalcFormatGroups : WriterFormatGroups)) {
             if(items.Count>0) items.Add(new ToolStripSeparator());
             for(int i=0;i<group.Length;i+=2) {
                 string action=group[i];
                 string label=L(group[i+1]);
                 var item=new ToolStripMenuItem(label) { Name=action,AccessibleName=label,Enabled=false };
                 item.Click+=async delegate {
-                    if (Current!=tab) return;
-                    await ExecuteWriterCommand(tab,new {cmd="writer_format",tab=tab.Id,action});
-                    await FocusTab(tab);
+                    if(Current!=tab || !CanFormat(tab)) return;
+                    await ExecuteEditorCommand(tab,new {cmd=commandName,tab=tab.Id,action,undo_label=label,sheet_label=L("Pivot summary")});
+                    if(Current==tab) await FocusTab(tab);
                 };
                 commands.Add(action,item);
                 items.Add(item);
             }
         }
         try {
-            var result=await tab.Editor.Call(new {cmd="writer_format_state",tab=tab.Id});
-            if(Current!=tab || !CanUseWriterTools(tab) || !writerFormatting.DropDown.Visible ||
-                !items.Contains(commands["bold"])) return;
+            var result=await tab.Editor.Call(new {cmd=commandName+"_state",tab=tab.Id});
+            if(Current!=tab || !CanFormat(tab) || !formattingMenu.DropDown.Visible ||
+                !items.Contains(commands["undo"])) return;
             var states=(Dictionary<string,object>)result["states"];
             foreach(var command in commands) {
                 var state=(Dictionary<string,object>)states[command.Key];
                 command.Value.Enabled=(bool)state["enabled"];
-                bool toggle=command.Key=="bold" || command.Key=="italic" || command.Key=="underline";
+                bool toggle=command.Key=="bold" || command.Key=="italic" || command.Key=="underline" || command.Key=="wrap" ||
+                    command.Key=="freeze" || command.Key=="sheet_rtl" || command.Key=="autofilter";
                 if(toggle && command.Value.Enabled)
                     command.Value.CheckState=state["checked"]==null ? CheckState.Indeterminate :
                         (bool)state["checked"] ? CheckState.Checked : CheckState.Unchecked;
@@ -377,6 +399,10 @@ internal sealed partial class Shell
 
     async Task<Dictionary<string,object>> ExecuteWriterCommand(DocumentTab tab,object request) {
         if(!CanUseWriterTools(tab)) return null;
+        return await ExecuteEditorCommand(tab,request);
+    }
+
+    async Task<Dictionary<string,object>> ExecuteEditorCommand(DocumentTab tab,object request) {
         tab.Busy=true;
         RefreshUI();
         try {return await tab.Editor.Call(request);}

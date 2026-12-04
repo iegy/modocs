@@ -1,0 +1,108 @@
+Capture calc-cell-formatting | 1040x720 | DPI 96 | en | ocean | auto
+Close new workbook: tab=1 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close new workbook: closed=True error=(none)
+Capture reopened-budget | 1040x720 | DPI 96 | en | ocean | auto
+Close reopened workbook: tab=2 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close reopened workbook: closed=True error=(none)
+PASS protected XLTX creation, formula result and XLSX reopen
+Close pivot workbook: tab=3 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close pivot workbook: closed=True error=(none)
+Close refreshed pivot workbook: tab=4 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close refreshed pivot workbook: closed=True error=(none)
+Close reopened refreshed pivot workbook: tab=5 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close reopened refreshed pivot workbook: closed=True error=(none)
+Close edited ODS: tab=6 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close edited ODS: closed=True error=(none)
+Capture reopened-ods | 1040x720 | DPI 96 | en | ocean | auto
+Close reopened ODS budget: tab=7 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close reopened ODS budget: closed=True error=(none)
+Close imported csv: tab=8 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close imported csv: closed=True error=(none)
+Close reopened csv: tab=9 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close reopened csv: closed=True error=(none)
+Close imported tsv: tab=10 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close imported tsv: closed=True error=(none)
+Close reopened tsv: tab=11 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close reopened tsv: closed=True error=(none)
+Close filtered XLS: tab=12 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close filtered XLS: closed=True error=(none)
+Close reopened active filter: tab=13 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close reopened active filter: closed=True error=(none)
+Close edited XLS: tab=14 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close edited XLS: closed=True error=(none)
+Close reopened XLS budget: tab=15 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close reopened XLS budget: closed=True error=(none)
+Close shared formula workbook: tab=16 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close shared formula workbook: closed=True error=(none)
+Close reopened shared formulas: tab=17 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close reopened shared formulas: closed=True error=(none)
+Close conditional workbook: tab=18 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close conditional workbook: closed=True error=(none)
+Close reopened conditional workbook: tab=19 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close reopened conditional workbook: closed=True error=(none)
+Close saved binary worksheet filter: tab=20 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close saved binary worksheet filter: closed=True error=(none)
+Close reopened binary worksheet filter: tab=21 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close reopened binary worksheet filter: closed=True error=(none)
+Close saved binary worksheet internal: tab=22 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close saved binary worksheet internal: closed=True error=(none)
+Close reopened binary worksheet internal: tab=23 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close reopened binary worksheet internal: closed=True error=(none)
+Close edited binary chart: tab=24 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close edited binary chart: closed=True error=(none)
+Close reopened binary chart: tab=25 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close reopened binary chart: closed=True error=(none)
+Close frozen BIFF8 workbook: tab=26 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close frozen BIFF8 workbook: closed=True error=(none)
+Close frozen BIFF8 copy: tab=27 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close frozen BIFF8 copy: closed=True error=(none)
+Close edited feature workbook: tab=28 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close edited feature workbook: closed=True error=(none)
+Capture reopened-features | 1040x720 | DPI 96 | en | ocean | auto
+Close reopened feature workbook: tab=29 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close reopened feature workbook: closed=True error=(none)
+Capture sheet-tools-en | 1040x720 | DPI 96 | en | ocean | auto
+Close workbook with newly created chart and pivot: tab=30 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close workbook with newly created chart and pivot: closed=True error=(none)
+Close reopened chart and pivot workbook: tab=31 busy=False dirty=False selected=True embedded=True enginePID=8872 foreground=524696
+Close reopened chart and pivot workbook: closed=True error=(none)
+Capture sheet-tools-ar | 1040x720 | DPI 96 | ar | ocean | auto
+Close workbook with newly created chart and pivot: tab=32 busy=False dirty=False selected=True embedded=True enginePID=6204 foreground=524696
+Close workbook with newly created chart and pivot: closed=True error=(none)
+Close reopened chart and pivot workbook: tab=33 busy=False dirty=False selected=True embedded=True enginePID=6204 foreground=524696
+Close reopened chart and pivot workbook: closed=True error=(none)
+Close sorted workbook: tab=34 busy=False dirty=False selected=True embedded=True enginePID=4552 foreground=524696
+Close sorted workbook: closed=True error=(none)
+Close reopened sorted workbook: tab=35 busy=False dirty=False selected=True embedded=True enginePID=4552 foreground=524696
+Close reopened sorted workbook: closed=True error=(none)
+Close edited Arabic workbook: tab=36 busy=False dirty=False selected=True embedded=True enginePID=4552 foreground=524696
+Close edited Arabic workbook: closed=True error=(none)
+Close reopened Arabic workbook: tab=37 busy=False dirty=False selected=True embedded=True enginePID=4552 foreground=524696
+Close reopened Arabic workbook: closed=True error=(none)
+Close protected Arabic worksheet: tab=38 busy=False dirty=False selected=True embedded=True enginePID=4552 foreground=524696
+Close protected Arabic worksheet: closed=True error=(none)
+Close printed .xltx: tab=39 busy=False dirty=False selected=True embedded=True enginePID=4552 foreground=524696
+Close printed .xltx: closed=True error=(none)
+Close printed .xlsx: tab=40 busy=False dirty=False selected=True embedded=True enginePID=4552 foreground=524696
+Close printed .xlsx: closed=True error=(none)
+Close printed .ots: tab=41 busy=False dirty=False selected=True embedded=True enginePID=4552 foreground=524696
+Close printed .ots: closed=True error=(none)
+Close printed .ods: tab=42 busy=False dirty=False selected=True embedded=True enginePID=4552 foreground=524696
+Close printed .ods: closed=True error=(none)
+Close printed .xls: tab=43 busy=False dirty=False selected=True embedded=True enginePID=4552 foreground=524696
+Close printed .xls: closed=True error=(none)
+Close printed .csv: tab=44 busy=False dirty=False selected=True embedded=True enginePID=4552 foreground=524696
+Close printed .csv: closed=True error=(none)
+Close printed .tsv: tab=45 busy=False dirty=False selected=True embedded=True enginePID=4552 foreground=524696
+Close printed .tsv: closed=True error=(none)
+PASS XLSX print cancellation, timeout, immediate close and unavailable printer
+Poppler to PDFium glyph coverage: 527
+PDFium to Poppler glyph coverage: 570
+Poppler to PDFium glyph coverage: 384
+PDFium to Poppler glyph coverage: 390
+Capture bilingual-pdf | 1040x720 | DPI 96 | en | ocean | auto
+Capture pdf-render | 1040x720 | DPI 96 | en | ocean | auto
+Capture image-view | 1040x720 | DPI 96 | en | ocean | auto
+Capture controller-loss-confirmation | 456x203 | DPI 96 | en | ocean | auto
+PASS 100 mixed open/close cycles, cancellation and controller-loss isolation
+PASS shutdown during XLSX print in 2522 ms

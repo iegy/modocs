@@ -11,8 +11,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: windows-shell-${{ github.ref }}
-  # Preserve the running packaged acceptance and matched-host measurements during relay pushes.
+  # Each tested merge revision has its own pending slot, including after a base update.
+  group: windows-shell-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 jobs:
   inputs:
@@ -46,11 +46,11 @@ jobs:
         name: Check for existing package and GUI evidence
         env:
           GH_TOKEN: ${{ github.token }}
-          BEFORE: ${{ github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           SOURCE_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           R073_REVIEW: ${{ github.head_ref == 'feature/r07-3-premium-ui' }}
+          R09_SHEETS: ${{ github.head_ref == 'feature/r09-mo-sheets' }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           build=true
@@ -61,39 +61,23 @@ jobs:
           # this workflow's test jobs and inputs with a previously passing revision.
           current_jobs=$(yq -o=json -I=0 'del(.jobs.inputs, .jobs["hybrid-acceptance"]) | .jobs' "$wf")
           prior=$(gh api -X GET "$api/workflows/windows-shell.yml/runs" -f event=pull_request -f per_page=30)
-          while read -r run sha status; do
+          while read -r run sha; do
             [[ "$run" != "$GITHUB_RUN_ID" ]] || continue
             git merge-base --is-ancestor "$sha" "$HEAD_SHA" 2>/dev/null || continue
             git diff --quiet "$sha" HEAD -- . ':!docs/relay/**' ':!src/windows/r072-acceptance/**' \
               ':!.github/workflows/r072-acceptance.yml' ":!$wf" || continue
             prior_jobs=$(git show "$sha:$wf" | yq -o=json -I=0 'del(.jobs.inputs, .jobs["hybrid-acceptance"]) | .jobs')
             [[ "$prior_jobs" == "$current_jobs" ]] || continue
-            # A scoped GUI failure does not invalidate independent regressions.
-            # While those jobs are still running, keep their original run as evidence.
+            # Reuse only completed, verified core acceptance. A running desktop can still fail.
             prior_results=$(gh api "$api/runs/$run/jobs")
-            jq -e --arg status "$status" '
-              [.jobs[] | select(.name != "hybrid-acceptance")] as $core |
-              if $status == "completed" then
-                any($core[]; .name == "verified-packages" and .conclusion == "success")
-              elif $status == "in_progress" then
-                any($core[]; .name == "package" and .conclusion == "success") and
-                all($core[]; .conclusion == null or .conclusion == "success")
-              else false end' <<< "$prior_results" >/dev/null || continue
+            jq -e 'any(.jobs[]; .name == "verified-packages" and .conclusion == "success")' <<< "$prior_results" >/dev/null || continue
             echo "build=false" >> "$GITHUB_OUTPUT"
             echo "package_run=" >> "$GITHUB_OUTPUT"
-            echo "Follow unchanged Windows shell regression jobs at $sha in run $run ($status)." >> "$GITHUB_STEP_SUMMARY"
+            echo "Follow unchanged Windows shell regression jobs at $sha in run $run (verified)." >> "$GITHUB_STEP_SUMMARY"
             exit 0
-          done < <(jq -r --arg base "$BASE_SHA" --argjson pr "$PR_NUMBER" '.workflow_runs[] | select(any(.pull_requests[]?; .number == $pr and .base.sha == $base)) | [.id,.head_sha,.status] | @tsv' <<< "$prior")
+          done < <(jq -r --arg base "$BASE_SHA" --argjson pr "$PR_NUMBER" '.workflow_runs[] | select(.status == "completed") | select(any(.pull_requests[]?; .number == $pr and .base.sha == $base)) | [.id,.head_sha] | @tsv' <<< "$prior")
           # A run that reused a package has no package artifact of its own.
           # Search the producer artifacts, restricted to this PR's source repository.
-          if [[ -n "$BEFORE" ]] && git cat-file -e "$BEFORE^{commit}" && git diff --quiet "$BEFORE" "$HEAD_SHA" -- . ':!docs/relay/**'; then
-            prior=$(gh api -X GET "$api/workflows/windows-shell.yml/runs" -f head_sha="$BEFORE" -f event=pull_request)
-            if jq -e --arg base "$BASE_SHA" 'any(.workflow_runs[]; .conclusion == "success" and any(.pull_requests[]?; .base.sha == $base))' <<< "$prior" >/dev/null; then
-              echo "build=false" >> "$GITHUB_OUTPUT"
-              echo "package_run=" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-          fi
           artifacts=$(gh api -X GET "$api/artifacts" -f name=MoDocs-R05-x64 -f per_page=100)
           if jq -e 'any(.artifacts[]; .id == 15698321223 and .expired == false)' <<< "$artifacts" >/dev/null; then
             echo "baseline=true" >> "$GITHUB_OUTPUT"
@@ -118,11 +102,13 @@ jobs:
                   echo "reuse_hybrid=true" >> "$GITHUB_OUTPUT"
                   echo "Reusing the targeted desktop results for this package from run $run." >> "$GITHUB_STEP_SUMMARY"
                 fi
-                if git diff --quiet "$sha" HEAD -- src/windows/shell/test/{Performance.cs,ReferencePerformance.cs,performance.ps1,reference-performance.ps1} && \
-                   jq -e 'any(.jobs[]; .name == "compare-performance" and .conclusion == "success")' <<< "$jobs" >/dev/null; then
-                  echo "reuse_performance=true" >> "$GITHUB_OUTPUT"
-                  echo "Reusing the comparison and low-memory samples for this package from run $run." >> "$GITHUB_STEP_SUMMARY"
-                fi
+              fi
+              if [[ "$R073_REVIEW" == true || "$R09_SHEETS" == true ]] && \
+                 git diff --quiet "$sha" HEAD -- src/windows/shell/test/{Performance.cs,ReferencePerformance.cs,performance.ps1,reference-performance.ps1} && \
+                 [[ $(git show "$sha:$wf" | yq -o=json -I=0 '.jobs["compare-performance"]') == "$(yq -o=json -I=0 '.jobs["compare-performance"]' "$wf")" ]] && \
+                 jq -e 'any(.jobs[]; .name == "compare-performance" and .conclusion == "success")' <<< "$jobs" >/dev/null; then
+                echo "reuse_performance=true" >> "$GITHUB_OUTPUT"
+                echo "Reusing the comparison and low-memory samples for this package from run $run." >> "$GITHUB_STEP_SUMMARY"
               fi
               break
             fi
@@ -176,6 +162,9 @@ jobs:
       - name: Verify real tab reordering after an Arabic startup
         if: github.head_ref == 'feature/r07-3-premium-ui'
         run: ./src/windows/shell/test/workspace/run.ps1 -App "$env:RUNNER_TEMP/r05/MoDocs" -Evidence "$env:RUNNER_TEMP/r05/gui/tab-layout" -LayoutOnly
+      - name: Verify native Calc formatting and protected workbook creation
+        if: github.head_ref == 'feature/r09-mo-sheets'
+        run: ./src/windows/shell/test/workspace/run.ps1 -App "$env:RUNNER_TEMP/r05/MoDocs" -Evidence "$env:RUNNER_TEMP/r05/gui/sheets" -SheetsOnly
       - name: Package EXE and portable ZIP
         run: ./src/windows/shell/package.ps1 -Work "$env:RUNNER_TEMP/r05"
       - name: Upload test packages
@@ -358,6 +347,63 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y poppler-utils python3-pil
           /usr/bin/python3 src/windows/shell/test/inspect_print.py tests/fixtures/pdf/bilingual.pdf gui
+      - name: Verify workbook data, chart ranges, filter, formatting, panes and sheet protection
+        if: github.head_ref == 'feature/r09-mo-sheets'
+        run: |
+          sudo apt-get install -y python3-openpyxl
+          /usr/bin/python3 src/windows/shell/test/inspect_print.py --sheets gui
+          for distribution in installed portable; do
+            folder="gui/mixed-$distribution"
+            /usr/bin/python3 docs/relay/evidence/r09/linux-calc-baseline/verify.py --edited \
+              --budget "$folder/budget-from-template.xlsx" --feature "$folder/edited-features.xlsx"
+            python3 src/windows/shell/test/workspace/inspect_ods_chart.py "$folder/created-chart-pivot.ods"
+            /usr/bin/python3 docs/relay/evidence/r09/linux-xls-chart/verify.py "$folder/reopened-chart.xlsx"
+          done
+      - name: Independently inspect refreshed pivots, OpenDocument PDF exports and UTF-8 table round trips
+        if: github.head_ref == 'feature/r09-mo-sheets'
+        run: |
+          python3 - <<'PYTHON'
+          import re
+          import subprocess
+          from pathlib import Path
+          import csv
+          from xml.etree import ElementTree as ET
+          from zipfile import ZipFile
+
+          namespace = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+          caption = "إجمالي المبيعات"
+
+          def verify_pivot(path, sales_b2, summary_b4):
+              def cell(sheet, address):
+                  return sheet.find(f".//m:c[@r='{address}']/m:v", namespace).text
+
+              with ZipFile(path) as workbook:
+                  sales = ET.fromstring(workbook.read("xl/worksheets/sheet1.xml"))
+                  summary = ET.fromstring(workbook.read("xl/worksheets/sheet2.xml"))
+                  strings = ET.fromstring(workbook.read("xl/sharedStrings.xml"))
+                  pivot = ET.fromstring(workbook.read("xl/pivotTables/pivotTable1.xml"))
+                  assert cell(sales, "B2") == sales_b2 and cell(sales, "B3") == "6", path
+                  assert cell(summary, "B4") == summary_b4, path
+                  assert "".join(strings[int(cell(summary, "A4"))].itertext()) == caption, path
+                  assert pivot.get("grandTotalCaption") == caption, path
+
+          for distribution in ("installed", "portable"):
+              folder = Path("gui") / ("mixed-" + distribution)
+              verify_pivot(folder / "refreshed-pivot.xlsx", "12", "21")
+              verify_pivot(folder / "refreshed-pivot-copy.xlsx", "12", "21")
+              previous, = folder.glob("refreshed-pivot.previous-*.xlsx")
+              verify_pivot(previous, "7", "16")
+              pdf = folder / "edited-budget.pdf"
+              body = subprocess.check_output(["pdftotext", "-layout", str(pdf), "-"], text=True)
+              assert "Materials" in body and re.search(r"(?<![0-9])16[.,]00(?![0-9])", body), distribution
+              for ext, delimiter in (("csv", ","), ("tsv", "\t")):
+                  source = Path("tests/fixtures/windows-sheets") / ("literal." + ext)
+                  with source.open(encoding="utf-8-sig", newline="") as stream:
+                      expected = list(csv.reader(stream, delimiter=delimiter))
+                  expected[0][0] = "Edited"
+                  with (pdf.parent / ("edited-literal." + ext)).open(encoding="utf-8", newline="") as stream:
+                      assert list(csv.reader(stream, delimiter=delimiter)) == expected, (distribution, ext)
+          PYTHON
   inspect-writer-print:
     needs: packaged-server-smoke
     if: >-

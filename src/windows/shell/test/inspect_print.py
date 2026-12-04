@@ -1,9 +1,12 @@
 """Compare the virtual printer's page geometry and ink against independent Poppler."""
+from math import ceil, floor
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import unicodedata
+from xml.etree import ElementTree as ET
 
 from PIL import Image, ImageChops, ImageFilter
 
@@ -20,7 +23,21 @@ def raster(path, out):
         return image.convert("L")
 
 
-def verify(source, printed, temp, spreadsheet=False):
+def arabic_word_boxes(source):
+    # The virtual driver rasterizes text. Use the native export's word locations
+    # to check the corresponding printed glyphs independently of its text layer.
+    xml = subprocess.check_output(["pdftotext", "-bbox", str(source), "-"])
+    boxes = []
+    for word in ET.fromstring(xml).iterfind(".//{*}word"):
+        if any(unicodedata.bidirectional(c) == "AL" for c in word.text or ""):
+            coords = [float(word.attrib[key]) * 96 / 72 for key in ("xMin", "yMin", "xMax", "yMax")]
+            boxes.append((floor(coords[0]), floor(coords[1]), ceil(coords[2]), ceil(coords[3])))
+    if not boxes:
+        raise ValueError(f"No Arabic word bounds in {source}")
+    return boxes
+
+
+def verify(source, printed, temp, spreadsheet=False, word_boxes=()):
     reference = raster(source, temp / "source")
     actual = raster(printed, temp / "printed")
     # A virtual printer can select the nearest supported sheet. Compare the
@@ -37,7 +54,11 @@ def verify(source, printed, temp, spreadsheet=False):
     # font-hinting differences are allowed, a missing word or blank page is not.
     dst = dst.resize(src.size)
     midpoint = src.height // 2
-    for region in [(0,0,src.width,midpoint), (0,midpoint,src.width,src.height)]:
+    regions = [(0,0,src.width,midpoint), (0,midpoint,src.width,src.height)]
+    for left, top, right, bottom in word_boxes:
+        regions.append((max(0, left - src_box[0]), max(0, top - src_box[1]),
+                        min(src.width, right - src_box[0]), min(src.height, bottom - src_box[1])))
+    for region in regions:
         for a,b in [(src,dst), (dst,src)]:
             ink = a.crop(region).point(lambda c: 255 if c < 150 else 0)
             near = b.filter(ImageFilter.MinFilter(5)).crop(region).point(lambda c: 255 if c < 200 else 0)
@@ -49,6 +70,32 @@ def verify(source, printed, temp, spreadsheet=False):
             minimum = 1 if spreadsheet else 101
             if count < minimum or matched < .9 * count:
                 raise ValueError("Print glyph coverage")
+
+
+def verify_sheet_formats(root, temp):
+    for distribution in ("installed", "portable"):
+        folder = root / f"mixed-{distribution}" / "sheet-print"
+        for ext in ("xlsx", "xltx", "ods", "ots", "xls", "csv", "tsv"):
+            evidence = folder / ext
+            exported = evidence / "export.pdf"
+            if ext in ("csv", "tsv"):
+                markers = ("Edited", "00123", "=1+2", "007", "بند،")
+            else:
+                markers = ("البند", "المبلغ", "خدمات", "Materials", "Total", "16.00" if ext in ("ods", "xls") else "13.00")
+            snapshot = evidence / "calc-print-source.pdf"
+            for source in (exported, snapshot):
+                text = subprocess.check_output(["pdftotext", "-layout", str(source), "-"], text=True)
+                text = "".join(c for c in unicodedata.normalize("NFKC", text) if unicodedata.category(c) != "Cf")
+                for marker in markers:
+                    if marker not in text:
+                        raise ValueError(f"{distribution} {ext} {source.name} lost {marker}")
+                fonts = subprocess.check_output(["pdffonts", str(source)], text=True).splitlines()[2:]
+                if not fonts or not all(re.search(r"\byes\s+(?:yes|no)\s+yes\s+\d+\s+\d+\s*$", row) for row in fonts):
+                    raise ValueError(f"Expected embedded fonts with Unicode maps in {source}")
+            words = arabic_word_boxes(exported)
+            verify(exported, snapshot, temp, spreadsheet=True, word_boxes=words)
+            verify(exported, evidence / "calc-print-output.pdf", temp, spreadsheet=True, word_boxes=words)
+            print("PASS export and virtual print", distribution, ext, flush=True)
 
 
 def count_preview_changes(first, second):
@@ -95,6 +142,9 @@ def verify_writer(root, temp):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
+        if sys.argv[1] == "--sheets":
+            verify_sheet_formats(Path(sys.argv[2]), Path(folder))
+            sys.exit(0)
         if sys.argv[1] == "--writer":
             verify_writer(Path(sys.argv[2]), Path(folder))
             sys.exit(0)

@@ -2,10 +2,12 @@
 
 This matrix distinguishes the shell from engine-only round trips. “Pending” requires fixture-based evidence. The native workstation gate is R23.
 
+R09 passed Windows Server development acceptance with the f39460b packages and a027b3d harness. Both distributions passed 100 mixed cycles, the XLSX pivot refresh, Save As, Save a Copy, in-place Save, exact previous-version retention and independent spreadsheet output and virtual-print inspection across seven formats. A physical keyboard replay of the intermittent name-box overstep remains in the native client gate. [Accepted packages and evidence](evidence/r09/desktop-a027b3d/) · [Name-box input replay](evidence/r09/name-box-8739728/)
+
 | Formats | Open in shell | Create / edit / save copy | PDF conversion | Print / preview |
 |---|---|---|---|---|
 | DOCX | Server GUI verified | Blank Writer, bilingual edit and create-only save/reopen verified on Server. Independently inspected native headless DOCX layout, comments, tracked changes, table, image and TOC | Verified | Pending |
-| XLSX | Server GUI verified | Editable engine sessions; fixture edits/save verified in R02, per-format GUI fidelity pending | Verified | Live XLSX virtual print and native dialog cancellation verified on Server. Physical printer acceptance pending |
+| XLSX | Installed and Portable, Windows Server x64 | Advanced edit/save/reopen retained B2=10, SUM=16, conditional rule, chart ranges, filter, frozen B2 and protected sheet. New chart and pivot retain total 13. A refreshed pivot retains the Arabic caption and total 21 through all three Save modes | Verified bilingual content | Virtual print verified |
 | PPTX | Server GUI verified | Editable engine sessions; fixture edits/save verified in R02, per-format GUI fidelity pending | Verified | Pending |
 | UTF-8 TXT | Server GUI verified | Edit/save-copy verified | Pending | Pending |
 | PDF | Dedicated PDFium viewer, bilingual fixture raster and direct logical text copy verified on Server | Read-only. PDF editing is R12 | — | Bilingual virtual output independently checked on Server. Physical printer acceptance pending |
@@ -15,7 +17,10 @@ This matrix distinguishes the shell from engine-only round trips. “Pending” 
 | RTF (safe text and formatting subset) | Installed and portable Arabic Writer reopen verified on Windows Server at d957083 | Protected create, edit/save and bilingual text independently verified with RichEdit in both packages. Fields, objects and raw binary controls remain excluded | Pinned Linux Writer exported an independently checked one-page PDF. Packaged live export evidence pending | Pending |
 | DOC (Word 97–2003 subset) | Installed and portable Writer reopen verified on Windows Server at 5197d66 | Protected create/edit/save and bilingual native round trip verified in both packages at 5197d66. Fields, linked objects, attached templates and unverified binary data remain excluded | Live export implemented. DOC-specific output evidence pending | Pending |
 | DOTX, OTT | Native template load verified in installed and portable Windows Server at d957083 | New DOCX or ODT copies preserve the bilingual content and original template bytes | Uses the generated document path | Pending |
-| XLS, ODS, CSV, TSV, XLTX, OTS | Pending R09 | Pending | Pending | Pending |
+| XLTX | Protected template, both packages | Budget creation and XLSX reopen retained ميزانية, wrapped A1, frozen B2, SUM=13 and two-decimal formatting | Verified | Virtual print verified |
+| ODS, OTS | Protected native workbook and template, both packages | OTS-derived ODS retained the edited amount and recalculated total 16 after reopen. Both packages retained a new chart and worksheet-backed pivot. Pinned Linux also refreshed a pivot and retained its Arabic caption | Verified | Virtual print verified |
+| UTF-8 CSV, TSV | Literal UTF-8 fields, both packages | Native edit, XLSX save and per-sheet values export verified. Raw exports retained leading zeros, Arabic text, quotes, embedded newline and row widths | Verified | Virtual print verified |
+| XLS (bounded BIFF8) | Protected native import, both packages | Budget edit/save/reopen, shared formulas, frozen panes, conditional formatting, local charts and active Arabic filtering passed in both packages. Legacy pivot caches remain unsupported, and the native XLS exporter omitted custom caption metadata in the tested layout | Verified for budget | Virtual print verified for budget |
 | PPT, ODP, POTX, OTP | Pending R10 | Pending | Pending | Pending |
 | LOG, Markdown, HTML, XML, JSON, EPUB, XPS | Pending R15 | Pending per format | Pending | Pending |
 | TIFF, WebP, BMP, GIF, SVG, ODG, ICO, HEIC, MHTML | Pending R13/R15 evaluation, including local decoding and license checks | Pending per format | Pending | Pending |
@@ -56,3 +61,35 @@ The following approved rows await workflow evidence. In R13–R16 record exact i
 | Authorized encrypted backup through Mo Vault | R16 | Source and restored hashes, approved file scope, authenticated encryption and recovery evidence |
 
 R22 validates eligible chains with actual outputs from each adapter. R19 imports this verified matrix and supported limitations into both searchable manual editions. [Manual scope](MASTER-PLAN.md#r19-modocs-comprehensive-user-manual)
+
+The [R09 Linux Calc comparison](evidence/r09/linux-calc-baseline/) inspected raw formula, cached result, freeze panes, autofilter range, one conditional rule, chart series count and sheet protection flags after XLSX round trip. Packaged Windows editing and broader fidelity gates remain open.
+
+The [Linux filter comparison](evidence/r09/linux-calc-filters/) lost frozen panes through XLS and ODS. ODS also changed two protection permissions on return to XLSX. The direct XLSX control passed. The [Windows engine proof](evidence/r09/windows-fa2bbc4/) separately retained the multiplication formula and cached result 42.
+
+The [same-format pivot comparison](evidence/r09/linux-pivot-caption/) lost an explicitly stored Arabic grand-total caption while retaining its numeric totals. R09 pivot fidelity remains open.
+
+After changing B2 to 10, the Linux XLSX filter retained the SUM formula, cached 16, chart ranges, conditional rule, filter, frozen pane and sheet protection. The native Windows edit and same-format save/reopen require both package outputs. [Independent inspection and output](evidence/r09/linux-feature-edit/)
+
+The [da331a1 Setup and Portable outputs](evidence/r09/desktop-da331a1/) retained wrapped A1, the Arabic sheet name, formula, cached value and number format after XLTX creation. Both virtual print comparisons passed.
+
+Release-matched Linux Calc preserved both frozen axes when saving a frozen XLS to another XLS and to XLSX through a live document. The earlier development engine lost the pane on the XLSX conversion. [Inputs and inspected outputs](evidence/r09/linux-xls-panes/)
+
+The [release-matched controls](evidence/r09/linux-calc-controls/) include native before/after inspections for a chart, filter, conditional formatting and protected sheet through same-format XLS and ODS saves. Raw pivot conversions retained the numeric total and lost the explicit Arabic caption. Advanced binary-object admission in the shell remains open. [Windows failures for the preceding candidate](evidence/r09/desktop-42da173/) · [Latest operator handoff](HANDOFF.md)
+
+At 6f89f44 the staged Windows XLSX retained the B2 edit, cached SUM result 16, chart series and updated chart cache, filter range, conditional rule, freeze panes and sheet protection. CSV and TSV exports matched both release-matched controls byte for byte. The staged suite stopped at the chart workbook's dirty-close prompt. Its saved-workbook evidence and the release-matched controller replay are available for comparison. [Staged Windows results](evidence/r09/staged-6f89f44/) · [Chart save regression](evidence/r09/linux-chart-save/)
+
+The same staged Windows run reopened the BIFF8 fixture with both ROUND formulas and five aggregates intact. The cached results were 30, 16, 46, 23, 2, 16 and 30. Its separate frozen XLS retained B2 in the rich copy. The XLTX-derived workbook retained wrapped A1, B2 freeze and SUM=13. Independent text extraction found 16.00 in the ODS and XLS PDF exports. Installed, Portable and per-format print verification remain open. [Staged Windows outputs](evidence/r09/staged-6f89f44/)
+
+In XLSX and ODS, Sheet tools can create a column chart from the selected category and data columns with headers. For two columns with distinct headers, the SUM pivot command creates a separate summary sheet. The release-matched protected-output replay retained each chart range and pivot on reopen. Both packaged GUI results remain open. [Reopened chart and pivot fixtures](evidence/r09/linux-chart-pivot-tools/)
+
+Protected Linux exports produced one page for each of XLSX, XLTX, XLS, ODS, OTS, CSV and TSV. Independent extraction retained 13.00 for the templates and XLSX, 16.00 for the edited XLS and ODS, and the literal fields Edited, 00123, =1+2 and 007 from CSV and TSV. Each format now has a packaged virtual print and PDF export case with independent page, text and ink comparisons. [Seven PDF exports](evidence/r09/linux-format-pdf/) · [Windows close and selection evidence](evidence/r09/staged-80a43aa/)
+
+BIFF8 now admits bounded cell comparison rules with a pattern fill. A real same-format edit kept the B2:B3 > 6 rule and green fill. Independent Poppler rendering showed the second fill after B3 changed to 12. The source, edited XLS, rich inspection copy and both renders are archived. [Conditional-format XLS results](evidence/r09/linux-xls-conditional/)
+
+For BIFF8, local cross-sheet references and a passive worksheet AutoFilter now pass protected same-format edit/save/reopen. The edited filter retained A1:B3 and both leading-zero IDs. Updating the source value in a separate workbook recalculated the local range sum to 22 and the local cell reference times two to 24. [Filter outputs](evidence/r09/linux-xls-filter/) · [Cross-sheet outputs](evidence/r09/linux-xls-internal/)
+
+The native BIFF8 chart control now passes through protected application preflight, save and reopen. B2=10 drove B4=16 and the chart cache held 10 and 6. Both sheet names, filter range, conditional comparison and Reference protection matched the incoming BIFF8 workbook. Creating a column chart through Sheet tools also produced a readable XLS. Windows now has a native edit/reopen and independent inspector for the same source. [BIFF8 workbooks and inspector](evidence/r09/linux-xls-chart/)
+
+The [active-filter controls](evidence/r09/active-filter/) verify a stored Arabic text criterion and the hidden record after a protected edit, same-format save and native reopen in XLSX, ODS and bounded BIFF8 XLS on release-matched Linux.
+
+The spreadsheet Windows rows summarize [Installed and Portable output](https://github.com/iegy/modocs/actions/runs/47365202840/artifacts/15858648097) at package source 251a67b with harness 25e0d67. All fourteen fixture/distribution pairs passed independent checks for Arabic text in export and print snapshots, embedded fonts with Unicode mappings, and printed ink at the Arabic word locations. Later [staged chart](https://github.com/iegy/modocs/actions/runs/47380886516/artifacts/15864777174) and [active filter](https://github.com/iegy/modocs/actions/runs/47381873620/artifacts/15862859840) results cover the respective BIFF8 changes. Native clients and physical printing remain R23.

@@ -116,14 +116,14 @@ internal sealed partial class Shell
 
     void GroupWorkspaceCommands()
     {
-        tools.Items.Insert(tools.Items.IndexOf(writerFormatting),editingGroup);
+        tools.Items.Insert(tools.Items.IndexOf(formattingMenu),editingGroup);
         tools.Items.Insert(tools.Items.IndexOf(buttons["print"]),outputGroup);
         tools.Items.Insert(tools.Items.IndexOf(buttons["convert"]),utilityGroup);
     }
 
     void RefreshRibbonGroups(DocumentTab tab)
     {
-        editingGroup.Available=WriterDocument(tab) && !homeSelected;
+        editingGroup.Available=(WriterDocument(tab) || CalcDocument(tab)) && !homeSelected;
         outputGroup.Available=utilityGroup.Available=tab!=null && !homeSelected;
     }
 

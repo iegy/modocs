@@ -1,0 +1,11 @@
+System.InvalidOperationException: Expected range (1,2)-(1,2), found (0,2)-(0,2)
+   at WorkspaceSmoke.<WaitForCalcCell>d__2a3.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at System.Runtime.CompilerServices.TaskAwaiter.GetResult()
+   at WorkspaceSmoke.<CheckBinarySheet>d__3b3.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at WorkspaceSmoke.<>c__DisplayClass426.<<Main>b__422>d__42c.MoveNext()

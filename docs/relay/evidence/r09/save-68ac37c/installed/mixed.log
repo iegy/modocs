@@ -1,0 +1,71 @@
+Capture calc-cell-formatting | 1040x720 | DPI 96 | en | ocean | auto
+Calc name box: initial=A1 typed=B2 foreground=262750 nativeFocus=1835032
+Calc name box: after Return text=B2 foreground=262750 nativeFocus=1835032
+Close new workbook: tab=1 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close new workbook: closed=True error=(none)
+Capture reopened-budget | 1040x720 | DPI 96 | en | ocean | auto
+Close reopened workbook: tab=2 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close reopened workbook: closed=True error=(none)
+PASS protected XLTX creation, formula result and XLSX reopen
+Close pivot workbook: tab=3 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close pivot workbook: closed=True error=(none)
+Calc name box: initial=A1 typed=B2 foreground=262750 nativeFocus=1770010
+Calc name box: after Return text=B2 foreground=262750 nativeFocus=1770010
+Close refreshed pivot workbook: tab=4 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close refreshed pivot workbook: closed=True error=(none)
+Close reopened refreshed pivot workbook: tab=5 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close reopened refreshed pivot workbook: closed=True error=(none)
+Calc name box: initial=A1 typed=B2 foreground=262750 nativeFocus=1835544
+Calc name box: after Return text=B2 foreground=262750 nativeFocus=1835544
+Close edited ODS: tab=6 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close edited ODS: closed=True error=(none)
+Capture reopened-ods | 1040x720 | DPI 96 | en | ocean | auto
+Close reopened ODS budget: tab=7 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close reopened ODS budget: closed=True error=(none)
+Close imported csv: tab=8 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close imported csv: closed=True error=(none)
+Close reopened csv: tab=9 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close reopened csv: closed=True error=(none)
+Close imported tsv: tab=10 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close imported tsv: closed=True error=(none)
+Close reopened tsv: tab=11 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close reopened tsv: closed=True error=(none)
+Calc name box: initial=A1 typed=C2 foreground=262750 nativeFocus=1900654
+Calc name box: after Return text=C2 foreground=262750 nativeFocus=1900654
+Close filtered XLS: tab=12 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close filtered XLS: closed=True error=(none)
+Close reopened active filter: tab=13 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close reopened active filter: closed=True error=(none)
+Calc name box: initial=A1 typed=B2 foreground=262750 nativeFocus=2753218
+Calc name box: after Return text=B2 foreground=262750 nativeFocus=2753218
+Close edited XLS: tab=14 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close edited XLS: closed=True error=(none)
+Close reopened XLS budget: tab=15 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close reopened XLS budget: closed=True error=(none)
+Calc name box: initial=A1 typed=B2 foreground=262750 nativeFocus=2884290
+Calc name box: after Return text=B2 foreground=262750 nativeFocus=2884290
+Close shared formula workbook: tab=16 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close shared formula workbook: closed=True error=(none)
+Close reopened shared formulas: tab=17 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close reopened shared formulas: closed=True error=(none)
+Calc name box: initial=A1 typed=B3 foreground=262750 nativeFocus=3211802
+Calc name box: after Return text=B3 foreground=262750 nativeFocus=3211802
+Close conditional workbook: tab=18 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close conditional workbook: closed=True error=(none)
+Close reopened conditional workbook: tab=19 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close reopened conditional workbook: closed=True error=(none)
+Calc name box: initial=A1 typed=B3 foreground=262750 nativeFocus=5898820
+Calc name box: after Return text=B3 foreground=262750 nativeFocus=5898820
+Close saved binary worksheet filter: tab=20 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close saved binary worksheet filter: closed=True error=(none)
+Close reopened binary worksheet filter: tab=21 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close reopened binary worksheet filter: closed=True error=(none)
+Calc name box: initial=A1 typed=A1 foreground=262750 nativeFocus=4522610
+Calc name box: after Return text=A1 foreground=262750 nativeFocus=4522610
+Close saved binary worksheet internal: tab=22 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close saved binary worksheet internal: closed=True error=(none)
+Close reopened binary worksheet internal: tab=23 busy=False dirty=False selected=True embedded=True enginePID=5720 foreground=262750
+Close reopened binary worksheet internal: closed=True error=(none)
+Calc name box: initial=A1 typed=B2 foreground=262750 nativeFocus=3867162
+Calc name box: after Return text=B3 foreground=262750 nativeFocus=3867162
+Capture mixed-failure | 1040x720 | DPI 96 | en | ocean | auto
