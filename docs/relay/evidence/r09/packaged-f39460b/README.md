@@ -8,6 +8,8 @@ The staged native Windows suite completed the same pivot scenario on the same re
 
 Independent XML inspection of staged `refreshed-pivot.xlsx` found Sales!B2=12, Sales!B3=6 and Summary!B4=21. Summary!A4 and the pivot definition both retained إجمالي المبيعات. The existing inspectors passed the staged budget and advanced XLSX, ODS chart and pivot, and BIFF8 chart round trip.
 
+The selected [staged outputs](staged/) include the edited CSV and TSV. An independent CSV reader confirmed leading zeros, mixed Arabic, embedded newlines and original field widths. The active-filter XLSX inspection confirmed the selected Arabic criterion, the hidden record and C2=20 after the protected XLS edit and reopen. The [English menu](staged/sheet-tools-en.png) and [Arabic menu](staged/sheet-tools-ar.png) are real Windows captures from the staged binary. [Archived evidence hashes](archived-SHA256SUMS)
+
 The result is compatible with Return committing the address and an additional navigation event reaching the grid. There is no key-event trace in the failed run, so the source of that movement is unconfirmed. The follow-up harness submits one checked physical Return pair in a single Windows call, observes the name box losing focus, and keeps the exact range and workbook checks. It records both distributions and must reuse the existing package. The [Server performance samples](https://github.com/iegy/modocs/actions/runs/47384075965/artifacts/15868793449) are separate from native Windows 10/11 reference acceptance.
 
 | Windows Server 2025 scenario | Samples | Median time | Median process-tree private memory |
@@ -18,7 +20,7 @@ The result is compatible with Return committing the address and an additional na
 | Portable warm Writer open, 900 MiB job cap | 10 | 406.5 ms | 414.38 MiB |
 | Portable second Office tab, 900 MiB job cap | 10 | 656 ms | 454.89 MiB |
 
-The constrained host had 16 GiB visible RAM and approximately 13 GiB available. Cold Writer spent a median 3,134 ms connecting to UNO and 1,454.5 ms loading the native model. The cold Writer timing and memory exceeded the reference-PC targets even on this host. [Windows quality gates](../../../WINDOWS-QUALITY.md)
+The constrained host had 16 GiB visible RAM and approximately 13 GiB available. Cold Writer spent a median 3,134 ms connecting to UNO and 1,454.5 ms loading the native model. The cold Writer timing and memory exceeded the reference-PC targets even on this host. [Raw constrained samples](constrained/) · [Windows quality gates](../../../WINDOWS-QUALITY.md)
 
 ## Legacy XLS pivot caption
 
