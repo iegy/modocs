@@ -364,6 +364,13 @@ jobs:
                   file = folder / f"presentation-{extension}.pdf"
                   text = subprocess.check_output(["pdftotext", str(file), "-"], text=True)
                   assert "Original slide" in text, file
+              legacy_pdf = folder / "legacy-reopened.pdf"
+              assert "Mo Slides legacy" in subprocess.check_output(["pdftotext", str(legacy_pdf), "-"], text=True), legacy_pdf
+              with ZipFile(folder / "legacy-reopened.pptx") as legacy:
+                  for index in (1, 2):
+                      slide = ET.fromstring(legacy.read(f"ppt/slides/slide{index}.xml"))
+                      words = "".join(slide.itertext())
+                      assert "Mo Slides legacy" in words and "عرض قديم" in words, (distribution, index)
               for extension in ("pptx", "odp"):
                   file = folder / f"slide-structure.{extension}"
                   with ZipFile(file) as deck:

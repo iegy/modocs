@@ -16,6 +16,7 @@ sys.path[:0] = [str(ROOT / "src/windows/shell"), str(ROOT / "src/foundation")]
 from session_files import save_copy, snapshot
 from binary_sheet import (FilterButtons, SharedFormulas, check_conditional_rule, check_tokens,
                           conditional_region, filter_name, local_sheet_references, read_chart)
+from binary_slides import check_contents, check_directory
 from calc_pivot import definitions, load_captions, save_captions
 from delimited import copy_display_values, import_rows, read_rows
 from office_input import ActiveContentError, ExternalLinkError, check_package
@@ -361,6 +362,20 @@ class ShellFilesTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     save_copy(target, document, lambda staged: shutil.copyfile(fixtures / ("impress" + template), staged))
                 self.assertFalse(target.exists())
+
+    def test_binary_presentation_rejects_active_records_and_bad_persist_pointers(self):
+        def record(kind, body=b"", options=0):
+            return pack("<HHI", options, kind, len(body)) + body
+
+        check_contents(record(0x03EE, record(0x0FA0, "نص".encode("utf-16-le")), 15))
+        for kind in (1023, 4044, 4046, 4055, 4078, 4082, 4113, 12052):
+            with self.subTest(kind=kind), self.assertRaises(ActiveContentError):
+                check_contents(record(0x03EE, record(kind), 15))
+        with self.assertRaises(ActiveContentError):
+            check_contents(record(0xF00B, pack("<HI", 0xC105, 0), 0x13))
+        self.assertEqual(check_directory(pack("<III", 0x200001, 0, 128), {0, 128}), 2)
+        with self.assertRaises(ValueError):
+            check_directory(pack("<III", 0x200001, 0, 129), {0, 128})
 
     def test_active_content_declaration_is_refused_without_modifying_source(self):
         source = self.directory / "declared.docx"

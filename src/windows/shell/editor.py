@@ -35,7 +35,7 @@ from worker import contain_process_tree
 PRINT_LOCK = threading.Lock()
 WRITER_FORMATS = {".docx", ".odt", ".rtf", ".doc"}
 WRITER_PACKAGE_FORMATS = {".docx", ".odt"}
-PRESENTATION_FORMATS = {".pptx", ".odp"}
+PRESENTATION_FORMATS = {".pptx", ".odp", ".ppt"}
 WRITER_FORMAT_COMMANDS = {
     "cut": ".uno:Cut", "copy": ".uno:Copy", "paste": ".uno:Paste",
     "bold": ".uno:Bold", "italic": ".uno:Italic", "underline": ".uno:Underline",
@@ -469,8 +469,8 @@ class Editor:
                 if template in ("sheet", "budget", "ods", "xls"):
                     url = "private:factory/scalc"
                     ext = {"ods": ".ods", "xls": ".xls"}.get(template, ".xlsx")
-                elif template in ("presentation", "slides", "odp"):
-                    url, ext = "private:factory/simpress", ".odp" if template == "odp" else ".pptx"
+                elif template in ("presentation", "slides", "odp", "ppt"):
+                    url, ext = "private:factory/simpress", {"odp": ".odp", "ppt": ".ppt"}.get(template, ".pptx")
                 elif template == "text":
                     ext = ".txt"
                 elif template == "odt":
@@ -501,7 +501,7 @@ class Editor:
                 options += (prop("FilterName", template_filter), prop("AsTemplate", True))
             elif ext == ".txt" and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]), prop("FilterOptions", "UTF8"),)
-            elif ext in (".xls", ".ods", ".odt", ".rtf", ".doc", ".odp") and req.get("path"):
+            elif ext in (".xls", ".ods", ".odt", ".rtf", ".doc", ".odp", ".ppt") and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]),)
             load_start = time.monotonic()
             doc = frame.loadComponentFromURL(url, "_self", 0, options)
@@ -703,7 +703,7 @@ class Editor:
                     result["states"]["sum_pivot"] = {"enabled": ext != ".xls" and pivot_source(doc, source), "checked": None}
                 elif cmd == "slide_format_state":
                     result["states"]["slide_picture"] = {
-                        "enabled": result["states"]["normal_slides"]["checked"] is True, "checked": None}
+                        "enabled": ext != ".ppt" and result["states"]["normal_slides"]["checked"] is True, "checked": None}
                 return result
             if cmd == "calc_format" and req["action"] == "column_chart":
                 return insert_column_chart(doc, selected_data(doc, ext), req["undo_label"])
@@ -720,7 +720,7 @@ class Editor:
                 raise ValueError("Expected a Writer format with embedded picture support")
             return writer_picture(doc, req, self.service("com.sun.star.graphic.GraphicProvider"))
         elif cmd == "slide_picture":
-            if ext not in PRESENTATION_FORMATS or doc.isReadonly():
+            if ext not in (".pptx", ".odp") or doc.isReadonly():
                 raise ValueError("Expected an editable presentation")
             transformer = self.service("com.sun.star.util.URLTransformer")
             if writer_command_state(frame, transformer, SLIDE_FORMAT_COMMANDS["normal_slides"])["checked"] is not True:
@@ -747,7 +747,7 @@ class Editor:
             generation = events.generation
             if generation == req.get("generation"):
                 return {"changed": False}
-            recovery_ext = ".xlsx" if ext == ".xls" else ext
+            recovery_ext = {".xls": ".xlsx", ".ppt": ".pptx"}.get(ext, ext)
             target = folder / ("recovery" + recovery_ext)
             target.unlink(missing_ok=True)
             options = (prop("FilterName", FORMATS[recovery_ext]), prop("Overwrite", False))
@@ -801,7 +801,8 @@ class Editor:
             # Let native keystrokes already delivered to the frame reach the model.
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
-            save_ext = ".xlsx" if cmd == "save_copy" and ext == ".xls" and Path(req["path"]).suffix.lower() == ".xlsx" else ext
+            rich_copy = {".xls": ".xlsx", ".ppt": ".pptx"}.get(ext)
+            save_ext = rich_copy if cmd == "save_copy" and Path(req["path"]).suffix.lower() == rich_copy else ext
             options = (prop("FilterName", FORMATS[save_ext]), prop("Overwrite", False))
             if ext == ".txt":
                 options += (prop("FilterOptions", "UTF8"),)

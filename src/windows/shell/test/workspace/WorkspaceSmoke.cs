@@ -755,7 +755,7 @@ internal static class WorkspaceSmoke
 
     static async Task CheckNew(Shell shell, string evidence) {
         foreach (var format in new[] { new[] {"blank",".docx"}, new[] {"sheet",".xlsx"}, new[] {"presentation",".pptx"},
-            new[] {"odp",".odp"}, new[] {"text",".txt"} }) {
+            new[] {"odp",".odp"}, new[] {"ppt",".ppt"}, new[] {"text",".txt"} }) {
             shell.Activate();
             shell.BeginInvoke((Action)delegate { Key(Keys.N, true); });
             await Wait(() => Application.OpenForms["NewDocument"] != null, "Ctrl+N opened creation chooser");
@@ -2096,6 +2096,7 @@ internal static class WorkspaceSmoke
     {
         await CheckPresentationFormats(shell,evidence,fixtures);
         await CheckSlideStructure(shell,evidence,fixtures);
+        await CheckLegacyPresentation(shell,evidence,fixtures);
         await CheckCalcTemplate(shell,evidence,fixtures);
         await CheckPivotCaption(shell,evidence,fixtures);
         await CheckOpenDocumentSheet(shell,evidence,fixtures);
@@ -2122,7 +2123,8 @@ internal static class WorkspaceSmoke
         using (var bitmap = new Bitmap(Path.Combine(fixtures, "original.png"))) bitmap.Save(jpg, System.Drawing.Imaging.ImageFormat.Jpeg);
         File.Copy(jpg, jpeg);
         var paths = new[] { writer, Path.Combine(fixtures,"calc.xlsx"), Path.Combine(fixtures,"impress.pptx"), textFile,
-            pdf, Path.Combine(fixtures,"original.png"), jpg, jpeg, Path.Combine(evidence,"slide-structure.odp") };
+            pdf, Path.Combine(fixtures,"original.png"), jpg, jpeg, Path.Combine(evidence,"slide-structure.odp"),
+            Path.Combine(evidence,"legacy-edited.ppt") };
         using (var samples = new StreamWriter(Path.Combine(evidence, "mixed-timings.csv"))) {
             samples.WriteLine("cycle,format,open_ms,close_ms,shell_private_bytes,shell_cpu_ms");
             for (int cycle = 0; cycle < 100; cycle++) {
@@ -2228,6 +2230,32 @@ internal static class WorkspaceSmoke
             await CloseTemplate(shell,tab,"Close reopened presentation " + suffix);
             Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve the original presentation " + suffix);
         }
+    }
+
+    static async Task CheckLegacyPresentation(Shell shell,string evidence,string fixtures)
+    {
+        string source=Path.GetFullPath(Path.Combine(fixtures,"..","windows-slides","legacy-text.ppt"));
+        byte[] original=File.ReadAllBytes(source);
+        Require(await shell.OpenDocument(source),"Open a bounded PowerPoint 97–2003 deck " + shell.LastError);
+        var tab=shell.Current;
+        Require(tab.Extension==".ppt" && !tab.HasSaveTarget && !tab.ReadOnly &&
+            Shell.IsChild(tab.Surface.Handle,tab.Child),"Legacy presentation embeds as an editable deck");
+        await ClickFormattingCommand(shell,tab,"slideFormatting","duplicate_slide");
+        string path=Path.Combine(evidence,"legacy-edited.ppt");
+        Require(await shell.SaveDocument(tab,path),"Publish edited binary presentation " + shell.LastError);
+        await CloseTemplate(shell,tab,"Close edited binary presentation");
+        Require(await shell.OpenDocument(path),"Reopen edited binary presentation " + shell.LastError);
+        tab=shell.Current;
+        string rich=Path.Combine(evidence,"legacy-reopened.pptx");
+        Require(await shell.SaveDocument(tab,rich,"save_copy"),"Publish a rich copy of the reopened legacy presentation");
+        for(int index=1;index<=2;index++) {
+            string text=Part(rich,"ppt/slides/slide"+index+".xml").Root.Value;
+            Require(text.Contains("Mo Slides legacy") && text.Contains("عرض قديم"),
+                "Reopened binary slide preserves its bilingual text");
+        }
+        Require(await shell.ExportDocument(tab,Path.Combine(evidence,"legacy-reopened.pdf")),"Live legacy presentation PDF export");
+        await CloseTemplate(shell,tab,"Close reopened legacy presentation");
+        Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve the original legacy presentation");
     }
 
     [STAThread] static int Main(string[] args)

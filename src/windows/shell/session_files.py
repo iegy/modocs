@@ -10,7 +10,7 @@ from office_input import check_package
 from delimited import SEPARATORS, read_rows
 
 FORMATS = {".docx": "Office Open XML Text", ".xlsx": "Calc MS Excel 2007 XML",
-           ".pptx": "Impress MS PowerPoint 2007 XML", ".odp": "impress8", ".txt": "Text (encoded)",
+           ".pptx": "Impress MS PowerPoint 2007 XML", ".odp": "impress8", ".ppt": "MS PowerPoint 97", ".txt": "Text (encoded)",
            ".xls": "MS Excel 97", ".ods": "calc8", ".odt": "writer8", ".rtf": "Rich Text Format", ".doc": "MS Word 97"}
 WRITER_TEMPLATES = {".dotx": ("Office Open XML Text Template", ".docx"), ".ott": ("writer8_template", ".odt")}
 OFFICE_TEMPLATES = {**WRITER_TEMPLATES, ".xltx": ("Calc MS Excel 2007 XML Template", ".xlsx"),
@@ -67,6 +67,9 @@ def validate_editable(path):
     elif path.suffix == ".xls":
         from binary_sheet import check_xls
         check_xls(path)
+    elif path.suffix == ".ppt":
+        from binary_slides import check_ppt
+        check_ppt(path)
     elif path.suffix == ".rtf":
         from writer_input import check_rtf
         check_rtf(path)

@@ -10,6 +10,8 @@ First R10 implementation adds embedded ODP creation/editing and protected OTP an
 
 Slide tools now open the native layout, master, transition, text box, shape and table commands. Picture insertion decodes a local PNG/JPEG through the existing bounded raster path, embeds the graphic in the current slide and uses native undo. Pinned Linux Impress verified the title-only layout, inserted graphic, undo/redo and embedded image parts in PPTX and ODP. The Windows scenario uses the real picker and checks exact image pixels. Independent CI additionally checks slide count and PDF text, and ODP joins the existing 100-cycle suite.
 
+Bounded PowerPoint 97–2003 support is implemented. The legacy preflight admits passive, single-revision decks with checked CFB streams, nested records, persist offsets, and the native exporter's known default timeline. It refuses unverified pictures, arbitrary timeline data, external links, macros and embedded objects. Release-matched Linux passed protected native PPT duplication, edit/save/reopen, English/Arabic text and a rich PPTX copy. Packaged tests add legacy creation, those round trips and live export. Remaining R10 work includes safe Mo Arabic slide contexts and richer notes, presentation view, and print evidence.
+
 SHEET-13 physical name-box input, legacy XLS pivot caches, reference cold open under 3 s and memory under 300 MB, native Windows 10/11, physical printing, security and owner approval remain open.
 
 ## R09 development acceptance · PR #19

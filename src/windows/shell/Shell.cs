@@ -428,7 +428,8 @@ internal sealed partial class Shell : Form
     {
         using (var dialog = new SaveFileDialog {
             Title = L("Save a new copy"), Filter = "*" + tab.Extension + "|*" + tab.Extension +
-                (copy && tab.Extension==".xls" ? "|Excel (*.xlsx)|*.xlsx" : ""),
+                (copy && tab.Extension==".xls" ? "|Excel (*.xlsx)|*.xlsx" :
+                 copy && tab.Extension==".ppt" ? "|PowerPoint (*.pptx)|*.pptx" : ""),
             DefaultExt = tab.Extension.Substring(1), FileName = Path.GetFileNameWithoutExtension(tab.Title) + L(" - copy") + tab.Extension })
         {
             dialog.FileOk += delegate(object sender, System.ComponentModel.CancelEventArgs e) {
@@ -597,7 +598,7 @@ internal sealed partial class Shell : Form
     {
         if (closing) return;
         using (var dialog = new OpenFileDialog { Multiselect = true, Filter = filter ??
-            L("Supported files")+"|*.docx;*.odt;*.rtf;*.doc;*.dotx;*.ott;*.xlsx;*.xltx;*.xls;*.ods;*.ots;*.csv;*.tsv;*.pptx;*.odp;*.potx;*.otp;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
+            L("Supported files")+"|*.docx;*.odt;*.rtf;*.doc;*.dotx;*.ott;*.xlsx;*.xltx;*.xls;*.ods;*.ots;*.csv;*.tsv;*.pptx;*.odp;*.ppt;*.potx;*.otp;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
             if (dialog.ShowDialog(this)==DialogResult.OK)
                 foreach (string file in dialog.FileNames) await OpenDocument(file);
     }
@@ -639,7 +640,7 @@ internal sealed partial class Shell : Form
                     box.AutoSize=true;box.AutoSizeMode=AutoSizeMode.GrowAndShrink;
                     var choices = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(12) };
                     box.Controls.Add(choices);
-                    foreach (string type in new[] { "blank", "odt", "rtf", "doc", "sheet", "ods", "xls", "presentation", "odp", "text", "minutes", "budget", "slides" }) {
+                    foreach (string type in new[] { "blank", "odt", "rtf", "doc", "sheet", "ods", "xls", "presentation", "odp", "ppt", "text", "minutes", "budget", "slides" }) {
                         var choice = HomeButton(TemplateLabel(type),false);
                         choice.Name=type;choice.DialogResult=DialogResult.OK;
                         string selected = type;

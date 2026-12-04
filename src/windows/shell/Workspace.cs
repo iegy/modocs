@@ -536,13 +536,14 @@ internal sealed partial class Shell
         }
     }
 
-    static bool PresentationFormat(string extension) { return extension==".pptx" || extension==".odp"; }
+    static bool PresentationFormat(string extension) { return extension==".pptx" || extension==".odp" || extension==".ppt"; }
 
     static string NewDocumentExtension(string template) {
         switch (template) {
             case "sheet": case "budget": return ".xlsx";
             case "presentation": case "slides": return ".pptx";
             case "odp": return ".odp";
+            case "ppt": return ".ppt";
             case "text": return ".txt";
             case "odt": return ".odt";
             case "ods": return ".ods";
@@ -563,6 +564,7 @@ internal sealed partial class Shell
             case "xls": return L("Excel 97–2003 workbook (.xls)");
             case "presentation": return L("Presentation (.pptx)");
             case "odp": return L("OpenDocument Presentation (.odp)");
+            case "ppt": return L("PowerPoint 97–2003 presentation (.ppt)");
             case "text": return L("Plain text (.txt)");
             case "minutes": return L("Meeting notes");
             case "budget": return L("Expense sheet");
