@@ -2,6 +2,8 @@
 
 ## Active shift · R07.3 Premium UI/UX and Visual Identity
 
+[Candidate performance samples](evidence/r07.3/performance-e8a771c/) are archived from the completed Windows Server comparison and 900 MiB cap scenario. Median Home readiness was 688 ms. Cold Writer measured 5.924 s and 408.2 MiB private median, exceeding the existing cold Writer targets. The native i3-4130 check remains open. Inspect the full packaged desktop result and its independent print jobs next.
+
 **Resume here.** R07.3 is active on draft PR #18. Candidate `e8a771cd76ae4d8cb8268a92c47f882834336573` passed the staged regression and packaging. Use [Windows run 47340261076](https://github.com/iegy/modocs/actions/runs/47340261076) for this candidate. Its exact digests are in the [staged manifest](evidence/r07.3/staged-e8a771c/SHA256SUMS).
 
 1. The staged Arabic-startup regression passed four real-pointer reorders with the native editor handles preserved, then closed protected fixtures with their input bytes intact. The Arabic dialog offered Save Copy, Discard Changes and Cancel. [Raw geometry and dialog](evidence/r07.3/staged-e8a771c/tab-layout/)
