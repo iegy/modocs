@@ -37,6 +37,12 @@ WRITER_FORMAT_COMMANDS = {
 }
 
 
+CALC_FORMAT_COMMANDS = {
+    "wrap": ".uno:WrapText", "currency": ".uno:NumberFormatCurrency",
+    "percent": ".uno:NumberFormatPercent", "undo": ".uno:Undo", "redo": ".uno:Redo",
+}
+
+
 def send(**fields):
     with PRINT_LOCK:
         print(json.dumps(fields), flush=True)
@@ -195,10 +201,14 @@ def writer_command_state(frame, transformer, command):
 
 
 def writer_format(frame, transformer, dispatcher, action=None):
+    return format_selection(frame, transformer, dispatcher, WRITER_FORMAT_COMMANDS, action)
+
+
+def format_selection(frame, transformer, dispatcher, commands, action=None):
     if action is None:
         return {"states": {key: writer_command_state(frame, transformer, command)
-                           for key, command in WRITER_FORMAT_COMMANDS.items()}}
-    command = WRITER_FORMAT_COMMANDS[action]
+                           for key, command in commands.items()}}
+    command = commands[action]
     if not writer_command_state(frame, transformer, command)["enabled"]:
         return {"dispatched": False}
     # UNO Undo and Redo can return an empty result after a successful mutation.
@@ -547,14 +557,22 @@ class Editor:
             if ext not in WRITER_PACKAGE_FORMATS:
                 raise ValueError("Expected a Writer format with tracked changes")
             return writer_review(doc, req["action"], self.service("com.sun.star.frame.DispatchHelper"))
-        elif cmd in ("writer_format_state", "writer_format"):
-            if ext not in WRITER_FORMATS or doc.isReadonly():
-                raise ValueError("Expected an editable Writer document")
+        elif cmd in ("writer_format_state", "writer_format", "calc_format_state", "calc_format"):
+            if cmd.startswith("calc_") and ext == ".xlsx":
+                commands = CALC_FORMAT_COMMANDS
+            elif cmd.startswith("writer_") and ext in WRITER_FORMATS:
+                commands = WRITER_FORMAT_COMMANDS
+            else:
+                raise ValueError("Formatting command does not match the active document")
+            if doc.isReadonly():
+                raise ValueError("Expected an editable document")
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
-            return writer_format(frame, self.service("com.sun.star.util.URLTransformer"),
-                                 self.service("com.sun.star.frame.DispatchHelper") if cmd=="writer_format" else None,
-                                 req["action"] if cmd=="writer_format" else None)
+            transformer = self.service("com.sun.star.util.URLTransformer")
+            if cmd.endswith("_state"):
+                return format_selection(frame, transformer, None, commands)
+            return format_selection(frame, transformer, self.service("com.sun.star.frame.DispatchHelper"),
+                                    commands, req["action"])
         elif cmd == "writer_picture":
             if ext not in WRITER_PACKAGE_FORMATS:
                 raise ValueError("Expected a Writer format with embedded picture support")

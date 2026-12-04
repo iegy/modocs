@@ -176,6 +176,9 @@ jobs:
       - name: Verify real tab reordering after an Arabic startup
         if: github.head_ref == 'feature/r07-3-premium-ui'
         run: ./src/windows/shell/test/workspace/run.ps1 -App "$env:RUNNER_TEMP/r05/MoDocs" -Evidence "$env:RUNNER_TEMP/r05/gui/tab-layout" -LayoutOnly
+      - name: Verify native Calc formatting and protected workbook creation
+        if: github.head_ref == 'feature/r09-mo-sheets'
+        run: ./src/windows/shell/test/workspace/run.ps1 -App "$env:RUNNER_TEMP/r05/MoDocs" -Evidence "$env:RUNNER_TEMP/r05/gui/sheets" -SheetsOnly
       - name: Package EXE and portable ZIP
         run: ./src/windows/shell/package.ps1 -Work "$env:RUNNER_TEMP/r05"
       - name: Upload test packages

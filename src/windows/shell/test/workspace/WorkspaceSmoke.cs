@@ -1393,11 +1393,35 @@ internal static class WorkspaceSmoke
         var tab=shell.Current;
         Require(tab.Extension==".xlsx" && !tab.HasSaveTarget && !tab.ReadOnly && Shell.IsChild(tab.Surface.Handle,tab.Child),
             "Template creates an editable embedded workbook");
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus the Calc template");
+        Key(Keys.Home,true);
+        var menu=Children(shell).OfType<ToolStrip>().SelectMany(bar=>bar.Items.OfType<ToolStripDropDownButton>())
+            .Single(item=>item.Name=="calcFormatting");
+        menu.ShowDropDown();
+        var wrap=(ToolStripMenuItem)menu.DropDownItems.Find("wrap",false).Single();
+        await Wait(()=>wrap.Enabled,"Read native Calc formatting state");
+        Require(wrap.CheckState==CheckState.Unchecked,"Initial A1 text is unwrapped");
+        Require(menu.DropDownItems.Find("percent",false).Single().Enabled &&
+            menu.DropDownItems.Find("currency",false).Single().Enabled,"Calc exposes native number formats");
+        wrap.PerformClick();
+        menu.HideDropDown();
+        await Wait(()=>!tab.Busy && NativeKeyboard.EditorFocused(tab),"Restore Calc focus after wrapping text");
+        menu.ShowDropDown();
+        wrap=(ToolStripMenuItem)menu.DropDownItems.Find("wrap",false).Single();
+        await Wait(()=>wrap.Enabled && wrap.Checked,"Native selection reports wrapped text");
+        Capture(shell,evidence,"calc-cell-formatting");
+        menu.HideDropDown();
         string copy=Path.Combine(evidence,"budget-from-template.xlsx");
         Require(await shell.SaveDocument(tab,copy),"Publish the new workbook " + shell.LastError);
         var cell=Part(copy,"xl/worksheets/sheet1.xml").Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")=="B4");
         Require(cell.Elements().Any(x=>x.Name.LocalName=="f" && x.Value=="SUM(B2:B3)") &&
             cell.Elements().Any(x=>x.Name.LocalName=="v" && x.Value=="13"),"Published workbook preserves the calculated budget");
+        var a1=Part(copy,"xl/worksheets/sheet1.xml").Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")=="A1");
+        int style=(int)a1.Attribute("s");
+        var cellFormats=Part(copy,"xl/styles.xml").Descendants().Single(x=>x.Name.LocalName=="cellXfs");
+        Require(cellFormats.Elements().ElementAt(style).Elements().Any(x=>x.Name.LocalName=="alignment" &&
+            (bool?)x.Attribute("wrapText")==true),"Saved A1 style retains native Wrap Text");
         Require(original.SequenceEqual(File.ReadAllBytes(source)),"Calc template bytes preserved");
         await CloseTemplate(shell,tab,"Close new workbook");
         Require(await shell.OpenDocument(copy),"Reopen the calculated workbook " + shell.LastError);
@@ -1582,6 +1606,7 @@ internal static class WorkspaceSmoke
                     else if(args[0]=="writer-templates") await CheckWriterTemplates(shell,args[1],args[2]);
                     else throw new ArgumentException("Unknown Writer scenario");
                 }
+                else if (args[0] == "sheets") await CheckCalcTemplate(shell,args[1],args[2]);
                 else if (args[0] == "tab-layout") await CheckTabLayoutAfterLocaleSwitch(shell,args[1],args[2]);
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);
                 else if (args[0] == "restart") await Restart(shell, args[1]);
