@@ -1,5 +1,9 @@
 # Current handoff — Windows First (2026-12-03)
 
+## Conditional XLS selection in the Windows harness
+
+[ce1d174 staged Windows](https://github.com/iegy/modocs/actions/runs/47381165237) stopped before the bilingual scenario. The conditional XLS case sent four navigation keys without observing any intermediate selection. Its screenshot and exception show A1 after an expected B3, before editing. The [preceding staged run](https://github.com/iegy/modocs/actions/runs/47380886516/artifacts/15864777174) exercised the same conditional file and produced the correct reopened chart, cached 16, filter and rule. Archive [original failure](evidence/r09/staged-ce1d174/). In unfrozen fixtures the harness now observes A1 and each logical Tab or Down movement before editing. Frozen sheets keep their fixture-specific origin and chart range gestures keep their endpoint checks. [Active-filter build](https://github.com/iegy/modocs/actions/runs/47381873620) predates this harness correction.
+
 ## Active filter compatibility
 
 A release-matched Linux replay reproduced an XLS import failure for an already-filtered Arabic table. A header with dropdowns and no criterion had passed earlier. XLSX and ODS preserved the active criterion. After the BIFF8 fix, all three formats completed protected edit/save/reopen with القاهرة selected, the أسوان record hidden and C2 changed to 20. Both inputs and outputs are in [active-filter](evidence/r09/active-filter/). Windows must exercise the new active XLS case on its own revision. The preceding runs [128e613](https://github.com/iegy/modocs/actions/runs/47380886516) and [ce1d174](https://github.com/iegy/modocs/actions/runs/47381165237) entered their package jobs concurrently, exercising the corrected concurrency key.

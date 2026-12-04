@@ -1459,10 +1459,7 @@ internal static class WorkspaceSmoke
         menu.HideDropDown();
         await shell.FocusTab(tab);
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus Calc before selecting B2");
-        Key(Keys.Home,true);
-        Key(Keys.Right);
-        Key(Keys.Down);
-        await WaitForCalcCell(tab,1,1);
+        await SelectCalcCell(tab,1,1);
         menu.ShowDropDown();
         var freeze=(ToolStripMenuItem)menu.DropDownItems.Find("freeze",false).Single();
         await Wait(()=>freeze.Enabled,"Read native Calc freeze state");
@@ -1576,6 +1573,22 @@ internal static class WorkspaceSmoke
         Require(!await shell.ArabicEdit("clear",null) && !protectedTab.Dirty,"Locked text rejects diacritic removal");
         await CloseTemplate(shell,protectedTab,"Close protected Arabic worksheet");
         Require(lockedBytes.SequenceEqual(File.ReadAllBytes(locked)),"Protected Arabic text fixture stays intact");
+    }
+
+    // For fixtures with an unfrozen A1 origin. Tab advances the logical column
+    // in either sheet direction. Observe each native movement before the next.
+    static async Task SelectCalcCell(DocumentTab tab,int column,int row)
+    {
+        Key(Keys.Home,true);
+        await WaitForCalcCell(tab,0,0);
+        for(int x=1;x<=column;x++) {
+            Key(Keys.Tab);
+            await WaitForCalcCell(tab,x,0);
+        }
+        for(int y=1;y<=row;y++) {
+            Key(Keys.Down);
+            await WaitForCalcCell(tab,column,y);
+        }
     }
 
     static async Task SelectThreeRowTable(DocumentTab tab)
@@ -1730,14 +1743,7 @@ internal static class WorkspaceSmoke
         var tab=shell.Current;
         await shell.FocusTab(tab);
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus filtered worksheet");
-        Key(Keys.Home,true);
-        await WaitForCalcCell(tab,0,0);
-        Key(Keys.Tab);
-        await WaitForCalcCell(tab,1,0);
-        Key(Keys.Tab);
-        await WaitForCalcCell(tab,2,0);
-        Key(Keys.Down);
-        await WaitForCalcCell(tab,2,1);
+        await SelectCalcCell(tab,2,1);
         await NativeKeyboard.TypeText("20",35);
         Key(Keys.Enter);
         await Wait(()=>tab.Dirty,"Edit visible filtered record");
@@ -1772,9 +1778,7 @@ internal static class WorkspaceSmoke
         var tab=shell.Current;
         await shell.FocusTab(tab);
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus native XLS grid");
-        Key(Keys.Home,true);
-        Key(Keys.Tab);
-        Key(Keys.Down);
+        await SelectCalcCell(tab,1,1);
         await NativeKeyboard.TypeText("10",35);
         Key(Keys.Enter);
         await Wait(()=>tab.Dirty,"Edit native XLS budget");
@@ -1797,9 +1801,7 @@ internal static class WorkspaceSmoke
         tab=shell.Current;
         await shell.FocusTab(tab);
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus shared formula inputs");
-        Key(Keys.Home,true);
-        Key(Keys.Tab);
-        Key(Keys.Down);
+        await SelectCalcCell(tab,1,1);
         await NativeKeyboard.TypeText("10",35);
         Key(Keys.Enter);
         await Wait(()=>tab.Dirty,"Change price used by shared ROUND formula");
@@ -1832,11 +1834,7 @@ internal static class WorkspaceSmoke
         tab=shell.Current;
         await shell.FocusTab(tab);
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus BIFF8 conditional worksheet");
-        Key(Keys.Home,true);
-        Key(Keys.Right);
-        Key(Keys.Down);
-        Key(Keys.Down);
-        await WaitForCalcCell(tab,1,2);
+        await SelectCalcCell(tab,1,2);
         await NativeKeyboard.TypeText("12",35);
         Key(Keys.Enter);
         await Wait(()=>tab.Dirty,"Edit value across conditional formatting threshold");
@@ -1864,15 +1862,9 @@ internal static class WorkspaceSmoke
             tab=shell.Current;
             await shell.FocusTab(tab);
             await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus binary worksheet " + kind);
-            Key(Keys.Home,true);
-            if(kind=="filter") {
-                Key(Keys.Right); Key(Keys.Down); Key(Keys.Down);
-                await WaitForCalcCell(tab,1,2);
-                await NativeKeyboard.TypeText("Updated",35);
-            } else {
-                await WaitForCalcCell(tab,0,0);
-                await NativeKeyboard.TypeText("12",35);
-            }
+            bool filter=kind=="filter";
+            await SelectCalcCell(tab,filter ? 1 : 0,filter ? 2 : 0);
+            await NativeKeyboard.TypeText(filter ? "Updated" : "12",35);
             Key(Keys.Enter);
             await Wait(()=>tab.Dirty,"Edit binary worksheet " + kind);
             copy=Path.Combine(evidence,kind+"-edit.xls");
@@ -1909,8 +1901,7 @@ internal static class WorkspaceSmoke
         tab=shell.Current;
         await shell.FocusTab(tab);
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus binary chart worksheet");
-        Key(Keys.Home,true); Key(Keys.Tab); Key(Keys.Down);
-        await WaitForCalcCell(tab,1,1);
+        await SelectCalcCell(tab,1,1);
         await NativeKeyboard.TypeText("10",35);
         Key(Keys.Enter);
         await Wait(()=>tab.Dirty,"Edit binary chart data");
@@ -1989,9 +1980,7 @@ internal static class WorkspaceSmoke
             Shell.IsChild(tab.Surface.Handle,tab.Child),"New ODS from native template");
         await shell.FocusTab(tab);
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus native ODS grid");
-        Key(Keys.Home,true);
-        Key(Keys.Tab);
-        Key(Keys.Down);
+        await SelectCalcCell(tab,1,1);
         await NativeKeyboard.TypeText("10",35);
         Key(Keys.Enter);
         await Wait(()=>tab.Dirty,"Edit native ODS budget amount");
