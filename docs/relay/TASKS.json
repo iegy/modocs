@@ -328,7 +328,7 @@
       ],
       "work": "Use verified Windows screenshots to audit the current product, distinguish historical test failures, and prepare a separate review for the native Hybrid home, horizontal and vertical document tabs, contextual tools, panels, dialogs, status and icons. Align app-owned and supported embedded Office visuals, Arabic localization and RTL. Preserve the working engine, offline security, all four themes, accessibility, document state and low-spec performance.",
       "acceptance": "Technical review of the approved direction, real Setup and Portable captures, functional regressions and attribution for development integration. Consolidated final visual acceptance on the owner workstation remains mandatory.",
-      "status": "in_progress",
+      "status": "done",
       "evidence": [
         "Owner review of R07–R08 screenshots requires this phase before R09 expansion. R08 functional acceptance does not satisfy R07.3.",
         "R08 merged at 3c73246f12bb08f02a853a850f3c4703ce2eb8c1. The separate R07.3 phase starts from that verified development base. Screenshot findings, ownership and historical capture exclusions are documented in R07.3-PREMIUM-UI.md.",
@@ -363,7 +363,8 @@
         "[Candidate performance samples](evidence/r07.3/performance-e8a771c/) are archived from the completed Windows Server comparison and 900 MiB cap scenario. Median Home readiness was 688 ms. Cold Writer measured 5.924 s and 408.2 MiB private median, exceeding the existing cold Writer targets. The native i3-4130 check remains open. Inspect the full packaged desktop result and its independent print jobs next.",
         "Windows run 47340261076 completed all nine jobs successfully. SHA-256-verified standalone Setup and Portable are linked in HANDOFF.md and R07.3-PREMIUM-UI.md. Both packaged 100-cycle, workspace/restart and independent PDF, Calc and Writer print inspections passed. Raw captures, timings, print PDFs and inspections are in evidence/r07.3/packaged-e8a771c/. Owner visual acceptance remains pending. Cold Writer targets and native i3-4130 verification remain open.",
         "Owner moved personal acceptance to the final workstation phase. Full-size Settings shows localized controls. Compact DPI capture contained the underlying editor and needs a repainted exact-package screenshot. See OWNER-ACCEPTANCE.md.",
-        "Technical comparison of the Home, Writer and Sheets references against candidate e8a771c, actual footer/localization and functional capture evidence is recorded in R07.3-PREMIUM-UI.md. CI passed. Targeted same-package Settings screenshot rerun 47348894766 is active."
+        "Technical comparison of the Home, Writer and Sheets references against candidate e8a771c, actual footer/localization and functional capture evidence is recorded in R07.3-PREMIUM-UI.md. CI passed. Targeted same-package Settings screenshot rerun 47348894766 is active.",
+        "Development-only technical acceptance. Targeted run 47348894766 used the exact e8a771c hashes and passed the 96/120 DPI Settings recapture. Reviewed actual Arabic control labels and footer. Nine original Windows jobs passed. Preserve performance and final native/owner gates in OWNER-ACCEPTANCE.md."
       ],
       "blocker": null
     },
