@@ -415,8 +415,9 @@ class Editor:
                     template_filter, ext = OFFICE_TEMPLATES[ext]
             else:
                 template = req.get("template", "blank")
-                if template in ("sheet", "budget"):
-                    url, ext = "private:factory/scalc", ".xlsx"
+                if template in ("sheet", "budget", "ods"):
+                    url = "private:factory/scalc"
+                    ext = ".ods" if template == "ods" else ".xlsx"
                 elif template in ("presentation", "slides"):
                     url, ext = "private:factory/simpress", ".pptx"
                 elif template == "text":
@@ -449,7 +450,7 @@ class Editor:
                 options += (prop("FilterName", template_filter), prop("AsTemplate", True))
             elif ext == ".txt" and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]), prop("FilterOptions", "UTF8"),)
-            elif ext in (".odt", ".rtf", ".doc") and req.get("path"):
+            elif ext in (".ods", ".odt", ".rtf", ".doc") and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]),)
             load_start = time.monotonic()
             doc = frame.loadComponentFromURL(url, "_self", 0, options)
@@ -566,7 +567,7 @@ class Editor:
                 raise ValueError("Expected a Writer format with tracked changes")
             return writer_review(doc, req["action"], self.service("com.sun.star.frame.DispatchHelper"))
         elif cmd in ("writer_format_state", "writer_format", "calc_format_state", "calc_format"):
-            if cmd.startswith("calc_") and ext == ".xlsx":
+            if cmd.startswith("calc_") and ext in (".ods", ".xlsx"):
                 commands = CALC_FORMAT_COMMANDS
             elif cmd.startswith("writer_") and ext in WRITER_FORMATS:
                 commands = WRITER_FORMAT_COMMANDS
@@ -614,7 +615,7 @@ class Editor:
             save_copy(str(target), ext, lambda staged: write_document(staged, options))
             return {"changed": True, "generation": generation}
         elif cmd == "export_pdf":
-            pdf_filter = {".xlsx": "calc_pdf_Export", ".pptx": "impress_pdf_Export"}.get(ext, "writer_pdf_Export")
+            pdf_filter = {".ods": "calc_pdf_Export", ".xlsx": "calc_pdf_Export", ".pptx": "impress_pdf_Export"}.get(ext, "writer_pdf_Export")
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
             was_dirty = events.generation != events.saved or doc.isModified()

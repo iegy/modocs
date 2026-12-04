@@ -361,6 +361,18 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y poppler-utils python3-pil
           /usr/bin/python3 src/windows/shell/test/inspect_print.py tests/fixtures/pdf/bilingual.pdf gui
+      - name: Independently inspect both live OpenDocument spreadsheet exports
+        if: github.head_ref == 'feature/r09-mo-sheets'
+        run: |
+          python3 - <<'PYTHON'
+          import re
+          import subprocess
+          from pathlib import Path
+          for distribution in ("installed", "portable"):
+              pdf = Path("gui") / ("mixed-" + distribution) / "edited-budget.pdf"
+              body = subprocess.check_output(["pdftotext", "-layout", str(pdf), "-"], text=True)
+              assert "Materials" in body and re.search(r"(?<![0-9])16[.,]00(?![0-9])", body), distribution
+          PYTHON
   inspect-writer-print:
     needs: packaged-server-smoke
     if: >-

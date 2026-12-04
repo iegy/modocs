@@ -1450,6 +1450,40 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS protected XLTX creation, formula result and XLSX reopen");
     }
 
+    static async Task CheckOpenDocumentSheet(Shell shell,string evidence,string fixtures)
+    {
+        string path=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","budget.ots"));
+        byte[] original=File.ReadAllBytes(path);
+        Require(await shell.OpenDocument(path),"Open protected OTS budget " + shell.LastError);
+        var tab=shell.Current;
+        Require(tab.Extension==".ods" && !tab.HasSaveTarget && !tab.ReadOnly &&
+            Shell.IsChild(tab.Surface.Handle,tab.Child),"New ODS from native template");
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus native ODS grid");
+        Key(Keys.Home,true);
+        Key(Keys.Tab);
+        Key(Keys.Down);
+        await NativeKeyboard.TypeText("10",35);
+        Key(Keys.Enter);
+        await Wait(()=>tab.Dirty,"Edit native ODS budget amount");
+        string copy=Path.Combine(evidence,"edited-budget.ods");
+        Require(await shell.SaveDocument(tab,copy),"Save ODS budget " + shell.LastError);
+        XNamespace table="urn:oasis:names:tc:opendocument:xmlns:table:1.0";
+        XNamespace office="urn:oasis:names:tc:opendocument:xmlns:office:1.0";
+        var sheet=Part(copy,"content.xml").Descendants(table+"table").Single();
+        var total=sheet.Descendants(table+"table-cell").Single(x=>(string)x.Attribute(table+"formula")=="of:=SUM([.B2:.B3])");
+        Require((string)sheet.Attribute(table+"name")=="ميزانية" && (string)total.Attribute(office+"value")=="16",
+            "Saved ODS retained the sheet, formula and recalculated total");
+        Require(original.SequenceEqual(File.ReadAllBytes(path)),"OTS source bytes preserved");
+        await CloseTemplate(shell,tab,"Close edited ODS");
+        Require(await shell.OpenDocument(copy),"Reopen edited ODS " + shell.LastError);
+        string pdf=Path.Combine(evidence,"edited-budget.pdf");
+        await shell.Current.Editor.Call(new {cmd="export_pdf",tab=shell.Current.Id,path=pdf});
+        Require(File.Exists(pdf),"Export reopened ODS to PDF");
+        Capture(shell,evidence,"reopened-ods");
+        await CloseTemplate(shell,shell.Current,"Close reopened ODS budget");
+    }
+
     static async Task CheckPivotCaption(Shell shell,string evidence,string fixtures)
     {
         string path=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","region-totals.xlsx"));
@@ -1479,6 +1513,7 @@ internal static class WorkspaceSmoke
     {
         await CheckCalcTemplate(shell,evidence,fixtures);
         await CheckPivotCaption(shell,evidence,fixtures);
+        await CheckOpenDocumentSheet(shell,evidence,fixtures);
         await CheckPrintLifecycle(shell,evidence,fixtures);
         await CheckNew(shell,evidence);
         await CheckImage(shell,evidence);
@@ -1655,6 +1690,7 @@ internal static class WorkspaceSmoke
                 else if (args[0] == "sheets") {
                     await CheckCalcTemplate(shell,args[1],args[2]);
                     await CheckPivotCaption(shell,args[1],args[2]);
+                    await CheckOpenDocumentSheet(shell,args[1],args[2]);
                 }
                 else if (args[0] == "tab-layout") await CheckTabLayoutAfterLocaleSwitch(shell,args[1],args[2]);
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);

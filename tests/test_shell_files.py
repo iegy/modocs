@@ -214,6 +214,18 @@ class ShellFilesTest(unittest.TestCase):
                 if part != member:
                     self.assertEqual(before.read(part), after.read(part), part)
 
+    def test_calc_odf_chart_and_template_snapshot_use_matching_media_types(self):
+        template = ROOT / "tests/fixtures/windows-sheets/budget.ots"
+        self.assertEqual(snapshot(template, self.session).read_bytes(), template.read_bytes())
+        chart = ROOT / "docs/relay/evidence/r09/linux-calc-filters/ods.ods"
+        target = self.directory / "chart.ods"
+        save_copy(target, ".ods", lambda staged: shutil.copyfile(chart, staged))
+        self.assertEqual(target.read_bytes(), chart.read_bytes())
+        wrong = self.directory / "mislabeled.ods"
+        shutil.copyfile(template, wrong)
+        with self.assertRaises(ValueError):
+            snapshot(wrong, self.session)
+
     def test_native_writer_templates_require_real_template_media_types(self):
         for extension in (".ott", ".dotx"):
             with self.subTest(extension=extension):

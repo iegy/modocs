@@ -35,14 +35,23 @@ class UnsupportedWriterContentError(ActiveContentError):
     """The current Writer format cannot preserve the supplied content safely."""
 
 
-class OdtXml:
+TABLE = "{urn:oasis:names:tc:opendocument:xmlns:table:1.0}"
+CHART = "{urn:oasis:names:tc:opendocument:xmlns:chart:1.0}"
+ODF_TYPES = {".odt": (ODT_MIME, "text"), ".ott": (OTT_MIME, "text"),
+             ".ods": ("application/vnd.oasis.opendocument.spreadsheet", "spreadsheet"),
+             ".ots": ("application/vnd.oasis.opendocument.spreadsheet-template", "spreadsheet")}
+
+
+class OdfXml:
     """Validate in parser callbacks to avoid holding a second document model."""
 
-    def __init__(self, members):
+    def __init__(self, members, body, charts):
         self.members = members
         self.root = None
         self.stack = []
-        self.text_body = False
+        self.body = body
+        self.body_found = False
+        self.charts = charts
         self.manifest_type = None
 
     def start(self, tag, attributes):
@@ -52,13 +61,31 @@ class OdtXml:
             self.root = tag
         if (tag.startswith((SCRIPT, FORM)) or tag in {
                 OFFICE + "script", OFFICE + "event-listeners", MANIFEST + "encryption-data",
-                DRAW + "object", DRAW + "object-ole", DRAW + "plugin", DRAW + "applet", DRAW + "floating-frame",
+                DRAW + "object-ole", DRAW + "plugin", DRAW + "applet", DRAW + "floating-frame",
                 TEXT + "dde-connection", TEXT + "dde-connection-decl", TEXT + "execute-macro"}):
             raise ActiveContentError("Unsupported ODF active or encrypted content")
-        if tag == OFFICE + "text" and self.stack == [OFFICE + "document-content", OFFICE + "body"]:
-            self.text_body = True
+        if tag == DRAW + "object":
+            object_path = attributes.get(HREF, "").removeprefix("./")
+            if self.body != "spreadsheet" or object_path not in self.charts:
+                raise ActiveContentError("Unsupported embedded ODF object")
+        if tag in {OFFICE + "dde-source", TABLE + "cell-range-source", TABLE + "source-service",
+                   TABLE + "database-source-sql", TABLE + "database-source-query", TABLE + "database-source-table"}:
+            raise ExternalLinkError("Unsupported spreadsheet data source")
+        formula = attributes.get(TABLE + "formula")
+        if formula:
+            # OpenFormula external references use a document IRI before '#'.
+            expression = re.sub(r'"(?:[^"]|"")*"', '""', formula)
+            if re.search(r"\[[^\]]*#", expression) or re.search(
+                    r"(?i)(?:^|[^a-z0-9_])(?:DDE|WEBSERVICE|HYPERLINK)\s*\(", expression):
+                raise ExternalLinkError("Unsupported external spreadsheet formula")
+        if self.stack == [OFFICE + "document-content", OFFICE + "body"]:
+            if tag != OFFICE + self.body or self.body_found:
+                raise ValueError("Unexpected ODF document body")
+            self.body_found = True
         self.stack.append(tag)
         if tag == MANIFEST + "file-entry":
+            if self.stack != [MANIFEST + "manifest", MANIFEST + "file-entry"]:
+                raise ValueError("Misplaced ODF manifest entry")
             path = attributes.get(MANIFEST + "full-path", "")
             if path == "/":
                 media_type = attributes.get(MANIFEST + "media-type")
@@ -68,9 +95,17 @@ class OdtXml:
             elif path not in self.members:
                 raise ValueError("ODF manifest refers to an absent package member")
             media_type = attributes.get(MANIFEST + "media-type", "")
+            if media_type == "application/vnd.oasis.opendocument.chart" and self.body == "spreadsheet":
+                if path == "/" or not path.endswith("/") or path + "content.xml" not in self.members:
+                    raise ValueError("Missing ODF chart document")
+                self.charts.add(path[:-1])
             if "oleobject" in media_type.casefold():
                 raise ActiveContentError("ODF embedded object")
         href = attributes.get(HREF)
+        if tag == DRAW + "object" and href and href.removeprefix("./") in self.charts:
+            return
+        if tag == CHART + "chart" and self.body == "chart" and href == "..":
+            return  # The embedded chart reads its containing spreadsheet.
         if href:
             uri = urlsplit(href)
             member = unquote(uri.path).removeprefix("./")
@@ -85,15 +120,15 @@ class OdtXml:
         raise ActiveContentError("ODF document type declaration")
 
 
-def check_odt(path):
-    mime = OTT_MIME if path.suffix.lower() == ".ott" else ODT_MIME
+def check_odf(path):
+    mime, body = ODF_TYPES[path.suffix.lower()]
     with ZipFile(path) as package:
         entries = package_entries(package)
         if (not entries or entries[0].filename != "mimetype" or entries[0].header_offset != 0
                 or entries[0].compress_type != ZIP_STORED):
             raise ValueError("ODF package is missing its leading media type")
         if entries[0].file_size != len(mime) or package.read(entries[0]) != mime.encode("ascii"):
-            raise ValueError("Unexpected ODF text document or template media type")
+            raise ValueError("Unexpected ODF document or template media type")
         members = {entry.filename for entry in entries}
         for name in tuple(members):
             # ODF manifests can declare a directory implied by its descendants.
@@ -104,7 +139,9 @@ def check_odt(path):
         roots = {"content.xml": OFFICE + "document-content", "META-INF/manifest.xml": MANIFEST + "manifest"}
         if not roots.keys() <= members:
             raise ValueError("Missing ODF document or manifest")
-        for entry in entries:
+        charts = set()
+        # Resolve declared chart documents before validating their references.
+        for entry in sorted(entries, key=lambda part: part.filename != "META-INF/manifest.xml"):
             name = entry.filename.casefold()
             if (entry.compress_type not in (ZIP_DEFLATED, ZIP_STORED) or S_ISLNK(entry.external_attr >> 16)
                     or any(ord(character) < 32 for character in entry.orig_filename)):
@@ -122,7 +159,10 @@ def check_odt(path):
                 continue
             if entry.file_size > 32 * 1024**2:
                 raise ValueError("ODF XML exceeds size budget")
-            target = OdtXml(members)
+            chart_content = (entry.filename.endswith("/content.xml") and
+                             entry.filename.removesuffix("/content.xml") in charts)
+            target = OdfXml(members, "chart" if chart_content else body,
+                            charts if entry.filename in roots or chart_content else set())
             parser = XMLParser(target=target)
             with package.open(entry) as stream:
                 while chunk := stream.read(65536):
@@ -130,10 +170,11 @@ def check_odt(path):
             parser.close()
             if entry.filename in roots and target.root != roots[entry.filename]:
                 raise ValueError("Unexpected ODF XML root")
-            if entry.filename == "content.xml" and not target.text_body:
-                raise ValueError("ODF package does not contain a Writer body")
+            if (entry.filename == "content.xml" or chart_content) and (
+                    target.root != OFFICE + "document-content" or not target.body_found):
+                raise ValueError("Missing expected ODF document body")
             if entry.filename == "META-INF/manifest.xml" and target.manifest_type != mime:
-                raise ValueError("ODF manifest media type does not match Writer")
+                raise ValueError("ODF manifest media type mismatch")
 
 
 def check_rtf(path):
