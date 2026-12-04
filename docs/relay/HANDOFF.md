@@ -1,5 +1,11 @@
 # Current handoff — Windows First (2026-12-03)
 
+## Refresh a selected pivot after editing source data
+
+Sheet tools now exposes Calc's native pivot refresh in Arabic and English. In release-matched Linux testing the command was disabled on Sales and enabled inside Summary. Changing Sales!B2 from 7 to 12 left the old pivot total 16 until refresh. Refresh produced 21 and retained إجمالي المبيعات. Native reopen and independent file inspection confirmed both [XLSX and ODS outputs](evidence/r09/pivot-refresh/). The Windows regression changes the source using the keyboard, switches worksheets, invokes the command, saves and reopens. Track the new product revision separately from the [previous harness](https://github.com/iegy/modocs/actions/runs/47382526142).
+
+Legacy XLS pivot compatibility is still open. A native control on 26.8.3.1 saved the displayed Arabic grand total to XLS but read its GrandTotalName back as null. Refresh then replaced the label with Total Result. The protected BIFF8 reader still refuses pivot caches. Enabling arbitrary pivot streams would expose this loss. The native protected XLSX path retains its custom caption.
+
 ## Conditional XLS selection in the Windows harness
 
 [ce1d174 staged Windows](https://github.com/iegy/modocs/actions/runs/47381165237) stopped before the bilingual scenario. The conditional XLS case sent four navigation keys without observing any intermediate selection. Its screenshot and exception show A1 after an expected B3, before editing. The [preceding staged run](https://github.com/iegy/modocs/actions/runs/47380886516/artifacts/15864777174) exercised the same conditional file and produced the correct reopened chart, cached 16, filter and rule. Archive [original failure](evidence/r09/staged-ce1d174/). In unfrozen fixtures the harness now observes A1 and each logical Tab or Down movement before editing. Frozen sheets keep their fixture-specific origin and chart range gestures keep their endpoint checks. [Active-filter build](https://github.com/iegy/modocs/actions/runs/47381873620) predates this harness correction.

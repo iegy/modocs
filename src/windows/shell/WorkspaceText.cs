@@ -87,6 +87,7 @@ internal static class WorkspaceText
         { "Freeze rows and columns", "تجميد الصفوف والأعمدة" },
         { "Insert column chart from selection", "إدراج مخطط أعمدة من التحديد" },
         { "Pivot sum by first column", "جدول محوري للجمع حسب العمود الأول" },
+        { "Refresh selected pivot table", "تحديث الجدول المحوري المحدد" },
         { "Pivot summary", "ملخص محوري" },
         { "Right-to-left sheet", "ورقة من اليمين إلى اليسار" },
         { "Sort ascending below header", "فرز تصاعدي أسفل صف العناوين" },

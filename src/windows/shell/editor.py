@@ -45,7 +45,7 @@ WRITER_FORMAT_COMMANDS = {
 CALC_FORMAT_COMMANDS = {
     "wrap": ".uno:WrapText", "currency": ".uno:NumberFormatCurrency",
     "percent": ".uno:NumberFormatPercent", "freeze": ".uno:FreezePanes",
-    "sheet_rtl": ".uno:SheetRightToLeft",
+    "sheet_rtl": ".uno:SheetRightToLeft", "refresh_pivot": ".uno:RecalcPivotTable",
     "undo": ".uno:Undo", "redo": ".uno:Redo",
 }
 
@@ -623,7 +623,7 @@ class Editor:
             selected = doc.CurrentSelection
             if hasattr(selected, "getRangeAddress"):
                 area = selected.RangeAddress
-                return {"column": area.StartColumn, "row": area.StartRow,
+                return {"sheet": selected.Spreadsheet.Name, "column": area.StartColumn, "row": area.StartRow,
                         "endColumn": area.EndColumn, "endRow": area.EndRow}
             return {"column": -1, "row": -1, "endColumn": -1, "endRow": -1}
         elif cmd in ("writer_format_state", "writer_format", "calc_format_state", "calc_format"):

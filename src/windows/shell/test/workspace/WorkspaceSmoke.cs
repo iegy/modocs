@@ -1412,22 +1412,24 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS XLSX print cancellation, timeout, immediate close and unavailable printer");
     }
 
-    static async Task WaitForCalcCell(DocumentTab tab,int column,int row,int? endColumn=null,int? endRow=null)
+    static async Task WaitForCalcCell(DocumentTab tab,int column,int row,int? endColumn=null,int? endRow=null,string sheet=null)
     {
         var clock=Stopwatch.StartNew();
         int actualColumn=-1,actualRow=-1,actualEndColumn=-1,actualEndRow=-1;
+        string actualSheet=null;
         do {
             var result=await tab.Editor.Call(new {cmd="calc_selection",tab=tab.Id});
+            actualSheet=result.ContainsKey("sheet") ? (string)result["sheet"] : null;
             actualColumn=Convert.ToInt32(result["column"]);
             actualRow=Convert.ToInt32(result["row"]);
             actualEndColumn=Convert.ToInt32(result["endColumn"]);
             actualEndRow=Convert.ToInt32(result["endRow"]);
             if(actualColumn==column && actualRow==row && actualEndColumn==(endColumn ?? column) &&
-                actualEndRow==(endRow ?? row)) return;
+                actualEndRow==(endRow ?? row) && (sheet==null || actualSheet==sheet)) return;
             await Task.Delay(40);
         } while(clock.ElapsedMilliseconds<10000);
-        throw new InvalidOperationException(String.Format("Expected range ({0},{1})-({2},{3}), found ({4},{5})-({6},{7})",
-            column,row,endColumn ?? column,endRow ?? row,actualColumn,actualRow,actualEndColumn,actualEndRow));
+        throw new InvalidOperationException(String.Format("Expected range ({0},{1})-({2},{3}), found ({4},{5})-({6},{7}) on {8}",
+            column,row,endColumn ?? column,endRow ?? row,actualColumn,actualRow,actualEndColumn,actualEndRow,actualSheet));
     }
 
     static async Task CheckCalcTemplate(Shell shell,string evidence,string fixtures)
