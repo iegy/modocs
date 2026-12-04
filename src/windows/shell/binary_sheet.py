@@ -188,6 +188,15 @@ def check_workbook(stream):
             if address in expected:
                 raise ValueError("Duplicate worksheet address")
             expected.add(address)
+        elif kind == 0x0019 and data in (b"\x00\x00", b"\x01\x00"):
+            pass  # WinProtect
+        elif kind in (0x001A, 0x001B) and section == 0x10:  # Manual page breaks
+            if size < 2 or 2 + 6 * unpack_from("<H", data)[0] != size:
+                raise ValueError("Invalid BIFF8 page break list")
+            for pos in range(2, size, 6):
+                index, first, last = unpack_from("<HHH", data, pos)
+                if first > last or (index if kind == 0x001A else last) > 255:
+                    raise ValueError("Invalid BIFF8 page break bounds")
         elif kind == 0x0081 and size == 2:  # WsBool
             if unpack_from("<H", data)[0] & 0x10:
                 raise ActiveContentError("Binary dialog sheet")

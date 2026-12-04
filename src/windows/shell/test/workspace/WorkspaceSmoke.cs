@@ -1582,6 +1582,22 @@ internal static class WorkspaceSmoke
             "Reopened BIFF8 retained the RTL sheet");
         await CloseTemplate(shell,shell.Current,"Close reopened shared formulas");
 
+        path=Path.Combine(Path.GetDirectoryName(path),"frozen.xls");
+        original=File.ReadAllBytes(path);
+        Require(await shell.OpenDocument(path),"Open frozen RTL BIFF8 worksheet");
+        copy=Path.Combine(evidence,"frozen.xls");
+        Require(await shell.SaveDocument(shell.Current,copy),"Save frozen BIFF8 copy");
+        await CloseTemplate(shell,shell.Current,"Close frozen BIFF8 workbook");
+        Require(await shell.OpenDocument(copy),"Reopen frozen BIFF8 copy");
+        rich=Path.Combine(evidence,"frozen-from-xls.xlsx");
+        Require(await shell.SaveDocument(shell.Current,rich,"save_copy"),"Publish rich copy of frozen BIFF8");
+        var pane=Part(rich,"xl/worksheets/sheet1.xml").Descendants().Single(x=>x.Name.LocalName=="pane");
+        Require((string)pane.Attribute("state")=="frozen" && (double?)pane.Attribute("xSplit")==1 &&
+            (double?)pane.Attribute("ySplit")==1 && (string)pane.Attribute("topLeftCell")=="B2",
+            "Freeze row and column survive BIFF8 reopen and rich XLSX copy");
+        Require(original.SequenceEqual(File.ReadAllBytes(path)),"Original frozen BIFF8 workbook preserved");
+        await CloseTemplate(shell,shell.Current,"Close frozen BIFF8 copy");
+
     }
 
     static async Task CheckDelimitedSheets(Shell shell,string evidence,string fixtures)

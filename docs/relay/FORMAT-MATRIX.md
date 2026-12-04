@@ -69,3 +69,5 @@ The [same-format pivot comparison](evidence/r09/linux-pivot-caption/) lost an ex
 After changing B2 to 10, the Linux XLSX filter retained the SUM formula, cached 16, chart ranges, conditional rule, filter, frozen pane and sheet protection. The native Windows edit and same-format save/reopen require both package outputs. [Independent inspection and output](evidence/r09/linux-feature-edit/)
 
 The [da331a1 Setup and Portable outputs](evidence/r09/desktop-da331a1/) retained wrapped A1, the Arabic sheet name, formula, cached value and number format after XLTX creation. Both virtual print comparisons passed.
+
+Release-matched Linux Calc preserved both frozen axes when saving a frozen XLS to another XLS and to XLSX through a live document. The earlier development engine lost the pane on the XLSX conversion. [Inputs and inspected outputs](evidence/r09/linux-xls-panes/)
