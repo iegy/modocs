@@ -23,10 +23,8 @@ FUNCTIONS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 17, 18, 19, 20, 21, 22,
              69, 70, 71, 72, 73, 74, 97, 98, 99, 100, 101, 109, 115, 116, 117}
 
 
-def check_formula(record):
-    if len(record) < 22 or unpack_from("<H", record, 20)[0] != len(record) - 22:
-        raise ValueError("Unsupported or incomplete binary formula")
-    pos = 22
+def check_tokens(record, *, shared=False):
+    pos = 0
     while pos < len(record):
         token = record[pos]
         pos += 1
@@ -45,12 +43,62 @@ def check_formula(record):
             pos += 3  # Optimized SUM attribute.
         elif kind in (0x1C, 0x1D, 0x1E, 0x1F, 0x24, 0x25):
             pos += {0x1C: 1, 0x1D: 1, 0x1E: 2, 0x1F: 8, 0x24: 4, 0x25: 8}[kind]
+        elif shared and kind in (0x2C, 0x2D):
+            pos += 4 if kind == 0x2C else 8  # Relative cell or range in a shared expression.
         elif kind == 0x17 and pos + 2 <= len(record) and record[pos+1] in (0, 1):
             pos += 2 + record[pos] * (1 + record[pos+1])
         else:
             raise ActiveContentError("Unverified binary formula reference")
         if pos > len(record):
             raise ValueError("Incomplete binary formula token")
+
+
+class SharedFormulas:
+    """Resolve BIFF8 shared expressions within one worksheet in cell order."""
+
+    def __init__(self):
+        self.anchor = None
+        self.groups = {}
+
+    def formula(self, record):
+        if len(record) <= 22 or unpack_from("<H", record, 20)[0] != len(record) - 22:
+            raise ValueError("Unsupported or incomplete binary formula")
+        tokens = record[22:]
+        if not unpack_from("<H", record, 14)[0] & 8:
+            check_tokens(tokens)
+            return
+        if len(tokens) != 5 or tokens[0] != 1:
+            raise ValueError("Invalid shared formula reference")
+        cell = unpack_from("<HH", record)
+        anchor = unpack_from("<HH", tokens, 1)
+        if cell == anchor:
+            if anchor in self.groups:
+                raise ValueError("Duplicate shared formula anchor")
+            self.anchor = anchor
+            return
+        if anchor not in self.groups:
+            raise ValueError("Missing shared formula definition")
+        last_row, last_col, previous, remaining = self.groups[anchor]
+        if not (anchor[0] <= cell[0] <= last_row and anchor[1] <= cell[1] <= last_col and previous < cell):
+            raise ValueError("Invalid shared formula cell")
+        if remaining == 1:
+            del self.groups[anchor]
+        else:
+            self.groups[anchor] = (last_row, last_col, cell, remaining - 1)
+
+    def definition(self, record):
+        if self.anchor is None or len(record) <= 10:
+            raise ValueError("Unexpected shared formula definition")
+        first_row, last_row, first_col, last_col, reserved, count, size = unpack_from("<HHBBBBH", record)
+        anchor = (first_row, first_col)
+        if (anchor != self.anchor or first_row > last_row or first_col > last_col or
+                reserved or not 1 <= count <= (last_row-first_row+1)*(last_col-first_col+1) or
+                size != len(record)-10):
+            raise ValueError("Invalid shared formula bounds or length")
+        check_tokens(record[10:], shared=True)
+        if count > 1:
+            self.groups[anchor] = (last_row, last_col, anchor, count-1)
+        self.anchor = None
 
 
 def check_empty_drawing(data, workbook):
@@ -100,6 +148,7 @@ def check_xls(path):
 
 def check_workbook(stream):
     section = None
+    shared = SharedFormulas()
     expected = set()
     seen = set()
     while header := stream.read(4):
@@ -116,6 +165,8 @@ def check_workbook(stream):
         data = stream.read(size)
         if len(data) != size:
             raise ValueError("Incomplete BIFF record")
+        if shared.anchor is not None and kind != 0x04BC:
+            raise ValueError("Expected the shared expression after its anchor")
         if kind == 0x0809:  # BOF
             if section is not None or size != 16 or unpack_from("<H", data)[0] != 0x0600:
                 raise ValueError("Expected BIFF8 workbook")
@@ -127,6 +178,8 @@ def check_workbook(stream):
         elif section is None:
             raise ValueError("Unexpected data outside a BIFF substream")
         elif kind == 0x000A and not size:
+            if shared.groups:
+                raise ValueError("Incomplete shared formula group")
             section = None
         elif kind == 0x0085 and section == 5 and size >= 8:  # BoundSheet8
             if data[5] != 0:
@@ -139,7 +192,9 @@ def check_workbook(stream):
             if unpack_from("<H", data)[0] & 0x10:
                 raise ActiveContentError("Binary dialog sheet")
         elif kind == 0x0006 and section == 0x10:
-            check_formula(data)
+            shared.formula(data)
+        elif kind == 0x04BC and section == 0x10:
+            shared.definition(data)
         elif kind in (0x00EB, 0x00EC):
             check_empty_drawing(data, kind == 0x00EB)
         elif kind not in PASSIVE:

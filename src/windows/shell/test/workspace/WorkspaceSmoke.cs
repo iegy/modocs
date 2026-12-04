@@ -1547,6 +1547,41 @@ internal static class WorkspaceSmoke
             cell.Elements().Any(x=>x.Name.LocalName=="v" && x.Value=="16"),"BIFF8 formula and recalculated result survived reopen");
         Require(await shell.ExportDocument(shell.Current,Path.Combine(evidence,"edited-xls.pdf")),"Live XLS PDF export");
         await CloseTemplate(shell,shell.Current,"Close reopened XLS budget");
+
+        path=Path.Combine(Path.GetDirectoryName(path),"calculations.xls");
+        original=File.ReadAllBytes(path);
+        Require(await shell.OpenDocument(path),"Open RTL workbook with shared BIFF8 formulas");
+        tab=shell.Current;
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus shared formula inputs");
+        Key(Keys.Home,true);
+        Key(Keys.Tab);
+        Key(Keys.Down);
+        await NativeKeyboard.TypeText("10",35);
+        Key(Keys.Enter);
+        await Wait(()=>tab.Dirty,"Change price used by shared ROUND formula");
+        copy=Path.Combine(evidence,"shared-formulas.xls");
+        Require(await shell.SaveDocument(tab,copy),"Publish shared formulas in BIFF8 " + shell.LastError);
+        Require(original.SequenceEqual(File.ReadAllBytes(path)),"Original BIFF8 formulas preserved");
+        await CloseTemplate(shell,tab,"Close shared formula workbook");
+        Require(await shell.OpenDocument(copy),"Reopen BIFF8 shared formulas");
+        rich=Path.Combine(evidence,"shared-formulas.xlsx");
+        Require(await shell.SaveDocument(shell.Current,rich,"save_copy"),"Inspect the reopened shared formulas");
+        var worksheet=Part(rich,"xl/worksheets/sheet1.xml");
+        var cells=worksheet.Descendants().Where(x=>x.Name.LocalName=="c").ToDictionary(x=>(string)x.Attribute("r"));
+        string[] formulas={"ROUND(A2*B2,2)","ROUND(A3*B3,2)","SUM(C2:C3)","AVERAGE(C2:C3)","COUNT(C2:C3)",
+            "MIN(C2:C3)","MAX(C2:C3)"};
+        double[] values={30,16,46,23,2,16,30};
+        for(int i=0;i<formulas.Length;i++) {
+            var current=cells["C"+(i+2)];
+            Require(current.Elements().Any(x=>x.Name.LocalName=="f" && x.Value==formulas[i]) &&
+                current.Elements().Any(x=>x.Name.LocalName=="v" && (double)x==values[i]),
+                "Reopened BIFF8 calculation " + formulas[i]);
+        }
+        Require(worksheet.Descendants().Any(x=>x.Name.LocalName=="sheetView" && (bool?)x.Attribute("rightToLeft")==true),
+            "Reopened BIFF8 retained the RTL sheet");
+        await CloseTemplate(shell,shell.Current,"Close reopened shared formulas");
+
     }
 
     static async Task CheckDelimitedSheets(Shell shell,string evidence,string fixtures)

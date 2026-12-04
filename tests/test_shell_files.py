@@ -13,6 +13,7 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src/windows/shell"), str(ROOT / "src/foundation")]
 from session_files import save_copy, snapshot
+from binary_sheet import SharedFormulas
 from calc_pivot import definitions, load_captions, save_captions
 from delimited import copy_display_values, import_rows, read_rows
 from office_input import ActiveContentError, ExternalLinkError, check_package
@@ -227,6 +228,26 @@ class ShellFilesTest(unittest.TestCase):
         shutil.copyfile(template, wrong)
         with self.assertRaises(ValueError):
             snapshot(wrong, self.session)
+
+    def test_shared_formula_members_stay_with_their_definition(self):
+        # Calc's native BIFF8 layout for adjacent ROUND(A2*B2,2) formulas.
+        expression = bytes.fromhex("4c0000fec04c0000ffc0051e0200411b00")
+        definition = pack("<HHBBBBH", 1, 2, 2, 2, 0, 2, len(expression)) + expression
+
+        def member(row):
+            return pack("<HH10xH4xH", row, 2, 8, 5) + pack("<BHH", 1, 1, 2)
+
+        group = SharedFormulas()
+        group.formula(member(1))
+        with self.assertRaises(ValueError):
+            group.definition(definition[:-1])
+        group.definition(definition)
+        with self.assertRaises(ValueError):
+            group.formula(member(3))
+        group.formula(member(2))
+        self.assertFalse(group.groups)
+        with self.assertRaises(ValueError):
+            group.formula(member(2))
 
     def test_delimited_export_restores_ragged_rows_and_literal_text(self):
         for extension in ("csv", "tsv"):
