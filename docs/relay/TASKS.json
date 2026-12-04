@@ -314,9 +314,10 @@
         "e832f5c same-SHA attempt two passed the staged GUI, including the unmodified Ctrl+S assertion. Independently verified exact Arabic/English and the full burst in the saved OOXML. The packaged cases followed.",
         "Windows e832f5c passed the real image picker and independent embedded PNG inspection on Setup and Portable. One-page preview and virtual output were generated. The Portable two-page preview stayed blank, and independent inspection exposed the Setup fixture as one page. Retain the multi-page gate.",
         "Replaced the intermittently blank print preview with bounded PDFium bitmap rendering off the isolated helper UI thread. Printing keeps its full vector path. Pinned a real two-page ODT fixture and independently verified both source pages. Windows visual navigation remains pending.",
-        "4c9727a Setup and Portable verified real multi-page Arabic PDFium preview forward and return, independent one-page virtual print, and protected source. Scoped Windows and Linux development evidence is complete. Full integration and owner review remain."
+        "4c9727a Setup and Portable verified real multi-page Arabic PDFium preview forward and return, independent one-page virtual print, and protected source. Scoped Windows and Linux development evidence is complete. Full integration and owner review remain.",
+        "ad704b9 passed full Windows integration, both 100-cycle suites, independent preview/printing, engine proof and general CI. Exact Setup and Portable were published as development artifacts. The complete evidence and raw benchmarks are archived at evidence/r08/integration-ad704b9. Owner review and merge remain pending."
       ],
-      "blocker": null
+      "blocker": "R08 owner review and merge approval on PR #17. Full development verification passed."
     },
     {
       "id": "R09",
