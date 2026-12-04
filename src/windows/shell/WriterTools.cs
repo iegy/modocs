@@ -32,6 +32,10 @@ internal sealed partial class Shell
     static readonly string[][] SlideFormatGroups = {
         new[]{"insert_slide", "New slide", "duplicate_slide", "Duplicate slide", "delete_slide", "Delete slide"},
         new[]{"move_slide_up", "Move slide earlier", "move_slide_down", "Move slide later", "slide_sorter", "Slide sorter"},
+        new[]{"slide_text_box", "Text box", "slide_picture", "Insert picture…", "slide_table", "Insert table…",
+            "slide_rectangle", "Rectangle", "slide_ellipse", "Ellipse"},
+        new[]{"slide_title_layout", "Title-only slide layout", "slide_blank_layout", "Blank slide layout",
+            "slide_themes", "Master slides", "slide_transitions", "Slide transitions"},
         new[]{"normal_slides", "Normal slide view", "slide_notes", "Presenter notes",
             "slide_show", "Start slideshow", "show_from_slide", "Start slideshow from current slide"},
         new[]{"undo", "Undo", "redo", "Redo"}
@@ -181,6 +185,10 @@ internal sealed partial class Shell
                 var item=new ToolStripMenuItem(label) { Name=action,AccessibleName=label,Enabled=false };
                 item.Click+=async delegate {
                     if(Current!=tab || !CanFormat(tab)) return;
+                    if(action=="slide_picture") {
+                        await InsertOfficePicture(tab,"slide_picture");
+                        return;
+                    }
                     await ExecuteEditorCommand(tab,new {cmd=commandName,tab=tab.Id,action,undo_label=label,sheet_label=L("Pivot summary")});
                     if(Current==tab && action!="slide_show" && action!="show_from_slide") await FocusTab(tab);
                 };
@@ -326,6 +334,10 @@ internal sealed partial class Shell
 
     async Task InsertWriterPicture(DocumentTab tab) {
         if(!WriterPackageFormat(tab) || !CanUseWriterTools(tab)) return;
+        await InsertOfficePicture(tab,"writer_picture");
+    }
+
+    async Task InsertOfficePicture(DocumentTab tab,string command) {
         string original;
         using(var picker=new OpenFileDialog {Title=L("Insert picture…"),Filter=L("PNG and JPEG images")+"|*.png;*.jpg;*.jpeg"}) {
             if(picker.ShowDialog(this)!=DialogResult.OK) return;
@@ -336,12 +348,12 @@ internal sealed partial class Shell
         tab.Surface.Enabled=false;
         RefreshUI();
         try {
-            folder=EditorBridge.PrivateFolder("modocs-writer-picture-");
+            folder=EditorBridge.PrivateFolder("modocs-picture-");
             string normalized=Path.Combine(folder,"picture.png");
             await Task.Run(delegate {
                 using(var bitmap=ImageViewer.LoadBitmap(original,lowMemory)) bitmap.Save(normalized,ImageFormat.Png);
             });
-            await tab.Editor.Call(new {cmd="writer_picture",tab=tab.Id,path=normalized,undo_label=L("Insert picture…")});
+            await tab.Editor.Call(new {cmd=command,tab=tab.Id,path=normalized,undo_label=L("Insert picture…")});
         } catch(Exception ex) {Error(ex);}
         finally {
             if(folder!=null) {

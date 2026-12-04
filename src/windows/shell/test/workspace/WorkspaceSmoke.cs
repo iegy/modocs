@@ -977,8 +977,8 @@ internal static class WorkspaceSmoke
         Require(shell.DiagnosticReport.Contains("print-preview completed") && !tab.Busy,"Writer preview leaves its editing tab available");
     }
 
-    static async Task AddWriterPicture(Shell shell,DocumentTab tab,string evidence) {
-        string picture=Path.Combine(evidence,"writer-source.png");
+    static async Task AddOfficePicture(Shell shell,DocumentTab tab,string evidence,string capture,Func<Task> openPicker) {
+        string picture=Path.Combine(evidence,capture+".png");
         using(var image=new Bitmap(50,30)) {
             using(var canvas=Graphics.FromImage(image)) canvas.Clear(Color.FromArgb(32,64,110));
             image.SetPixel(8,8,Color.FromArgb(210,85,64));
@@ -986,7 +986,7 @@ internal static class WorkspaceSmoke
         }
         var finished=new TaskCompletionSource<bool>();
         shell.BeginInvoke((Action)(async delegate {
-            try {await shell.Command("writerPicture"); finished.TrySetResult(true);}
+            try {await openPicker(); finished.TrySetResult(true);}
             catch(Exception error) {finished.TrySetException(error);}
         }));
         IntPtr picker=IntPtr.Zero;
@@ -1013,7 +1013,7 @@ internal static class WorkspaceSmoke
         var filenameText=new System.Text.StringBuilder(picture.Length+16);
         GetWindowText(filename,filenameText,filenameText.Capacity);
         Require(filenameText.ToString()==picture,"The native picker contains the full typed PNG path");
-        Capture(shell,evidence,"writer-picker-ready");
+        Capture(shell,evidence,capture+"-picker-ready");
         var open=GetDlgItem(picker,1);
         WindowRect button=default(WindowRect);
         Require(open!=IntPtr.Zero && IsWindowVisible(open) && GetWindowRect(open,out button),
@@ -1025,13 +1025,13 @@ internal static class WorkspaceSmoke
         mouse_event(4,0,0,0,UIntPtr.Zero);
         await Wait(()=>finished.Task.IsCompleted,"Finish image normalization and insertion after the real picker closes",20000);
         await finished.Task;
-        Require(!tab.Busy && shell.LastError==null,"Insert the image into Writer "+shell.LastError);
+        Require(!tab.Busy && shell.LastError==null,"Insert the image into the Office document "+shell.LastError);
     }
 
     static async Task CheckWriterImage(Shell shell,string evidence) {
         var tab=await CreateWriter(shell,"odt","مستند نصي مفتوح (.odt)");
         await TypeWriter(shell,tab,"Mo Writer picture\r\nصورة داخل المستند");
-        await AddWriterPicture(shell,tab,evidence);
+        await AddOfficePicture(shell,tab,evidence,"writer",()=>shell.Command("writerPicture"));
         string source=Path.Combine(evidence,"writer-with-image.odt");
         Require(await shell.SaveDocument(tab,source),"Publish the Writer picture test document "+shell.LastError);
         XNamespace drawing="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0";
@@ -2122,7 +2122,7 @@ internal static class WorkspaceSmoke
         using (var bitmap = new Bitmap(Path.Combine(fixtures, "original.png"))) bitmap.Save(jpg, System.Drawing.Imaging.ImageFormat.Jpeg);
         File.Copy(jpg, jpeg);
         var paths = new[] { writer, Path.Combine(fixtures,"calc.xlsx"), Path.Combine(fixtures,"impress.pptx"), textFile,
-            pdf, Path.Combine(fixtures,"original.png"), jpg, jpeg };
+            pdf, Path.Combine(fixtures,"original.png"), jpg, jpeg, Path.Combine(evidence,"slide-structure.odp") };
         using (var samples = new StreamWriter(Path.Combine(evidence, "mixed-timings.csv"))) {
             samples.WriteLine("cycle,format,open_ms,close_ms,shell_private_bytes,shell_cpu_ms");
             for (int cycle = 0; cycle < 100; cycle++) {
@@ -2205,8 +2205,22 @@ internal static class WorkspaceSmoke
             }
             await ClickFormattingCommand(shell,tab,"slideFormatting","slide_notes");
             await ClickFormattingCommand(shell,tab,"slideFormatting","normal_slides");
+            await ClickFormattingCommand(shell,tab,"slideFormatting","slide_title_layout");
+            await AddOfficePicture(shell,tab,evidence,"slide-"+suffix.Substring(1),
+                ()=>ClickFormattingCommand(shell,tab,"slideFormatting","slide_picture"));
             string output=Path.Combine(evidence,"slide-structure"+suffix);
             Require(await shell.SaveDocument(tab,output),"Publish reordered presentation " + suffix);
+            using(var package=ZipFile.OpenRead(output)) {
+                string prefix=suffix==".pptx" ? "ppt/media/" : "Pictures/";
+                Require(package.Entries.Where(entry=>entry.FullName.StartsWith(prefix,StringComparison.Ordinal) &&
+                    entry.Name.EndsWith(".png",StringComparison.OrdinalIgnoreCase)).Any(entry=>{
+                        using(var stream=entry.Open())
+                        using(var image=new Bitmap(stream)) {
+                            return image.Size==new Size(50,30) &&
+                                image.GetPixel(8,8).ToArgb()==Color.FromArgb(210,85,64).ToArgb();
+                        }
+                    }),"Independent decode finds the embedded picture unchanged " + suffix);
+            }
             await CloseTemplate(shell,tab,"Close edited presentation " + suffix);
             Require(await shell.OpenDocument(output),"Reopen reordered presentation " + suffix);
             tab=shell.Current;

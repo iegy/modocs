@@ -442,7 +442,8 @@
       "status": "in_progress",
       "evidence": [
         "Started from owner-verified develop ade10da36921b63dfd7ada75d2a4ff3a83a1bd07 on feature/r10-mo-slides. Native Impress routes admit ODP, instantiate OTP into ODP and POTX into PPTX, create blank ODP, and use the protected save, recovery, live PDF and print paths. Added native-engine fixtures and admission/format checks. Both packaged runs are pending; remaining R10 operations are open.",
-        "Draft PR #20. Formats checkpoint d3108f6 passed CI 47425177027; Windows shell 47425176917 and engine-proof run 47425176966. Added bilingual contextual native Slide tools. Pinned Linux Impress 26.8.3.1 verified insertion, moving both ways, deletion, duplication, undo and redo by slide content in PPTX and ODP. Desktop save/reopen and presentation view acceptance remain pending."
+        "Draft PR #20. Formats checkpoint d3108f6 passed CI 47425177027; Windows shell 47425176917 and engine-proof run 47425176966. Added bilingual contextual native Slide tools. Pinned Linux Impress 26.8.3.1 verified insertion, moving both ways, deletion, duplication, undo and redo by slide content in PPTX and ODP. Desktop save/reopen and presentation view acceptance remain pending.",
+        "Added native Slide tools for layouts, masters, transitions, text boxes, shapes and tables, and shared protected PNG/JPEG picture embedding. Release-matched Linux Impress verified applied title layout, picture insertion, undo/redo and embedded image outputs in PPTX and ODP. Windows tests drive the native picker and verify exact saved pixels; CI inspects the PDF and saved slide count. ODP is included in the 100-cycle mixed suite."
       ],
       "blocker": null
     },

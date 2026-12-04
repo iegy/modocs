@@ -56,6 +56,12 @@ SLIDE_FORMAT_COMMANDS = {
     "move_slide_down": ".uno:MovePageDown", "slide_sorter": ".uno:SlideSorterMultiPaneGUI",
     "normal_slides": ".uno:NormalMultiPaneGUI", "slide_notes": ".uno:NotesMode",
     "slide_show": ".uno:Presentation", "show_from_slide": ".uno:PresentationCurrentSlide",
+    "slide_text_box": ".uno:Text", "slide_rectangle": ".uno:Rect",
+    "slide_ellipse": ".uno:Ellipse", "slide_table": ".uno:InsertTable",
+    "slide_title_layout": ".uno:AssignLayout?WhatLayout:long=19",
+    "slide_blank_layout": ".uno:AssignLayout?WhatLayout:long=20",
+    "slide_themes": ".uno:SidebarDeck.SdMasterPagesDeck",
+    "slide_transitions": ".uno:SidebarDeck.SdSlideTransitionDeck",
     "undo": ".uno:Undo", "redo": ".uno:Redo",
 }
 
@@ -145,16 +151,21 @@ def writer_contents_update(doc):
     return {}
 
 
-def writer_picture(doc, request, provider):
+def staged_picture(request, provider):
     path = local_path(request["path"])
     if path.suffix != ".png":
-        raise ValueError("Expected a staged Writer image")
+        raise ValueError("Expected a staged PNG image")
     graphic = provider.queryGraphic((prop("URL", path.as_uri()),))
     if graphic is None:
-        raise ValueError("Could not decode the staged Writer image")
+        raise ValueError("Could not decode the staged image")
     pixels = graphic.SizePixel
     if pixels.Width <= 0 or pixels.Height <= 0:
-        raise ValueError("Writer image has no raster dimensions")
+        raise ValueError("Image has no raster dimensions")
+    return graphic, pixels
+
+
+def writer_picture(doc, request, provider):
+    graphic, pixels = staged_picture(request, provider)
     style = writer_page_style(doc)
     max_width = style.Width - style.LeftMargin - style.RightMargin
     max_height = style.Height - style.TopMargin - style.BottomMargin
@@ -167,6 +178,26 @@ def writer_picture(doc, request, provider):
     picture.Width = max(1, round(pixels.Width * scale))
     picture.Height = max(1, round(pixels.Height * scale))
     return insert_writer_content(doc, picture, request["undo_label"])
+
+
+def slide_picture(doc, request, provider):
+    graphic, pixels = staged_picture(request, provider)
+    page = doc.CurrentController.CurrentPage
+    if page.Width <= 0 or page.Height <= 0:
+        raise ValueError("Slide has no picture area")
+    scale = min(2540.0 / 96, page.Width * .8 / pixels.Width, page.Height * .8 / pixels.Height)
+    size = uno.createUnoStruct("com.sun.star.awt.Size", max(1, round(pixels.Width * scale)),
+                              max(1, round(pixels.Height * scale)))
+    position = uno.createUnoStruct("com.sun.star.awt.Point", (page.Width - size.Width) // 2,
+                                  (page.Height - size.Height) // 2)
+    picture = doc.createInstance("com.sun.star.drawing.GraphicObjectShape")
+    picture.setSize(size)
+    picture.setPosition(position)
+    picture.Graphic = graphic
+    with text_undo(doc, request["undo_label"]):
+        page.add(picture)
+    doc.CurrentController.select(picture)
+    return {}
 
 
 def writer_track(doc, enabled):
@@ -670,6 +701,9 @@ class Editor:
                     source = selected_data(doc, ext)
                     result["states"]["column_chart"] = {"enabled": source is not None, "checked": None}
                     result["states"]["sum_pivot"] = {"enabled": ext != ".xls" and pivot_source(doc, source), "checked": None}
+                elif cmd == "slide_format_state":
+                    result["states"]["slide_picture"] = {
+                        "enabled": result["states"]["normal_slides"]["checked"] is True, "checked": None}
                 return result
             if cmd == "calc_format" and req["action"] == "column_chart":
                 return insert_column_chart(doc, selected_data(doc, ext), req["undo_label"])
@@ -685,6 +719,13 @@ class Editor:
             if ext not in WRITER_PACKAGE_FORMATS:
                 raise ValueError("Expected a Writer format with embedded picture support")
             return writer_picture(doc, req, self.service("com.sun.star.graphic.GraphicProvider"))
+        elif cmd == "slide_picture":
+            if ext not in PRESENTATION_FORMATS or doc.isReadonly():
+                raise ValueError("Expected an editable presentation")
+            transformer = self.service("com.sun.star.util.URLTransformer")
+            if writer_command_state(frame, transformer, SLIDE_FORMAT_COMMANDS["normal_slides"])["checked"] is not True:
+                raise ValueError("Select a slide in normal view")
+            return slide_picture(doc, req, self.service("com.sun.star.graphic.GraphicProvider"))
         elif cmd == "writer_contents_update":
             if ext not in WRITER_PACKAGE_FORMATS:
                 raise ValueError("Expected a Writer format with table of contents support")

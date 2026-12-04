@@ -8,6 +8,8 @@ First R10 implementation adds embedded ODP creation/editing and protected OTP an
 
 [Draft PR #20](https://github.com/iegy/modocs/pull/20) tracks implementation. First formats checkpoint `d3108f6aa354fa653b306fea7198de0456b320a7` passed CI and started [Windows testing](https://github.com/iegy/modocs/actions/runs/47425176917). The bilingual Slide tools now expose native insert, duplicate, delete, move, notes and normal views, slide sorter, slideshow and undo/redo with native command states. Release-matched Linux Impress verified content order for insertion, moving both ways, deletion, duplication, undo and redo on PPTX and ODP. The packaged tests repeat that sequence and check slide text after save and reopen. Windows GUI results, actual notes/slideshow evidence and remaining R10 editing operations are pending.
 
+Slide tools now open the native layout, master, transition, text box, shape and table commands. Picture insertion decodes a local PNG/JPEG through the existing bounded raster path, embeds the graphic in the current slide and uses native undo. Pinned Linux Impress verified the title-only layout, inserted graphic, undo/redo and embedded image parts in PPTX and ODP. The Windows scenario uses the real picker and checks exact image pixels. Independent CI additionally checks slide count and PDF text, and ODP joins the existing 100-cycle suite.
+
 SHEET-13 physical name-box input, legacy XLS pivot caches, reference cold open under 3 s and memory under 300 MB, native Windows 10/11, physical printing, security and owner approval remain open.
 
 ## R09 development acceptance · PR #19

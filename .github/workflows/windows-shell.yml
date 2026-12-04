@@ -347,6 +347,43 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y poppler-utils python3-pil
           /usr/bin/python3 src/windows/shell/test/inspect_print.py tests/fixtures/pdf/bilingual.pdf gui
+      - name: Inspect live presentations in both distributions
+        if: github.head_ref == 'feature/r10-mo-slides'
+        run: |
+          /usr/bin/python3 - <<'PY'
+          from io import BytesIO
+          from pathlib import Path
+          import subprocess
+          from xml.etree import ElementTree as ET
+          from zipfile import ZipFile
+          from PIL import Image
+
+          for distribution in ("installed", "portable"):
+              folder = Path("gui") / f"mixed-{distribution}"
+              for extension in ("odp", "otp", "potx"):
+                  file = folder / f"presentation-{extension}.pdf"
+                  text = subprocess.check_output(["pdftotext", str(file), "-"], text=True)
+                  assert "Original slide" in text, file
+              for extension in ("pptx", "odp"):
+                  file = folder / f"slide-structure.{extension}"
+                  with ZipFile(file) as deck:
+                      if extension == "pptx":
+                          main = ET.fromstring(deck.read("ppt/presentation.xml"))
+                          assert len(main.findall("./{*}sldIdLst/{*}sldId")) == 2, file
+                          media = "ppt/media/"
+                      else:
+                          content = ET.fromstring(deck.read("content.xml"))
+                          assert len(content.findall("./{*}body/{*}presentation/{*}page")) == 2, file
+                          media = "Pictures/"
+                      found = False
+                      for name in deck.namelist():
+                          if name.startswith(media) and name.lower().endswith(".png"):
+                              with Image.open(BytesIO(deck.read(name))) as image:
+                                  if image.size == (50, 30) and image.convert("RGB").getpixel((8, 8)) == (210, 85, 64):
+                                      found = True
+                      assert found, f"Embedded slide picture missing in {file}"
+              print(f"PASS {distribution} slide content, protected templates and embedded picture")
+          PY
       - name: Verify workbook data, chart ranges, filter, formatting, panes and sheet protection
         if: github.head_ref == 'feature/r09-mo-sheets'
         run: |
