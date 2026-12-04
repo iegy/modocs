@@ -367,15 +367,17 @@ jobs:
                   assert "Original slide" in text, file
               legacy_pdf = folder / "legacy-reopened.pdf"
               assert "Mo Slides legacy" in subprocess.check_output(["pdftotext", str(legacy_pdf), "-"], text=True), legacy_pdf
-              with ZipFile(folder / "legacy-reopened.pptx") as legacy:
-                  for index in (1, 2):
-                      slide = ET.fromstring(legacy.read(f"ppt/slides/slide{index}.xml"))
-                      words = "".join(slide.itertext())
-                      assert "Mo Slides legacy" in words and "عرض قديم" in words, (distribution, index)
-              for extension in ("pptx", "odp"):
-                  file = folder / f"slide-structure.{extension}"
+              for file in (folder / "legacy-reopened.pptx", folder / "legacy-recovery.pptx"):
+                  with ZipFile(file) as legacy:
+                      for index in (1, 2):
+                          slide = ET.fromstring(legacy.read(f"ppt/slides/slide{index}.xml"))
+                          words = "".join(slide.itertext())
+                          assert "Mo Slides legacy" in words and "عرض قديم" in words, (file, index)
+              files = [folder / f"slide-{kind}.{extension}" for kind in ("structure", "recovery")
+                       for extension in ("pptx", "odp")]
+              for file in files:
                   with ZipFile(file) as deck:
-                      if extension == "pptx":
+                      if file.suffix == ".pptx":
                           main = ET.fromstring(deck.read("ppt/presentation.xml"))
                           assert len(main.findall("./{*}sldIdLst/{*}sldId")) == 2, file
                           notes = [ET.fromstring(deck.read(name)) for name in deck.namelist()
@@ -394,7 +396,7 @@ jobs:
                                   if image.size == (50, 30) and image.convert("RGB").getpixel((8, 8)) == (210, 85, 64):
                                       found = True
                       assert found, f"Embedded slide picture missing in {file}"
-              print(f"PASS {distribution} slide content, protected templates and embedded picture")
+              print(f"PASS {distribution} slide content, protected templates, recovery and embedded picture")
           PY
       - name: Verify workbook data, chart ranges, filter, formatting, panes and sheet protection
         if: github.head_ref == 'feature/r09-mo-sheets' || github.head_ref == 'feature/r10-mo-slides'

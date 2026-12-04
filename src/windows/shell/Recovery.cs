@@ -13,7 +13,11 @@ internal sealed partial class Shell
 
     static string RecoveryExtension(DocumentTab tab) {
         if(tab.ImageView!=null) return ".png";
-        return tab.Extension==".xls" ? ".xlsx" : tab.Extension;
+        switch (tab.Extension) {
+            case ".xls": return ".xlsx";
+            case ".ppt": return ".pptx";
+            default: return tab.Extension;
+        }
     }
 
     static string RecoveryPath(DocumentTab tab) {

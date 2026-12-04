@@ -2228,6 +2228,14 @@ internal static class WorkspaceSmoke
             await ClickFormattingCommand(shell,tab,"slideFormatting","slide_title_layout");
             await AddOfficePicture(shell,tab,evidence,"slide-"+suffix.Substring(1),
                 ()=>ClickFormattingCommand(shell,tab,"slideFormatting","slide_picture"));
+            string recovered=await CapturePresentationRecovery(shell,tab,evidence,"slide-recovery"+suffix);
+            if (suffix==".pptx") {
+                foreach (var slide in new[]{"slide1.xml","slide2.xml"})
+                    Require(Part(recovered,"ppt/slides/"+slide).Root.Value.Contains(marker),"Recover each PPTX slide");
+            } else {
+                Require(Part(recovered,"content.xml").Descendants().Count(node=>node.Name.LocalName=="page" &&
+                    node.Value.Contains(marker))==2,"Recover both ODP slides");
+            }
             string output=Path.Combine(evidence,"slide-structure"+suffix);
             Require(await shell.SaveDocument(tab,output),"Publish reordered presentation " + suffix);
             using(var package=ZipFile.OpenRead(output)) {
@@ -2250,6 +2258,20 @@ internal static class WorkspaceSmoke
             Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve the original presentation " + suffix);
         }
         if(startArabic) await SetSheetTestLanguage(shell,true);
+    }
+
+    static async Task<string> CapturePresentationRecovery(Shell shell,DocumentTab tab,string evidence,string filename)
+    {
+        await Wait(()=>tab.Dirty,"Presentation has unsaved edits before recovery");
+        string checkpoint=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "MoDocs","Recovery",tab.RecoveryId+Path.GetExtension(filename)+".recovery");
+        await shell.CheckpointEdits();
+        await Wait(()=>File.Exists(checkpoint) && !tab.Busy,"Write the protected presentation checkpoint " + filename);
+        byte[] content=ProtectedData.Unprotect(File.ReadAllBytes(checkpoint),null,DataProtectionScope.CurrentUser);
+        string snapshot=Path.Combine(evidence,filename);
+        File.WriteAllBytes(snapshot,content);
+        Require(tab.Dirty && !tab.HasSaveTarget,"Recovery keeps edits dirty and preserves the original save target");
+        return snapshot;
     }
 
     static async Task CheckSlideNotes(Shell shell,DocumentTab tab)
@@ -2315,17 +2337,23 @@ internal static class WorkspaceSmoke
         Require(tab.Extension==".ppt" && !tab.HasSaveTarget && !tab.ReadOnly &&
             Shell.IsChild(tab.Surface.Handle,tab.Child),"Legacy presentation embeds as an editable deck");
         await ClickFormattingCommand(shell,tab,"slideFormatting","duplicate_slide");
+        string recovered=await CapturePresentationRecovery(shell,tab,evidence,"legacy-recovery.pptx");
+        string checkpoint=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "MoDocs","Recovery",tab.RecoveryId+".pptx.recovery");
         string path=Path.Combine(evidence,"legacy-edited.ppt");
         Require(await shell.SaveDocument(tab,path),"Publish edited binary presentation " + shell.LastError);
         await CloseTemplate(shell,tab,"Close edited binary presentation");
+        Require(!File.Exists(checkpoint),"A clean close removes the legacy recovery checkpoint");
         Require(await shell.OpenDocument(path),"Reopen edited binary presentation " + shell.LastError);
         tab=shell.Current;
         string rich=Path.Combine(evidence,"legacy-reopened.pptx");
         Require(await shell.SaveDocument(tab,rich,"save_copy"),"Publish a rich copy of the reopened legacy presentation");
-        for(int index=1;index<=2;index++) {
-            string text=Part(rich,"ppt/slides/slide"+index+".xml").Root.Value;
-            Require(text.Contains("Mo Slides legacy") && text.Contains("عرض قديم"),
-                "Reopened binary slide preserves its bilingual text");
+        foreach(string presentation in new[]{rich,recovered}) {
+            for(int index=1;index<=2;index++) {
+                string text=Part(presentation,"ppt/slides/slide"+index+".xml").Root.Value;
+                Require(text.Contains("Mo Slides legacy") && text.Contains("عرض قديم"),
+                    "Binary slide preserves its bilingual text in " + Path.GetFileName(presentation));
+            }
         }
         Require(await shell.ExportDocument(tab,Path.Combine(evidence,"legacy-reopened.pdf")),"Live legacy presentation PDF export");
         await CloseTemplate(shell,tab,"Close reopened legacy presentation");

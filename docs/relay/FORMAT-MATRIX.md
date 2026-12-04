@@ -34,6 +34,8 @@ R07 verified all nine Mo Arabic marks in a saved and reopened DOCX, selection-on
 
 R10 Mo Arabic supports a selected Impress text or notes shape with plain text portions. Release-matched Linux verified selection-only removal, exact surviving character color, undo/redo and insertion in PPTX and ODP. The packaged Arabic slide acceptance is pending.
 
+Windows Server `4402c1e` verified the native file picker and embedded PNG pixels in PPTX and ODP in both distributions. Legacy PPT recovery uses a protected PPTX checkpoint. Installed and Portable DPAPI round-trip verification remains pending. [Windows picture and regression evidence](evidence/r10/windows-4402c1e/)
+
 PPTX and POTX preflight rejects program and macro actions, signed packages, OLE and control objects, XML document types and external relationships. Ordinary internal slide navigation is allowed. [Release-matched native outputs](evidence/r10/impress-native/)
 
 Release-matched Impress preserved editable bilingual tables, text boxes, rectangles, ellipses, the applied master and a crossfade in PPTX and ODP. Independent markup inspection and rendered bilingual text checks passed. [Native control files and PDF comparisons](evidence/r10/impress-native/)

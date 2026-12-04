@@ -22,6 +22,10 @@ The release-matched Linux control also verified a native InsertTable dispatch an
 
 The first Windows Server GUI run completed 100 mixed cycles per distribution, ODP/OTP/POTX save and reopen and XLSX print shutdown. The aggregate 15-minute deadline expired during the final Installed Writer suite. The harness allows 22 minutes for the shared desktop session with the existing phase limits and assertions. The first result remains a failed complete run. Check the [full R10 package producer at `6272e814`](https://github.com/iegy/modocs/actions/runs/47428585872) and subsequent draft PR results for current verification. [First run analysis and independently inspected outputs](evidence/r10/windows-d3108f6/)
 
+The `56cca11` desktop run reused the exact `6272e814` package and measured the wider session budget. The next source checkpoint fixes legacy PPT recovery. The controller wrote rich `recovery.pptx` while the shell looked for `recovery.ppt`. The shell now reads, stores and cleans the correct extension. Installed and Portable tests decrypt the actual DPAPI checkpoint and independently inspect the PPT, PPTX and ODP recovered slide content. A fresh binary build is required by this change. [Harness-only run](https://github.com/iegy/modocs/actions/runs/47429706866)
+
+At `4402c1e`, both Windows distributions passed the native picture picker, protected PPTX/ODP output and 100 mixed cycles. A Portable Writer sample lost U+064F and U+0633 before the first RTF save, while the `d3108f6` files contained both characters. The exact RichEdit check remains active. [Screenshots, original RTF bytes and logs](evidence/r10/windows-4402c1e/)
+
 SHEET-13 physical name-box input, legacy XLS pivot caches, reference cold open under 3 s and memory under 300 MB, native Windows 10/11, physical printing, security and owner approval remain open.
 
 ## R09 development acceptance · PR #19
