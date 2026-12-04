@@ -177,17 +177,6 @@ class FilterButtons:
     def drawing(self, data):
         if self.pending or self.count >= self.width or not self.info:
             raise ValueError("Unexpected filter header drawing")
-        if not self.count:
-            # OfficeArtDgContainer and SpgrContainer span all the BIFF
-            # drawing fragments. The group head contains just a patriarch.
-            size = 96 * self.width
-            if (len(data) != 176 or unpack_from("<HHI", data) != (15, 0xF002, 72 + size) or
-                    unpack_from("<HI", data, 10) != (0xF008, 8) or
-                    unpack_from("<I", data, 16)[0] != self.width + 1 or
-                    unpack_from("<HHI", data, 24) != (15, 0xF003, 48 + size)):
-                raise ValueError("Invalid filter shape group")
-            check_empty_drawing(data[32:80], False)
-            data = data[80:]
         # Only a host-control shape, the native fixed passive properties, an
         # anchor on this filter header, and an empty ClientData are admitted.
         if (len(data) != 96 or data[:16] != bytes.fromhex("0f0004f058000000920c0af008000000") or
@@ -211,6 +200,125 @@ class FilterButtons:
             raise ActiveContentError("Unsupported binary control")
         self.count += 1
         self.pending = False
+
+
+class WorksheetDrawing:
+    """Validate the OfficeArt group split across BIFF drawing records."""
+
+    def __init__(self):
+        self.size = 0
+        self.expected_size = 0
+        self.objects = 0
+        self.expected_objects = 0
+        self.next_object = None
+        self.chart_expected = False
+        self.charts = 0
+
+    def fragment(self, data, buttons):
+        self.size += len(data)
+        if not self.objects:
+            if len(data) < 80:
+                raise ValueError("Incomplete worksheet drawing group")
+            flags, kind, length = unpack_from("<HHI", data)
+            self.expected_size = length + 8
+            self.expected_objects = unpack_from("<I", data, 16)[0] - 1
+            if (flags != 15 or kind != 0xF002 or not 1 <= self.expected_objects <= 65535 or
+                    unpack_from("<HI", data, 10) != (0xF008, 8) or
+                    unpack_from("<HHI", data, 24) != (15, 0xF003, length - 24)):
+                raise ValueError("Invalid worksheet drawing group")
+            check_empty_drawing(data[32:80], False)
+            data = data[80:]
+        self.objects += 1
+        if self.size > self.expected_size or self.objects > self.expected_objects:
+            raise ValueError("Unexpected worksheet drawing size")
+        if len(data) == 96 and buttons is not None:
+            buttons.drawing(data)
+            self.next_object = "filter"
+            return
+        # Native chart shape with passive colour/line properties. ClientAnchor
+        # describes its sheet position; ClientData itself is always empty.
+        if (len(data) != 120 or data[:16] != bytes.fromhex("0f0004f070000000920c0af008000000") or
+                data[20:94] != bytes.fromhex(
+                    "000a000093000bf0360000007f0004010401bf000800080081014e00000883014d000008"
+                    "bf0110001100c0014d000008ff01080008003f0200000200bf0300000800000010f012000000") or
+                data[112:] != bytes.fromhex("000011f000000000")):
+            raise ActiveContentError("Unsupported binary worksheet shape")
+        flags, x1, dx1, y1, dy1, x2, dx2, y2, dy2 = unpack_from("<9H", data, 94)
+        if (flags & ~3 or x2 > 255 or (x1, dx1) >= (x2, dx2) or (y1, dy1) >= (y2, dy2) or
+                max(dx1, dx2) >= 1024 or max(dy1, dy2) >= 256):
+            raise ValueError("Invalid chart anchor")
+        self.next_object = "chart"
+
+    def object(self, data, buttons):
+        if self.next_object == "filter":
+            buttons.object(data)
+        elif self.next_object == "chart":
+            if data != bytes.fromhex("150012000500") + pack("<H", self.objects) + bytes.fromhex("1160") + bytes(16):
+                raise ActiveContentError("Unsupported binary chart object")
+            self.chart_expected = True
+            self.charts += 1
+        else:
+            raise ActiveContentError("Unexpected binary object")
+        self.next_object = None
+
+    def finish(self):
+        if self.size != self.expected_size or self.objects != self.expected_objects:
+            raise ValueError("Incomplete binary drawing group")
+
+
+# Fixed-length chart layout, series, axes, labels and visual-format records.
+# Series references (BRAI) are parsed separately.
+CHART_RECORDS = {
+    0x0014: 0, 0x0015: 0, 0x0083: 2, 0x0084: 2, 0x00A1: 34, 0x0033: 2, 0x0012: 2,
+    0x1001: 2, 0x1002: 16, 0x1033: 0, 0x1034: 0, 0x1032: 4, 0x1007: 12, 0x100A: 16,
+    0x1003: 12, 0x1006: 8, 0x1045: 2, 0x1044: 4, 0x1046: 2, 0x1041: 18, 0x104F: 20,
+    0x101D: 18, 0x1020: 8, 0x1062: 18, 0x101E: 30, 0x1026: 2, 0x1021: 2, 0x101F: 42,
+    0x104E: 2, 0x1035: 0, 0x1014: 20, 0x1017: 6, 0x1015: 20, 0x1025: 32, 0x1027: 6,
+}
+
+
+def read_chart(stream, references):
+    depth = series = groups = 0
+    sources = set()
+    while header := stream.read(4):
+        if len(header) != 4:
+            break
+        kind, size = unpack_from("<HH", header)
+        if kind == 0x000A and not size and not depth and series and groups and {1, 2} <= sources:
+            return
+        if kind != 0x1051 and CHART_RECORDS.get(kind) != size:
+            raise ActiveContentError("Unverified binary chart record")
+        if size > 19 and kind == 0x1051:
+            raise ValueError("Unexpected chart series reference")
+        data = stream.read(size)
+        if len(data) != size:
+            break
+        if kind == 0x1051:
+            if size < 8 or data[0] > 3 or unpack_from("<H", data, 6)[0] != size - 8:
+                raise ValueError("Invalid chart series reference")
+            if not series or data[0] in sources:
+                raise ValueError("Duplicate or misplaced chart source")
+            if size == 8 and data[1] == 0 and data[0] in (0, 3):
+                continue
+            if (data[1] != 2 or size not in (15, 19) or
+                    data[8] != (0x3A if size == 15 else 0x3B)):
+                raise ExternalLinkError("Expected local chart source cells")
+            check_tokens(data[8:], local_references=len(references))
+            sources.add(data[0])
+        elif kind == 0x1033:
+            depth += 1
+        elif kind == 0x1034:
+            depth -= 1
+        elif kind == 0x1003:
+            if series and not {1, 2} <= sources:
+                raise ValueError("Missing worksheet chart data")
+            sources.clear()
+            series += 1
+        elif kind == 0x1017:
+            groups += 1
+        if not 0 <= depth <= 32 or series > 255:
+            raise ValueError("Invalid chart structure")
+    raise ValueError("Incomplete chart substream")
 
 
 def conditional_region(data):
@@ -261,7 +369,7 @@ def check_xls(path):
                 if stream.read(21) != b"\x01\0\0\x02" + bytes(16):
                     raise ExternalLinkError("Unsupported OLE link metadata")
         with package.openstream("Workbook") as stream:
-            check_workbook(stream)
+            return check_workbook(stream)
 
 
 def check_workbook(stream):
@@ -272,6 +380,8 @@ def check_workbook(stream):
     references = []
     filter_ranges = {}
     buttons = None
+    drawing = None
+    chart_counts = {}
     expected = {}
     seen = set()
     while header := stream.read(4):
@@ -288,8 +398,14 @@ def check_workbook(stream):
         data = stream.read(size)
         if len(data) != size:
             raise ValueError("Incomplete BIFF record")
-        if buttons is not None and buttons.pending and kind != 0x005D:
-            raise ValueError("Missing filter button object")
+        if drawing is not None and drawing.chart_expected:
+            if kind != 0x0809 or size != 16 or data[:4] != bytes.fromhex("00062000"):
+                raise ValueError("Missing BIFF8 chart substream")
+            read_chart(stream, references)
+            drawing.chart_expected = False
+            continue
+        if drawing is not None and drawing.next_object and kind != 0x005D:
+            raise ValueError("Missing worksheet drawing object")
         if conditional_rules:
             if kind != 0x01B1:
                 raise ValueError("Missing conditional formatting rule")
@@ -308,7 +424,8 @@ def check_workbook(stream):
                 if offset not in expected:
                     raise ValueError("Unexpected worksheet address")
                 seen.add(offset)
-                area = filter_ranges.get(expected[offset])
+                sheet_index = expected[offset]
+                area = filter_ranges.get(sheet_index)
                 buttons = FilterButtons(area) if area is not None else None
         elif section is None:
             raise ValueError("Unexpected data outside a BIFF substream")
@@ -317,7 +434,11 @@ def check_workbook(stream):
                 raise ValueError("Internal worksheet count does not match workbook")
             if buttons is not None and buttons.count != buttons.width:
                 raise ValueError("Incomplete filter header")
-            buttons = None
+            if drawing is not None:
+                drawing.finish()
+            if section == 0x10:
+                chart_counts[sheet_index] = drawing.charts if drawing else 0
+            drawing = buttons = None
             if shared.groups:
                 raise ValueError("Incomplete shared formula group")
             section = None
@@ -348,10 +469,12 @@ def check_workbook(stream):
             if buttons.info or data != pack("<H", buttons.width):
                 raise ValueError("Invalid filter column count")
             buttons.info = True
-        elif kind == 0x00EC and buttons is not None:
-            buttons.drawing(data)
-        elif kind == 0x005D and buttons is not None:
-            buttons.object(data)
+        elif kind == 0x00EC and section == 0x10 and (drawing is not None or len(data) > 80):
+            if drawing is None:
+                drawing = WorksheetDrawing()
+            drawing.fragment(data, buttons)
+        elif kind == 0x005D and drawing is not None:
+            drawing.object(data, buttons)
         elif kind == 0x0019 and data in (b"\x00\x00", b"\x01\x00"):
             pass  # WinProtect
         elif kind in (0x001A, 0x001B) and section == 0x10:  # Manual page breaks
@@ -376,3 +499,4 @@ def check_workbook(stream):
             raise ActiveContentError("Unverified binary worksheet record")
     if section is not None or not seen or seen != expected.keys():
         raise ValueError("Incomplete worksheet substreams")
+    return [chart_counts[index] for index in range(len(expected))]

@@ -77,7 +77,7 @@ def edit_table(doc, selection, action):
 
 def selected_data(doc, extension):
     selected = doc.CurrentSelection
-    if extension not in (".xlsx", ".ods") or not hasattr(selected, "getRangeAddress"):
+    if extension not in (".xlsx", ".ods", ".xls") or not hasattr(selected, "getRangeAddress"):
         return None
     area = selected.RangeAddress
     if (selected.Spreadsheet.isProtected() or area.StartColumn == area.EndColumn or

@@ -552,6 +552,7 @@ class Editor:
                 send(event="clean", tab=tab)
 
         def write_document(staged, options):
+            chart_counts = []
             if staged.suffix == ".xls":
                 for sheet in doc.Sheets:
                     cursor = sheet.createCursor()
@@ -559,9 +560,18 @@ class Editor:
                     area = cursor.RangeAddress
                     if area.EndRow >= 65536 or area.EndColumn >= 256:
                         raise ValueError("Worksheet exceeds Excel 97–2003 dimensions")
-                    if sheet.Charts.Count or sheet.getDataPilotTables().Count or sheet.DrawPage.Count:
+                    charts = sheet.Charts
+                    chart_counts.append(charts.Count)
+                    if (sheet.getDataPilotTables().Count or sheet.DrawPage.Count != charts.Count or
+                            any(shape.ShapeType != "com.sun.star.drawing.OLE2Shape" or
+                                shape.CLSID.lower() != "12dcae26-281f-416f-a234-c3086127382e" for shape in sheet.DrawPage) or
+                            any(chart.EmbeddedObject.Diagram.DiagramType != "com.sun.star.chart.BarDiagram" for chart in charts)):
                         raise ValueError("Binary workbook objects need a rich workbook copy")
             doc.storeToURL(staged.as_uri(), options)
+            if any(chart_counts):
+                from binary_sheet import check_xls
+                if check_xls(staged) != chart_counts:
+                    raise ValueError("Binary export omitted a worksheet chart")
             if staged.suffix == ".xlsx":
                 save_captions(staged, doc)
 
@@ -634,11 +644,13 @@ class Editor:
                     result["states"].update(table_states(table_selection(doc)))
                     source = selected_data(doc, ext)
                     result["states"]["column_chart"] = {"enabled": source is not None, "checked": None}
-                    result["states"]["sum_pivot"] = {"enabled": pivot_source(doc, source), "checked": None}
+                    result["states"]["sum_pivot"] = {"enabled": ext != ".xls" and pivot_source(doc, source), "checked": None}
                 return result
             if cmd == "calc_format" and req["action"] == "column_chart":
                 return insert_column_chart(doc, selected_data(doc, ext), req["undo_label"])
             if cmd == "calc_format" and req["action"] == "sum_pivot":
+                if ext == ".xls":
+                    return {"dispatched": False}
                 return insert_sum_pivot(doc, selected_data(doc, ext), req["undo_label"], req["sheet_label"])
             if cmd == "calc_format" and req["action"] in ("autofilter", "sort_ascending", "sort_descending"):
                 return edit_table(doc, table_selection(doc), req["action"])
@@ -749,7 +761,7 @@ class Editor:
             # Calc includes embedded chart models when querying the workbook's
             # modified flag. Reset only charts covered by this successful save,
             # while native input is still disabled.
-            if ext in (".xlsx", ".ods") and doc.isModified():
+            if ext in (".xlsx", ".ods", ".xls") and doc.isModified():
                 for sheet in doc.Sheets:
                     for chart in sheet.Charts:
                         component = chart.EmbeddedObject

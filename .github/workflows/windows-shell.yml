@@ -14,6 +14,8 @@ concurrency:
   group: windows-shell-${{ github.ref }}
   # Preserve the running packaged acceptance and matched-host measurements during relay pushes.
   cancel-in-progress: false
+  # Keep an exact-package harness recheck when a later implementation checkpoint arrives.
+  queue: max
 jobs:
   inputs:
     runs-on: ubuntu-latest
@@ -370,6 +372,7 @@ jobs:
             folder="gui/mixed-$distribution"
             /usr/bin/python3 docs/relay/evidence/r09/linux-calc-baseline/verify.py --edited \
               --budget "$folder/budget-from-template.xlsx" --feature "$folder/edited-features.xlsx"
+            /usr/bin/python3 docs/relay/evidence/r09/linux-xls-chart/verify.py "$folder/reopened-chart.xlsx"
           done
       - name: Independently inspect OpenDocument PDF exports and UTF-8 table round trips
         if: github.head_ref == 'feature/r09-mo-sheets'

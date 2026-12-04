@@ -2,6 +2,7 @@
 from pathlib import Path
 import csv
 import hashlib
+from io import BytesIO
 import os
 import shutil
 from struct import pack, pack_into
@@ -14,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src/windows/shell"), str(ROOT / "src/foundation")]
 from session_files import save_copy, snapshot
 from binary_sheet import (FilterButtons, SharedFormulas, check_conditional_rule, check_tokens,
-                          conditional_region, filter_name, local_sheet_references)
+                          conditional_region, filter_name, local_sheet_references, read_chart)
 from calc_pivot import definitions, load_captions, save_captions
 from delimited import copy_display_values, import_rows, read_rows
 from office_input import ActiveContentError, ExternalLinkError, check_package
@@ -229,6 +230,23 @@ class ShellFilesTest(unittest.TestCase):
         shutil.copyfile(template, wrong)
         with self.assertRaises(ValueError):
             snapshot(wrong, self.session)
+
+    def test_binary_chart_requires_local_series_and_bounded_records(self):
+        def record(kind, data):
+            return pack("<HH", kind, len(data)) + data
+        local = bytes.fromhex("0102000000000b003b00000100020001000100")
+        linked = bytearray(local)
+        linked[9] = 1
+        series = record(0x1003, bytes(12)) + record(0x1017, bytes(6))
+        end = record(0x000A, b"")
+        categories = bytes([2]) + local[1:]
+        read_chart(BytesIO(series + record(0x1051, local) + record(0x1051, categories) + end), [(0, 0)])
+        with self.assertRaises(ExternalLinkError):
+            read_chart(BytesIO(series + record(0x1051, linked) + end), [(0, 0)])
+        for invalid in (record(0x1034, b""), record(0x1002, bytes(2)),
+                        record(0x1051, local[:-1]), record(0x1033, b"") + end):
+            with self.assertRaises(ValueError):
+                read_chart(BytesIO(series + invalid + end), [(0, 0)])
 
     def test_binary_filter_names_resolve_only_to_their_own_worksheets(self):
         references = local_sheet_references(pack("<4H", 1, 0, 1, 1), 2)

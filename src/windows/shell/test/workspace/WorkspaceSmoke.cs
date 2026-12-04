@@ -1825,6 +1825,32 @@ internal static class WorkspaceSmoke
             Require(original.SequenceEqual(File.ReadAllBytes(path)),"Keep binary worksheet source " + kind);
         }
 
+        path=Path.GetFullPath(Path.Combine(fixtures,"..","..","..","docs","relay","evidence",
+            "r09","linux-calc-controls","same.xls"));
+        original=File.ReadAllBytes(path);
+        Require(await shell.OpenDocument(path),"Open binary chart, filter and conditional rules");
+        tab=shell.Current;
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus binary chart worksheet");
+        Key(Keys.Home,true); Key(Keys.Tab); Key(Keys.Down);
+        await WaitForCalcCell(tab,1,1);
+        await NativeKeyboard.TypeText("10",35);
+        Key(Keys.Enter);
+        await Wait(()=>tab.Dirty,"Edit binary chart data");
+        copy=Path.Combine(evidence,"edited-chart.xls");
+        Require(await shell.SaveDocument(tab,copy),"Save binary chart " + shell.LastError);
+        await CloseTemplate(shell,tab,"Close edited binary chart");
+        Require(await shell.OpenDocument(copy),"Reopen same-format chart");
+        rich=Path.Combine(evidence,"reopened-chart.xlsx");
+        Require(await shell.SaveDocument(shell.Current,rich,"save_copy"),"Inspect reopened binary chart");
+        var bar=Part(rich,"xl/charts/chart1.xml");
+        var series=bar.Descendants().Single(x=>x.Name.LocalName=="ser");
+        Require(series.Descendants().Any(x=>x.Name.LocalName=="f" && x.Value.EndsWith("!$B$2:$B$3")) &&
+            series.Descendants().Any(x=>x.Name.LocalName=="numCache" && x.Descendants().Any(v=>v.Name.LocalName=="v" && v.Value=="10")),
+            "Reopened BIFF8 chart retains series range and updated cache");
+        Require(original.SequenceEqual(File.ReadAllBytes(path)),"Editing BIFF8 chart preserves original bytes");
+        await CloseTemplate(shell,shell.Current,"Close reopened binary chart");
+
         path=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","frozen.xls"));
         original=File.ReadAllBytes(path);
         Require(await shell.OpenDocument(path),"Open frozen RTL BIFF8 worksheet");

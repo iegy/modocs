@@ -1,6 +1,12 @@
 # Current handoff — Windows First (2026-12-03)
 
-## Current operator checkpoint
+## Binary chart and package recheck
+
+Protected BIFF8 column chart editing now passes with the original chart/filter/rule/protection control. The binary parser checks passive shape and object records, the embedded chart substream, local worksheet source ranges and chart counts before publication. Editing B2 to 10 retained both chart cache values (10 and 6), SUM=16, the conditional rule, filter and protection. A new column chart also saved and reopened as XLS. Unsupported objects and external chart sources are refused. Run evidence/r09/linux-xls-chart/verify.py against each Windows rich copy. All 44 local tests passed. The chart implementation needs fresh package evidence.
+
+Track the exact-package harness recheck at 47365202840 for the Portable range-selection failure. The 251a67b package exists in 47364463912; the previous pending recheck was automatically superseded before it ran any jobs. The Windows shell queue now retains pending checkpoints so the corrected harness can exercise matching binaries. The original performance measurements are still running.
+
+## Previous operator checkpoint
 
 The 251a67b staged suite passed but its Portable desktop failed to extend the selection for chart creation. The screenshot shows only A1. The advanced workbook saved before this step still passes the independent inspector. Installed did not run. Desktop ZIP digest 0382929044fd52988ea3611bf0cb04ad098ba74b54888bbebf2f117edcaf8c89 matches GitHub. Preserve the package from 47364463912; the 25e0d67 harness-only run 47365202840 can reuse it. Revised implementation requires its own packaged results.
 
