@@ -13,7 +13,7 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src/windows/shell"), str(ROOT / "src/foundation")]
 from session_files import save_copy, snapshot
-from binary_sheet import SharedFormulas
+from binary_sheet import SharedFormulas, check_conditional_rule, conditional_region
 from calc_pivot import definitions, load_captions, save_captions
 from delimited import copy_display_values, import_rows, read_rows
 from office_input import ActiveContentError, ExternalLinkError, check_package
@@ -228,6 +228,25 @@ class ShellFilesTest(unittest.TestCase):
         shutil.copyfile(template, wrong)
         with self.assertRaises(ValueError):
             snapshot(wrong, self.session)
+
+    def test_biff_conditional_ranges_styles_and_both_operands(self):
+        bounds = pack("<4H", 1, 2, 1, 1)
+        region = pack("<HH", 1, 1) + bounds + pack("<H", 1) + bounds
+        self.assertEqual(conditional_region(region), 1)
+        for invalid in (region[:-1], region[:14] + pack("<4H", 0, 2, 1, 1)):
+            with self.assertRaises(ValueError):
+                conditional_region(invalid)
+        number = bytes.fromhex("1e0600")
+        pattern = bytes.fromhex("ffff382000000004951c")
+        compare = pack("<BBHH", 1, 5, 3, 0) + pattern + number
+        between = pack("<BBHH", 1, 1, 3, 3) + pattern + number + number
+        check_conditional_rule(compare)
+        check_conditional_rule(between)
+        for invalid in (compare[:-1], between[:-3], compare + number, compare[:6] + bytes(10) + number):
+            with self.assertRaises(ValueError):
+                check_conditional_rule(invalid)
+        with self.assertRaises(ActiveContentError):
+            check_conditional_rule(between[:-3] + bytes.fromhex("21ffff"))
 
     def test_shared_formula_members_stay_with_their_definition(self):
         # Calc's native BIFF8 layout for adjacent ROUND(A2*B2,2) formulas.

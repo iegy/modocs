@@ -1559,7 +1559,23 @@ internal static class WorkspaceSmoke
             ((string)x.Attribute("rgb") ?? "").EndsWith("157030",StringComparison.OrdinalIgnoreCase)),
             "Original alphabet, neighboring marks, emoji and formatted run survive reopen");
         Require(cells["B1"].Elements().Any(x=>x.Name.LocalName=="f" && x.Value=="1+2"),"Retain adjacent formula");
-        await CloseTemplate(shell,shell.Current,"Close reopened Arabic workbook");
+        var reopened=shell.Current;
+        await shell.FocusTab(reopened);
+        Key(Keys.Home,true);
+        Key(Keys.Right);
+        await WaitForCalcCell(reopened,1,0);
+        Require(!await shell.ArabicEdit("insert","َ") && !reopened.Dirty,"Formula cell rejects text insertion");
+        await Wait(()=>NativeKeyboard.EditorFocused(reopened),"Restore focus after formula cell rejection");
+        await CloseTemplate(shell,reopened,"Close reopened Arabic workbook");
+
+        string locked=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","locked-arabic.xlsx"));
+        byte[] lockedBytes=File.ReadAllBytes(locked);
+        Require(await shell.OpenDocument(locked),"Open protected Arabic worksheet");
+        var protectedTab=shell.Current;
+        await WaitForCalcCell(protectedTab,0,0);
+        Require(!await shell.ArabicEdit("clear",null) && !protectedTab.Dirty,"Locked text rejects diacritic removal");
+        await CloseTemplate(shell,protectedTab,"Close protected Arabic worksheet");
+        Require(lockedBytes.SequenceEqual(File.ReadAllBytes(locked)),"Protected Arabic text fixture stays intact");
     }
 
     static async Task SelectThreeRowTable(DocumentTab tab)
@@ -1732,7 +1748,38 @@ internal static class WorkspaceSmoke
             "Reopened BIFF8 retained the RTL sheet");
         await CloseTemplate(shell,shell.Current,"Close reopened shared formulas");
 
-        path=Path.Combine(Path.GetDirectoryName(path),"frozen.xls");
+        path=Path.GetFullPath(Path.Combine(fixtures,"..","..","..","docs","relay","evidence",
+            "r09","linux-xls-conditional","input.xls"));
+        original=File.ReadAllBytes(path);
+        Require(await shell.OpenDocument(path),"Open conditional BIFF8 worksheet");
+        tab=shell.Current;
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus BIFF8 conditional worksheet");
+        Key(Keys.Home,true);
+        Key(Keys.Right);
+        Key(Keys.Down);
+        Key(Keys.Down);
+        await WaitForCalcCell(tab,1,2);
+        await NativeKeyboard.TypeText("12",35);
+        Key(Keys.Enter);
+        await Wait(()=>tab.Dirty,"Edit value across conditional formatting threshold");
+        copy=Path.Combine(evidence,"conditional.xls");
+        Require(await shell.SaveDocument(tab,copy),"Publish conditional XLS " + shell.LastError);
+        await CloseTemplate(shell,tab,"Close conditional workbook");
+        Require(await shell.OpenDocument(copy),"Reopen conditional workbook");
+        rich=Path.Combine(evidence,"conditional.xlsx");
+        Require(await shell.SaveDocument(shell.Current,rich,"save_copy"),"Inspect conditional XLS rich copy");
+        var conditionSheet=Part(rich,"xl/worksheets/sheet1.xml");
+        var condition=conditionSheet.Descendants().Single(x=>x.Name.LocalName=="conditionalFormatting");
+        var rule=condition.Elements().Single();
+        Require((string)condition.Attribute("sqref")=="B2:B3" && (string)rule.Attribute("operator")=="greaterThan" &&
+            rule.Elements().Single(x=>x.Name.LocalName=="formula").Value=="6" &&
+            conditionSheet.Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")=="B3")
+            .Elements().Any(x=>x.Name.LocalName=="v" && x.Value=="12"),"Conditional rule and edited value survive BIFF8 reopen");
+        Require(original.SequenceEqual(File.ReadAllBytes(path)),"Conditional editing preserves original BIFF8 bytes");
+        await CloseTemplate(shell,shell.Current,"Close reopened conditional workbook");
+
+        path=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","frozen.xls"));
         original=File.ReadAllBytes(path);
         Require(await shell.OpenDocument(path),"Open frozen RTL BIFF8 worksheet");
         copy=Path.Combine(evidence,"frozen.xls");

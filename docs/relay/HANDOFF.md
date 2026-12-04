@@ -1,5 +1,13 @@
 # Current handoff — Windows First (2026-12-03)
 
+## Verified staged Arabic and advanced Sheets outputs
+
+Windows 251a67b staged Sheets passed. GitHub and local staged ZIP hashes match b68ea0823a648b81a9bd00d60540fa20e2af108f74873b7406dfd65c27b39cf2. Independently reopened chart and pivot each retained the budget total/series, the sorted RTL filter had both correct Arabic record pairs and leading zeros, and A1 retained A🟦 مَهندس ۖ سَ beside formula result 3. Desktop and performance are running in 47364463912. Both original run failures are archived separately. The next harness checks formula and locked-cell refusal on Windows. Current Linux conditional-format replay and 42 local tests passed.
+
+## BIFF8 conditional formatting
+
+BIFF8 preflight now reads bounded CondFmt ranges and cell-value comparison rules with pattern formatting, including the fixed font block added when Calc rewrites the file. Both comparison operands use the existing formula validator. A protected same-format edit changed B3 to 12, reopened with the rule B2:B3 > 6, and increased the exact green fill in an independent 96 DPI render from 1,246 to 2,512 pixels. New regression coverage rejects malformed ranges, mismatched lengths and unsupported operands. See evidence/r09/linux-xls-conditional. Windows must verify its own edit/reopen and both distributions. Chart, filter and pivot BIFF8 objects remain under preflight review.
+
 ## Windows range selection and per-format print
 
 Windows 80a43aa passed chart save, clean close and reopen. Its next assertion failed selecting A1:B3 before sorting; the original screenshot shows only A1 selected and the original error reports only the range start. The staged archive SHA-256 is 136b9b3074f143da174a8b39409a3910f4a9eaa87be421881055138b05f3f124. Capture both range endpoints and observe each native Shift+arrow selection before dispatch. The seven-format protected Linux exports were each one page. The packaged suite now compares each actual exported PDF, print snapshot and Microsoft Print to PDF output; keep the existing print and 100-cycle gates. Await the chart/pivot and revised harness runs.

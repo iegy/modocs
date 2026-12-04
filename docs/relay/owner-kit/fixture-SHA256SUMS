@@ -11,3 +11,4 @@ e74d08d9016d958f2119a0f4d741bf943748d5e66c2bc5c9517e1cdcf3c6fa74  docs/relay/evi
 3eb2fbe63895142da770fe8a37267d14d868c575bb7c6f445c6861b6f12e3591  tests/fixtures/windows-sheets/calculations.xls
 417551f4eee07f3a10dd2abfb4bd12b6f486d10788dbf3f60ffa63e00ed5f8f5  tests/fixtures/windows-sheets/frozen.xls
 557b75ba58b56b7520fe2c094c29c48a3a436e5c592f4c060738b0331ae2c145  docs/relay/evidence/r09/linux-calc-arabic/marked.xlsx
+ee53d3d68afe88bc4e365b8abf9d668b19c147eaaaca81096b308f36cd7d1683  tests/fixtures/windows-sheets/locked-arabic.xlsx

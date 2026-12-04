@@ -127,6 +127,38 @@ def check_empty_drawing(data, workbook):
     walk(0, len(data), 0)
 
 
+def conditional_region(data):
+    # CondFmt contains the enclosing rectangle and a list of Ref8U ranges.
+    if len(data) < 14:
+        raise ValueError("Incomplete conditional formatting region")
+    rules, = unpack_from("<H", data)
+    first_row, last_row, first_col, last_col, count = unpack_from("<5H", data, 4)
+    if (not 1 <= rules <= 3 or not count or len(data) != 14 + 8 * count or
+            first_row > last_row or not first_col <= last_col < 256):
+        raise ValueError("Invalid conditional formatting region")
+    for pos in range(14, len(data), 8):
+        top, bottom, left, right = unpack_from("<4H", data, pos)
+        if not (first_row <= top <= bottom <= last_row and first_col <= left <= right <= last_col):
+            raise ValueError("Invalid conditional formatting cell range")
+    return rules
+
+
+def check_conditional_rule(data):
+    # Calc can add a fixed-size DXFFntD (118 bytes) to the pattern when
+    # it rewrites an imported rule. Neither layout includes a number format.
+    formats = {bytes.fromhex("ffff38200000"): 16, bytes.fromhex("ffff38240000"): 134}
+    expression = formats.get(data[6:12])
+    if expression is None or len(data) < expression:
+        raise ValueError("Unsupported binary conditional style")
+    kind, operator, first, second = unpack_from("<BBHH", data)
+    if (kind != 1 or not 1 <= operator <= 8 or not first or
+            (second > 0) != (operator in (1, 2)) or len(data) != expression + first + second):
+        raise ValueError("Invalid binary comparison rule")
+    check_tokens(data[expression:expression + first])
+    if second:
+        check_tokens(data[expression + first:])
+
+
 def check_xls(path):
     import olefile
 
@@ -149,6 +181,7 @@ def check_xls(path):
 def check_workbook(stream):
     section = None
     shared = SharedFormulas()
+    conditional_rules = 0
     expected = set()
     seen = set()
     while header := stream.read(4):
@@ -165,6 +198,12 @@ def check_workbook(stream):
         data = stream.read(size)
         if len(data) != size:
             raise ValueError("Incomplete BIFF record")
+        if conditional_rules:
+            if kind != 0x01B1:
+                raise ValueError("Missing conditional formatting rule")
+            check_conditional_rule(data)
+            conditional_rules -= 1
+            continue
         if shared.anchor is not None and kind != 0x04BC:
             raise ValueError("Expected the shared expression after its anchor")
         if kind == 0x0809:  # BOF
@@ -200,6 +239,8 @@ def check_workbook(stream):
         elif kind == 0x0081 and size == 2:  # WsBool
             if unpack_from("<H", data)[0] & 0x10:
                 raise ActiveContentError("Binary dialog sheet")
+        elif kind == 0x01B0 and section == 0x10:
+            conditional_rules = conditional_region(data)
         elif kind == 0x0006 and section == 0x10:
             shared.formula(data)
         elif kind == 0x04BC and section == 0x10:
