@@ -1313,6 +1313,33 @@ internal static class WorkspaceSmoke
         };
     }
 
+    static async Task CheckSheetFormatPrints(Shell shell,string evidence,string fixtures)
+    {
+        string sources=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets"));
+        var files=new[] { Path.Combine(sources,"budget.xltx"),Path.Combine(evidence,"budget-from-template.xlsx"),
+            Path.Combine(sources,"budget.ots"),Path.Combine(evidence,"edited-budget.ods"),
+            Path.Combine(evidence,"edited-budget.xls"),Path.Combine(evidence,"edited-literal.csv"),
+            Path.Combine(evidence,"edited-literal.tsv") };
+        var launcher=shell.PrintLauncher;
+        try {
+            foreach(string file in files) {
+                byte[] original=File.ReadAllBytes(file);
+                Require(await shell.OpenDocument(file),"Open spreadsheet print source " + file);
+                var tab=shell.Current;
+                string folder=Directory.CreateDirectory(Path.Combine(evidence,"sheet-print",Path.GetExtension(file).Substring(1))).FullName;
+                shell.PrintLauncher=(snapshot,preview)=>new ProcessStartInfo(Application.ExecutablePath,
+                    "virtual-printer \""+snapshot+"\"") {
+                    WorkingDirectory=folder,UseShellExecute=false,RedirectStandardInput=true
+                };
+                Require(await shell.ExportDocument(tab,Path.Combine(folder,"export.pdf")),"Export spreadsheet to PDF " + shell.LastError);
+                await shell.PrintTab(tab,false);
+                Require(File.Exists(Path.Combine(folder,"calc-print-output.pdf")),"Print spreadsheet " + shell.LastError);
+                await CloseTemplate(shell,tab,"Close printed " + Path.GetExtension(file));
+                Require(original.SequenceEqual(File.ReadAllBytes(file)),"Spreadsheet print/export preserves input bytes");
+            }
+        } finally {shell.PrintLauncher=launcher;}
+    }
+
     static async Task CheckPrintLifecycle(Shell shell, string evidence, string fixtures) {
         string source = Path.Combine(fixtures, "calc.xlsx");
         Require(await shell.OpenDocument(source), "Open XLSX for printing");
@@ -1388,16 +1415,19 @@ internal static class WorkspaceSmoke
     static async Task WaitForCalcCell(DocumentTab tab,int column,int row,int? endColumn=null,int? endRow=null)
     {
         var clock=Stopwatch.StartNew();
-        int actualColumn=-1,actualRow=-1;
+        int actualColumn=-1,actualRow=-1,actualEndColumn=-1,actualEndRow=-1;
         do {
             var result=await tab.Editor.Call(new {cmd="calc_selection",tab=tab.Id});
             actualColumn=Convert.ToInt32(result["column"]);
             actualRow=Convert.ToInt32(result["row"]);
-            if(actualColumn==column && actualRow==row && Convert.ToInt32(result["endColumn"])==(endColumn ?? column) &&
-                Convert.ToInt32(result["endRow"])==(endRow ?? row)) return;
+            actualEndColumn=Convert.ToInt32(result["endColumn"]);
+            actualEndRow=Convert.ToInt32(result["endRow"]);
+            if(actualColumn==column && actualRow==row && actualEndColumn==(endColumn ?? column) &&
+                actualEndRow==(endRow ?? row)) return;
             await Task.Delay(40);
         } while(clock.ElapsedMilliseconds<10000);
-        throw new InvalidOperationException(String.Format("Expected cell ({0},{1}), found ({2},{3})",column,row,actualColumn,actualRow));
+        throw new InvalidOperationException(String.Format("Expected range ({0},{1})-({2},{3}), found ({4},{5})-({6},{7})",
+            column,row,endColumn ?? column,endRow ?? row,actualColumn,actualRow,actualEndColumn,actualEndRow));
     }
 
     static async Task CheckCalcTemplate(Shell shell,string evidence,string fixtures)
@@ -1532,6 +1562,18 @@ internal static class WorkspaceSmoke
         await CloseTemplate(shell,shell.Current,"Close reopened Arabic workbook");
     }
 
+    static async Task SelectThreeRowTable(DocumentTab tab)
+    {
+        Key(Keys.Home,true);
+        await WaitForCalcCell(tab,0,0);
+        Key(Keys.Right,false,true);
+        await WaitForCalcCell(tab,0,0,1,0);
+        Key(Keys.Down,false,true);
+        await WaitForCalcCell(tab,0,0,1,1);
+        Key(Keys.Down,false,true);
+        await WaitForCalcCell(tab,0,0,1,2);
+    }
+
     static async Task CheckSortFilterDirection(Shell shell,string evidence)
     {
         string original=Path.Combine(evidence,"sort-source.csv");
@@ -1541,9 +1583,7 @@ internal static class WorkspaceSmoke
         var tab=shell.Current;
         await shell.FocusTab(tab);
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus Arabic sort fixture");
-        Key(Keys.Home,true);
-        Key(Keys.End,true,true);
-        await WaitForCalcCell(tab,0,0,1,2);
+        await SelectThreeRowTable(tab);
         await ClickCalcCommand(shell,tab,"autofilter");
         Key(Keys.Home,true);
         Key(Keys.Down);
@@ -1575,17 +1615,9 @@ internal static class WorkspaceSmoke
         var tab=shell.Current;
         await shell.FocusTab(tab);
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus chart source worksheet");
-        Key(Keys.Home,true);
-        Key(Keys.Right,false,true);
-        Key(Keys.Down,false,true);
-        Key(Keys.Down,false,true);
-        await WaitForCalcCell(tab,0,0,1,2);
+        await SelectThreeRowTable(tab);
         await ClickCalcCommand(shell,tab,"column_chart");
-        Key(Keys.Home,true);
-        Key(Keys.Right,false,true);
-        Key(Keys.Down,false,true);
-        Key(Keys.Down,false,true);
-        await WaitForCalcCell(tab,0,0,1,2);
+        await SelectThreeRowTable(tab);
         await ClickCalcCommand(shell,tab,"sum_pivot");
         string output=Path.Combine(evidence,"created-chart-pivot.xlsx");
         Require(await shell.SaveDocument(tab,output),"Save created chart " + shell.LastError);
@@ -1779,8 +1811,7 @@ internal static class WorkspaceSmoke
         await CloseTemplate(shell,tab,"Close edited ODS");
         Require(await shell.OpenDocument(copy),"Reopen edited ODS " + shell.LastError);
         string pdf=Path.Combine(evidence,"edited-budget.pdf");
-        await shell.Current.Editor.Call(new {cmd="export_pdf",tab=shell.Current.Id,path=pdf});
-        Require(File.Exists(pdf),"Export reopened ODS to PDF");
+        Require(await shell.ExportDocument(shell.Current,pdf),"Export reopened ODS to PDF " + shell.LastError);
         Capture(shell,evidence,"reopened-ods");
         await CloseTemplate(shell,shell.Current,"Close reopened ODS budget");
     }
@@ -1821,6 +1852,7 @@ internal static class WorkspaceSmoke
         await CheckChartPivotCreation(shell,evidence,fixtures);
         await CheckSortFilterDirection(shell,evidence);
         await CheckArabicCell(shell,evidence,fixtures);
+        await CheckSheetFormatPrints(shell,evidence,fixtures);
         await CheckPrintLifecycle(shell,evidence,fixtures);
         await CheckNew(shell,evidence);
         await CheckImage(shell,evidence);

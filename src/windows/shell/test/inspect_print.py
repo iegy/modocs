@@ -51,6 +51,25 @@ def verify(source, printed, temp, spreadsheet=False):
                 raise ValueError("Print glyph coverage")
 
 
+def verify_sheet_formats(root, temp):
+    for distribution in ("installed", "portable"):
+        folder = root / f"mixed-{distribution}" / "sheet-print"
+        for ext in ("xlsx", "xltx", "ods", "ots", "xls", "csv", "tsv"):
+            evidence = folder / ext
+            exported = evidence / "export.pdf"
+            text = subprocess.check_output(["pdftotext", "-layout", str(exported), "-"], text=True)
+            if ext in ("csv", "tsv"):
+                markers = ("Edited", "00123", "=1+2", "007")
+            else:
+                markers = ("Materials", "Total", "16.00" if ext in ("ods", "xls") else "13.00")
+            for marker in markers:
+                if marker not in text:
+                    raise ValueError(f"{distribution} {ext} export lost {marker}")
+            verify(exported, evidence / "calc-print-source.pdf", temp, spreadsheet=True)
+            verify(exported, evidence / "calc-print-output.pdf", temp, spreadsheet=True)
+            print("PASS export and virtual print", distribution, ext, flush=True)
+
+
 def count_preview_changes(first, second):
     if first.size != second.size:
         raise ValueError("Preview window geometry changed while paging")
@@ -95,6 +114,9 @@ def verify_writer(root, temp):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
+        if sys.argv[1] == "--sheets":
+            verify_sheet_formats(Path(sys.argv[2]), Path(folder))
+            sys.exit(0)
         if sys.argv[1] == "--writer":
             verify_writer(Path(sys.argv[2]), Path(folder))
             sys.exit(0)

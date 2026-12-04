@@ -1,5 +1,9 @@
 # Current handoff — Windows First (2026-12-03)
 
+## Windows range selection and per-format print
+
+Windows 80a43aa passed chart save, clean close and reopen. Its next assertion failed selecting A1:B3 before sorting; the original screenshot shows only A1 selected and the original error reports only the range start. The staged archive SHA-256 is 136b9b3074f143da174a8b39409a3910f4a9eaa87be421881055138b05f3f124. Capture both range endpoints and observe each native Shift+arrow selection before dispatch. The seven-format protected Linux exports were each one page. The packaged suite now compares each actual exported PDF, print snapshot and Microsoft Print to PDF output; keep the existing print and 100-cycle gates. Await the chart/pivot and revised harness runs.
+
 ## Chart and pivot creation
 
 Sheet tools now creates a column chart from a rectangular header-and-category selection and a SUM pivot from two columns on a new summary sheet. The release-matched controller produced protected XLSX and ODS copies, and reopened both charts and pivots. Native Undo/Redo restored created objects. Independent XLSX inspection found the source series and grand total 17. The Windows staged and both packaged suites now create a chart and pivot from budget.xltx and inspect the saved output. See evidence/r09/linux-chart-pivot-tools and SHEET-11. The preceding chart dirty-close candidate is running at 47363883923; preserve its separate results.

@@ -365,6 +365,7 @@ jobs:
         if: github.head_ref == 'feature/r09-mo-sheets'
         run: |
           sudo apt-get install -y python3-openpyxl
+          /usr/bin/python3 src/windows/shell/test/inspect_print.py --sheets gui
           for distribution in installed portable; do
             folder="gui/mixed-$distribution"
             /usr/bin/python3 docs/relay/evidence/r09/linux-calc-baseline/verify.py --edited \
