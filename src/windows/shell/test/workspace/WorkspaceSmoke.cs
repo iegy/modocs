@@ -186,6 +186,9 @@ internal static class WorkspaceSmoke
         foreach (var card in cards)
             Require(card.CanSelect && card.AccessibilityObject.Name == card.Text &&
                 card.AccessibilityObject.Role == AccessibleRole.PushButton, "Keyboard-accessible template button " + card.Text);
+        var editors=Children(shell).OfType<DashboardButton>().Where(card=>card.Visible && !(card is TemplateButton)).ToArray();
+        Require(editors.Length==6 && editors.All(card=>card.CanSelect && card.AccessibilityObject.Name==card.Text),
+            "Dashboard exposes six real editor routes with keyboard-accessible names");
         Require(Item(shell, arabic ? "بحث عن أداة" : "Find a tool").AccessibilityObject.Name.Length > 0, "Accessible command finder");
     }
 
@@ -297,7 +300,7 @@ internal static class WorkspaceSmoke
 
     static bool ShowsFile(Button button, string path)
     {
-        return button.Visible && button.Text == Path.GetFileName(path) + "     " + Path.GetDirectoryName(path);
+        return button.Visible && button.Text == Path.GetFileName(path) && Object.Equals(button.Tag,path);
     }
 
     static async Task Exercise(Shell shell, string evidence)

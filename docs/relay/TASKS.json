@@ -336,7 +336,8 @@
         "The owner confirmed PR #18 as the coordination channel and asked to preserve the first boards and pause major implementation and speculative design work. Check for newer review instructions at each checkpoint. https://github.com/iegy/modocs/pull/18#issuecomment-7409528158",
         "Owner-approved Arabic Home, Writer and Sheets concepts and original README are preserved under design/r07.3/approved/ at verified remote SHA d323d17dfe62e35fa945c250fa7097e41fa93f05. https://github.com/iegy/modocs/pull/18#issuecomment-7409818133",
         "R07.3-FEASIBILITY.md completes the bounded inventory. It maps shell and tab reuse, known Writer/Calc native commands and limits, toolbar visibility parity, asset licensing, localization and accessibility to code and existing test evidence.",
-        "Owner authorized native implementation. The shared attribution footer, token updates and native vector icons are implemented; Windows GUI evidence is pending. Next build Home, document navigation and contextual command layout. https://github.com/iegy/modocs/pull/18#issuecomment-7410601752"
+        "Owner authorized native implementation. The shared attribution footer, token updates and native vector icons are implemented; Windows GUI evidence is pending. Next build Home, document navigation and contextual command layout. https://github.com/iegy/modocs/pull/18#issuecomment-7410601752",
+        "Native Home adds six current editor routes, local file search, real quick actions, compact recent/favorites, templates and live appearance status. Reader routes use filtered pickers. C# 5 x64 app and smoke harness compile and 35 local tests pass. Next build tab chrome and compact/expanded tools; packaged Windows evidence is pending."
       ],
       "blocker": null
     },

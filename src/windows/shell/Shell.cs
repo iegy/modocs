@@ -589,6 +589,15 @@ internal sealed partial class Shell : Form
         finally { exportResult = null; RefreshUI(); }
     }
 
+    async Task PickDocuments(string filter=null)
+    {
+        if (closing) return;
+        using (var dialog = new OpenFileDialog { Multiselect = true, Filter = filter ??
+            L("Supported files")+"|*.docx;*.odt;*.rtf;*.doc;*.dotx;*.ott;*.xlsx;*.pptx;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
+            if (dialog.ShowDialog(this)==DialogResult.OK)
+                foreach (string file in dialog.FileNames) await OpenDocument(file);
+    }
+
     internal async Task Command(string action)
     {
         if (closing) return;
@@ -631,12 +640,8 @@ internal sealed partial class Shell : Form
                     if (box.ShowDialog(this) == DialogResult.OK && box.Tag != null) await OpenDocument(null, (string)box.Tag);
                 }
                 break;
-            case "open":
-                using (var dialog = new OpenFileDialog { Multiselect = true,
-                    Filter = L("Supported files") + "|*.docx;*.odt;*.rtf;*.doc;*.dotx;*.ott;*.xlsx;*.pptx;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
-                    if (dialog.ShowDialog(this) == DialogResult.OK)
-                        foreach (string file in dialog.FileNames) await OpenDocument(file);
-                break;
+            case "open": await PickDocuments(); break;
+            case "findFile": await FindHomeFile(); break;
             case "save":
             case "saveAs":
             case "copy":

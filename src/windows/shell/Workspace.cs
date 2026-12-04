@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -36,50 +37,61 @@ internal sealed class WorkspaceSettings
     }
 }
 
-// A focusable Windows button with a format preview. Native keyboard and
-// accessibility behavior comes from Button; the diagram is decorative.
-internal sealed class TemplateButton : Button
+// Native Button owns focus, activation and its accessibility peer. Paint only the tile.
+internal class DashboardButton : Button
 {
-    readonly string format, kind;
-    readonly Color accent, surface, ink;
+    readonly string detail;
+    readonly WorkspaceIcons.Kind icon;
+    readonly Color accent, surface, outline, selection;
     bool hover;
-    public TemplateButton(string name,string type,Color background,Color foreground,bool dark)
+
+    internal DashboardButton(string title, string detail, WorkspaceIcons.Kind icon, Color accent,
+        Color surface, Color ink, Color outline, Color selection)
     {
-        Text=AccessibleName=name; kind=type;
-        format=type=="budget"?"XLSX":type=="slides"?"PPTX":"DOCX";
-        AccessibleDescription=format; surface=BackColor=background;ink=ForeColor=foreground;
+        Text=AccessibleName=title;
+        AccessibleDescription=this.detail=detail;
         AccessibleRole=AccessibleRole.PushButton;
-        var formatInk=type=="budget"?(dark?Color.MediumAquamarine:Color.SeaGreen):
-            type=="slides"?(dark?Color.LightSalmon:Color.Sienna):(dark?Color.LightSkyBlue:Color.FromArgb(35,60,156));
-        accent=WorkspaceTheme.Contrast(formatInk,surface)>=4.5 ? formatInk : ink;
-        FlatStyle=FlatStyle.Flat;Margin=new Padding(4);Size=new Size(164,110);
+        this.icon=icon; this.accent=accent; this.outline=outline; this.selection=selection;
+        this.surface=BackColor=surface; ForeColor=ink;
+        FlatStyle=FlatStyle.Flat; Margin=new Padding(4); Size=new Size(130,76);
         SetStyle(ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint,true);
     }
-    protected override void OnMouseEnter(EventArgs e) {hover=true;Invalidate();base.OnMouseEnter(e);}
-    protected override void OnMouseLeave(EventArgs e) {hover=false;Invalidate();base.OnMouseLeave(e);}
+
+    protected override void OnMouseEnter(EventArgs e) { hover=true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { hover=false; Invalidate(); base.OnMouseLeave(e); }
+
     protected override void OnPaint(PaintEventArgs e)
     {
-        var g=e.Graphics;g.Clear(surface);
+        var g=e.Graphics;
+        g.SmoothingMode=SmoothingMode.AntiAlias;
         bool rtl=RightToLeft==RightToLeft.Yes;
-        int x=rtl?Width-43:15;
-        using(var outline=new Pen(hover||Focused?accent:Color.FromArgb(150,155,170)))
-        using(var strokes=new Pen(accent,2)) {
-            g.DrawRectangle(outline,0,0,Width-1,Height-1);
-            g.DrawLine(strokes,1,1,Width-2,1);
-            if(kind=="slides") {
-                g.DrawRectangle(strokes,x,18,29,18);g.DrawLine(strokes,x+14,37,x+14,42);g.DrawLine(strokes,x+8,42,x+20,42);
-            } else {
-                g.DrawRectangle(strokes,x,14,24,28);
-                for(int i=0;i<3;i++) g.DrawLine(strokes,x+4,21+6*i,x+19,21+6*i);
-                if(kind=="budget") g.DrawLine(strokes,x+12,18,x+12,38);
-            }
+        float scale=DeviceDpi/96f;
+        int inset=(int)Math.Round(10*scale);
+        int line=Font.Height;
+        var background=hover || Focused ? selection : surface;
+        g.Clear(Parent==null ? surface : Parent.BackColor);
+        using(var fill=new SolidBrush(background))
+        using(var border=new Pen(Focused ? accent : outline))
+        using(var shape=WorkspaceStripRenderer.Rounded(new Rectangle(1,1,Width-3,Height-3),6*scale)) {
+            g.FillPath(fill,shape);
+            g.DrawPath(border,shape);
         }
+        var position=new Point(rtl ? Width-inset-(int)Math.Round(20*scale) : inset,inset);
+        WorkspaceIcons.Paint(g,icon,accent,position,scale);
         var flags=TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix;
         if(rtl) flags|=TextFormatFlags.RightToLeft|TextFormatFlags.Right;
-        TextRenderer.DrawText(g,Text,Font,new Rectangle(13,49,Width-26,30),ink,flags);
-        TextRenderer.DrawText(g,format,Font,new Rectangle(13,77,Width-26,24),accent,flags);
-        if(Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g,new Rectangle(4,4,Width-8,Height-8),ink,surface);
+        TextRenderer.DrawText(g,Text,Font,new Rectangle(inset,Height-inset-2*line,Width-2*inset,line),ForeColor,flags);
+        TextRenderer.DrawText(g,detail,Font,new Rectangle(inset,Height-inset-line,Width-2*inset,line),accent,flags);
+        if(Focused && ShowFocusCues)
+            ControlPaint.DrawFocusRectangle(g,new Rectangle(4,4,Width-8,Height-8),ForeColor,background);
     }
+}
+
+internal sealed class TemplateButton : DashboardButton
+{
+    internal TemplateButton(string title, string format, WorkspaceIcons.Kind icon, Color accent,
+        Color surface, Color ink, Color outline, Color selection)
+        : base(title,format,icon,accent,surface,ink,outline,selection) { }
 }
 
 // Keep the text and background paired when Windows highlights a dark toolbar
@@ -132,6 +144,18 @@ internal sealed class WorkspaceStripRenderer : ToolStripSystemRenderer
     {
         using(var brush=new SolidBrush(selectedSurface)) e.Graphics.FillRectangle(brush,new Rectangle(Point.Empty,e.Item.Size));
     }
+    internal static GraphicsPath Rounded(Rectangle bounds,float radius)
+    {
+        var path=new GraphicsPath();
+        float diameter=Math.Min(radius*2,Math.Min(bounds.Width,bounds.Height));
+        if (diameter<=1) { path.AddRectangle(bounds); return path; }
+        path.AddArc(bounds.Left,bounds.Top,diameter,diameter,180,90);
+        path.AddArc(bounds.Right-diameter,bounds.Top,diameter,diameter,270,90);
+        path.AddArc(bounds.Right-diameter,bounds.Bottom-diameter,diameter,diameter,0,90);
+        path.AddArc(bounds.Left,bounds.Bottom-diameter,diameter,diameter,90,90);
+        path.CloseFigure();
+        return path;
+    }
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
         if (Highlighted(e.Item)) e.TextColor = selectedInk;
@@ -148,6 +172,7 @@ internal sealed partial class Shell
     readonly ToolStripLabel section = new ToolStripLabel();
     readonly ToolStripButton homeLink = new ToolStripButton(), findLink = new ToolStripButton(), settingsLink = new ToolStripButton();
     readonly ToolStripButton star = new ToolStripButton();
+    readonly ToolStripStatusLabel homeAppearance = new ToolStripStatusLabel();
     readonly WorkspaceStripRenderer workspaceRenderer = new WorkspaceStripRenderer();
     bool dark, highContrast, homeSelected, homeDirty = true;
     WorkspaceTheme theme;
@@ -170,6 +195,7 @@ internal sealed partial class Shell
         section.Margin = new Padding(6,0,12,0);
         header.Items.AddRange(new ToolStripItem[] { wordmark, homeLink, findLink, settingsLink });
         header.Renderer = tools.Renderer = status.Renderer = workspaceRenderer;
+        status.Items.Insert(2,homeAppearance);
         tabs.SetStripRenderer(workspaceRenderer);
         tabContext.Renderer=workspaceRenderer;
         tools.Items.Insert(0,section);
@@ -180,7 +206,7 @@ internal sealed partial class Shell
         InitWriterTools();
         RefreshGlyphs();
         SystemEvents.UserPreferenceChanged += SystemAppearanceChanged;
-        Disposed += delegate { SystemEvents.UserPreferenceChanged -= SystemAppearanceChanged; };
+        Disposed += delegate { SystemEvents.UserPreferenceChanged -= SystemAppearanceChanged; homePaths.Dispose(); };
         InitArabic();
         arabicMenu.DropDown.Renderer=tabsLink.DropDown.Renderer=viewLink.DropDown.Renderer=workspaceRenderer;
         header.TabStop = tools.TabStop = true;
@@ -243,6 +269,8 @@ internal sealed partial class Shell
         home.BackColor=BackColor=Canvas; tools.BackColor=Card;
         tools.ForeColor=Ink;
         StyleFooter(status);
+        homeAppearance.Visible=showHome;
+        homeAppearance.Text=L(theme.Name)+" · "+L(dark ? "Dark" : "Light");
         if(tools.OverflowButton.HasDropDownItems) tools.OverflowButton.DropDown.Renderer=workspaceRenderer;
         tabs.BackColor=Canvas;
         foreach (var page in tabs.Pages) page.BackColor=page.Surface.BackColor=Canvas;
@@ -294,49 +322,135 @@ internal sealed partial class Shell
     void BuildHome()
     {
         home.SuspendLayout();
+        homePaths.RemoveAll();
         while (home.Controls.Count > 0) home.Controls[0].Dispose();
-        var stack=new TableLayoutPanel { Dock=DockStyle.Top, AutoSize=true, ColumnCount=1, GrowStyle=TableLayoutPanelGrowStyle.AddRows };
-        stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        var stack=HomeStack();
+        stack.Dock=DockStyle.Top;
         home.Controls.Add(stack);
-        AddHeading(stack,L("Document workspace"),21);
-        AddHeading(stack,L("Start from a template"),12);
-        var cards=new FlowLayoutPanel { AutoSize=true,Dock=DockStyle.Fill,WrapContents=true };
-        stack.Controls.Add(cards);
-        foreach (string key in new[]{"blank","minutes","budget","slides"}) {
-            string template=key;
-            var card=new TemplateButton(TemplateLabel(key),key,Card,Ink,dark);
-            card.Click+=async delegate { await OpenDocument(null,template); };
-            cards.Controls.Add(card);
-        }
-        AddHeading(stack,L("Favorites"),13);
-        AddFiles(stack,"Favorites",L("Star an open document to keep it here."));
-        AddHeading(stack,L("Recent files"),13);
-        AddFiles(stack,"Recent",L("Files you open will appear here."));
-        if (tabs.Pages.Count>0) {
+
+        var hero=HomeStack();
+        hero.Name="homeHero";
+        hero.Padding=new Padding(12,8,12,10);
+        hero.BackColor=Card;
+        stack.Controls.Add(hero);
+        AddHeading(hero,L("Document workspace"),23);
+        var quick=AddCardRow(hero);
+        var create=HomeCommand(quick,"new",L("Create a document"));
+        create.BackColor=SelectionSurface;
+        HomeCommand(quick,"open",L("Open…"));
+        HomeCommand(quick,"findFile",L("Find a local file"));
+        if(tabs.Pages.Count>0) {
             var back=HomeButton(L("Return to document"),false);
             back.Click+=async delegate { homeSelected=false; RefreshUI(); await FocusTab(Current); };
-            stack.Controls.Add(back);
+            quick.Controls.Add(back);
         }
-        var recover = HomeButton(L("Recover a document…"), false);
-        recover.Click += async delegate { await RestoreCopy(); };
-        stack.Controls.Add(recover);
-        var about = HomeButton(L("About MoDocs"), false);
-        about.Click += delegate {
-            using (var box = Dialog(about.Text)) {
-                var layout = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Padding = new Padding(12) };
-                layout.Controls.Add(new Label { Text = "MoDocs", AutoSize = true });
-                var logs = HomeButton(L("Export error log…"), false);
-                logs.Click += delegate { ExportErrorLog(); };
-                layout.Controls.Add(logs);
-                box.Controls.Add(layout);
-                box.Controls.Add(CreateFooter());
-                Colorize(box);
-                box.ShowDialog(this);
-            }
-        };
-        stack.Controls.Add(about);
+
+        AddHeading(stack,L("Editors"),13);
+        var editors=AddCardRow(stack);
+        AddEditorCard(editors,"Mo Writer","DOCX · ODT",WorkspaceIcons.Kind.Document,Color.RoyalBlue,"blank",null);
+        AddEditorCard(editors,"Mo Sheets","XLSX",WorkspaceIcons.Kind.Sheet,Color.SeaGreen,"sheet",null);
+        AddEditorCard(editors,"Mo Slides","PPTX",WorkspaceIcons.Kind.Slide,Color.Sienna,"presentation",null);
+        AddEditorCard(editors,"Mo PDF","PDF",WorkspaceIcons.Kind.Pdf,Color.Firebrick,null,L("PDF files")+"|*.pdf");
+        AddEditorCard(editors,"Mo Image","PNG · JPG",WorkspaceIcons.Kind.Image,Color.Teal,null,L("Images")+"|*.png;*.jpg;*.jpeg");
+        AddEditorCard(editors,"Mo Text","TXT",WorkspaceIcons.Kind.Document,Color.SlateBlue,"text",null);
+
+        var lists=new TableLayoutPanel { AutoSize=true,Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=new Padding(0) };
+        lists.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,60));
+        lists.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,40));
+        var recent=HomeStack();
+        var favorites=HomeStack();
+        lists.Controls.Add(recent,0,0); lists.Controls.Add(favorites,1,0);
+        stack.Controls.Add(lists);
+        AddHeading(recent,L("Recent files"),13);
+        AddFiles(recent,"Recent",L("Files you open will appear here."));
+        AddHeading(favorites,L("Favorites"),13);
+        AddFiles(favorites,"Favorites",L("Star an open document to keep it here."));
+
+        AddHeading(stack,L("Start from a template"),13);
+        var templates=AddCardRow(stack);
+        foreach (string key in new[]{"blank","minutes","budget","slides"}) {
+            string template=key;
+            var ext=NewDocumentExtension(template);
+            var icon=ext==".xlsx" ? WorkspaceIcons.Kind.Sheet : ext==".pptx" ? WorkspaceIcons.Kind.Slide : WorkspaceIcons.Kind.Document;
+            var accent=ext==".xlsx" ? Color.SeaGreen : ext==".pptx" ? Color.Sienna : Color.RoyalBlue;
+            AddDashboardCard(templates,template,new TemplateButton(TemplateLabel(key),ext.Substring(1).ToUpperInvariant(),icon,
+                HomeAccent(accent),Card,Ink,OutlineSurface,SelectionSurface),async delegate { await OpenDocument(null,template); });
+        }
+
+        AddHeading(stack,L("Local tools"),13);
+        var utilities=AddCardRow(stack);
+        var recover=HomeButton(L("Recover a document…"),false);
+        recover.Click+=async delegate { await RestoreCopy(); };
+        utilities.Controls.Add(recover);
+        HomeCommand(utilities,"convert",L("Convert external file…"));
+        var about=HomeButton(L("About MoDocs"),false);
+        about.Name="about";
+        about.Click+=delegate { ShowAbout(); };
+        utilities.Controls.Add(about);
         home.ResumeLayout(true);
     }
+
+    readonly ToolTip homePaths=new ToolTip();
+
+    Color SelectionSurface { get { return highContrast ? SystemColors.Window : theme.Selection(dark); } }
+    Color OutlineSurface { get { return highContrast ? SystemColors.WindowText : theme.Outline(dark); } }
+    Color HomeAccent(Color accent) { return highContrast ? Ink : WorkspaceTheme.ReadableAccent(accent,Card); }
+
+    static TableLayoutPanel HomeStack()
+    {
+        var stack=new TableLayoutPanel { Dock=DockStyle.Fill,AutoSize=true,ColumnCount=1,GrowStyle=TableLayoutPanelGrowStyle.AddRows };
+        stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        return stack;
+    }
+
+    static FlowLayoutPanel AddCardRow(TableLayoutPanel parent)
+    {
+        var row=new FlowLayoutPanel { AutoSize=true,Dock=DockStyle.Fill,WrapContents=true,Margin=new Padding(0,0,0,5) };
+        parent.Controls.Add(row);
+        return row;
+    }
+
+    Button HomeCommand(Control parent,string action,string label)
+    {
+        var button=HomeButton(label,false);
+        button.Name=action;
+        button.Click+=async delegate { await Command(action); };
+        parent.Controls.Add(button);
+        return button;
+    }
+
+    void AddEditorCard(Control row,string name,string format,WorkspaceIcons.Kind icon,Color accent,string template,string filter)
+    {
+        var card=new DashboardButton(L(name),format,icon,HomeAccent(accent),Card,Ink,OutlineSurface,SelectionSurface);
+        AddDashboardCard(row, name, card, async delegate {
+            if (template!=null) await OpenDocument(null,template);
+            else await PickDocuments(filter);
+        });
+    }
+
+    static void AddDashboardCard(Control row,string name,DashboardButton card,EventHandler activate)
+    {
+        card.Name=name;
+        card.Click+=activate;
+        row.Controls.Add(card);
+    }
+
+    void ShowAbout()
+    {
+        using (var box=Dialog(L("About MoDocs"))) {
+            box.Name="WorkspaceAbout";
+            var layout=new FlowLayoutPanel { Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,Padding=new Padding(12) };
+            layout.Controls.Add(new Label { Text="MoDocs",AutoSize=true });
+            var logs=HomeButton(L("Export error log…"),false);
+            logs.Click+=delegate { ExportErrorLog(); };
+            layout.Controls.Add(logs);
+            box.Controls.Add(layout);
+            box.Controls.Add(CreateFooter());
+            Colorize(box);
+            box.ShowDialog(this);
+        }
+    }
+
     static string NewDocumentExtension(string template) {
         switch (template) {
             case "sheet": case "budget": return ".xlsx";
@@ -364,24 +478,47 @@ internal sealed partial class Shell
         }
     }
     void AddHeading(TableLayoutPanel panel,string text,float size) {
-        var label=new Label {Text=text,ForeColor=Ink,AutoSize=true,Margin=new Padding(4,12,4,7),Font=new Font("Segoe UI",size,FontStyle.Bold)};
+        var font=new Font(Font.FontFamily,size,FontStyle.Bold);
+        var label=new Label { Text=text,ForeColor=Ink,AutoSize=true,Margin=new Padding(4,10,4,6),Font=font };
+        label.Disposed+=delegate { font.Dispose(); };
         panel.Controls.Add(label);
     }
     Button HomeButton(string text,bool tile) {
         var button=new Button {Text=text,AccessibleName=text,AutoSize=true,FlatStyle=FlatStyle.Flat,BackColor=Card,ForeColor=Ink,
             AutoSizeMode=AutoSizeMode.GrowAndShrink,Padding=new Padding(12,tile?14:5,12,tile?14:5),Margin=new Padding(3)};
-        button.FlatAppearance.BorderColor=AccentInk(Card);
+        button.FlatAppearance.BorderColor=OutlineSurface;
         return button;
     }
     void AddFiles(TableLayoutPanel stack,string name,string hint) {
         var paths=WorkspaceSettings.Paths(name);
         if(paths.Length==0) { stack.Controls.Add(new Label {Text=hint,ForeColor=Ink,AutoSize=true,Margin=new Padding(5,3,5,8)}); return; }
-        foreach(var path in paths) {
+        foreach(var path in paths.Take(5)) {
             string file=path;
-            var item=HomeButton(Path.GetFileName(file)+"     "+Path.GetDirectoryName(file),false);
+            var item=HomeButton(Path.GetFileName(file),false);
+            item.Tag=file;
+            item.AutoEllipsis=true;
+            item.AutoSize=false;
+            item.Height=Font.Height+14;
+            item.Dock=DockStyle.Top;
+            item.RightToLeft=RightToLeft.No;
+            item.TextAlign=arabic ? ContentAlignment.MiddleRight : ContentAlignment.MiddleLeft;
+            homePaths.SetToolTip(item,file);
             item.Click+=async delegate { await OpenDocument(file); };
             stack.Controls.Add(item);
         }
+        if(paths.Length>5) {
+            var more=HomeButton(L("Show all files"),false);
+            more.Click+=async delegate { await FindHomeFile(name); };
+            stack.Controls.Add(more);
+        }
+    }
+
+    async System.Threading.Tasks.Task FindHomeFile(string category=null) {
+        var sources=category==null ? new[]{"Favorites","Recent"} : new[]{category};
+        var items=sources.SelectMany(WorkspaceSettings.Paths).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(path=>new KeyValuePair<string,string>(path,Path.GetFileName(path)+"   "+Path.GetDirectoryName(path))).ToList();
+        string file=FindChoice(L("Find a local file"),L("Matching files"),items,"HomeFileSearch");
+        if(file!=null) await OpenDocument(file);
     }
     void Settings()
     {
@@ -496,6 +633,7 @@ internal sealed partial class Shell
             .Select(x=>new KeyValuePair<string,string>(x.Key,x.Value.Text)).ToList();
         items.Add(new KeyValuePair<string,string>("settings",settingsLink.Text));
         items.Add(new KeyValuePair<string,string>("home",homeLink.Text));
+        if (home.Visible) items.Add(new KeyValuePair<string,string>("findFile",L("Find a local file")));
         if(arabicMenu.Available && arabicMenu.Enabled) items.Add(new KeyValuePair<string,string>("arabic","Mo Arabic · "+L("Text tools")));
         if(CanUseWriterTools(Current)) {
             items.Add(new KeyValuePair<string,string>("writerTable",L("Insert table…")));

@@ -40,16 +40,23 @@ internal static class WorkspaceIcons
     internal static void Set(ToolStripButton button, Kind kind, Color ink)
     {
         var image = new Bitmap(40, 40);
-        using (var graphics = Graphics.FromImage(image))
-        using (var pen = new Pen(ink, 1.65f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round }) {
-            graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            graphics.ScaleTransform(2, 2);
-            Draw(graphics, pen, kind);
-        }
+        using (var graphics = Graphics.FromImage(image)) Paint(graphics, kind, ink, Point.Empty, 2);
         var previous = button.Image;
         button.Image = image;
         if (previous != null) previous.Dispose();
         button.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText;
+    }
+
+    internal static void Paint(Graphics graphics, Kind kind, Color ink, Point origin, float scale)
+    {
+        var state = graphics.Save();
+        using (var pen = new Pen(ink, 1.65f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round }) {
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.TranslateTransform(origin.X, origin.Y);
+            graphics.ScaleTransform(scale, scale);
+            Draw(graphics, pen, kind);
+        }
+        graphics.Restore(state);
     }
 
     static void Line(Graphics g, Pen p, params Point[] points) { g.DrawLines(p, points); }
