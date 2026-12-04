@@ -1,5 +1,5 @@
 """Bounded preflight of passive Excel 97–2003 worksheet streams."""
-from struct import unpack_from
+from struct import pack, unpack_from
 
 from office_input import ActiveContentError, ExternalLinkError
 
@@ -23,7 +23,7 @@ FUNCTIONS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 17, 18, 19, 20, 21, 22,
              69, 70, 71, 72, 73, 74, 97, 98, 99, 100, 101, 109, 115, 116, 117}
 
 
-def check_tokens(record, *, shared=False):
+def check_tokens(record, *, shared=False, local_references=0):
     pos = 0
     while pos < len(record):
         token = record[pos]
@@ -43,6 +43,10 @@ def check_tokens(record, *, shared=False):
             pos += 3  # Optimized SUM attribute.
         elif kind in (0x1C, 0x1D, 0x1E, 0x1F, 0x24, 0x25):
             pos += {0x1C: 1, 0x1D: 1, 0x1E: 2, 0x1F: 8, 0x24: 4, 0x25: 8}[kind]
+        elif kind in (0x3A, 0x3B):  # Ref3d and Area3d must resolve within this workbook.
+            if pos + 2 > len(record) or unpack_from("<H", record, pos)[0] >= local_references:
+                raise ExternalLinkError("Unknown binary worksheet reference")
+            pos += 6 if kind == 0x3A else 10
         elif shared and kind in (0x2C, 0x2D):
             pos += 4 if kind == 0x2C else 8  # Relative cell or range in a shared expression.
         elif kind == 0x17 and pos + 2 <= len(record) and record[pos+1] in (0, 1):
@@ -60,12 +64,12 @@ class SharedFormulas:
         self.anchor = None
         self.groups = {}
 
-    def formula(self, record):
+    def formula(self, record, local_references=0):
         if len(record) <= 22 or unpack_from("<H", record, 20)[0] != len(record) - 22:
             raise ValueError("Unsupported or incomplete binary formula")
         tokens = record[22:]
         if not unpack_from("<H", record, 14)[0] & 8:
-            check_tokens(tokens)
+            check_tokens(tokens, local_references=local_references)
             return
         if len(tokens) != 5 or tokens[0] != 1:
             raise ValueError("Invalid shared formula reference")
@@ -86,7 +90,7 @@ class SharedFormulas:
         else:
             self.groups[anchor] = (last_row, last_col, cell, remaining - 1)
 
-    def definition(self, record):
+    def definition(self, record, local_references=0):
         if self.anchor is None or len(record) <= 10:
             raise ValueError("Unexpected shared formula definition")
         first_row, last_row, first_col, last_col, reserved, count, size = unpack_from("<HHBBBBH", record)
@@ -95,7 +99,7 @@ class SharedFormulas:
                 reserved or not 1 <= count <= (last_row-first_row+1)*(last_col-first_col+1) or
                 size != len(record)-10):
             raise ValueError("Invalid shared formula bounds or length")
-        check_tokens(record[10:], shared=True)
+        check_tokens(record[10:], shared=True, local_references=local_references)
         if count > 1:
             self.groups[anchor] = (last_row, last_col, anchor, count-1)
         self.anchor = None
@@ -125,6 +129,88 @@ def check_empty_drawing(data, workbook):
                 raise ActiveContentError("Unsupported binary shape")
             start = limit
     walk(0, len(data), 0)
+
+
+def local_sheet_references(data, sheet_count):
+    if not sheet_count or len(data) < 2:
+        raise ExternalLinkError("Expected internal worksheet references")
+    count, = unpack_from("<H", data)
+    if not count or len(data) != 2 + count * 6:
+        raise ValueError("Invalid worksheet reference count")
+    references = []
+    for pos in range(2, len(data), 6):
+        book, first, last = unpack_from("<3H", data, pos)
+        if book or not first <= last < sheet_count:
+            raise ExternalLinkError("Expected existing local worksheets")
+        references.append((first, last))
+    return references
+
+
+def filter_name(data, references):
+    # Calc also serializes a named alias of the built-in filter range on
+    # subsequent saves. Both names must resolve to the same local Area3d.
+    builtin = data[:8] == bytes.fromhex("210000010b000000")
+    alias = b"Excel_BuiltIn__FilterDatabase"
+    name = bytes([13]) if builtin else alias
+    if (len(data) != 26 + len(name) or
+            not builtin and data[:8] != pack("<HBBHH", 0, 0, len(alias), 11, 0) or
+            data[10:15] != bytes(5) or data[15:16 + len(name)] != name + bytes([0x3B])):
+        raise ActiveContentError("Unsupported binary defined name")
+    sheet, = unpack_from("<H", data, 8)
+    index, top, bottom, left, right = unpack_from("<5H", data, 16 + len(name))
+    if (not sheet or index >= len(references) or references[index] != (sheet - 1, sheet - 1)
+            or top > bottom or not left <= right < 256):
+        raise ValueError("Invalid local filter range")
+    return sheet - 1, (top, bottom, left, right), builtin
+
+
+class FilterButtons:
+    """Read Calc's passive BIFF8 header dropdown shapes and matching Obj records."""
+
+    def __init__(self, area):
+        self.top, _, self.left, self.right = area
+        self.width = self.right - self.left + 1
+        self.count = 0
+        self.pending = False
+        self.info = False
+
+    def drawing(self, data):
+        if self.pending or self.count >= self.width or not self.info:
+            raise ValueError("Unexpected filter header drawing")
+        if not self.count:
+            # OfficeArtDgContainer and SpgrContainer span all the BIFF
+            # drawing fragments. The group head contains just a patriarch.
+            size = 96 * self.width
+            if (len(data) != 176 or unpack_from("<HHI", data) != (15, 0xF002, 72 + size) or
+                    unpack_from("<HI", data, 10) != (0xF008, 8) or
+                    unpack_from("<I", data, 16)[0] != self.width + 1 or
+                    unpack_from("<HHI", data, 24) != (15, 0xF003, 48 + size)):
+                raise ValueError("Invalid filter shape group")
+            check_empty_drawing(data[32:80], False)
+            data = data[80:]
+        # Only a host-control shape, the native fixed passive properties, an
+        # anchor on this filter header, and an empty ClientData are admitted.
+        if (len(data) != 96 or data[:16] != bytes.fromhex("0f0004f058000000920c0af008000000") or
+                data[20:70] != bytes.fromhex(
+                    "000a000053000bf01e0000007f0004010401bf0008000800bf0100000100"
+                    "ff0100000800bf0300000a00000010f012000000") or
+                data[88:] != bytes.fromhex("000011f000000000")):
+            raise ActiveContentError("Unsupported filter drawing")
+        column = self.left + self.count
+        if unpack_from("<9H", data, 70) != (1, column, 0, self.top, 0, column + 1, 0, self.top + 1, 0):
+            raise ValueError("Filter button outside its header")
+        self.pending = True
+
+    def object(self, data):
+        # The fixed FtSbs and FtLbsData form carries neither a formula nor
+        # a linked input range. Reject controls with other subrecords.
+        button = (bytes.fromhex("150012001400") + pack("<H", self.count + 1) +
+                  bytes.fromhex("0121") + bytes(12) + bytes.fromhex("0c001400") + bytes(20) +
+                  bytes.fromhex("130010000000000000000103000002001400820000000000"))
+        if not self.pending or data != button:
+            raise ActiveContentError("Unsupported binary control")
+        self.count += 1
+        self.pending = False
 
 
 def conditional_region(data):
@@ -182,7 +268,11 @@ def check_workbook(stream):
     section = None
     shared = SharedFormulas()
     conditional_rules = 0
-    expected = set()
+    local_sheet_count = None
+    references = []
+    filter_ranges = {}
+    buttons = None
+    expected = {}
     seen = set()
     while header := stream.read(4):
         if len(header) != 4:
@@ -191,13 +281,15 @@ def check_workbook(stream):
         offset = stream.tell() - 4
         if size > 8224:
             raise ValueError("BIFF record exceeds size budget")
-        if kind == size == 0 and section is None and seen == expected and seen:
+        if kind == size == 0 and section is None and seen == expected.keys() and seen:
             if any(stream.read()):
                 raise ValueError("Unexpected data after workbook padding")
             break
         data = stream.read(size)
         if len(data) != size:
             raise ValueError("Incomplete BIFF record")
+        if buttons is not None and buttons.pending and kind != 0x005D:
+            raise ValueError("Missing filter button object")
         if conditional_rules:
             if kind != 0x01B1:
                 raise ValueError("Missing conditional formatting rule")
@@ -213,10 +305,19 @@ def check_workbook(stream):
             if section != (0x0005 if offset == 0 else 0x0010):
                 raise ActiveContentError("Expected workbook globals or ordinary worksheet")
             if offset:
+                if offset not in expected:
+                    raise ValueError("Unexpected worksheet address")
                 seen.add(offset)
+                area = filter_ranges.get(expected[offset])
+                buttons = FilterButtons(area) if area is not None else None
         elif section is None:
             raise ValueError("Unexpected data outside a BIFF substream")
         elif kind == 0x000A and not size:
+            if section == 5 and local_sheet_count is not None and local_sheet_count != len(expected):
+                raise ValueError("Internal worksheet count does not match workbook")
+            if buttons is not None and buttons.count != buttons.width:
+                raise ValueError("Incomplete filter header")
+            buttons = None
             if shared.groups:
                 raise ValueError("Incomplete shared formula group")
             section = None
@@ -226,7 +327,31 @@ def check_workbook(stream):
             address = unpack_from("<I", data)[0]
             if address in expected:
                 raise ValueError("Duplicate worksheet address")
-            expected.add(address)
+            expected[address] = len(expected)
+        elif kind == 0x01AE and section == 5:  # SupBook (self-reference form)
+            if local_sheet_count is not None or size != 4 or data[2:] != b"\x01\x04":
+                raise ExternalLinkError("Expected a single internal workbook reference")
+            local_sheet_count, = unpack_from("<H", data)
+        elif kind == 0x0017 and section == 5:  # ExternSheet
+            if references:
+                raise ValueError("Duplicate worksheet reference table")
+            references = local_sheet_references(data, local_sheet_count)
+        elif kind == 0x0018 and section == 5:
+            sheet, area, builtin = filter_name(data, references)
+            if builtin:
+                if sheet in filter_ranges:
+                    raise ValueError("Duplicate filter range")
+                filter_ranges[sheet] = area
+            elif filter_ranges.get(sheet) != area:
+                raise ValueError("Filter alias does not match its built-in range")
+        elif kind == 0x009D and section == 0x10 and buttons is not None:
+            if buttons.info or data != pack("<H", buttons.width):
+                raise ValueError("Invalid filter column count")
+            buttons.info = True
+        elif kind == 0x00EC and buttons is not None:
+            buttons.drawing(data)
+        elif kind == 0x005D and buttons is not None:
+            buttons.object(data)
         elif kind == 0x0019 and data in (b"\x00\x00", b"\x01\x00"):
             pass  # WinProtect
         elif kind in (0x001A, 0x001B) and section == 0x10:  # Manual page breaks
@@ -242,12 +367,12 @@ def check_workbook(stream):
         elif kind == 0x01B0 and section == 0x10:
             conditional_rules = conditional_region(data)
         elif kind == 0x0006 and section == 0x10:
-            shared.formula(data)
+            shared.formula(data, len(references))
         elif kind == 0x04BC and section == 0x10:
-            shared.definition(data)
+            shared.definition(data, len(references))
         elif kind in (0x00EB, 0x00EC):
             check_empty_drawing(data, kind == 0x00EB)
         elif kind not in PASSIVE:
             raise ActiveContentError("Unverified binary worksheet record")
-    if section is not None or not seen or seen != expected:
+    if section is not None or not seen or seen != expected.keys():
         raise ValueError("Incomplete worksheet substreams")

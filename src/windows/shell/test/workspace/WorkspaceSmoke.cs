@@ -1779,6 +1779,52 @@ internal static class WorkspaceSmoke
         Require(original.SequenceEqual(File.ReadAllBytes(path)),"Conditional editing preserves original BIFF8 bytes");
         await CloseTemplate(shell,shell.Current,"Close reopened conditional workbook");
 
+        foreach(string kind in new[]{"filter","internal"}) {
+            path=Path.GetFullPath(Path.Combine(fixtures,"..","..","..","docs","relay","evidence",
+                "r09","linux-xls-"+kind,"input.xls"));
+            original=File.ReadAllBytes(path);
+            Require(await shell.OpenDocument(path),"Open binary worksheet " + kind);
+            tab=shell.Current;
+            await shell.FocusTab(tab);
+            await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus binary worksheet " + kind);
+            Key(Keys.Home,true);
+            if(kind=="filter") {
+                Key(Keys.Right); Key(Keys.Down); Key(Keys.Down);
+                await WaitForCalcCell(tab,1,2);
+                await NativeKeyboard.TypeText("Updated",35);
+            } else {
+                await WaitForCalcCell(tab,0,0);
+                await NativeKeyboard.TypeText("12",35);
+            }
+            Key(Keys.Enter);
+            await Wait(()=>tab.Dirty,"Edit binary worksheet " + kind);
+            copy=Path.Combine(evidence,kind+"-edit.xls");
+            Require(await shell.SaveDocument(tab,copy),"Save binary worksheet " + kind + " " + shell.LastError);
+            await CloseTemplate(shell,tab,"Close saved binary worksheet " + kind);
+            Require(await shell.OpenDocument(copy),"Reopen binary worksheet " + kind);
+            rich=Path.Combine(evidence,kind+"-reopened.xlsx");
+            Require(await shell.SaveDocument(shell.Current,rich,"save_copy"),"Inspect binary worksheet " + kind);
+            if(kind=="filter") {
+                var filtered=Part(rich,"xl/worksheets/sheet1.xml");
+                Require(filtered.Descendants().Any(x=>x.Name.LocalName=="autoFilter" && (string)x.Attribute("ref")=="A1:B3"),
+                    "Binary filter range survives reopen");
+                var strings=Part(rich,"xl/sharedStrings.xml").Root.Elements().ToArray();
+                var edited=filtered.Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")=="B3");
+                Require(strings[(int)edited.Elements().Single(x=>x.Name.LocalName=="v")].Value=="Updated",
+                    "Edit survives under reopened filter header");
+            } else {
+                var summary=Part(rich,"xl/worksheets/sheet2.xml");
+                foreach(var expected in new[]{new[]{"A1","22"},new[]{"A2","24"}}) {
+                    var item=summary.Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")==expected[0]);
+                    Require(item.Elements().Any(x=>x.Name.LocalName=="f" && x.Value.Contains("بيانات")) &&
+                        item.Elements().Any(x=>x.Name.LocalName=="v" && x.Value==expected[1]),
+                        "Cross-sheet BIFF8 formula and calculated value " + expected[0]);
+                }
+            }
+            await CloseTemplate(shell,shell.Current,"Close reopened binary worksheet " + kind);
+            Require(original.SequenceEqual(File.ReadAllBytes(path)),"Keep binary worksheet source " + kind);
+        }
+
         path=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","frozen.xls"));
         original=File.ReadAllBytes(path);
         Require(await shell.OpenDocument(path),"Open frozen RTL BIFF8 worksheet");

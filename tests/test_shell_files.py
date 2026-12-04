@@ -13,7 +13,8 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src/windows/shell"), str(ROOT / "src/foundation")]
 from session_files import save_copy, snapshot
-from binary_sheet import SharedFormulas, check_conditional_rule, conditional_region
+from binary_sheet import (FilterButtons, SharedFormulas, check_conditional_rule, check_tokens,
+                          conditional_region, filter_name, local_sheet_references)
 from calc_pivot import definitions, load_captions, save_captions
 from delimited import copy_display_values, import_rows, read_rows
 from office_input import ActiveContentError, ExternalLinkError, check_package
@@ -228,6 +229,22 @@ class ShellFilesTest(unittest.TestCase):
         shutil.copyfile(template, wrong)
         with self.assertRaises(ValueError):
             snapshot(wrong, self.session)
+
+    def test_binary_filter_names_resolve_only_to_their_own_worksheets(self):
+        references = local_sheet_references(pack("<4H", 1, 0, 1, 1), 2)
+        header = bytes.fromhex("210000010b000000020000000000000d3b")
+        area = pack("<5H", 0, 0, 2, 0, 1)
+        self.assertEqual(filter_name(header + area, references), (1, (0, 2, 0, 1), True))
+        with self.assertRaises(ValueError):
+            filter_name(header + area, [(0, 0)])
+        with self.assertRaises(ExternalLinkError):
+            local_sheet_references(pack("<4H", 1, 1, 0, 0), 2)
+        with self.assertRaises(ExternalLinkError):
+            local_sheet_references(pack("<4H", 1, 0, 2, 2), 2)
+        with self.assertRaises(ExternalLinkError):
+            check_tokens(bytes([0x3B]) + area, local_references=0)
+        with self.assertRaises(ActiveContentError):
+            FilterButtons((0, 2, 0, 1)).object(bytes(70))
 
     def test_biff_conditional_ranges_styles_and_both_operands(self):
         bounds = pack("<4H", 1, 2, 1, 1)

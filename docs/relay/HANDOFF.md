@@ -1,5 +1,11 @@
 # Current handoff — Windows First (2026-12-03)
 
+## Current operator checkpoint
+
+The 251a67b staged suite passed but its Portable desktop failed to extend the selection for chart creation. The screenshot shows only A1. The advanced workbook saved before this step still passes the independent inspector. Installed did not run. Desktop ZIP digest 0382929044fd52988ea3611bf0cb04ad098ba74b54888bbebf2f117edcaf8c89 matches GitHub. Preserve the package from 47364463912; the 25e0d67 harness-only run 47365202840 can reuse it. Revised implementation requires its own packaged results.
+
+BIFF8 now validates self-referencing SupBook, local worksheet indices, and the built-in AutoFilter range. The supported dropdowns have a checked shape, anchored header geometry, fixed passive controls and matching object count. The native filter workbook retained A1:B3, leading zeros and the edited Arabic text after protected same-format save/reopen. A second workbook recalculated two formulas referencing its Arabic worksheet to 22 and 24. Both rich copies are archived. Linked workbooks, macro names, arbitrary controls and unverified chart/pivot substreams remain refused. 43 local tests passed.
+
 ## Verified staged Arabic and advanced Sheets outputs
 
 Windows 251a67b staged Sheets passed. GitHub and local staged ZIP hashes match b68ea0823a648b81a9bd00d60540fa20e2af108f74873b7406dfd65c27b39cf2. Independently reopened chart and pivot each retained the budget total/series, the sorted RTL filter had both correct Arabic record pairs and leading zeros, and A1 retained A🟦 مَهندس ۖ سَ beside formula result 3. Desktop and performance are running in 47364463912. Both original run failures are archived separately. The next harness checks formula and locked-cell refusal on Windows. Current Linux conditional-format replay and 42 local tests passed.
