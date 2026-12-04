@@ -15,7 +15,8 @@ This matrix distinguishes the shell from engine-only round trips. “Pending” 
 | RTF (safe text and formatting subset) | Installed and portable Arabic Writer reopen verified on Windows Server at d957083 | Protected create, edit/save and bilingual text independently verified with RichEdit in both packages. Fields, objects and raw binary controls remain excluded | Pinned Linux Writer exported an independently checked one-page PDF. Packaged live export evidence pending | Pending |
 | DOC (Word 97–2003 subset) | Installed and portable Writer reopen verified on Windows Server at 5197d66 | Protected create/edit/save and bilingual native round trip verified in both packages at 5197d66. Fields, linked objects, attached templates and unverified binary data remain excluded | Live export implemented. DOC-specific output evidence pending | Pending |
 | DOTX, OTT | Native template load verified in installed and portable Windows Server at d957083 | New DOCX or ODT copies preserve the bilingual content and original template bytes | Uses the generated document path | Pending |
-| XLS, ODS, CSV, TSV, XLTX, OTS | Pending R09 | Pending | Pending | Pending |
+| XLTX | Protected native template load implemented, Windows confirmation pending | Linux filter preserved SUM result 13, two-decimal format, Arabic sheet and text when creating XLSX | Pending | Pending |
+| XLS, ODS, CSV, TSV, OTS | Pending R09 | Pending | Pending | Pending |
 | PPT, ODP, POTX, OTP | Pending R10 | Pending | Pending | Pending |
 | LOG, Markdown, HTML, XML, JSON, EPUB, XPS | Pending R15 | Pending per format | Pending | Pending |
 | TIFF, WebP, BMP, GIF, SVG, ODG, ICO, HEIC, MHTML | Pending R13/R15 evaluation, including local decoding and license checks | Pending per format | Pending | Pending |
@@ -56,3 +57,5 @@ The following approved rows await workflow evidence. In R13–R16 record exact i
 | Authorized encrypted backup through Mo Vault | R16 | Source and restored hashes, approved file scope, authenticated encryption and recovery evidence |
 
 R22 validates eligible chains with actual outputs from each adapter. R19 imports this verified matrix and supported limitations into both searchable manual editions. [Manual scope](MASTER-PLAN.md#r19-modocs-comprehensive-user-manual)
+
+The [R09 Linux Calc comparison](evidence/r09/linux-calc-baseline/) inspected raw formula, cached result, freeze panes, autofilter range, one conditional rule, chart series count and sheet protection flags after XLSX round trip. Packaged Windows editing and broader fidelity gates remain open.

@@ -2,7 +2,7 @@
 
 ## Active shift · R09 Mo Sheets
 
-R07.3 merged for development in PR #18 at verified develop `74659ef27e070737f8b5ceff58a16ac28c95b981`. Continue on `feature/r09-mo-sheets`. The first R09 increment opens a real XLTX template privately and publishes an editable XLSX. The Windows mixed suite checks the formula, recalculated result, original template bytes and reopening for both distributions. Inspect that run before another build. XLS/ODS/CSV/TSV, OTS and advanced spreadsheet features need their own fidelity and format-specific protection evidence. The bilingual final owner kit and cold Writer, native client and physical print gates remain active.
+R07.3 merged for development in PR #18 at verified develop `74659ef27e070737f8b5ceff58a16ac28c95b981`. Continue on `feature/r09-mo-sheets`. The first R09 increment opens a real XLTX template privately and publishes an editable XLSX. The Windows mixed suite checks the formula, recalculated result, original template bytes and reopening for both distributions. Follow [PR #19](https://github.com/iegy/modocs/pull/19), [Windows run 47349887182](https://github.com/iegy/modocs/actions/runs/47349887182) and [engine proof](https://github.com/iegy/modocs/actions/runs/47349887239) before another build. The [Linux Calc comparison](evidence/r09/linux-calc-baseline/) preserves the actual template and feature round trips, inspector and engine version. XLS/ODS/CSV/TSV, OTS and advanced spreadsheet features need their own fidelity and format-specific protection evidence. The bilingual final owner kit and cold Writer, native client and physical print gates remain active.
 
 ## R07.3 development acceptance
 
