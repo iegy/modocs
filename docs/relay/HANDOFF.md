@@ -1,5 +1,9 @@
 # Current handoff — Windows First (2026-12-03)
 
+## Bilingual Sheets acceptance
+
+Checkpoint [128e613](https://github.com/iegy/modocs/commit/128e6132fb3e9ec92f70324e6abf8d9839d1402d) started a [fresh Windows build](https://github.com/iegy/modocs/actions/runs/47380886516) for the latest binary XLS changes. The run entered the package job. The next harness exercises chart creation in the English XLTX and Arabic OTS workspaces, checks the native UI locale, menu direction, translated accessible command and publisher link, captures both menus and saves/reopens the XLSX and ODS. The independent ODS inspector follows the embedded chart reference and checks categories, values, pivot source, SUM and saved total. It passed the archived native ODS control with total 17. The Windows budget fixture expects 13 in each distribution. Follow this harness revision's own run for results.
+
 ## R09 · Windows queue and chart selection
 
 The [exact-package recheck](https://github.com/iegy/modocs/actions/runs/47365202840) used the 251a67b binaries with the 25e0d67 harness. Both Installed and Portable saved the chart with categories A2:A3 and values B2:B3 on ميزانية, and the pivot with total 13. Waiting for each native selection endpoint resolved the earlier Portable failure. Both advanced workbooks passed the independent formula, chart, protection, conditional format, freeze and filter inspector. All seven export/virtual print comparisons passed again on each distribution. Each desktop completed 100 mixed cycles. XLSX open medians over 13 cycles were 240 ms Installed and 247 ms Portable. Ten constrained cold Writer samples had a median of 5513 ms and 409.34 MiB private, above the reference targets. [Desktop artifact](https://github.com/iegy/modocs/actions/runs/47365202840/artifacts/15858648097) · [Performance artifact](https://github.com/iegy/modocs/actions/runs/47365202840/artifacts/15857464721)

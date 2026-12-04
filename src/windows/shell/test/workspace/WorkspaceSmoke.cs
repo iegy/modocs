@@ -1623,20 +1623,8 @@ internal static class WorkspaceSmoke
         await CloseTemplate(shell,shell.Current,"Close reopened sorted workbook");
     }
 
-    static async Task CheckChartPivotCreation(Shell shell,string evidence,string fixtures)
+    static void CheckCreatedXlsx(string output)
     {
-        string source=Path.Combine(fixtures,"..","windows-sheets","budget.xltx");
-        byte[] original=File.ReadAllBytes(source);
-        Require(await shell.OpenDocument(Path.GetFullPath(source)),"Open budget template for chart creation");
-        var tab=shell.Current;
-        await shell.FocusTab(tab);
-        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus chart source worksheet");
-        await SelectThreeRowTable(tab);
-        await ClickCalcCommand(shell,tab,"column_chart");
-        await SelectThreeRowTable(tab);
-        await ClickCalcCommand(shell,tab,"sum_pivot");
-        string output=Path.Combine(evidence,"created-chart-pivot.xlsx");
-        Require(await shell.SaveDocument(tab,output),"Save created chart " + shell.LastError);
         var chart=Part(output,"xl/charts/chart1.xml");
         var series=chart.Descendants().Single(x=>x.Name.LocalName=="ser");
         Require(chart.Descendants().Any(x=>x.Name.LocalName=="barDir" && (string)x.Attribute("val")=="col") &&
@@ -1649,10 +1637,57 @@ internal static class WorkspaceSmoke
         var summary=Part(output,"xl/worksheets/sheet2.xml");
         Require(summary.Descendants().Any(x=>x.Name.LocalName=="v" && x.Value=="13" &&
             (string)x.Parent.Attribute("t")!="s"),"Pivot summary contains the budget total");
-        await CloseTemplate(shell,tab,"Close workbook with newly created chart and pivot");
-        Require(await shell.OpenDocument(output),"Reopen chart workbook");
-        await CloseTemplate(shell,shell.Current,"Close reopened chart workbook");
-        Require(original.SequenceEqual(File.ReadAllBytes(source)),"Chart creation preserves the template");
+    }
+
+    static async Task CheckChartPivotCreation(Shell shell,string evidence,string fixtures)
+    {
+        bool initialArabic=WorkspaceSettings.Read("Language","en")=="ar";
+        foreach(bool arabic in new[] {false,true}) {
+            if((WorkspaceSettings.Read("Language","en")=="ar")!=arabic)
+                await SetSheetTestLanguage(shell,arabic);
+            string source=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets",arabic ? "budget.ots" : "budget.xltx"));
+            byte[] original=File.ReadAllBytes(source);
+            Require(await shell.OpenDocument(source),"Open chart source template " + shell.LastError);
+            var tab=shell.Current;
+            var locale=await tab.Editor.Call(new {cmd="ui_locale",tab=tab.Id});
+            Require((string)locale["locale"]==(arabic ? "ar" : "en-US"),"Calc UI locale " + locale["locale"]);
+            CheckPublisherFooter(shell,arabic);
+            await shell.FocusTab(tab);
+            await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus chart source worksheet");
+            await SelectThreeRowTable(tab);
+            var menu=(ToolStripDropDownButton)Item(shell,arabic ? "أدوات الورقة" : "Sheet tools");
+            menu.ShowDropDown();
+            var chart=(ToolStripMenuItem)menu.DropDownItems.Find("column_chart",false).Single();
+            await Wait(()=>chart.Enabled,"Enable chart for selected A1:B3");
+            Require(menu.DropDown.RightToLeft==(arabic ? RightToLeft.Yes : RightToLeft.No) &&
+                chart.AccessibleName==(arabic ? "إدراج مخطط أعمدة من التحديد" : "Insert column chart from selection"),
+                "Localized chart control and menu direction");
+            Capture(shell,evidence,arabic ? "sheet-tools-ar" : "sheet-tools-en");
+            chart.PerformClick();
+            menu.HideDropDown();
+            await Wait(()=>!tab.Busy,"Create selected column chart");
+            await shell.FocusTab(tab);
+            await Wait(()=>NativeKeyboard.EditorFocused(tab),"Restore focus before pivot");
+            await SelectThreeRowTable(tab);
+            await ClickCalcCommand(shell,tab,"sum_pivot");
+            string output=Path.Combine(evidence,arabic ? "created-chart-pivot.ods" : "created-chart-pivot.xlsx");
+            Require(await shell.SaveDocument(tab,output),"Save chart and pivot " + shell.LastError);
+            if(!arabic) CheckCreatedXlsx(output);
+            await CloseTemplate(shell,tab,"Close workbook with newly created chart and pivot");
+            Require(await shell.OpenDocument(output),"Reopen chart and pivot workbook");
+            await CloseTemplate(shell,shell.Current,"Close reopened chart and pivot workbook");
+            Require(original.SequenceEqual(File.ReadAllBytes(source)),"Chart creation preserves the template");
+        }
+        if(!initialArabic) await SetSheetTestLanguage(shell,false);
+    }
+
+    static async Task SetSheetTestLanguage(Shell shell,bool arabic)
+    {
+        var dialog=await OpenSettings(shell);
+        ((CheckBox)dialog.Controls.Find("language",true).Single()).Checked=arabic;
+        ((Button)dialog.Controls.Find("apply",true).Single()).PerformClick();
+        await Wait(()=>Application.OpenForms["WorkspaceSettings"]==null,"Apply spreadsheet UI language");
+
     }
 
     static async Task CheckFeatureWorkbook(Shell shell,string evidence,string fixtures)
