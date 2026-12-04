@@ -1567,6 +1567,46 @@ internal static class WorkspaceSmoke
         await CloseTemplate(shell,shell.Current,"Close reopened sorted workbook");
     }
 
+    static async Task CheckChartPivotCreation(Shell shell,string evidence,string fixtures)
+    {
+        string source=Path.Combine(fixtures,"..","windows-sheets","budget.xltx");
+        byte[] original=File.ReadAllBytes(source);
+        Require(await shell.OpenDocument(Path.GetFullPath(source)),"Open budget template for chart creation");
+        var tab=shell.Current;
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus chart source worksheet");
+        Key(Keys.Home,true);
+        Key(Keys.Right,false,true);
+        Key(Keys.Down,false,true);
+        Key(Keys.Down,false,true);
+        await WaitForCalcCell(tab,0,0,1,2);
+        await ClickCalcCommand(shell,tab,"column_chart");
+        Key(Keys.Home,true);
+        Key(Keys.Right,false,true);
+        Key(Keys.Down,false,true);
+        Key(Keys.Down,false,true);
+        await WaitForCalcCell(tab,0,0,1,2);
+        await ClickCalcCommand(shell,tab,"sum_pivot");
+        string output=Path.Combine(evidence,"created-chart-pivot.xlsx");
+        Require(await shell.SaveDocument(tab,output),"Save created chart " + shell.LastError);
+        var chart=Part(output,"xl/charts/chart1.xml");
+        var series=chart.Descendants().Single(x=>x.Name.LocalName=="ser");
+        Require(chart.Descendants().Any(x=>x.Name.LocalName=="barDir" && (string)x.Attribute("val")=="col") &&
+            series.Descendants().Any(x=>x.Name.LocalName=="f" && x.Value.EndsWith("!$B$2:$B$3")) &&
+            series.Descendants().Any(x=>x.Name.LocalName=="f" && x.Value.EndsWith("!$A$2:$A$3")),
+            "Created column chart retains selection values and categories");
+        var pivot=Part(output,"xl/pivotTables/pivotTable1.xml");
+        Require(pivot.Descendants().Any(x=>x.Name.LocalName=="dataField" &&
+            ((string)x.Attribute("subtotal") ?? "sum")=="sum"),"Created pivot uses SUM");
+        var summary=Part(output,"xl/worksheets/sheet2.xml");
+        Require(summary.Descendants().Any(x=>x.Name.LocalName=="v" && x.Value=="13" &&
+            (string)x.Parent.Attribute("t")!="s"),"Pivot summary contains the budget total");
+        await CloseTemplate(shell,tab,"Close workbook with newly created chart and pivot");
+        Require(await shell.OpenDocument(output),"Reopen chart workbook");
+        await CloseTemplate(shell,shell.Current,"Close reopened chart workbook");
+        Require(original.SequenceEqual(File.ReadAllBytes(source)),"Chart creation preserves the template");
+    }
+
     static async Task CheckFeatureWorkbook(Shell shell,string evidence,string fixtures)
     {
         string source=Path.GetFullPath(Path.Combine(fixtures,"..","..","..","docs","relay","evidence",
@@ -1778,6 +1818,7 @@ internal static class WorkspaceSmoke
         await CheckDelimitedSheets(shell,evidence,fixtures);
         await CheckBinarySheet(shell,evidence,fixtures);
         await CheckFeatureWorkbook(shell,evidence,fixtures);
+        await CheckChartPivotCreation(shell,evidence,fixtures);
         await CheckSortFilterDirection(shell,evidence);
         await CheckArabicCell(shell,evidence,fixtures);
         await CheckPrintLifecycle(shell,evidence,fixtures);
@@ -1960,6 +2001,7 @@ internal static class WorkspaceSmoke
                     await CheckDelimitedSheets(shell,args[1],args[2]);
                     await CheckBinarySheet(shell,args[1],args[2]);
                     await CheckFeatureWorkbook(shell,args[1],args[2]);
+                    await CheckChartPivotCreation(shell,args[1],args[2]);
                     await CheckSortFilterDirection(shell,args[1]);
                     await CheckArabicCell(shell,args[1],args[2]);
                 }

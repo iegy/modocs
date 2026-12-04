@@ -22,6 +22,7 @@ internal sealed partial class Shell
 
     static readonly string[][] CalcFormatGroups = {
         new[]{"currency", "Currency format", "percent", "Percent", "wrap", "Wrap cell text"},
+        new[]{"column_chart", "Insert column chart from selection", "sum_pivot", "Pivot sum by first column"},
         new[]{"freeze", "Freeze rows and columns", "sheet_rtl", "Right-to-left sheet"},
         new[]{"sort_ascending", "Sort ascending below header", "sort_descending", "Sort descending below header", "autofilter", "Filter table with header"},
         new[]{"undo", "Undo", "redo", "Redo"}
@@ -169,7 +170,7 @@ internal sealed partial class Shell
                 var item=new ToolStripMenuItem(label) { Name=action,AccessibleName=label,Enabled=false };
                 item.Click+=async delegate {
                     if(Current!=tab || !CanFormat(tab)) return;
-                    await ExecuteEditorCommand(tab,new {cmd=commandName,tab=tab.Id,action});
+                    await ExecuteEditorCommand(tab,new {cmd=commandName,tab=tab.Id,action,undo_label=label,sheet_label=L("Pivot summary")});
                     if(Current==tab) await FocusTab(tab);
                 };
                 commands.Add(action,item);

@@ -23,7 +23,8 @@ from com.sun.star.util import XModifyListener
 
 from editor_trace import ENABLED, trace
 from delimited import SEPARATORS, copy_display_values, import_rows
-from calc_table import edit_table, table_selection, table_states
+from calc_table import (edit_table, insert_column_chart, insert_sum_pivot, pivot_source, selected_data,
+                        table_selection, table_states)
 from calc_pivot import load_captions, save_captions
 from arabic_tools import edit_cell, prepare_cell, edit as edit_arabic
 from arabic_tools import grouped as text_undo, selection as text_selection
@@ -631,7 +632,14 @@ class Editor:
                 result = format_selection(frame, transformer, None, commands)
                 if cmd == "calc_format_state":
                     result["states"].update(table_states(table_selection(doc)))
+                    source = selected_data(doc, ext)
+                    result["states"]["column_chart"] = {"enabled": source is not None, "checked": None}
+                    result["states"]["sum_pivot"] = {"enabled": pivot_source(doc, source), "checked": None}
                 return result
+            if cmd == "calc_format" and req["action"] == "column_chart":
+                return insert_column_chart(doc, selected_data(doc, ext), req["undo_label"])
+            if cmd == "calc_format" and req["action"] == "sum_pivot":
+                return insert_sum_pivot(doc, selected_data(doc, ext), req["undo_label"], req["sheet_label"])
             if cmd == "calc_format" and req["action"] in ("autofilter", "sort_ascending", "sort_descending"):
                 return edit_table(doc, table_selection(doc), req["action"])
             return format_selection(frame, transformer, self.service("com.sun.star.frame.DispatchHelper"),

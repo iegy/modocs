@@ -1,5 +1,9 @@
 # Current handoff — Windows First (2026-12-03)
 
+## Chart and pivot creation
+
+Sheet tools now creates a column chart from a rectangular header-and-category selection and a SUM pivot from two columns on a new summary sheet. The release-matched controller produced protected XLSX and ODS copies, and reopened both charts and pivots. Native Undo/Redo restored created objects. Independent XLSX inspection found the source series and grand total 17. The Windows staged and both packaged suites now create a chart and pivot from budget.xltx and inspect the saved output. See evidence/r09/linux-chart-pivot-tools and SHEET-11. The preceding chart dirty-close candidate is running at 47363883923; preserve its separate results.
+
 ## Chart save correction
 
 The release-matched Linux engine reproduced the staged Windows dirty-close failure. After protected publication, the workbook still reported modified because its embedded chart remained modified. Resetting the saved chart and workbook cleared the native flag, and a subsequent B2 edit set it again. The independent advanced-workbook inspector passed on evidence/r09/linux-chart-save/edited-features.xlsx. The editor now establishes the chart baseline after successful publication while input is disabled. The Windows gate checks native dirty state before close; verify on the changed binary in both packages.

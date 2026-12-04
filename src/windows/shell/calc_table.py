@@ -73,3 +73,75 @@ def edit_table(doc, selection, action):
                 option.Value = uno.Any("[]com.sun.star.table.TableSortField", (field,))
         area.sort(descriptor)
     return {"dispatched": True}
+
+
+def selected_data(doc, extension):
+    selected = doc.CurrentSelection
+    if extension not in (".xlsx", ".ods") or not hasattr(selected, "getRangeAddress"):
+        return None
+    area = selected.RangeAddress
+    if (selected.Spreadsheet.isProtected() or area.StartColumn == area.EndColumn or
+            area.StartRow == area.EndRow):
+        return None
+    # Avoid turning unused whole-column or whole-sheet selections into chart data.
+    used = selected.Spreadsheet.createCursor()
+    used.gotoEndOfUsedArea(False)
+    if area.EndRow > used.RangeAddress.EndRow or area.EndColumn > used.RangeAddress.EndColumn:
+        return None
+    return selected
+
+
+def available_name(collection, base):
+    existing = set(collection.ElementNames)
+    number = 1
+    while f"{base} {number}" in existing:
+        number += 1
+    return f"{base} {number}"
+
+
+def pivot_source(doc, selected):
+    if selected is None or doc.isProtected():
+        return False
+    area = selected.RangeAddress
+    if area.EndColumn != area.StartColumn + 1:
+        return False
+    first = selected.getCellByPosition(0, 0).String.strip()
+    second = selected.getCellByPosition(1, 0).String.strip()
+    return bool(first and second and first.casefold() != second.casefold())
+
+
+def insert_sum_pivot(doc, selected, label, sheet_label):
+    if not pivot_source(doc, selected):
+        return {"dispatched": False}
+    descriptor = selected.Spreadsheet.getDataPilotTables().createDataPilotDescriptor()
+    descriptor.setSourceRange(selected.RangeAddress)
+    fields = descriptor.getDataPilotFields()
+    fields.getByIndex(0).Orientation = uno.Enum("com.sun.star.sheet.DataPilotFieldOrientation", "ROW")
+    value = fields.getByIndex(1)
+    value.Orientation = uno.Enum("com.sun.star.sheet.DataPilotFieldOrientation", "DATA")
+    value.Function = uno.Enum("com.sun.star.sheet.GeneralFunction", "SUM")
+    name = available_name(doc.Sheets, sheet_label)
+    with grouped(doc, label):
+        doc.Sheets.insertNewByName(name, doc.Sheets.Count)
+        try:
+            summary = doc.Sheets.getByName(name)
+            tables = summary.getDataPilotTables()
+            tables.insertNewByName(name, summary.getCellByPosition(0, 0).CellAddress, descriptor)
+        except Exception:
+            doc.Sheets.removeByName(name)
+            raise
+    doc.CurrentController.ActiveSheet = summary
+    return {"dispatched": True}
+
+
+def insert_column_chart(doc, selected, label):
+    if selected is None:
+        return {"dispatched": False}
+    charts = selected.Spreadsheet.Charts
+    box = uno.createUnoStruct("com.sun.star.awt.Rectangle")
+    box.X = selected.Position.X + selected.Size.Width
+    box.Y = selected.Position.Y
+    box.Width, box.Height = 12000, 7000
+    with grouped(doc, label):
+        charts.addNewByName(available_name(charts, "Chart"), box, (selected.RangeAddress,), True, True)
+    return {"dispatched": True}
