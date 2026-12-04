@@ -4,7 +4,7 @@
 
 R08 is accepted as a functional development milestone. PR #17 merged into verified remote develop `3c73246f12bb08f02a853a850f3c4703ce2eb8c1`. R07.3 runs on `feature/r07-3-premium-ui` and is required before R09 expands. Draft PR #18 holds the owner-reviewable visual audit and four proposed board captures. The boards were rendered with the existing brand icon and checked for RTL, compact editor space and Arabic confirmation text. [R08 merge](https://github.com/iegy/modocs/pull/17) · [R08 functional evidence](evidence/r08/integration-ad704b9) · [R07.3 visual review](R07.3-PREMIUM-UI.md) · [Draft PR #18](https://github.com/iegy/modocs/pull/18)
 
-Review the proposed direction with the owner. Begin the scoped native changes in this same phase after design approval. Capture stable rendered Windows frames, keep historical harness failures distinct and preserve the current Office engine, security, measured budgets and complete roadmap. Push meaningful checkpoints within five minutes.
+R07.3 implementation is paused while the owner and review assistant prepare and approve the replacement visual references. Preserve the four first-draft boards at `7c638d919be87e51d11f1b529e3c57ceb4a470fd` and the accepted R08 baseline. The next operator checks PR #18 for owner approval of the replacement references or an explicitly authorized bounded task before starting work. Keep PR #18 in draft and R09 gated. Use PR comments for acknowledgment, verified SHAs, progress, evidence and blockers. Check for newer review instructions at each checkpoint and push meaningful changes within five minutes. [Owner coordination instruction](https://github.com/iegy/modocs/pull/18#issuecomment-7409528158)
 
 ## Previous shifts
 
