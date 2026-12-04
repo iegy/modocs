@@ -1450,6 +1450,35 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS protected XLTX creation, formula result and XLSX reopen");
     }
 
+    static async Task CheckDelimitedSheets(Shell shell,string evidence,string fixtures)
+    {
+        foreach(string ext in new[]{"csv","tsv"}) {
+            string source=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","literal."+ext));
+            byte[] original=File.ReadAllBytes(source);
+            Require(await shell.OpenDocument(source),"Open literal UTF-8 " + ext + " " + shell.LastError);
+            var tab=shell.Current;
+            Require(tab.Extension==".xlsx" && !tab.ReadOnly && !tab.HasSaveTarget,"Editable private workbook for "+ext);
+            await shell.FocusTab(tab);
+            await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus imported " + ext);
+            Key(Keys.Home,true);
+            await NativeKeyboard.TypeText("Edited",35);
+            Key(Keys.Enter);
+            await Wait(()=>tab.Dirty,"Change the imported column header");
+            string copy=Path.Combine(evidence,"edited-literal."+ext);
+            Require(await shell.ExportDocument(tab,copy),"Export current sheet as " + ext + " " + shell.LastError);
+            Require(tab.Dirty && original.SequenceEqual(File.ReadAllBytes(source)),"Delimited export preserves dirty state and source");
+            string rich=Path.Combine(evidence,"literal-"+ext+".xlsx");
+            Require(await shell.SaveDocument(tab,rich),"Save rich workbook after delimited export");
+            var cells=Part(rich,"xl/worksheets/sheet1.xml").Descendants().Where(x=>x.Name.LocalName=="c");
+            var text=cells.Single(x=>(string)x.Attribute("r")=="C2");
+            Require(!text.Elements().Any(x=>x.Name.LocalName=="f") && (string)text.Attribute("t")=="s",
+                "Formula-shaped input remains literal spreadsheet text");
+            await CloseTemplate(shell,tab,"Close imported " + ext);
+            Require(await shell.OpenDocument(copy),"Reopen edited " + ext);
+            await CloseTemplate(shell,shell.Current,"Close reopened " + ext);
+        }
+    }
+
     static async Task CheckOpenDocumentSheet(Shell shell,string evidence,string fixtures)
     {
         string path=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","budget.ots"));
@@ -1514,6 +1543,7 @@ internal static class WorkspaceSmoke
         await CheckCalcTemplate(shell,evidence,fixtures);
         await CheckPivotCaption(shell,evidence,fixtures);
         await CheckOpenDocumentSheet(shell,evidence,fixtures);
+        await CheckDelimitedSheets(shell,evidence,fixtures);
         await CheckPrintLifecycle(shell,evidence,fixtures);
         await CheckNew(shell,evidence);
         await CheckImage(shell,evidence);
@@ -1691,6 +1721,7 @@ internal static class WorkspaceSmoke
                     await CheckCalcTemplate(shell,args[1],args[2]);
                     await CheckPivotCaption(shell,args[1],args[2]);
                     await CheckOpenDocumentSheet(shell,args[1],args[2]);
+                    await CheckDelimitedSheets(shell,args[1],args[2]);
                 }
                 else if (args[0] == "tab-layout") await CheckTabLayoutAfterLocaleSwitch(shell,args[1],args[2]);
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);

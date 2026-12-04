@@ -1,5 +1,6 @@
 """File safety boundaries used by the interactive Windows shell."""
 from pathlib import Path
+import csv
 import hashlib
 import os
 import shutil
@@ -13,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src/windows/shell"), str(ROOT / "src/foundation")]
 from session_files import save_copy, snapshot
 from calc_pivot import definitions, load_captions, save_captions
+from delimited import copy_display_values, import_rows, read_rows
 from office_input import ActiveContentError, ExternalLinkError, check_package
 from writer_input import check_doc_associations, doc_table_descriptor
 from zipfile import ZipFile
@@ -225,6 +227,25 @@ class ShellFilesTest(unittest.TestCase):
         shutil.copyfile(template, wrong)
         with self.assertRaises(ValueError):
             snapshot(wrong, self.session)
+
+    def test_delimited_export_restores_ragged_rows_and_literal_text(self):
+        for extension in ("csv", "tsv"):
+            with self.subTest(extension=extension):
+                fixture = ROOT / ("tests/fixtures/windows-sheets/literal." + extension)
+                rows = list(read_rows(fixture))
+                sheet = Mock()
+                area = sheet.getCellRangeByPosition.return_value
+                area.getDataArray.side_effect = lambda: area.setDataArray.call_args.args[0]
+                widths = import_rows(fixture, sheet)
+                self.assertEqual(list(widths), [4, 4, 2, 0, 1])
+                rendered = self.directory / ("native." + extension)
+                with rendered.open("w", encoding="utf-8", newline="") as stream:
+                    writer = csv.writer(stream, delimiter="," if extension == "csv" else "\t")
+                    writer.writerows(row + [""] * (4 - len(row)) for row in rows[:3])
+                copy = self.directory / ("table." + extension)
+                save_copy(copy, "." + extension,
+                          lambda staged: copy_display_values(rendered, staged, widths, 1024))
+                self.assertEqual(list(read_rows(copy)), rows)
 
     def test_native_writer_templates_require_real_template_media_types(self):
         for extension in (".ott", ".dotx"):

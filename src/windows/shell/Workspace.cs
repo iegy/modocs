@@ -453,7 +453,7 @@ internal sealed partial class Shell
         foreach (string key in new[]{"blank","minutes","budget","slides"}) {
             string template=key;
             var ext=NewDocumentExtension(template);
-            bool sheet=CalcFormat(ext) || ext==".xltx" || ext==".ots";
+            bool sheet=CalcFormat(ext) || ext==".xltx" || ext==".ots" || ext==".csv" || ext==".tsv";
             var icon=sheet ? WorkspaceIcons.Kind.Sheet : ext==".pptx" ? WorkspaceIcons.Kind.Slide : WorkspaceIcons.Kind.Document;
             var accent=sheet ? Color.SeaGreen : ext==".pptx" ? Color.Sienna : Color.RoyalBlue;
             AddDashboardCard(templates,template,new TemplateButton(TemplateLabel(key),ext.Substring(1).ToUpperInvariant(),icon,

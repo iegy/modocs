@@ -259,7 +259,7 @@ internal sealed partial class Shell : Form
         buttons["print"].Text = L("Print…");
         buttons["preview"].Text = L("Print preview…");
         buttons["copy"].Text = L("Save a copy…");
-        buttons["export"].Text = L("Export document to PDF…");
+        buttons["export"].Text = CalcDocument(Current) ? L("Export spreadsheet…") : L("Export document to PDF…");
         buttons["convert"].Text = exportResult == null ? L("Convert external file…") : L("Cancel export");
         buttons["language"].Text = L("العربية");
         var tab = Current;
@@ -291,7 +291,7 @@ internal sealed partial class Shell : Form
         string ext = path == null ? NewDocumentExtension(template) : Path.GetExtension(path).ToLowerInvariant();
         if (ext == ".dotx") ext = ".docx";
         else if (ext == ".ott") ext = ".odt";
-        else if (ext == ".xltx") ext = ".xlsx";
+        else if (ext == ".xltx" || ext == ".csv" || ext == ".tsv") ext = ".xlsx";
         else if (ext == ".ots") ext = ".ods";
         if (!WriterFormat(ext) && !CalcFormat(ext) && !new[] { ".pptx", ".txt", ".pdf", ".png", ".jpg", ".jpeg" }.Contains(ext))
         { message.Text = L("Unsupported file type."); return false; }
@@ -552,17 +552,20 @@ internal sealed partial class Shell : Form
     }
 
     internal Task<bool> ExportDocument(DocumentTab tab, string path) {
-        return journal.Track("export-pdf", () => ExportDocumentCore(tab, path));
+        string ext=Path.GetExtension(path).ToLowerInvariant();
+        bool delimited=ext==".csv" || ext==".tsv";
+        if(delimited && !CalcDocument(tab)) return Task.FromResult(false);
+        return journal.Track(delimited ? "export-sheet" : "export-pdf", () => ExportDocumentCore(tab, path,delimited));
     }
 
-    async Task<bool> ExportDocumentCore(DocumentTab tab, string path)
+    async Task<bool> ExportDocumentCore(DocumentTab tab, string path,bool delimited)
     {
         if (tab == null || tab.ReadOnly || tab.Busy) return false;
         tab.Busy = true;
         tab.Surface.Enabled = false;
         RefreshUI();
         try {
-            await tab.Editor.Call(new { cmd = "export_pdf", tab = tab.Id, path });
+            await tab.Editor.Call(new { cmd = delimited ? "export_delimited" : "export_pdf", tab = tab.Id, path });
             return true;
         }
         catch (Exception ex) { Error(ex); return false; }
@@ -590,7 +593,7 @@ internal sealed partial class Shell : Form
     {
         if (closing) return;
         using (var dialog = new OpenFileDialog { Multiselect = true, Filter = filter ??
-            L("Supported files")+"|*.docx;*.odt;*.rtf;*.doc;*.dotx;*.ott;*.xlsx;*.xltx;*.ods;*.ots;*.pptx;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
+            L("Supported files")+"|*.docx;*.odt;*.rtf;*.doc;*.dotx;*.ott;*.xlsx;*.xltx;*.ods;*.ots;*.csv;*.tsv;*.pptx;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
             if (dialog.ShowDialog(this)==DialogResult.OK)
                 foreach (string file in dialog.FileNames) await OpenDocument(file);
     }
@@ -604,9 +607,16 @@ internal sealed partial class Shell : Form
         {
             case "export":
                 if (tab == null || homeSelected || tab.ReadOnly || tab.Busy) break;
-                using (var dst = new SaveFileDialog { Title = buttons["export"].Text, Filter = "PDF|*.pdf", DefaultExt = "pdf" })
-                    if (dst.ShowDialog(this) == DialogResult.OK)
-                        await ExportDocument(tab, dst.FileName);
+                using (var dst = new SaveFileDialog { Title = buttons["export"].Text,
+                    Filter = CalcDocument(tab) ? "PDF|*.pdf|CSV (UTF-8)|*.csv|TSV (UTF-8)|*.tsv" : "PDF|*.pdf",
+                    DefaultExt = "pdf" }) {
+                    if (dst.ShowDialog(this) != DialogResult.OK) break;
+                    string ext=Path.GetExtension(dst.FileName).ToLowerInvariant();
+                    if ((ext==".csv" || ext==".tsv") && WorkspacePrompt("ExportSheetValues",tab.Title,
+                        "Export the current sheet’s displayed values? Save the workbook to keep formulas, formatting and other sheets.",
+                        "Export values")!=DialogResult.Yes) break;
+                    await ExportDocument(tab, dst.FileName);
+                }
                 break;
             case "print": case "preview": if (!homeSelected) await PrintTab(tab, action == "preview"); break;
             case "convert":

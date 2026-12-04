@@ -7,6 +7,7 @@ import stat
 import tempfile
 
 from office_input import check_package
+from delimited import SEPARATORS, read_rows
 
 FORMATS = {".docx": "Office Open XML Text", ".xlsx": "Calc MS Excel 2007 XML",
            ".pptx": "Impress MS PowerPoint 2007 XML", ".txt": "Text (encoded)",
@@ -15,7 +16,7 @@ WRITER_TEMPLATES = {".dotx": ("Office Open XML Text Template", ".docx"), ".ott":
 OFFICE_TEMPLATES = {**WRITER_TEMPLATES, ".xltx": ("Calc MS Excel 2007 XML Template", ".xlsx"),
                    ".ots": ("calc8_template", ".ods")}
 VIEW_ONLY = {".pdf", ".png", ".jpg", ".jpeg"}
-DOCUMENT_PATHS = FORMATS.keys() | OFFICE_TEMPLATES.keys() | VIEW_ONLY
+DOCUMENT_PATHS = FORMATS.keys() | OFFICE_TEMPLATES.keys() | VIEW_ONLY | SEPARATORS.keys()
 MAX_BYTES = 100 * 1024**2
 
 
@@ -40,7 +41,7 @@ def snapshot(source, session):
     info = source.lstat()
     if not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
         raise ValueError("Expected a regular input")
-    if info.st_size > MAX_BYTES or (not info.st_size and source.suffix.lower() != ".txt"):
+    if info.st_size > MAX_BYTES or (not info.st_size and source.suffix.lower() not in {".txt", *SEPARATORS}):
         raise ValueError("Input outside size budget")
     target = session / ("working" + source.suffix.lower())
     with source.open("rb") as src, target.open("xb") as dst:
@@ -73,14 +74,14 @@ def validate_editable(path):
 
 def save_copy(destination, extension, write_document, *, track_digest=False):
     destination = local_path(destination)
-    if extension not in FORMATS.keys() | {".pdf"} or destination.suffix.lower() != extension or os.path.lexists(destination):
+    if extension not in FORMATS.keys() | SEPARATORS.keys() | {".pdf"} or destination.suffix.lower() != extension or os.path.lexists(destination):
         raise ValueError("Choose a new name with the same format")
     stage = Path(tempfile.mkdtemp(prefix=".modocs-save-", dir=destination.parent))
     try:
         output = stage / ("document" + extension)
         write_document(output)
         size = output.stat().st_size
-        if size > MAX_BYTES or (not size and extension != ".txt"):
+        if size > MAX_BYTES or (not size and extension not in {".txt", *SEPARATORS}):
             raise ValueError("Output outside size budget")
         if extension == ".pdf":
             with output.open("rb") as pdf:
@@ -89,6 +90,9 @@ def save_copy(destination, extension, write_document, *, track_digest=False):
                 pdf.seek(max(0, size - 1024))
                 if not pdf.read().rstrip().endswith(b"%%EOF"):
                     raise ValueError("Incomplete PDF output")
+        elif extension in SEPARATORS:
+            for _ in read_rows(output):
+                pass
         elif extension != ".txt":
             validate_editable(output)
         with output.open("rb+") as stream:

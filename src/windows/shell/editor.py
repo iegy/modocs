@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import threading
+from tempfile import TemporaryDirectory
 import unicodedata
 import uuid
 
@@ -21,11 +22,12 @@ from com.sun.star.lang import DisposedException
 from com.sun.star.util import XModifyListener
 
 from editor_trace import ENABLED, trace
+from delimited import SEPARATORS, copy_display_values, import_rows
 from calc_pivot import load_captions, save_captions
 from arabic_tools import edit as edit_arabic
 from arabic_tools import grouped as text_undo, selection as text_selection
 from office_profile import prepare_profile
-from session_files import FORMATS, VIEW_ONLY, OFFICE_TEMPLATES, local_path, save_copy, snapshot, update_owned_copy
+from session_files import MAX_BYTES, FORMATS, VIEW_ONLY, OFFICE_TEMPLATES, local_path, save_copy, snapshot, update_owned_copy
 from worker import contain_process_tree
 
 PRINT_LOCK = threading.Lock()
@@ -407,11 +409,15 @@ class Editor:
         try:
             ext = ".docx"
             template_filter = None
+            delimited = None
             url = "private:factory/swriter"
             if req.get("path"):
                 copy = snapshot(req["path"], folder)
                 url, ext = copy.as_uri(), copy.suffix
-                if ext in OFFICE_TEMPLATES:
+                if ext in SEPARATORS:
+                    delimited = copy
+                    url, ext = "private:factory/scalc", ".xlsx"
+                elif ext in OFFICE_TEMPLATES:
                     template_filter, ext = OFFICE_TEMPLATES[ext]
             else:
                 template = req.get("template", "blank")
@@ -484,9 +490,24 @@ class Editor:
                     page.add(shape)
                     shape.String = "عنوان العرض" if arabic else "Presentation title"
                     shape.CharHeight = 32
-            if req.get("path") and ext == ".xlsx":
+            if req.get("path") and ext == ".xlsx" and delimited is None:
                 load_captions(copy, doc)
             events = TabEvents(tab, ext)
+            events.delimited_sheet = None
+            events.delimited_widths = ()
+            if delimited is not None:
+                events.delimited_sheet = doc.Sheets.getByIndex(0)
+                doc.lockControllers()
+                try:
+                    undo = doc.UndoManager
+                    undo.lock()
+                    try:
+                        events.delimited_widths = import_rows(delimited, events.delimited_sheet)
+                    finally:
+                        undo.unlock()
+                finally:
+                    doc.unlockControllers()
+                doc.setModified(False)
             doc.addModifyListener(events)
             doc.CurrentController.addKeyHandler(events)
             self.tabs[tab] = (doc, frame, events, ext, folder, hwnd)
@@ -614,6 +635,35 @@ class Editor:
                 options += (prop("FilterOptions", "UTF8"),)
             save_copy(str(target), ext, lambda staged: write_document(staged, options))
             return {"changed": True, "generation": generation}
+        elif cmd == "export_delimited":
+            target = Path(req["path"])
+            separator = SEPARATORS[target.suffix.lower()]
+            if ext not in (".xlsx", ".ods"):
+                raise ValueError("Expected a spreadsheet")
+            self.toolkit.reschedule()
+            self.toolkit.waitUntilAllIdlesDispatched()
+            sheet = doc.CurrentController.ActiveSheet
+            index = sheet.getCellByPosition(0, 0).CellAddress.Sheet + 1
+            widths = events.delimited_widths if sheet == events.delimited_sheet else ()
+            was_dirty = events.generation != events.saved or doc.isModified()
+
+            def export(staged):
+                with TemporaryDirectory(dir=folder) as temp:
+                    output = Path(temp) / ("table" + staged.suffix)
+                    # An explicit sheet number makes Calc emit table-SHEETNAME.
+                    # The private folder also isolates any empty base file.
+                    options = f"{ord(separator)},34,76,1,,0,true,false,true,false,false,{index}"
+                    doc.storeToURL(output.as_uri(), (prop("FilterName", "Text - txt - csv (StarCalc)"),
+                                   prop("FilterOptions", options), prop("Overwrite", False)))
+                    exports = [p for p in Path(temp).iterdir() if p != output and p.suffix == staged.suffix]
+                    if len(exports) != 1 or exports[0].stat().st_size > MAX_BYTES:
+                        raise ValueError("Expected one bounded selected-sheet export")
+                    copy_display_values(exports[0], staged, widths, MAX_BYTES)
+
+            try:
+                save_copy(target, target.suffix.lower(), export)
+            finally:
+                preserve_dirty_state(was_dirty)
         elif cmd == "export_pdf":
             pdf_filter = {".ods": "calc_pdf_Export", ".xlsx": "calc_pdf_Export", ".pptx": "impress_pdf_Export"}.get(ext, "writer_pdf_Export")
             self.toolkit.reschedule()
