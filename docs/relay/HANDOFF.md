@@ -6,6 +6,8 @@
 
 First R10 implementation adds embedded ODP creation/editing and protected OTP and POTX instantiation into editable copies. Matching ODF and OOXML document or template declarations are required. ODP uses the existing protected publication, recovery and live Impress PDF/print paths. The packaged harness opens and reopens each format, checks content and original bytes and renders the reopened deck to PDF. Windows results are pending. Follow with native slide operations, formatting, content edits, notes, legacy PPT preflight and the bilingual format and acceptance checks.
 
+[Draft PR #20](https://github.com/iegy/modocs/pull/20) tracks implementation. First formats checkpoint `d3108f6aa354fa653b306fea7198de0456b320a7` passed CI and started [Windows testing](https://github.com/iegy/modocs/actions/runs/47425176917). The bilingual Slide tools now expose native insert, duplicate, delete, move, notes and normal views, slide sorter, slideshow and undo/redo with native command states. Release-matched Linux Impress verified content order for insertion, moving both ways, deletion, duplication, undo and redo on PPTX and ODP. The packaged tests repeat that sequence and check slide text after save and reopen. Windows GUI results, actual notes/slideshow evidence and remaining R10 editing operations are pending.
+
 SHEET-13 physical name-box input, legacy XLS pivot caches, reference cold open under 3 s and memory under 300 MB, native Windows 10/11, physical printing, security and owner approval remain open.
 
 ## R09 development acceptance · PR #19

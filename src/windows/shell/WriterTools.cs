@@ -29,8 +29,17 @@ internal sealed partial class Shell
         new[]{"undo", "Undo", "redo", "Redo"}
     };
 
+    static readonly string[][] SlideFormatGroups = {
+        new[]{"insert_slide", "New slide", "duplicate_slide", "Duplicate slide", "delete_slide", "Delete slide"},
+        new[]{"move_slide_up", "Move slide earlier", "move_slide_down", "Move slide later", "slide_sorter", "Slide sorter"},
+        new[]{"normal_slides", "Normal slide view", "slide_notes", "Presenter notes",
+            "slide_show", "Start slideshow", "show_from_slide", "Start slideshow from current slide"},
+        new[]{"undo", "Undo", "redo", "Redo"}
+    };
+
     static bool CalcFormat(string extension) { return extension==".xlsx" || extension==".ods" || extension==".xls"; }
     static bool CalcDocument(DocumentTab tab) { return tab!=null && CalcFormat(tab.Extension); }
+    static bool PresentationDocument(DocumentTab tab) { return tab!=null && PresentationFormat(tab.Extension); }
 
     static bool WriterFormat(string extension) {
         return extension==".docx" || extension==".odt" || extension==".rtf" || extension==".doc";
@@ -47,7 +56,7 @@ internal sealed partial class Shell
     }
 
     bool CanFormat(DocumentTab tab) {
-        return !homeSelected && (WriterDocument(tab) || CalcDocument(tab)) && !tab.ReadOnly && !tab.Busy &&
+        return !homeSelected && (WriterDocument(tab) || CalcDocument(tab) || PresentationDocument(tab)) && !tab.ReadOnly && !tab.Busy &&
             tab.Editor!=null && !tab.Editor.IsDisconnected;
     }
 
@@ -132,10 +141,11 @@ internal sealed partial class Shell
     void RefreshWriterTools(DocumentTab tab,bool showHome) {
         writerStyles.Visible=writerPage.Visible=writerInsert.Visible=buttons["writerSearch"].Visible=!showHome && WriterDocument(tab);
         writerStyles.Enabled=writerPage.Enabled=writerInsert.Enabled=buttons["writerSearch"].Enabled=CanUseWriterTools(tab);
-        formattingMenu.Visible=!showHome && (WriterDocument(tab) || CalcDocument(tab));
+        bool calc=CalcDocument(tab), slides=PresentationDocument(tab);
+        formattingMenu.Visible=!showHome && (WriterDocument(tab) || calc || slides);
         formattingMenu.Enabled=CanFormat(tab);
-        formattingMenu.Name=CalcDocument(tab) ? "calcFormatting" : "writerFormatting";
-        formattingMenu.Text=formattingMenu.AccessibleName=CalcDocument(tab) ? L("Sheet tools") : L("Formatting");
+        formattingMenu.Name=calc ? "calcFormatting" : slides ? "slideFormatting" : "writerFormatting";
+        formattingMenu.Text=formattingMenu.AccessibleName=L(calc ? "Sheet tools" : slides ? "Slide tools" : "Formatting");
         writerInsert.Text=writerInsert.AccessibleName=L("Insert");
         writerInsert.DropDown.RightToLeft=arabic ? RightToLeft.Yes : RightToLeft.No;
         writerPage.Text=writerPage.AccessibleName=L("Page layout");
@@ -161,9 +171,9 @@ internal sealed partial class Shell
         while(items.Count>0) items[0].Dispose();
         if(!CanFormat(tab)) return;
         var commands=new Dictionary<string,ToolStripMenuItem>();
-        bool calc=CalcDocument(tab);
-        string commandName=calc ? "calc_format" : "writer_format";
-        foreach(var group in (calc ? CalcFormatGroups : WriterFormatGroups)) {
+        bool calc=CalcDocument(tab), slides=PresentationDocument(tab);
+        string commandName=calc ? "calc_format" : slides ? "slide_format" : "writer_format";
+        foreach(var group in (calc ? CalcFormatGroups : slides ? SlideFormatGroups : WriterFormatGroups)) {
             if(items.Count>0) items.Add(new ToolStripSeparator());
             for(int i=0;i<group.Length;i+=2) {
                 string action=group[i];
@@ -172,7 +182,7 @@ internal sealed partial class Shell
                 item.Click+=async delegate {
                     if(Current!=tab || !CanFormat(tab)) return;
                     await ExecuteEditorCommand(tab,new {cmd=commandName,tab=tab.Id,action,undo_label=label,sheet_label=L("Pivot summary")});
-                    if(Current==tab) await FocusTab(tab);
+                    if(Current==tab && action!="slide_show" && action!="show_from_slide") await FocusTab(tab);
                 };
                 commands.Add(action,item);
                 items.Add(item);
@@ -187,7 +197,8 @@ internal sealed partial class Shell
                 var state=(Dictionary<string,object>)states[command.Key];
                 command.Value.Enabled=(bool)state["enabled"];
                 bool toggle=command.Key=="bold" || command.Key=="italic" || command.Key=="underline" || command.Key=="wrap" ||
-                    command.Key=="freeze" || command.Key=="sheet_rtl" || command.Key=="autofilter";
+                    command.Key=="freeze" || command.Key=="sheet_rtl" || command.Key=="autofilter" ||
+                    command.Key=="normal_slides" || command.Key=="slide_notes" || command.Key=="slide_sorter";
                 if(toggle && command.Value.Enabled)
                     command.Value.CheckState=state["checked"]==null ? CheckState.Indeterminate :
                         (bool)state["checked"] ? CheckState.Checked : CheckState.Unchecked;

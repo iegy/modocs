@@ -1496,18 +1496,23 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS protected XLTX creation, formula result and XLSX reopen");
     }
 
-    static async Task ClickCalcCommand(Shell shell,DocumentTab tab,string action,bool enableOnly=false)
+    static Task ClickCalcCommand(Shell shell,DocumentTab tab,string action,bool enableOnly=false)
+    {
+        return ClickFormattingCommand(shell,tab,"calcFormatting",action,enableOnly);
+    }
+
+    static async Task ClickFormattingCommand(Shell shell,DocumentTab tab,string menuName,string action,bool enableOnly=false)
     {
         var menu=Children(shell).OfType<ToolStrip>().SelectMany(bar=>bar.Items.OfType<ToolStripDropDownButton>())
-            .Single(item=>item.Name=="calcFormatting");
+            .Single(item=>item.Name==menuName);
         menu.ShowDropDown();
         var command=(ToolStripMenuItem)menu.DropDownItems.Find(action,false).Single();
-        await Wait(()=>command.Enabled,"Enable Calc command " + action);
+        await Wait(()=>command.Enabled,"Enable document command " + action);
         if(!enableOnly || !command.Checked) command.PerformClick();
         menu.HideDropDown();
-        await Wait(()=>!tab.Busy,"Complete Calc command " + action);
+        await Wait(()=>!tab.Busy,"Complete document command " + action);
         await shell.FocusTab(tab);
-        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Restore Calc focus after " + action);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Restore editor focus after " + action);
     }
 
     static async Task<bool> EditArabicCell(Shell shell,string action,string character,bool confirm)
@@ -2090,6 +2095,7 @@ internal static class WorkspaceSmoke
     static async Task Mixed(Shell shell, string evidence, string fixtures)
     {
         await CheckPresentationFormats(shell,evidence,fixtures);
+        await CheckSlideStructure(shell,evidence,fixtures);
         await CheckCalcTemplate(shell,evidence,fixtures);
         await CheckPivotCaption(shell,evidence,fixtures);
         await CheckOpenDocumentSheet(shell,evidence,fixtures);
@@ -2173,6 +2179,41 @@ internal static class WorkspaceSmoke
         Require(await shell.CloseDocument(survivor), "Close unaffected editor");
         Require(await shell.OpenDocument(writer) && await shell.CloseDocument(shell.Current), "Reopen after crash");
         Console.WriteLine("PASS 100 mixed open/close cycles, cancellation and controller-loss isolation");
+    }
+
+    static async Task CheckSlideStructure(Shell shell,string evidence,string fixtures)
+    {
+        const string marker="Original slide";
+        foreach (var suffix in new[]{".pptx",".odp"}) {
+            string source=suffix==".pptx" ? Path.Combine(fixtures,"impress.pptx") :
+                Path.GetFullPath(Path.Combine(fixtures,"..","windows-slides","impress.odp"));
+            byte[] original=File.ReadAllBytes(source);
+            Require(await shell.OpenDocument(source),"Open the slide structure fixture " + suffix);
+            var tab=shell.Current;
+            Func<Task<bool[]>> read=async delegate {
+                var state=await tab.Editor.Call(new {cmd="slide_pages",tab=tab.Id});
+                return ((System.Collections.IEnumerable)state["texts"]).Cast<string>()
+                    .Select(text=>text.Contains(marker)).ToArray();
+            };
+            Require((await read()).SequenceEqual(new[]{true}),"Initial slide text");
+            string[] steps={"insert_slide","move_slide_up","move_slide_down","delete_slide","duplicate_slide","undo","redo"};
+            bool[][] expected={new[]{true,false},new[]{false,true},new[]{true,false},new[]{true},
+                new[]{true,true},new[]{true},new[]{true,true}};
+            for(int index=0;index<steps.Length;index++) {
+                await ClickFormattingCommand(shell,tab,"slideFormatting",steps[index]);
+                Require((await read()).SequenceEqual(expected[index]),"Native slide order after " + steps[index] + " " + suffix);
+            }
+            await ClickFormattingCommand(shell,tab,"slideFormatting","slide_notes");
+            await ClickFormattingCommand(shell,tab,"slideFormatting","normal_slides");
+            string output=Path.Combine(evidence,"slide-structure"+suffix);
+            Require(await shell.SaveDocument(tab,output),"Publish reordered presentation " + suffix);
+            await CloseTemplate(shell,tab,"Close edited presentation " + suffix);
+            Require(await shell.OpenDocument(output),"Reopen reordered presentation " + suffix);
+            tab=shell.Current;
+            Require((await read()).SequenceEqual(new[]{true,true}),"Reopened presentation preserves both slides " + suffix);
+            await CloseTemplate(shell,tab,"Close reopened presentation " + suffix);
+            Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve the original presentation " + suffix);
+        }
     }
 
     [STAThread] static int Main(string[] args)

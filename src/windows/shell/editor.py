@@ -50,6 +50,15 @@ CALC_FORMAT_COMMANDS = {
     "undo": ".uno:Undo", "redo": ".uno:Redo",
 }
 
+SLIDE_FORMAT_COMMANDS = {
+    "insert_slide": ".uno:InsertPage", "duplicate_slide": ".uno:DuplicatePage",
+    "delete_slide": ".uno:DeletePage", "move_slide_up": ".uno:MovePageUp",
+    "move_slide_down": ".uno:MovePageDown", "slide_sorter": ".uno:SlideSorterMultiPaneGUI",
+    "normal_slides": ".uno:NormalMultiPaneGUI", "slide_notes": ".uno:NotesMode",
+    "slide_show": ".uno:Presentation", "show_from_slide": ".uno:PresentationCurrentSlide",
+    "undo": ".uno:Undo", "redo": ".uno:Redo",
+}
+
 
 def send(**fields):
     with PRINT_LOCK:
@@ -634,11 +643,19 @@ class Editor:
                 return {"sheet": selected.Spreadsheet.Name, "column": area.StartColumn, "row": area.StartRow,
                         "endColumn": area.EndColumn, "endRow": area.EndRow}
             return {"column": -1, "row": -1, "endColumn": -1, "endRow": -1}
-        elif cmd in ("writer_format_state", "writer_format", "calc_format_state", "calc_format"):
+        elif cmd == "slide_pages" and ENABLED and ext in PRESENTATION_FORMATS:
+            self.toolkit.reschedule()
+            self.toolkit.waitUntilAllIdlesDispatched()
+            return {"texts": ["\n".join(shape.String for shape in page if hasattr(shape, "getString"))
+                              for page in doc.DrawPages]}
+        elif cmd in ("writer_format_state", "writer_format", "calc_format_state", "calc_format",
+                     "slide_format_state", "slide_format"):
             if cmd.startswith("calc_") and ext in (".xls", ".ods", ".xlsx"):
                 commands = CALC_FORMAT_COMMANDS
             elif cmd.startswith("writer_") and ext in WRITER_FORMATS:
                 commands = WRITER_FORMAT_COMMANDS
+            elif cmd.startswith("slide_") and ext in PRESENTATION_FORMATS:
+                commands = SLIDE_FORMAT_COMMANDS
             else:
                 raise ValueError("Formatting command does not match the active document")
             if doc.isReadonly():
