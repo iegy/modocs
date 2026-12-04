@@ -2200,7 +2200,7 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS 100 mixed open/close cycles, cancellation and controller-loss isolation");
     }
 
-    static async Task CheckSlideStructure(Shell shell,string evidence,string fixtures)
+    static async Task CheckSlideStructure(Shell shell,string evidence,string fixtures,bool notes=true,bool slideshow=true)
     {
         const string marker="Original slide";
         bool startArabic=WorkspaceSettings.Read("Language","en")=="ar";
@@ -2238,7 +2238,7 @@ internal static class WorkspaceSmoke
             }
             await ClickFormattingCommand(shell,tab,"slideFormatting","slide_notes");
             await ClickFormattingCommand(shell,tab,"slideFormatting","normal_slides");
-            await CheckSlideNotes(shell,tab);
+            if (notes) await CheckSlideNotes(shell,tab);
             await ClickFormattingCommand(shell,tab,"slideFormatting","slide_title_layout");
             await AddOfficePicture(shell,tab,evidence,"slide-"+suffix.Substring(1),
                 ()=>ClickFormattingCommand(shell,tab,"slideFormatting","slide_picture"));
@@ -2267,7 +2267,7 @@ internal static class WorkspaceSmoke
             Require(await shell.OpenDocument(output),"Reopen reordered presentation " + suffix);
             tab=shell.Current;
             Require((await read()).SequenceEqual(new[]{true,true}),"Reopened presentation preserves both slides " + suffix);
-            if(suffix==".pptx") await CheckSlideShow(shell,tab,evidence);
+            if(suffix==".pptx" && slideshow) await CheckSlideShow(shell,tab,evidence);
             await CloseTemplate(shell,tab,"Close reopened presentation " + suffix);
             Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve the original presentation " + suffix);
         }
@@ -2568,9 +2568,11 @@ internal static class WorkspaceSmoke
                     await CheckSortFilterDirection(shell,args[1]);
                     await CheckArabicCell(shell,args[1],args[2]);
                 }
-                else if (args[0] == "slide-close") {
+                else if (args[0].StartsWith("slide-close",StringComparison.Ordinal)) {
                     await CheckPresentationFormats(shell,args[1],args[2]);
-                    await CheckSlideStructure(shell,args[1],args[2]);
+                    await CheckSlideStructure(shell,args[1],args[2],
+                        notes:args[0]!="slide-close-without-notes",slideshow:args[0]!="slide-close-without-show");
+                    Console.WriteLine("PASS native presentation teardown in "+args[0]);
                 }
                 else if (args[0] == "tab-layout") await CheckTabLayoutAfterLocaleSwitch(shell,args[1],args[2]);
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);

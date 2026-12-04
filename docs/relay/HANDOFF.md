@@ -34,6 +34,8 @@ The `f8ece63` and `6272e814` Windows runs saved the slide with notes and image, 
 
 The bilingual owner kit now contains SLIDE-01 through SLIDE-04 and exact fixture hashes, with one blank result per Windows client and distribution. Added the missing result rows for existing SHEET-12 and SHEET-13. The packaged Windows Server evidence is tracked separately. [Owner acceptance kit](OWNER-ACCEPTANCE.md)
 
+The exact-package Windows close probe captured the CloseEditor prompt in under two seconds in each distribution. The shell saw a DisposedException while enumerating frames after closing; the Portable runner recorded a native soffice.bin error and both screenshots showed the disconnected editor. A follow-up probe holds the package fixed and compares skipping notes versus skipping the earlier fullscreen slideshow. [Native exit, dialog and journal](evidence/r10/windows-ace4225/)
+
 SHEET-13 physical name-box input, legacy XLS pivot caches, reference cold open under 3 s and memory under 300 MB, native Windows 10/11, physical printing, security and owner approval remain open.
 
 ## R09 development acceptance · PR #19

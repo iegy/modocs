@@ -33,7 +33,7 @@ $phases = if ($WriterOnly -and $env:MODOCS_R08_SCOPED -ceq 'true') {
 } elseif ($SheetsOnly) {
     'sheets'
 } elseif ($SlideCloseOnly) {
-    'slide-close'
+    'slide-close-without-notes','slide-close-without-show'
 } elseif ($LayoutOnly) {
     'tab-layout'
 } elseif ($WriterOnly) {
@@ -49,7 +49,9 @@ $previousTrace = $env:MODOCS_GUI_DIAGNOSTICS
 $failed = @()
 try {
     foreach ($phase in $phases) {
-        $folder = if ($WriterOnly) { (New-Item -ItemType Directory -Path (Join-Path $Evidence $phase)).FullName } else { $Evidence }
+        $folder = if ($WriterOnly -or $SlideCloseOnly) {
+            (New-Item -ItemType Directory -Path (Join-Path $Evidence $phase)).FullName
+        } else { $Evidence }
         if ($phase -eq 'immediate-close') { Remove-Item Env:MODOCS_GUI_DIAGNOSTICS -ErrorAction SilentlyContinue }
         else { $env:MODOCS_GUI_DIAGNOSTICS = $folder }
         $started = Get-Date
@@ -59,7 +61,7 @@ try {
         if (Test-Path "$folder/engine.jsonl") { Get-Content "$folder/engine.jsonl" }
         Get-Content "$folder/$phase.log","$folder/$phase-error.log"
         if (!$completed) {
-            if (!$WriterOnly) { throw "$phase timed out" }
+            if (!$WriterOnly -and !$SlideCloseOnly) { throw "$phase timed out" }
             $failed += "$phase timed out"
             continue
         }
@@ -73,7 +75,7 @@ try {
                         Tee-Object -Append "$folder/native-error.log"
                 }
             }
-            if (!$WriterOnly) { throw "$phase failed ($($process.ExitCode))" }
+            if (!$WriterOnly -and !$SlideCloseOnly) { throw "$phase failed ($($process.ExitCode))" }
             $failed += "$phase exited $($process.ExitCode)"
         }
     }
