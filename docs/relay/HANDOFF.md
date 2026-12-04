@@ -2,6 +2,10 @@
 
 ## Active shift · R07.3 Premium UI/UX and Visual Identity
 
+## Current operator
+
+The owner authorized continuous development and a consolidated final owner test. The exact-package visual audit identified an early Settings screenshot at compact DPI. The targeted Windows harness now waits for the visible Apply button and composed dialog before capture. Inspect the corrected image before development integration. Preserve existing Windows and physical workstation gates in [the acceptance kit](OWNER-ACCEPTANCE.md). [Owner decision](https://github.com/iegy/modocs/pull/18#issuecomment-7413505318)
+
 ## Verified development packages for owner review
 
 Windows run 47340261076 passed all nine jobs for candidate `e8a771cd76ae4d8cb8268a92c47f882834336573`. The standalone artifacts match the staged, targeted and full desktop SHA-256 manifests. GitHub lists both downloads through 11 December 2026. [Completed run](https://github.com/iegy/modocs/actions/runs/47340261076) · [Standalone verification](https://github.com/iegy/modocs/actions/runs/47340261076/job/145081247597)

@@ -225,6 +225,8 @@ internal static partial class HybridAcceptance
         Console.WriteLine("PASS four palettes in both Arabic tab orientations on a live editor.");
     }
 
+    [DllImport("dwmapi.dll")] static extern int DwmFlush();
+
     static async Task CheckCompactWorkspace(Shell shell,string evidence,DocumentHost host,ToolStrip strip,DocumentTab editor,IntPtr handle,uint dpi)
     {
         shell.Size=new Size(Math.Max(shell.MinimumSize.Width,640),Math.Max(shell.MinimumSize.Height,420));
@@ -235,6 +237,12 @@ internal static partial class HybridAcceptance
         Console.WriteLine("Compact frame {0} preserves editor viewport {1}",shell.Size,editor.Surface.ClientSize);
         Require(editor.Child==handle && Shell.IsChild(host.Handle,handle) && strip.Visible,"Compact layout preserves native attachment and tab access");
         var dialog=await OpenArabicSettings(shell);
+        var apply=(Button)dialog.Controls.Find("apply",true).Single();
+        var center=new Point(apply.ClientSize.Width/2,apply.ClientSize.Height/2);
+        await Wait(()=>apply.Visible && WindowFromPoint(apply.PointToScreen(center))==apply.Handle,
+            "Visible Arabic Settings Apply button owns its screen position");
+        dialog.Refresh();
+        Require(DwmFlush()==0,"Wait for the composed Settings frame");
         Capture(dialog,evidence,"ar-compact-settings");
         bool mirroredAndContained=dialog.RightToLeft==RightToLeft.Yes && dialog.RightToLeftLayout
             && Screen.FromHandle(dialog.Handle).WorkingArea.Contains(dialog.Bounds);
