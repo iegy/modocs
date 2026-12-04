@@ -18,6 +18,8 @@ The owner expanded Mo Automation to its local deterministic Smart Workflow Engin
 
 Both refreshed packaged mixed suites passed 100 cycles and the localized controller-loss path. Installed workspace drag and restart passed. Portable failed drag after the installed workspace suite. Its screenshots show the rail and panel tops obscured. The harness now records physical strip visibility, screen bounds, RTL, DPI, item placement and the native hit window before initiating the same real drag, and continues independent Writer tests after a workspace failure. The next Windows run must reuse the already built package, preserve passing mixed and measured evidence, and determine whether the Portable failure is application layout or input geometry before changing the production code. [Packaged result](evidence/r07.3/packaged-775c7b6/)
 
+The diagnostic run uses the exact previously built package. Its package build, targeted hybrid and performance jobs were skipped through matched passing evidence, while the packaged desktop job is recording the rail geometry and exercising Writer. Refreshed constrained Server medians are 674 ms Home, 6.41 s cold Writer and 407 MiB cold Writer private memory. The cold Writer budget and native reference-host verification remain open. [Exact-package diagnostic](https://github.com/iegy/modocs/actions/runs/47336935870) · [Refreshed benchmarks](evidence/r07.3/performance-775c7b6/)
+
 ## Previous shifts
 
 Owner approved completing the Windows edition first (EXE installer and portable ZIP). Android and Microsoft Store are deferred, not canceled; all original feature targets remain. The existing Android job is not canceled.
