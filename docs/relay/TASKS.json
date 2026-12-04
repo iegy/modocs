@@ -278,7 +278,7 @@
       ],
       "work": "DOCX, ODT, DOC and RTF editing, safe save and fidelity; text/paragraph/table/image formatting, page layout, headers/footer, search/replace, print/export, comments, track changes, spelling and TOC where supported. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Round-trip and fidelity fixture matrix including Arabic; explicit unsupported gaps.",
-      "status": "in_progress",
+      "status": "done",
       "evidence": [
         "Started from the owner-approved R07.2 merge 12927e8. First R08 increment adds ODT to the embedded Writer, protected save and recovery paths, bilingual creation, live PDF export and bounded preflight. Windows and fidelity evidence are pending.",
         "Eleven focused file-safety tests and two localization checks pass locally. Added the Windows Server installed and portable Writer case for Arabic RTL creation, keyboard input, save/reopen, dirty recovery, live PDF and exact source preservation. Windows results are pending. https://github.com/iegy/modocs/pull/17",
@@ -315,15 +315,31 @@
         "Windows e832f5c passed the real image picker and independent embedded PNG inspection on Setup and Portable. One-page preview and virtual output were generated. The Portable two-page preview stayed blank, and independent inspection exposed the Setup fixture as one page. Retain the multi-page gate.",
         "Replaced the intermittently blank print preview with bounded PDFium bitmap rendering off the isolated helper UI thread. Printing keeps its full vector path. Pinned a real two-page ODT fixture and independently verified both source pages. Windows visual navigation remains pending.",
         "4c9727a Setup and Portable verified real multi-page Arabic PDFium preview forward and return, independent one-page virtual print, and protected source. Scoped Windows and Linux development evidence is complete. Full integration and owner review remain.",
-        "ad704b9 passed full Windows integration, both 100-cycle suites, independent preview/printing, engine proof and general CI. Exact Setup and Portable were published as development artifacts. The complete evidence and raw benchmarks are archived at evidence/r08/integration-ad704b9. Owner review and merge remain pending."
+        "ad704b9 passed full Windows integration, both 100-cycle suites, independent preview/printing, engine proof and general CI. Exact Setup and Portable were published as development artifacts. The complete evidence and raw benchmarks are archived at evidence/r08/integration-ad704b9. Owner review and merge remain pending.",
+        "The owner authorized integration of PR #17 after verified development checks on 2026-12-04. R08 is accepted for development function and fidelity. Premium visual acceptance is a separate R07.3 gate and native client, physical-print, reference performance, security and production release requirements remain open."
       ],
-      "blocker": "R08 owner review and merge approval on PR #17. Full development verification passed."
+      "blocker": null
+    },
+    {
+      "id": "R07.3",
+      "title": "Premium UI/UX and Visual Identity",
+      "deps": [
+        "R08"
+      ],
+      "work": "Use verified Windows screenshots to audit the current product, distinguish historical test failures, and prepare a separate review for the native Hybrid home, horizontal and vertical document tabs, contextual tools, panels, dialogs, status and icons. Align app-owned and supported embedded Office visuals, Arabic localization and RTL. Preserve the working engine, offline security, all four themes, accessibility, document state and low-spec performance.",
+      "acceptance": "Owner-approved visual direction followed by separate visual and functional acceptance on actual Windows Setup and Portable captures. Preserve all existing quality and release gates. Approval of a design brief alone does not close the phase.",
+      "status": "pending",
+      "evidence": [
+        "Owner review of R07–R08 screenshots requires this phase before R09 expansion. R08 functional acceptance does not satisfy R07.3."
+      ],
+      "blocker": null
     },
     {
       "id": "R09",
       "title": "Spreadsheets",
       "deps": [
-        "R07"
+        "R07",
+        "R07.3"
       ],
       "work": "XLSX/ODS/XLS/CSV/TSV; formula calculation, cell formatting, sheets, charts, sort/filter, conditional formatting, pivot, freeze/protection. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Formula and fidelity checks; no data loss.",
