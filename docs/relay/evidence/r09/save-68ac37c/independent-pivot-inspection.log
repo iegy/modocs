@@ -1,0 +1,6 @@
+PASS installed refreshed-pivot.xlsx Sales B2=12, B3=6, Summary B4=21 and Arabic caption
+PASS installed refreshed-pivot-copy.xlsx Sales B2=12, B3=6, Summary B4=21 and Arabic caption
+PASS installed previous version Sales B2=7, B3=6, Summary B4=16 and Arabic caption
+PASS portable refreshed-pivot.xlsx Sales B2=12, B3=6, Summary B4=21 and Arabic caption
+PASS portable refreshed-pivot-copy.xlsx Sales B2=12, B3=6, Summary B4=21 and Arabic caption
+PASS portable previous version Sales B2=7, B3=6, Summary B4=16 and Arabic caption

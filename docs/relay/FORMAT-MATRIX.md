@@ -2,7 +2,7 @@
 
 This matrix distinguishes the shell from engine-only round trips. “Pending” requires fixture-based evidence. The native workstation gate is R23.
 
-R09 candidate f39460b passed staged Windows Sheets checks and built Setup and Portable. The original Portable run landed on Sales!B3 after the name box showed B2. An exact-package replay reproduced the advance after Return on the budget template in both distributions. The next test revision uses native grid arrows with full-range assertions at every step. Packaged Save As, Save a Copy, Save, exact previous-version retention and downstream workbook and print inspection remain pending. [Candidate evidence and limitations](evidence/r09/packaged-f39460b/) · [Windows input replay](evidence/r09/name-box-8739728/)
+R09 candidate f39460b passed staged Windows Sheets checks and built Setup and Portable. Both packages passed the XLSX pivot refresh, Save As, Save a Copy, Save, and exact previous-version retention. Other mixed-suite scenarios intermittently advanced one row after the Calc name-box commit. The next test revision uses native grid arrows with full-range assertions at each step. The complete mixed-cycle and print gates remain pending for that revision. [Candidate evidence](evidence/r09/packaged-f39460b/) · [Windows input replay](evidence/r09/name-box-8739728/) · [Packaged save outputs](evidence/r09/save-68ac37c/)
 
 | Formats | Open in shell | Create / edit / save copy | PDF conversion | Print / preview |
 |---|---|---|---|---|
