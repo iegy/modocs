@@ -50,6 +50,21 @@ def check_package(path):
                     content_type = declaration.get("ContentType", "").casefold()
                     if any(kind in content_type for kind in ("macroenabled", "vbaproject", "activex", "oleobject")):
                         raise ActiveContentError("Unsupported active content type")
+                    if extension in (".xlsx", ".xltx"):
+                        if content_type.endswith(("connections+xml", "externallink+xml", "querytable+xml")):
+                            raise ExternalLinkError("Unsupported workbook data connection")
+                        if content_type.endswith("pivotcachedefinition+xml"):
+                            part = declaration.get("PartName", "").removeprefix("/")
+                            with package.open(part) as stream:
+                                elements = ElementTree.iterparse(stream, events=("start",))
+                                root = next(elements)[1]
+                                source = next(elements, (None, None))[1]
+                                ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+                                if (root.tag != ns + "pivotCacheDefinition" or source is None
+                                        or source.tag != ns + "cacheSource"):
+                                    raise ValueError("Missing pivot cache source")
+                                if source.get("type") not in {"worksheet", "consolidation"} or source.get("connectionId"):
+                                    raise ExternalLinkError("Unsupported pivot data source")
                     if expected_type and declaration.get("PartName") == "/" + main:
                         if declaration.tag != "{http://schemas.openxmlformats.org/package/2006/content-types}Override":
                             raise ValueError("Invalid Office main part declaration")

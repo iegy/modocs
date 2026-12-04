@@ -1450,9 +1450,35 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS protected XLTX creation, formula result and XLSX reopen");
     }
 
+    static async Task CheckPivotCaption(Shell shell,string evidence,string fixtures)
+    {
+        string path=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","region-totals.xlsx"));
+        byte[] original=File.ReadAllBytes(path);
+        Require(await shell.OpenDocument(path),"Open worksheet-backed pivot " + shell.LastError);
+        string copy=Path.Combine(evidence,"region-totals.xlsx");
+        var tab=shell.Current;
+        Require(await shell.SaveDocument(tab,copy),"Publish pivot workbook " + shell.LastError);
+        const string caption="إجمالي المبيعات";
+        var pivot=Part(copy,"xl/pivotTables/pivotTable1.xml").Root;
+        Require((string)pivot.Attribute("grandTotalCaption")==caption,"Saved pivot definition retains Arabic grand-total caption");
+        var cells=Part(copy,"xl/worksheets/sheet2.xml").Descendants().Where(x=>x.Name.LocalName=="c")
+            .ToDictionary(x=>(string)x.Attribute("r"));
+        var strings=Part(copy,"xl/sharedStrings.xml").Root.Elements().ToArray();
+        var label=cells["A4"];
+        var index=(int)label.Elements().Single(x=>x.Name.LocalName=="v");
+        Require((string)label.Attribute("t")=="s" && strings[index].Value==caption &&
+            cells["B4"].Elements().Any(x=>x.Name.LocalName=="v" && x.Value=="16"),
+            "Native sheet retains Arabic grand-total label and numeric total");
+        Require(original.SequenceEqual(File.ReadAllBytes(path)),"Source pivot workbook unchanged");
+        await CloseTemplate(shell,tab,"Close pivot workbook");
+        Require(await shell.OpenDocument(copy),"Reopen captioned pivot " + shell.LastError);
+        await CloseTemplate(shell,shell.Current,"Close reopened pivot");
+    }
+
     static async Task Mixed(Shell shell, string evidence, string fixtures)
     {
         await CheckCalcTemplate(shell,evidence,fixtures);
+        await CheckPivotCaption(shell,evidence,fixtures);
         await CheckPrintLifecycle(shell,evidence,fixtures);
         await CheckNew(shell,evidence);
         await CheckImage(shell,evidence);
@@ -1626,7 +1652,10 @@ internal static class WorkspaceSmoke
                     else if(args[0]=="writer-templates") await CheckWriterTemplates(shell,args[1],args[2]);
                     else throw new ArgumentException("Unknown Writer scenario");
                 }
-                else if (args[0] == "sheets") await CheckCalcTemplate(shell,args[1],args[2]);
+                else if (args[0] == "sheets") {
+                    await CheckCalcTemplate(shell,args[1],args[2]);
+                    await CheckPivotCaption(shell,args[1],args[2]);
+                }
                 else if (args[0] == "tab-layout") await CheckTabLayoutAfterLocaleSwitch(shell,args[1],args[2]);
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);
                 else if (args[0] == "restart") await Restart(shell, args[1]);

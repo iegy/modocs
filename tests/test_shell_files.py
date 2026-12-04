@@ -7,11 +7,12 @@ from struct import pack, pack_into
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src/windows/shell"), str(ROOT / "src/foundation")]
 from session_files import save_copy, snapshot
+from calc_pivot import definitions, load_captions, save_captions
 from office_input import ActiveContentError, ExternalLinkError, check_package
 from writer_input import check_doc_associations, doc_table_descriptor
 from zipfile import ZipFile
@@ -182,6 +183,36 @@ class ShellFilesTest(unittest.TestCase):
             save_copy(target, ".xlsx", lambda staged: shutil.copyfile(template, staged))
         self.assertFalse(target.exists())
         self.assertEqual(source.read_bytes(), template.read_bytes())
+
+    def test_pivot_caption_survives_native_export_without_changing_other_parts(self):
+        source = ROOT / "tests/fixtures/windows-sheets/region-totals.xlsx"
+        native = ROOT / "docs/relay/evidence/r09/linux-pivot-caption/saved.xlsx"
+        table = Mock(GrandTotalName=None)
+        tables = Mock(ElementNames=("RegionTotals",))
+        tables.getByName.return_value = table
+        sheet = Mock()
+        sheet.getDataPilotTables.return_value = tables
+        document = Mock(Sheets=[sheet])
+        document.isModified.return_value = False
+        working = snapshot(source, self.session)
+        load_captions(working, document)
+        self.assertEqual(table.GrandTotalName, "إجمالي المبيعات")
+        document.setModified.assert_called_once_with(False)
+        saved = self.directory / "pivot.xlsx"
+
+        def store(staged):
+            shutil.copyfile(native, staged)
+            save_captions(staged, document)
+
+        save_copy(saved, ".xlsx", store)
+        with ZipFile(native) as before, ZipFile(saved) as after:
+            self.assertEqual(after.testzip(), None)
+            self.assertEqual(before.namelist(), after.namelist())
+            [(member, attributes)] = definitions(after)
+            self.assertEqual(attributes["grandTotalCaption"], table.GrandTotalName)
+            for part in before.namelist():
+                if part != member:
+                    self.assertEqual(before.read(part), after.read(part), part)
 
     def test_native_writer_templates_require_real_template_media_types(self):
         for extension in (".ott", ".dotx"):

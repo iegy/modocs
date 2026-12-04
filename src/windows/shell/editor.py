@@ -21,6 +21,7 @@ from com.sun.star.lang import DisposedException
 from com.sun.star.util import XModifyListener
 
 from editor_trace import ENABLED, trace
+from calc_pivot import load_captions, save_captions
 from arabic_tools import edit as edit_arabic
 from arabic_tools import grouped as text_undo, selection as text_selection
 from office_profile import prepare_profile
@@ -482,6 +483,8 @@ class Editor:
                     page.add(shape)
                     shape.String = "عنوان العرض" if arabic else "Presentation title"
                     shape.CharHeight = 32
+            if req.get("path") and ext == ".xlsx":
+                load_captions(copy, doc)
             events = TabEvents(tab, ext)
             doc.addModifyListener(events)
             doc.CurrentController.addKeyHandler(events)
@@ -518,6 +521,11 @@ class Editor:
             if not was_dirty:
                 events.saved = events.generation
                 send(event="clean", tab=tab)
+
+        def write_document(staged, options):
+            doc.storeToURL(staged.as_uri(), options)
+            if ext == ".xlsx":
+                save_captions(staged, doc)
 
         if cmd == "focus":
             frame.activate()
@@ -603,7 +611,7 @@ class Editor:
             options = (prop("FilterName", FORMATS[ext]), prop("Overwrite", False))
             if ext == ".txt":
                 options += (prop("FilterOptions", "UTF8"),)
-            save_copy(str(target), ext, lambda staged: doc.storeToURL(staged.as_uri(), options))
+            save_copy(str(target), ext, lambda staged: write_document(staged, options))
             return {"changed": True, "generation": generation}
         elif cmd == "export_pdf":
             pdf_filter = {".xlsx": "calc_pdf_Export", ".pptx": "impress_pdf_Export"}.get(ext, "writer_pdf_Export")
@@ -624,7 +632,7 @@ class Editor:
             was_dirty = events.generation != events.saved or doc.isModified()
             target = Path(req["path"])
             def write(staged):
-                doc.storeToURL(staged.as_uri(), options)
+                write_document(staged, options)
             if cmd == "update":
                 if not events.published or target != events.published[0]:
                     raise ValueError("Choose a new destination")
