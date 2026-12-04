@@ -328,14 +328,15 @@
       ],
       "work": "Use verified Windows screenshots to audit the current product, distinguish historical test failures, and prepare a separate review for the native Hybrid home, horizontal and vertical document tabs, contextual tools, panels, dialogs, status and icons. Align app-owned and supported embedded Office visuals, Arabic localization and RTL. Preserve the working engine, offline security, all four themes, accessibility, document state and low-spec performance.",
       "acceptance": "Owner-approved visual direction followed by separate visual and functional acceptance on actual Windows Setup and Portable captures. Preserve all existing quality and release gates. Approval of a design brief alone does not close the phase.",
-      "status": "blocked",
+      "status": "in_progress",
       "evidence": [
         "Owner review of R07–R08 screenshots requires this phase before R09 expansion. R08 functional acceptance does not satisfy R07.3.",
         "R08 merged at 3c73246f12bb08f02a853a850f3c4703ce2eb8c1. The separate R07.3 phase starts from that verified development base. Screenshot findings, ownership and historical capture exclusions are documented in R07.3-PREMIUM-UI.md.",
         "Draft PR #18 contains an offline four-state visual study, audited screenshots, proposed native change order and separate owner visual/functional acceptance. Layout rendered and inspected with both directions and all four palettes represented. Production visuals have not entered acceptance.",
-        "The owner confirmed PR #18 as the coordination channel and asked to preserve the first boards and pause major implementation and speculative design work. Check for newer review instructions at each checkpoint. https://github.com/iegy/modocs/pull/18#issuecomment-7409528158"
+        "The owner confirmed PR #18 as the coordination channel and asked to preserve the first boards and pause major implementation and speculative design work. Check for newer review instructions at each checkpoint. https://github.com/iegy/modocs/pull/18#issuecomment-7409528158",
+        "Owner-approved Arabic Home, Writer and Sheets concepts and original README are preserved under design/r07.3/approved/. Conduct the bounded feasibility inventory using existing code and evidence. https://github.com/iegy/modocs/pull/18#issuecomment-7409751012"
       ],
-      "blocker": "Owner approval of replacement visual references in PR #18 is pending. The next action is to check the PR for that approval or an explicitly authorized bounded task."
+      "blocker": "Remaining visual references and owner approval are pending. Production UI work has separate authorization. The bounded feasibility inventory is authorized."
     },
     {
       "id": "R09",
