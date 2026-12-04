@@ -20,6 +20,8 @@ Both refreshed packaged mixed suites passed 100 cycles and the localized control
 
 The diagnostic run uses the exact previously built package. Its package build, targeted hybrid and performance jobs were skipped through matched passing evidence, while the packaged desktop job is recording the rail geometry and exercising Writer. Refreshed constrained Server medians are 674 ms Home, 6.41 s cold Writer and 407 MiB cold Writer private memory. The cold Writer budget and native reference-host verification remain open. [Exact-package diagnostic](https://github.com/iegy/modocs/actions/runs/47336935870) · [Refreshed benchmarks](evidence/r07.3/performance-775c7b6/)
 
+The owner authorized Actions artifact housekeeping after the relevant jobs complete. At a safe checkpoint, inventory artifact IDs, run IDs, SHAs, digests, expiration and dependencies before deleting verified disposable artifacts. Preserve all in-flight inputs, reusable package/benchmark/rollback assets, the two latest independently verified usable Windows builds, approved milestones and releases, unique raw evidence, original references and deferred Android/MSIX evidence. Keep source and run history. Record any authorized deletions, exact bytes and preserved dependencies in PR #18 and the handoff. The live R07.3 investigation has priority. [Housekeeping authorization](https://github.com/iegy/modocs/pull/18#issuecomment-7411926949)
+
 ## Previous shifts
 
 Owner approved completing the Windows edition first (EXE installer and portable ZIP). Android and Microsoft Store are deferred, not canceled; all original feature targets remain. The existing Android job is not canceled.
