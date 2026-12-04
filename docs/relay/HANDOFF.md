@@ -4,7 +4,7 @@
 
 ## Current operator
 
-The owner authorized continuous development and a consolidated final owner test. The exact-package visual audit identified an early Settings screenshot at compact DPI. The targeted Windows harness now waits for the visible Apply button and composed dialog before capture. Inspect the corrected image before development integration. Preserve existing Windows and physical workstation gates in [the acceptance kit](OWNER-ACCEPTANCE.md). [Owner decision](https://github.com/iegy/modocs/pull/18#issuecomment-7413505318)
+The owner authorized continuous development and a consolidated final owner test. The exact-package visual audit identified an early Settings screenshot at compact DPI. The targeted Windows harness now waits for the visible Apply button and composed dialog before capture. CI passed. Inspect the corrected image from [targeted Windows run 47348894766](https://github.com/iegy/modocs/actions/runs/47348894766) before development integration. The [technical comparison](R07.3-PREMIUM-UI.md#technical-review-at-724088a) records the exact native surfaces and remaining differences. Preserve existing Windows and physical workstation gates in [the acceptance kit](OWNER-ACCEPTANCE.md). [Owner decision](https://github.com/iegy/modocs/pull/18#issuecomment-7413505318)
 
 ## Verified development packages for owner review
 
@@ -17,7 +17,7 @@ Windows run 47340261076 passed all nine jobs for candidate `e8a771cd76ae4d8cb826
 
 Both distributions completed 100 mixed open/close cycles, workspace reordering and restart, Writer editing and independent Writer, PDF and Calc print inspection. Review the native Home, both tab orientations, protected close, actual installer, Writer formatting and print preview using the packaged captures. [Desktop comparison](evidence/r07.3/packaged-e8a771c/) · [Targeted captures](evidence/r07.3/targeted-e8a771c/) · [Staged Home and focused geometry](evidence/r07.3/staged-e8a771c/)
 
-R07.3 awaits the owner’s visual decision. Under the Windows Server 900 MiB process-tree cap, cold Writer measured 5.924 s and 408.2 MiB private median. The existing cold Writer targets and native i3-4130 measurements remain open. Retain PR #18 in draft, R09 gated, and artifact housekeeping deferred through owner review. [Raw measurements](evidence/r07.3/performance-e8a771c/) · [Artifact preservation rules](https://github.com/iegy/modocs/pull/18#issuecomment-7411926949)
+R07.3 awaits technical verification of the refreshed Settings evidence. Under the Windows Server 900 MiB process-tree cap, cold Writer measured 5.924 s and 408.2 MiB private median. The existing cold Writer targets and native i3-4130 measurements remain open. Integrate after development review, retain exact packages and defer housekeeping under the existing preservation rules. [Raw measurements](evidence/r07.3/performance-e8a771c/) · [Artifact preservation rules](https://github.com/iegy/modocs/pull/18#issuecomment-7411926949)
 
 The earlier exact-package matrix recorded 24 native drag traces across six startup configurations. Portable Arabic Ocean and Violet were unreached when the baseline desktop timed out. [Archived old-package matrix](evidence/r07.3/old-layout-matrix-775c7b6/)
 

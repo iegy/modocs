@@ -362,7 +362,8 @@
         "The candidate Windows captures are indexed by review surface in R07.3-PREMIUM-UI.md. HANDOFF.md points to the running full desktop and performance jobs and matching staged/targeted manifests.",
         "[Candidate performance samples](evidence/r07.3/performance-e8a771c/) are archived from the completed Windows Server comparison and 900 MiB cap scenario. Median Home readiness was 688 ms. Cold Writer measured 5.924 s and 408.2 MiB private median, exceeding the existing cold Writer targets. The native i3-4130 check remains open. Inspect the full packaged desktop result and its independent print jobs next.",
         "Windows run 47340261076 completed all nine jobs successfully. SHA-256-verified standalone Setup and Portable are linked in HANDOFF.md and R07.3-PREMIUM-UI.md. Both packaged 100-cycle, workspace/restart and independent PDF, Calc and Writer print inspections passed. Raw captures, timings, print PDFs and inspections are in evidence/r07.3/packaged-e8a771c/. Owner visual acceptance remains pending. Cold Writer targets and native i3-4130 verification remain open.",
-        "Owner moved personal acceptance to the final workstation phase. Full-size Settings shows localized controls. Compact DPI capture contained the underlying editor and needs a repainted exact-package screenshot. See OWNER-ACCEPTANCE.md."
+        "Owner moved personal acceptance to the final workstation phase. Full-size Settings shows localized controls. Compact DPI capture contained the underlying editor and needs a repainted exact-package screenshot. See OWNER-ACCEPTANCE.md.",
+        "Technical comparison of the Home, Writer and Sheets references against candidate e8a771c, actual footer/localization and functional capture evidence is recorded in R07.3-PREMIUM-UI.md. CI passed. Targeted same-package Settings screenshot rerun 47348894766 is active."
       ],
       "blocker": null
     },
