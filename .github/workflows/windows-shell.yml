@@ -350,6 +350,7 @@ jobs:
       - name: Inspect live presentations in both distributions
         if: github.head_ref == 'feature/r10-mo-slides'
         run: |
+          /usr/bin/python3 src/windows/shell/test/inspect_print.py --slides gui
           /usr/bin/python3 - <<'PY'
           from io import BytesIO
           from pathlib import Path
@@ -377,11 +378,15 @@ jobs:
                       if extension == "pptx":
                           main = ET.fromstring(deck.read("ppt/presentation.xml"))
                           assert len(main.findall("./{*}sldIdLst/{*}sldId")) == 2, file
+                          notes = [ET.fromstring(deck.read(name)) for name in deck.namelist()
+                                   if name.startswith("ppt/notesSlides/notesSlide") and name.endswith(".xml")]
                           media = "ppt/media/"
                       else:
                           content = ET.fromstring(deck.read("content.xml"))
                           assert len(content.findall("./{*}body/{*}presentation/{*}page")) == 2, file
+                          notes = content.findall(".//{*}notes")
                           media = "Pictures/"
+                      assert any("Presenter cue · ملاحظات العرض" in "".join(note.itertext()) for note in notes), file
                       found = False
                       for name in deck.namelist():
                           if name.startswith(media) and name.lower().endswith(".png"):
@@ -392,7 +397,7 @@ jobs:
               print(f"PASS {distribution} slide content, protected templates and embedded picture")
           PY
       - name: Verify workbook data, chart ranges, filter, formatting, panes and sheet protection
-        if: github.head_ref == 'feature/r09-mo-sheets'
+        if: github.head_ref == 'feature/r09-mo-sheets' || github.head_ref == 'feature/r10-mo-slides'
         run: |
           sudo apt-get install -y python3-openpyxl
           /usr/bin/python3 src/windows/shell/test/inspect_print.py --sheets gui
@@ -404,7 +409,7 @@ jobs:
             /usr/bin/python3 docs/relay/evidence/r09/linux-xls-chart/verify.py "$folder/reopened-chart.xlsx"
           done
       - name: Independently inspect refreshed pivots, OpenDocument PDF exports and UTF-8 table round trips
-        if: github.head_ref == 'feature/r09-mo-sheets'
+        if: github.head_ref == 'feature/r09-mo-sheets' || github.head_ref == 'feature/r10-mo-slides'
         run: |
           python3 - <<'PYTHON'
           import re
@@ -451,7 +456,8 @@ jobs:
   inspect-writer-print:
     needs: packaged-server-smoke
     if: >-
-      !cancelled() && (github.head_ref == 'feature/r08-mo-writer' || github.head_ref == 'feature/r07-3-premium-ui') &&
+      !cancelled() && (github.head_ref == 'feature/r08-mo-writer' || github.head_ref == 'feature/r07-3-premium-ui' ||
+      github.head_ref == 'feature/r10-mo-slides') &&
       (needs.packaged-server-smoke.result == 'success' || needs.packaged-server-smoke.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5

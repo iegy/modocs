@@ -28,7 +28,7 @@ from calc_table import (edit_table, insert_column_chart, insert_sum_pivot, pivot
 from calc_pivot import load_captions, save_captions
 from arabic_tools import edit_cell, prepare_cell, edit as edit_arabic
 from arabic_tools import grouped as text_undo, selection as text_selection
-from slide_arabic import edit_slide_text, prepare_slide_text
+from slide_arabic import add_notes, edit_slide_text, notes_shape, prepare_slide_text
 from office_profile import prepare_profile
 from session_files import MAX_BYTES, FORMATS, VIEW_ONLY, OFFICE_TEMPLATES, local_path, save_copy, snapshot, update_owned_copy
 from worker import contain_process_tree
@@ -684,6 +684,9 @@ class Editor:
             self.toolkit.waitUntilAllIdlesDispatched()
             return {"texts": ["\n".join(shape.String for shape in page if hasattr(shape, "getString"))
                               for page in doc.DrawPages]}
+        elif cmd == "slide_show_running" and ENABLED and ext in PRESENTATION_FORMATS:
+            self.toolkit.reschedule()
+            return {"running": doc.Presentation.isRunning()}
         elif cmd in ("writer_format_state", "writer_format", "calc_format_state", "calc_format",
                      "slide_format_state", "slide_format"):
             if cmd.startswith("calc_") and ext in (".xls", ".ods", ".xlsx"):
@@ -707,8 +710,11 @@ class Editor:
                     result["states"]["column_chart"] = {"enabled": source is not None, "checked": None}
                     result["states"]["sum_pivot"] = {"enabled": ext != ".xls" and pivot_source(doc, source), "checked": None}
                 elif cmd == "slide_format_state":
+                    normal = result["states"]["normal_slides"]["checked"] is True
                     result["states"]["slide_picture"] = {
-                        "enabled": ext != ".ppt" and result["states"]["normal_slides"]["checked"] is True, "checked": None}
+                        "enabled": ext != ".ppt" and normal, "checked": None}
+                    notes = notes_shape(doc) if normal else None
+                    result["states"]["slide_add_notes"] = {"enabled": notes is not None and not notes.String, "checked": None}
                 return result
             if cmd == "calc_format" and req["action"] == "column_chart":
                 return insert_column_chart(doc, selected_data(doc, ext), req["undo_label"])
@@ -731,6 +737,10 @@ class Editor:
             if writer_command_state(frame, transformer, SLIDE_FORMAT_COMMANDS["normal_slides"])["checked"] is not True:
                 raise ValueError("Select a slide in normal view")
             return slide_picture(doc, req, self.service("com.sun.star.graphic.GraphicProvider"))
+        elif cmd == "slide_add_notes":
+            if ext not in PRESENTATION_FORMATS or doc.isReadonly():
+                raise ValueError("Expected an editable presentation")
+            return add_notes(doc, req["text"], req["undo_label"])
         elif cmd == "writer_contents_update":
             if ext not in WRITER_PACKAGE_FORMATS:
                 raise ValueError("Expected a Writer format with table of contents support")

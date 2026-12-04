@@ -14,6 +14,8 @@ Bounded PowerPoint 97–2003 support is implemented. The legacy preflight admits
 
 Mo Arabic accepts one selected editable Impress text/notes shape without text fields. It lets the user place a caret or select a range before confirming removal. The native draw-layer text API does not publish undo transactions, so MoDocs registers a bounded character-level action in the UNO undo manager. Pinned Linux verified scoped removal, restoration of the removed mark and its formatting, redo, caret insertion, unrelated marks, emoji and surviving color in PPTX and ODP. The Windows gate uses the contextual Arabic slide interface and reopens the saved ODP.
 
+The current gate adds bilingual notes on an empty native placeholder with UNO undo, native slideshow start and Escape return, Arabic print preview and real Microsoft Print to PDF from a saved slide. Pinned Linux passed the notes save and undo/redo. Independent Poppler extracted the Arabic presentation text. The new CI inspection verifies editable note text, PDF text and print ink. Existing spreadsheet and Writer inspectors also run on R10. Follow the latest source revision for packaged results and the owner kit for physical print.
+
 SHEET-13 physical name-box input, legacy XLS pivot caches, reference cold open under 3 s and memory under 300 MB, native Windows 10/11, physical printing, security and owner approval remain open.
 
 ## R09 development acceptance · PR #19

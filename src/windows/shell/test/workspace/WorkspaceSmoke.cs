@@ -935,14 +935,15 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS localized Writer preview and Windows virtual print");
     }
 
-    static bool PreviewShowsPaper(IntPtr window) {
+    static bool PreviewShowsPaper(IntPtr window,bool landscape=false) {
         WindowRect bounds;
         if(!GetWindowRect(window,out bounds) || !IsWindowVisible(window)) return false;
-        int width=bounds.Right-bounds.Left, y=(bounds.Top+bounds.Bottom)/2;
+        int width=bounds.Right-bounds.Left, height=bounds.Bottom-bounds.Top, y=(bounds.Top+bounds.Bottom)/2;
         using(var sample=new Bitmap(2,1)) {
             using(var paint=Graphics.FromImage(sample)) {
                 paint.CopyFromScreen(bounds.Left+width/2,y,0,0,new Size(1,1));
-                paint.CopyFromScreen(bounds.Left+width/8,y,1,0,new Size(1,1));
+                paint.CopyFromScreen(bounds.Left+(landscape ? width/2 : width/8),
+                    landscape ? bounds.Top+height/8 : y,1,0,new Size(1,1));
             }
             var paper=sample.GetPixel(0,0);
             var canvas=sample.GetPixel(1,0);
@@ -2188,12 +2189,26 @@ internal static class WorkspaceSmoke
     static async Task CheckSlideStructure(Shell shell,string evidence,string fixtures)
     {
         const string marker="Original slide";
+        bool startArabic=WorkspaceSettings.Read("Language","en")=="ar";
+        if(startArabic) await SetSheetTestLanguage(shell,false);
         foreach (var suffix in new[]{".pptx",".odp"}) {
             string source=suffix==".pptx" ? Path.Combine(fixtures,"impress.pptx") :
                 Path.GetFullPath(Path.Combine(fixtures,"..","windows-slides","impress.odp"));
             byte[] original=File.ReadAllBytes(source);
             Require(await shell.OpenDocument(source),"Open the slide structure fixture " + suffix);
             var tab=shell.Current;
+            var locale=await tab.Editor.Call(new {cmd="ui_locale",tab=tab.Id});
+            Require((string)locale["locale"]=="en-US","English Impress editor locale");
+            if(suffix==".pptx") {
+                var menu=(ToolStripDropDownButton)Item(shell,"Slide tools");
+                menu.ShowDropDown();
+                var duplicate=(ToolStripMenuItem)menu.DropDownItems.Find("duplicate_slide",false).Single();
+                await Wait(()=>duplicate.Enabled,"English slide menu queries native availability");
+                Require(menu.DropDown.RightToLeft==RightToLeft.No && duplicate.AccessibleName=="Duplicate slide",
+                    "English slide tools use LTR and accessible labels");
+                Capture(shell,evidence,"slide-tools-en");
+                menu.HideDropDown();
+            }
             Func<Task<bool[]>> read=async delegate {
                 var state=await tab.Editor.Call(new {cmd="slide_pages",tab=tab.Id});
                 return ((System.Collections.IEnumerable)state["texts"]).Cast<string>()
@@ -2209,6 +2224,7 @@ internal static class WorkspaceSmoke
             }
             await ClickFormattingCommand(shell,tab,"slideFormatting","slide_notes");
             await ClickFormattingCommand(shell,tab,"slideFormatting","normal_slides");
+            await CheckSlideNotes(shell,tab);
             await ClickFormattingCommand(shell,tab,"slideFormatting","slide_title_layout");
             await AddOfficePicture(shell,tab,evidence,"slide-"+suffix.Substring(1),
                 ()=>ClickFormattingCommand(shell,tab,"slideFormatting","slide_picture"));
@@ -2229,9 +2245,65 @@ internal static class WorkspaceSmoke
             Require(await shell.OpenDocument(output),"Reopen reordered presentation " + suffix);
             tab=shell.Current;
             Require((await read()).SequenceEqual(new[]{true,true}),"Reopened presentation preserves both slides " + suffix);
+            if(suffix==".pptx") await CheckSlideShow(shell,tab,evidence);
             await CloseTemplate(shell,tab,"Close reopened presentation " + suffix);
             Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve the original presentation " + suffix);
         }
+        if(startArabic) await SetSheetTestLanguage(shell,true);
+    }
+
+    static async Task CheckSlideNotes(Shell shell,DocumentTab tab)
+    {
+        var opened=new TaskCompletionSource<bool>();
+        shell.BeginInvoke((Action)(async delegate {
+            try {
+                await ClickFormattingCommand(shell,tab,"slideFormatting","slide_add_notes");
+                opened.TrySetResult(true);
+            } catch(Exception error) { opened.TrySetException(error); }
+        }));
+        await Wait(()=>Application.OpenForms["PresenterNotes"]!=null || opened.Task.IsCompleted,"Open actual presenter notes dialog");
+        var dialog=Application.OpenForms["PresenterNotes"];
+        Require(dialog!=null,"Add notes to the current slide");
+        var text=(TextBox)dialog.Controls.Find("notes",true).Single();
+        text.Text="Presenter cue · ملاحظات العرض";
+        ((Button)dialog.Controls.Find("insert",true).Single()).PerformClick();
+        await opened.Task;
+        Require(shell.LastError==null,"Add bilingual presenter notes " + shell.LastError);
+    }
+
+    static async Task CheckSlideShow(Shell shell,DocumentTab tab,string evidence)
+    {
+        var menu=Children(shell).OfType<ToolStrip>().SelectMany(bar=>bar.Items.OfType<ToolStripDropDownButton>())
+            .Single(item=>item.Name=="slideFormatting");
+        menu.ShowDropDown();
+        var show=(ToolStripMenuItem)menu.DropDownItems.Find("slide_show",false).Single();
+        await Wait(()=>show.Enabled,"Enable native slideshow from the first slide");
+        show.PerformClick();
+        menu.HideDropDown();
+        await WaitForSlideShow(tab,true);
+        uint engine;
+        GetWindowThreadProcessId(tab.Child,out engine);
+        await Wait(()=>{
+            uint foreground;
+            GetWindowThreadProcessId(GetForegroundWindow(),out foreground);
+            return foreground==engine;
+        },"Focus the actual native slideshow");
+        Capture(shell,evidence,"slide-show");
+        Key(Keys.Escape);
+        await WaitForSlideShow(tab,false);
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Return to the embedded slide editor");
+    }
+
+    static async Task WaitForSlideShow(DocumentTab tab,bool running)
+    {
+        var clock=Stopwatch.StartNew();
+        do {
+            var state=await tab.Editor.Call(new {cmd="slide_show_running",tab=tab.Id});
+            if((bool)state["running"]==running) return;
+            await Task.Delay(40);
+        } while(clock.ElapsedMilliseconds<12000);
+        throw new InvalidOperationException("Native slideshow did not reach running=" + running);
     }
 
     static async Task CheckLegacyPresentation(Shell shell,string evidence,string fixtures)
@@ -2268,6 +2340,8 @@ internal static class WorkspaceSmoke
         if(!startArabic) await SetSheetTestLanguage(shell,true);
         Require(await shell.OpenDocument(source),"Open bilingual slide shape " + shell.LastError);
         var tab=shell.Current;
+        var locale=await tab.Editor.Call(new {cmd="ui_locale",tab=tab.Id});
+        Require((string)locale["locale"]=="ar","Arabic Impress editor locale");
         await shell.FocusTab(tab);
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus the embedded Impress editor");
         Key(Keys.A,true);
@@ -2292,9 +2366,39 @@ internal static class WorkspaceSmoke
             attribute.Value.Equals("#157030",StringComparison.OrdinalIgnoreCase))),"Save the original colored text run");
         await CloseTemplate(shell,tab,"Close edited Arabic slide");
         Require(await shell.OpenDocument(output),"Reopen Arabic slide");
+        await CheckSlidePrinting(shell,shell.Current,evidence);
         await CloseTemplate(shell,shell.Current,"Close reopened Arabic slide");
         Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve the original bilingual presentation");
         if(!startArabic) await SetSheetTestLanguage(shell,false);
+    }
+
+    static async Task CheckSlidePrinting(Shell shell,DocumentTab tab,string evidence)
+    {
+        string folder=Directory.CreateDirectory(Path.Combine(evidence,"slide-print")).FullName;
+        Require(await shell.ExportDocument(tab,Path.Combine(folder,"export.pdf")),"Export Arabic slide PDF " + shell.LastError);
+        var preview=shell.PrintTab(tab,true);
+        IntPtr window=IntPtr.Zero;
+        await Wait(()=>{
+            window=VisibleHelperWindow(tab.PrintProcess,null,"معاينة الطباعة");
+            return window!=IntPtr.Zero || preview.IsCompleted;
+        },"Show the actual localized slide print preview",45000);
+        Require(window!=IntPtr.Zero,"Arabic slide print preview window");
+        await Wait(()=>PreviewShowsPaper(window,landscape:true),"Render the landscape slide preview",15000);
+        Capture(shell,evidence,"slide-print-preview-ar");
+        Require(PostMessage(window,0x0010,IntPtr.Zero,IntPtr.Zero),"Close the actual slide print preview");
+        await Wait(()=>preview.IsCompleted,"Slide preview dismissed");
+        await preview;
+        Require(shell.DiagnosticReport.Contains("print-preview completed"),"Native preview completed");
+
+        var original=shell.PrintLauncher;
+        try {
+            shell.PrintLauncher=(path,isPreview)=>new ProcessStartInfo(Application.ExecutablePath,"virtual-printer \""+path+"\"") {
+                WorkingDirectory=folder,UseShellExecute=false,RedirectStandardInput=true
+            };
+            await shell.PrintTab(tab,false);
+            Require(File.Exists(Path.Combine(folder,"calc-print-output.pdf")) &&
+                shell.DiagnosticReport.Contains("print completed"),"Print the slide through the real Windows virtual driver");
+        } finally {shell.PrintLauncher=original;}
     }
 
     [STAThread] static int Main(string[] args)

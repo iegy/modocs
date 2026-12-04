@@ -216,6 +216,7 @@ internal static class WorkspaceText
         { "Slide sorter", "فارز الشرائح" },
         { "Normal slide view", "العرض العادي للشرائح" },
         { "Presenter notes", "ملاحظات مقدّم العرض" },
+        { "Add presenter notes…", "إضافة ملاحظات مقدّم العرض…" },
         { "Start slideshow", "بدء عرض الشرائح" },
         { "Start slideshow from current slide", "بدء العرض من الشريحة الحالية" },
         { "Text box", "مربع نص" },

@@ -92,6 +92,50 @@ class SlideTextUndo(unohelper.Base, XUndoAction):
         self.change(self.before, self.removing)
 
 
+class NewNotesUndo(unohelper.Base, XUndoAction):
+    def __init__(self, notes, text, title):
+        self.notes = notes
+        self.text = text
+        self.title = title
+
+    @property
+    def Title(self):
+        return self.title
+
+    def undo(self):
+        if self.notes.String != self.text:
+            raise ValueError("Presenter notes changed since the undo operation")
+        self.notes.String = ""
+
+    def redo(self):
+        if self.notes.String:
+            raise ValueError("Presenter notes are no longer empty")
+        self.notes.String = self.text
+
+
+def notes_shape(doc):
+    page = doc.CurrentController.CurrentPage
+    if not hasattr(page, "getNotesPage"):
+        return None
+    shapes = [shape for shape in page.getNotesPage()
+              if shape.getShapeType() == "com.sun.star.presentation.NotesShape"]
+    return shapes[0] if len(shapes) == 1 else None
+
+
+def add_notes(doc, text, title):
+    notes = notes_shape(doc)
+    if notes is None or notes.String or not text.strip() or len(text) > 4096:
+        raise ValueError("Expected an empty notes placeholder and bounded note text")
+    entry = NewNotesUndo(notes, text, title)
+    entry.redo()
+    try:
+        doc.UndoManager.addUndoAction(entry)
+    except Exception:
+        entry.undo()
+        raise
+    return {}
+
+
 def edit_slide_text(doc, events, req):
     shape = selected_shape(doc)
     stored = getattr(events, "slide_edit", None)

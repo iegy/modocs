@@ -37,7 +37,7 @@ def arabic_word_boxes(source):
     return boxes
 
 
-def verify(source, printed, temp, spreadsheet=False, word_boxes=()):
+def verify(source, printed, temp, spreadsheet=False, word_boxes=(), scaled=False):
     reference = raster(source, temp / "source")
     actual = raster(printed, temp / "printed")
     # A virtual printer can select the nearest supported sheet. Compare the
@@ -48,7 +48,8 @@ def verify(source, printed, temp, spreadsheet=False, word_boxes=()):
         raise ValueError("Missing printed glyphs")
     src = reference.crop(src_box)
     dst = actual.crop(dst_box)
-    if any(abs(a-b) > max(3, a * .025) for a, b in zip(src.size, dst.size)):
+    scale = dst.width / src.width if scaled else 1
+    if any(abs(a*scale-b) > max(3, a * scale * .025) for a, b in zip(src.size, dst.size)):
         raise ValueError(f"Ink dimensions at 96 DPI: expected {src.size}, printed {dst.size}")
     # Match independent English/Arabic regions in both directions. Small driver
     # font-hinting differences are allowed, a missing word or blank page is not.
@@ -140,6 +141,22 @@ def verify_writer(root, temp):
         print("PASS independent Writer virtual printing", distribution, flush=True)
 
 
+def verify_slides(root, temp):
+    for distribution in ("installed", "portable"):
+        folder = root / f"mixed-{distribution}" / "slide-print"
+        source, snapshot = folder / "export.pdf", folder / "calc-print-source.pdf"
+        for page in (source, snapshot):
+            text = subprocess.check_output(["pdftotext", "-layout", str(page), "-"], text=True)
+            letters = "".join(c for c in unicodedata.normalize("NFKC", text)
+                              if unicodedata.category(c) not in {"Cf", "Mn"})
+            if "مهندس" not in letters:
+                raise ValueError(f"Missing Arabic text in {distribution} {page.name}")
+        words = arabic_word_boxes(source)
+        verify(source, snapshot, temp, spreadsheet=True, word_boxes=words)
+        verify(source, folder / "calc-print-output.pdf", temp, spreadsheet=True, word_boxes=words, scaled=True)
+        print("PASS independent slide PDF and virtual printing", distribution, flush=True)
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
         if sys.argv[1] == "--sheets":
@@ -147,6 +164,9 @@ if __name__ == "__main__":
             sys.exit(0)
         if sys.argv[1] == "--writer":
             verify_writer(Path(sys.argv[2]), Path(folder))
+            sys.exit(0)
+        if sys.argv[1] == "--slides":
+            verify_slides(Path(sys.argv[2]), Path(folder))
             sys.exit(0)
         for package in ["mixed-installed", "mixed-portable"]:
             root = Path(sys.argv[2]) / package

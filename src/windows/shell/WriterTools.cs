@@ -36,7 +36,7 @@ internal sealed partial class Shell
             "slide_rectangle", "Rectangle", "slide_ellipse", "Ellipse"},
         new[]{"slide_title_layout", "Title-only slide layout", "slide_blank_layout", "Blank slide layout",
             "slide_themes", "Master slides", "slide_transitions", "Slide transitions"},
-        new[]{"normal_slides", "Normal slide view", "slide_notes", "Presenter notes",
+        new[]{"normal_slides", "Normal slide view", "slide_notes", "Presenter notes", "slide_add_notes", "Add presenter notes…",
             "slide_show", "Start slideshow", "show_from_slide", "Start slideshow from current slide"},
         new[]{"undo", "Undo", "redo", "Redo"}
     };
@@ -189,6 +189,10 @@ internal sealed partial class Shell
                         await InsertOfficePicture(tab,"slide_picture");
                         return;
                     }
+                    if(action=="slide_add_notes") {
+                        await AddPresenterNotes(tab);
+                        return;
+                    }
                     await ExecuteEditorCommand(tab,new {cmd=commandName,tab=tab.Id,action,undo_label=label,sheet_label=L("Pivot summary")});
                     if(Current==tab && action!="slide_show" && action!="show_from_slide") await FocusTab(tab);
                 };
@@ -335,6 +339,34 @@ internal sealed partial class Shell
     async Task InsertWriterPicture(DocumentTab tab) {
         if(!WriterPackageFormat(tab) || !CanUseWriterTools(tab)) return;
         await InsertOfficePicture(tab,"writer_picture");
+    }
+
+    async Task AddPresenterNotes(DocumentTab tab) {
+        string label=L("Add presenter notes…");
+        using(var box=Dialog(label)) {
+            box.Name="PresenterNotes";
+            var layout=new TableLayoutPanel {Dock=DockStyle.Fill,Padding=new Padding(14),ColumnCount=1,RowCount=2};
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            var field=new TextBox {Name="notes",AccessibleName=L("Presenter notes"),Multiline=true,Dock=DockStyle.Fill,
+                MaxLength=4096,ScrollBars=ScrollBars.Vertical};
+            var actions=new FlowLayoutPanel {Dock=DockStyle.Fill,AutoSize=true};
+            var add=HomeButton(L("Insert"),false);
+            add.Name="insert"; add.DialogResult=DialogResult.OK; add.Enabled=false;
+            var cancel=HomeButton(L("Cancel"),false);
+            cancel.DialogResult=DialogResult.Cancel;
+            field.TextChanged+=delegate {add.Enabled=!String.IsNullOrWhiteSpace(field.Text);};
+            actions.Controls.AddRange(new Control[]{cancel,add});
+            layout.Controls.Add(field);
+            layout.Controls.Add(actions);
+            box.Controls.Add(layout);
+            box.CancelButton=cancel;
+            box.Shown+=delegate {field.Focus();};
+            if(box.ShowDialog(this)==DialogResult.OK && Current==tab && CanFormat(tab))
+                await ExecuteEditorCommand(tab,new {cmd="slide_add_notes",tab=tab.Id,
+                    text=field.Text.Replace("\r\n","\n"),undo_label=label});
+        }
+        await FocusTab(tab);
     }
 
     async Task InsertOfficePicture(DocumentTab tab,string command) {

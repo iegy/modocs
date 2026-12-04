@@ -8,7 +8,7 @@ R09 passed Windows Server development acceptance with the f39460b packages and a
 |---|---|---|---|---|
 | DOCX | Server GUI verified | Blank Writer, bilingual edit and create-only save/reopen verified on Server. Independently inspected native headless DOCX layout, comments, tracked changes, table, image and TOC | Verified | Pending |
 | XLSX | Installed and Portable, Windows Server x64 | Advanced edit/save/reopen retained B2=10, SUM=16, conditional rule, chart ranges, filter, frozen B2 and protected sheet. New chart and pivot retain total 13. A refreshed pivot retains the Arabic caption and total 21 through all three Save modes | Verified bilingual content | Virtual print verified |
-| PPTX | Server GUI verified | R02 fixture editing and save. R10 slide insert, duplicate, reorder, delete, undo/redo, title-only layout and local raster embedding verified on release-matched Linux. Updated packaged tests pending | Verified | Presentation-specific print fidelity pending |
+| PPTX | Server GUI verified | R02 fixture editing and save. R10 slide insert, duplicate, reorder, delete, undo/redo, title-only layout and local raster embedding verified on release-matched Linux. Bilingual notes and native slideshow are exercised in the pending packaged suite | Verified | Presentation-specific print fidelity pending |
 | UTF-8 TXT | Server GUI verified | Edit/save-copy verified | Pending | Pending |
 | PDF | Dedicated PDFium viewer, bilingual fixture raster and direct logical text copy verified on Server | Read-only. PDF editing is R12 | — | Bilingual virtual output independently checked on Server. Physical printer acceptance pending |
 | PNG | WIC viewer verified on Server | Rotate, flip, undo/redo, PNG and white-background JPEG copy verified | — | Pending |
