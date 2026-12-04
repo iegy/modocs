@@ -18,6 +18,8 @@ The current gate adds bilingual notes on an empty native placeholder with UNO un
 
 PPTX/POTX preflight rejects program and macro actions, signed presentations, embedded control objects and presentation XML document type declarations. Known internal slide navigation actions are allowed. ODF rejects presentation event listeners. Forty-eight local tests passed, including active-content controls. [Archived Linux outputs and hashes](evidence/r10/impress-native/)
 
+The release-matched Linux control also verified a native InsertTable dispatch and round trips for bilingual editable cells, a text box, rectangle, ellipse, an applied master and an 800 ms crossfade in PPTX and ODP. Independent archive readers verified their structure and Poppler extracted the expected rendered text. [Native controls](evidence/r10/impress-native/)
+
 The first Windows Server GUI run completed 100 mixed cycles per distribution, ODP/OTP/POTX save and reopen and XLSX print shutdown. The aggregate 15-minute deadline expired during the final Installed Writer suite. The harness allows 22 minutes for the shared desktop session with the existing phase limits and assertions. The first result remains a failed complete run. Check the [full R10 package producer at `6272e814`](https://github.com/iegy/modocs/actions/runs/47428585872) and subsequent draft PR results for current verification. [First run analysis and independently inspected outputs](evidence/r10/windows-d3108f6/)
 
 SHEET-13 physical name-box input, legacy XLS pivot caches, reference cold open under 3 s and memory under 300 MB, native Windows 10/11, physical printing, security and owner approval remain open.

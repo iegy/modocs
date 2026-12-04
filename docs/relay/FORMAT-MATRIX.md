@@ -36,6 +36,8 @@ R10 Mo Arabic supports a selected Impress text or notes shape with plain text po
 
 PPTX and POTX preflight rejects program and macro actions, signed packages, OLE and control objects, XML document types and external relationships. Ordinary internal slide navigation is allowed. [Release-matched native outputs](evidence/r10/impress-native/)
 
+Release-matched Impress preserved editable bilingual tables, text boxes, rectangles, ellipses, the applied master and a crossfade in PPTX and ODP. Independent markup inspection and rendered bilingual text checks passed. [Native control files and PDF comparisons](evidence/r10/impress-native/)
+
 R08's native LibreOffice replay verified selection-only removal, preservation of unrelated combining marks, caret insertion and undo/redo through save/reopen for DOCX, ODT, DOC and RTF on Linux. Independent Poppler extraction verified an English marker and the revised Arabic word in each one-page PDF. The installed and portable Windows workflows remain the desktop evidence for these formats. [Replays, saved documents and PDFs](evidence/r08/linux-writer/formats) · [Check logs](evidence/r08/linux-writer/results.log)
 
 R07.1 separates live Writer/Calc/Impress/TXT PDF export from saved-file conversion. The packaged staged Writer exported unsaved bilingual text verified with Poppler at 02708cc. PDFium implements a read-only page view; text extraction depends on Unicode mapping. WIC implements PNG/JPEG viewing, lossless rotation/flip of decoded pixels, undo/redo and create-only PNG/JPEG publication. JPEG encoding is lossy. R12 advanced PDF editing, R13 image adjustments and R23 native client gates remain open. See R07.1-STABILIZATION.md for artifact-specific results.
