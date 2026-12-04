@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Evidence, [switch]$TemplateOnly, [switch]$MixedOnly, [switch]$WriterOnly)
+param([Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Evidence, [switch]$TemplateOnly, [switch]$MixedOnly, [switch]$WriterOnly, [switch]$LayoutOnly)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 New-Item -ItemType Directory -Force $Evidence | Out-Null
@@ -30,6 +30,8 @@ $fixtures = (Resolve-Path "$PSScriptRoot/../../../../../tests/fixtures/windows-e
 $phases = if ($WriterOnly -and $env:MODOCS_R08_SCOPED -ceq 'true') {
     # Editing and image insertion passed on both distributions. Isolate the preview rendering change.
     'writer-print'
+} elseif ($LayoutOnly) {
+    'tab-layout'
 } elseif ($WriterOnly) {
     'writer-odt','writer-image','writer-print','writer-rtf','writer-doc','writer-templates'
 } elseif ($MixedOnly) {

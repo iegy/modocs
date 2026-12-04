@@ -173,6 +173,9 @@ jobs:
           if ($failed.Count) { throw "Isolated gates failed ($($failed -join ', '))" }
       - name: Exercise native editor and keyboard input
         run: ./src/windows/shell/test/run.ps1 -App "$env:RUNNER_TEMP/r05/MoDocs" -Evidence "$env:RUNNER_TEMP/r05/gui"
+      - name: Verify real tab reordering after an Arabic startup
+        if: github.head_ref == 'feature/r07-3-premium-ui'
+        run: ./src/windows/shell/test/workspace/run.ps1 -App "$env:RUNNER_TEMP/r05/MoDocs" -Evidence "$env:RUNNER_TEMP/r05/gui/tab-layout" -LayoutOnly
       - name: Package EXE and portable ZIP
         run: ./src/windows/shell/package.ps1 -Work "$env:RUNNER_TEMP/r05"
       - name: Upload test packages

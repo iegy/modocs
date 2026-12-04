@@ -1,0 +1,37 @@
+Workspace startup settings: language=ar tabs=horizontal theme=violet/dark navigation=off properties=off
+Apply settings dark=False arabic=False
+Capture en-light | 1040x720 | DPI 96 | en | violet | light
+Apply settings dark=True arabic=False
+Capture en-dark | 1040x720 | DPI 96 | en | violet | dark
+Apply settings dark=False arabic=True
+Capture ar-light | 1040x720 | DPI 96 | ar | violet | light
+Apply settings dark=True arabic=True
+Capture ar-dark | 1040x720 | DPI 96 | ar | violet | dark
+Capture ar-about | 460x300 | DPI 96 | ar | violet | dark
+Capture ar-settings | 460x550 | DPI 96 | ar | violet | dark
+Search for الرئيسية
+Open template محضر اجتماع
+Close saved template: tab=1 busy=False dirty=False selected=True embedded=True enginePID=4724 foreground=7012954
+Close saved template: closed=True error=(none)
+Close reopened template: tab=2 busy=False dirty=False selected=True embedded=True enginePID=4724 foreground=7012954
+Close reopened template: closed=True error=(none)
+Created, saved and reopened minutes.docx
+Search for Home
+Open template Expense sheet
+Close saved template: tab=3 busy=False dirty=False selected=True embedded=True enginePID=2804 foreground=7012954
+Close saved template: closed=True error=(none)
+Close reopened template: tab=4 busy=False dirty=False selected=True embedded=True enginePID=2804 foreground=7012954
+Close reopened template: closed=True error=(none)
+Created, saved and reopened budget.xlsx
+Open template Title slide
+Close saved template: tab=5 busy=False dirty=False selected=True embedded=True enginePID=2804 foreground=7012954
+Close saved template: closed=True error=(none)
+Close reopened template: tab=6 busy=False dirty=False selected=True embedded=True enginePID=2804 foreground=7012954
+Close reopened template: closed=True error=(none)
+Created, saved and reopened title.pptx
+PASS embedded Office interface locale en-US and line spacing tooltip metadata: Set Line Spacing
+Capture workspace-panels | 1040x720 | DPI 96 | en | violet | light
+Capture tab-strip-before-drag | 1040x720 | DPI 96 | en | violet | light
+Tab drag geometry: form={X=0,Y=0,Width=1040,Height=720} host={X=0,Y=0,Width=1024,Height=659} strip={X=8,Y=31,Width=1024,Height=42} visible=True dock=Top RTL=No DPI=96 HWND=3277860
+Drag source={X=127,Y=5,Width=116,Height=32}/Main point={X=164,Y=52} hit=3146708 target={X=247,Y=5,Width=116,Height=32}/Main point={X=366,Y=52} hit=3146708 sameAsStrip=False/False
+Capture workspace-failure | 1040x720 | DPI 96 | en | violet | light

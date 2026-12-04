@@ -25,6 +25,31 @@ internal sealed partial class Shell
     [DllImport("user32.dll", EntryPoint="SetWindowLongW")]
     static extern int SetWorkspaceWindowStyle(IntPtr window,int request,int style);
 
+    void InstallWorkspaceLayout()
+    {
+        // The chrome can recreate WinForms handles when switching direction.
+        // Explicit rows keep the document host out of the chrome's hit area.
+        var layout=new TableLayoutPanel {
+            Dock=DockStyle.Fill,ColumnCount=1,RowCount=4,GrowStyle=TableLayoutPanelGrowStyle.FixedSize,
+            Margin=Padding.Empty,Padding=Padding.Empty
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var body=new Panel { Dock=DockStyle.Fill,Margin=Padding.Empty };
+        body.Controls.Add(tabs);
+        body.Controls.Add(home);
+        header.Margin=tools.Margin=status.Margin=Padding.Empty;
+        header.Dock=tools.Dock=status.Dock=DockStyle.Fill;
+        layout.Controls.Add(header,0,0);
+        layout.Controls.Add(tools,0,1);
+        layout.Controls.Add(body,0,2);
+        layout.Controls.Add(status,0,3);
+        Controls.Add(layout);
+    }
+
     void InitWorkspaceView()
     {
         compactRibbon=WorkspaceSettings.Read("CompactRibbon","off")=="on";

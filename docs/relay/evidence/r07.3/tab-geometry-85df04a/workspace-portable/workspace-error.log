@@ -1,0 +1,11 @@
+System.InvalidOperationException: Visible native tab strip owns both pointer hit points
+   at WorkspaceSmoke.DragTab(ToolStrip strip, DocumentTab from, DocumentTab after)
+   at WorkspaceSmoke.<CheckTabs>d__d7.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at WorkspaceSmoke.<Exercise>d__9c.MoveNext()
+--- End of stack trace from previous location where exception was thrown ---
+   at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw()
+   at System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(Task task)
+   at WorkspaceSmoke.<>c__DisplayClass292.<<Main>b__28e>d__298.MoveNext()

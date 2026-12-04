@@ -167,11 +167,7 @@ internal sealed partial class Shell : Form
         status.Items.Insert(0, message);
         status.Items.Insert(1, exportStatus);
         InitWorkspace();
-        Controls.Add(tabs);
-        Controls.Add(home);
-        Controls.Add(tools);
-        Controls.Add(header);
-        Controls.Add(status);
+        InstallWorkspaceLayout();
         tabs.SelectionChanged += async delegate { RefreshUI(); await FocusTab(Current); };
         foreach (Control target in new Control[] { this, home, tabs, tools, header })
         {

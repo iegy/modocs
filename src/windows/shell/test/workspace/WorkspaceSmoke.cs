@@ -489,8 +489,12 @@ internal static class WorkspaceSmoke
     {
         var source=strip.Items.Cast<ToolStripItem>().Single(item=>item.Text==from.Text);
         var target=strip.Items.Cast<ToolStripItem>().Single(item=>item.Text==after.Text);
-        var start=strip.PointToScreen(new Point(source.Bounds.Left+source.Width/4,source.Bounds.Top+source.Height/2));
-        var end=strip.PointToScreen(new Point(target.Bounds.Right-5,target.Bounds.Top+target.Height/2));
+        bool vertical=strip.Dock!=DockStyle.Top;
+        bool rtl=strip.RightToLeft==RightToLeft.Yes;
+        var start=strip.PointToScreen(new Point(source.Bounds.Left+source.Width/2,source.Bounds.Top+source.Height/2));
+        var destination=vertical ? new Point(target.Bounds.Left+target.Width/2,target.Bounds.Bottom-5) :
+            new Point(rtl ? target.Bounds.Left+5 : target.Bounds.Right-5,target.Bounds.Top+target.Height/2);
+        var end=strip.PointToScreen(destination);
         var hitStart=WindowFromPoint(start);
         var hitEnd=WindowFromPoint(end);
         var host=strip.Parent;
@@ -503,7 +507,10 @@ internal static class WorkspaceSmoke
         Require(strip.Visible && source.Placement==ToolStripItemPlacement.Main && target.Placement==ToolStripItemPlacement.Main &&
             hitStart==strip.Handle && hitEnd==strip.Handle,"Visible native tab strip owns both pointer hit points");
         Require(SetCursorPos(start.X,start.Y),"Move pointer to Writer tab");
-        int threshold=SystemInformation.DragSize.Width+4;
+        var dragSize=SystemInformation.DragSize;
+        int threshold=(vertical ? dragSize.Height : dragSize.Width)+4;
+        var across=vertical ? new Point(start.X,start.Y+Math.Sign(end.Y-start.Y)*threshold) :
+            new Point(start.X+Math.Sign(end.X-start.X)*threshold,start.Y);
         Console.WriteLine("Start hardware-style tab drag");
         mouse_event(0x0002,0,0,0,UIntPtr.Zero);
         // Windows enters its OLE drag loop on the UI thread. Release the pointer
@@ -511,15 +518,51 @@ internal static class WorkspaceSmoke
         return Task.Run(delegate {
             try {
                 System.Threading.Thread.Sleep(80);
-                Require(SetCursorPos(start.X+threshold,start.Y),"Cross tab drag threshold");
+                Require(SetCursorPos(across.X,across.Y),"Cross tab drag threshold");
                 System.Threading.Thread.Sleep(120);
-                Require(SetCursorPos(end.X,end.Y),"Move pointer past Calc tab midpoint");
+                Require(SetCursorPos(end.X,end.Y),"Move pointer past the target's logical midpoint");
                 System.Threading.Thread.Sleep(120);
             } finally {
                 mouse_event(0x0004,0,0,0,UIntPtr.Zero);
                 Console.WriteLine("Released hardware-style tab drag");
             }
         });
+    }
+
+    static async Task CheckTabLayoutAfterArabicStartup(Shell shell,string evidence,string fixtures)
+    {
+        CheckPublisherFooter(shell,true);
+        await SetOptions(shell,false,false,true,false);
+        Require(await shell.OpenDocument(Path.Combine(fixtures,"writer.docx")),"Open Writer after the locale switch");
+        var writer=shell.Current;
+        Require(await shell.OpenDocument(Path.Combine(fixtures,"calc.xlsx")),"Open Calc for pointer reorder");
+        var calc=shell.Current;
+        Require(await shell.OpenDocument(Path.Combine(fixtures,"impress.pptx")),"Open Slides for the pinned group");
+        var slides=shell.Current;
+        var handles=new[]{writer.Child,calc.Child,slides.Child};
+        var host=Children(shell).OfType<DocumentHost>().Single();
+        var strip=Children(host).OfType<ToolStrip>().Single(bar=>bar.AccessibleRole==AccessibleRole.PageTabList);
+        TabMenu(shell,"pinTab");
+        foreach (bool rtl in new[]{false,true}) {
+            if(rtl) await shell.Command("language");
+            foreach (bool vertical in new[]{false,true}) {
+                if (vertical!=(strip.Dock!=DockStyle.Top)) TabMenu(shell,vertical ? "vertical" : "horizontal");
+                shell.Size=new Size(640,420);
+                await Task.Delay(120);
+                Require(strip.Dock==(vertical ? (rtl ? DockStyle.Right : DockStyle.Left) : DockStyle.Top) &&
+                    strip.RightToLeft==(rtl ? RightToLeft.Yes : RightToLeft.No),"Native rail orientation and direction");
+                var a=host.Pages[1];
+                var b=host.Pages[2];
+                Require(host.Pages[0]==slides && host.IsPinned(slides),"Pinned group remains first");
+                Capture(shell,evidence,(rtl ? "ar" : "en")+(vertical ? "-vertical" : "-horizontal")+"-before-drag");
+                await DragTab(strip,a,b);
+                await Wait(()=>host.Pages[1]==b && host.Pages[2]==a,"Real pointer reorders only the unpinned tabs");
+                Require(writer.Child==handles[0] && calc.Child==handles[1] && slides.Child==handles[2] &&
+                    handles.All(hwnd=>Shell.IsChild(host.Handle,hwnd)),"Reorder preserves each attached native editor");
+            }
+        }
+        foreach(var page in host.Pages.ToArray()) Require(await shell.CloseDocument(page),"Close synthetic layout fixture");
+        Console.WriteLine("PASS native pointer tab reorder in both directions and orientations after Arabic startup.");
     }
 
     static async Task CheckWorkspaceView(Shell shell,DocumentTab document,string evidence)
@@ -1398,7 +1441,15 @@ internal static class WorkspaceSmoke
         }
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        if (args[0]=="workspace") Console.WriteLine("Workspace startup settings: language={0} tabs={1} theme={2}/{3} navigation={4} properties={5}",
+        if (args[0]=="tab-layout") {
+            WorkspaceSettings.Write("Language","ar");
+            WorkspaceSettings.Write("TabLayout","horizontal");
+            WorkspaceSettings.Write("ThemePalette","violet");
+            WorkspaceSettings.Write("Theme","dark");
+            WorkspaceSettings.Write("NavigationPanel","off");
+            WorkspaceSettings.Write("PropertiesPanel","off");
+        }
+        if (args[0]=="workspace" || args[0]=="tab-layout") Console.WriteLine("Workspace startup settings: language={0} tabs={1} theme={2}/{3} navigation={4} properties={5}",
             WorkspaceSettings.Read("Language","default"),WorkspaceSettings.Read("TabLayout","horizontal"),
             WorkspaceSettings.Read("ThemePalette","ocean"),WorkspaceSettings.Read("Theme","auto"),
             WorkspaceSettings.Read("NavigationPanel","off"),WorkspaceSettings.Read("PropertiesPanel","off"));
@@ -1458,6 +1509,7 @@ internal static class WorkspaceSmoke
                     else if(args[0]=="writer-templates") await CheckWriterTemplates(shell,args[1],args[2]);
                     else throw new ArgumentException("Unknown Writer scenario");
                 }
+                else if (args[0] == "tab-layout") await CheckTabLayoutAfterArabicStartup(shell,args[1],args[2]);
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);
                 else if (args[0] == "restart") await Restart(shell, args[1]);
                 else throw new ArgumentException("Unknown workspace scenario");
