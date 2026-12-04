@@ -1,0 +1,5 @@
+# R07.3 staged Windows evidence
+
+The Windows Server 2025 `package` job compiled and exercised candidate `b02e3db28a3f283fce53c7acce31fa20b9600e59` before assembling development Setup and Portable. The isolated immediate close, native close, insertion, selection removal, undo/redo and bilingual editing checks passed. GitHub artifact 15838289014 supplied these original `home.png` (1040 × 720), `workspace.png` (900 × 620) and `mo-arabic.png` (900 × 620) captures and the GUI log. Git copies of the log and manifest use LF line endings. `SHA256SUMS` records the candidate package digests. [Package job](https://github.com/iegy/modocs/actions/runs/47330773196/job/145033609383) · [Original evidence archive](https://github.com/iegy/modocs/actions/runs/47330773196/artifacts/15838289014)
+
+These are staged-app captures. Installed and Portable desktop evidence, measured DPI, native hover, matched performance and owner visual acceptance are separate gates. The live Windows workflow runs those checks against the package bytes identified by the manifest. [Candidate workflow](https://github.com/iegy/modocs/actions/runs/47330773196)
