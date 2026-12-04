@@ -1,5 +1,11 @@
 # Current handoff — Windows First (2026-12-03)
 
+## Native name box after repeated relative-navigation failures
+
+Three independent staged runs (1bf59b0, 4e1a62b and f2b6b37) observed the template move from A1 to C1 when the fixture setup expected B1 after Tab. The screenshot and native range agreed. Earlier Installed 128e613 also stopped selecting B1 in the adjacent formula check while Portable completed. Incremental waits exposed the inconsistent relative navigation. Fixture setup now types an absolute address into Calc's visible name box using Ctrl+Shift+F5, verifies its real focus and text, presses Enter and checks the native selection. Cell edits, chart range extension by Shift+arrows, formula rejection and all saved-file assertions remain exercised. The pinned Linux UI control accepted B3 and selected native (1,2). Verify the desktop interaction on Windows.
+
+Both [128e613 packaged rich copies](https://github.com/iegy/modocs/actions/runs/47380886516/artifacts/15864903470) passed the independent BIFF8 chart inspector. [Template navigation failure](https://github.com/iegy/modocs/actions/runs/47382526142/artifacts/15863329763) · [Pivot test revision before navigation correction](https://github.com/iegy/modocs/actions/runs/47382910620/artifacts/15866170069)
+
 ## Arabic spreadsheet printing
 
 Replayed all seven spreadsheet exports from Installed and Portable in [47365202840](https://github.com/iegy/modocs/actions/runs/47365202840/artifacts/15858648097). Every export and print snapshot retained the expected logical Arabic words and embedded Unicode-mapped fonts. The Microsoft virtual printer produces image pages. The independent inspector now checks the printed ink at each Arabic word's position in both directions. Erasing just بند، from the CSV print still passed the old two-region coverage and failed the new word-level comparison. The top spreadsheet rows in FORMAT-MATRIX.md now distinguish these results from the later BIFF8 staging and the native R23 gates.

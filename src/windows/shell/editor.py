@@ -617,6 +617,13 @@ class Editor:
             if ext not in WRITER_PACKAGE_FORMATS:
                 raise ValueError("Expected a Writer format with tracked changes")
             return writer_review(doc, req["action"], self.service("com.sun.star.frame.DispatchHelper"))
+        elif cmd == "calc_address_box" and ENABLED and ext in (".xlsx", ".ods", ".xls"):
+            # Read the visible Calc name box while the desktop harness operates it.
+            self.toolkit.reschedule()
+            window = self.service("com.sun.star.ui.test.UITest").getTopFocusWindow()
+            box = window.getChild("pos_window")
+            state = {item.Name: item.Value for item in box.getState()}
+            return {"focused": state["HasFocus"] == "true", "text": state["Text"]}
         elif cmd == "calc_selection" and ext in (".xlsx", ".ods", ".xls"):
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()

@@ -1560,9 +1560,8 @@ internal static class WorkspaceSmoke
         Require(cells["B1"].Elements().Any(x=>x.Name.LocalName=="f" && x.Value=="1+2"),"Retain adjacent formula");
         var reopened=shell.Current;
         await shell.FocusTab(reopened);
-        Key(Keys.Home,true);
-        Key(Keys.Right);
-        await WaitForCalcCell(reopened,1,0);
+        await Wait(()=>NativeKeyboard.EditorFocused(reopened),"Focus reopened workbook before formula selection");
+        await SelectCalcCell(reopened,1,0);
         Require(!await shell.ArabicEdit("insert","َ") && !reopened.Dirty,"Formula cell rejects text insertion");
         await Wait(()=>NativeKeyboard.EditorFocused(reopened),"Restore focus after formula cell rejection");
         await CloseTemplate(shell,reopened,"Close reopened Arabic workbook");
@@ -1577,20 +1576,31 @@ internal static class WorkspaceSmoke
         Require(lockedBytes.SequenceEqual(File.ReadAllBytes(locked)),"Protected Arabic text fixture stays intact");
     }
 
-    // For fixtures with an unfrozen A1 origin. Tab advances the logical column
-    // in either sheet direction. Observe each native movement before the next.
+    static async Task WaitForAddressBox(DocumentTab tab,string text=null)
+    {
+        var clock=Stopwatch.StartNew();
+        string actual=null;
+        do {
+            var state=await tab.Editor.Call(new {cmd="calc_address_box",tab=tab.Id});
+            actual=(string)state["text"];
+            if((bool)state["focused"] && (text==null || actual==text)) return;
+            await Task.Delay(40);
+        } while(clock.ElapsedMilliseconds<10000);
+        throw new InvalidOperationException("Calc name box did not receive keyboard input: " + actual);
+    }
+
     static async Task SelectCalcCell(DocumentTab tab,int column,int row)
     {
-        Key(Keys.Home,true);
-        await WaitForCalcCell(tab,0,0);
-        for(int x=1;x<=column;x++) {
-            Key(Keys.Tab);
-            await WaitForCalcCell(tab,x,0);
-        }
-        for(int y=1;y<=row;y++) {
-            Key(Keys.Down);
-            await WaitForCalcCell(tab,column,y);
-        }
+        // These fixtures use columns A-C. Ctrl+Shift+F5 focuses the native
+        // Calc name box regardless of sheet direction or the previous cursor.
+        string address=((char)('A'+column)).ToString()+(row+1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Key(Keys.F5,true,true);
+        await WaitForAddressBox(tab);
+        Key(Keys.A,true);
+        await NativeKeyboard.TypeText(address,35);
+        await WaitForAddressBox(tab,address);
+        Key(Keys.Enter);
+        await WaitForCalcCell(tab,column,row);
     }
 
     static async Task SelectThreeRowTable(DocumentTab tab)
@@ -1616,9 +1626,7 @@ internal static class WorkspaceSmoke
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus Arabic sort fixture");
         await SelectThreeRowTable(tab);
         await ClickCalcCommand(shell,tab,"autofilter");
-        Key(Keys.Home,true);
-        Key(Keys.Down);
-        await WaitForCalcCell(tab,0,1);
+        await SelectCalcCell(tab,0,1);
         await ClickCalcCommand(shell,tab,"sort_ascending");
         await ClickCalcCommand(shell,tab,"sheet_rtl",true);
         string saved=Path.Combine(evidence,"sorted-rtl.xlsx");
