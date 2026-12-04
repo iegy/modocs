@@ -18,7 +18,7 @@ The result is compatible with Return committing the address and an additional na
 | Portable warm Writer open, 900 MiB job cap | 10 | 406.5 ms | 414.38 MiB |
 | Portable second Office tab, 900 MiB job cap | 10 | 656 ms | 454.89 MiB |
 
-The constrained host had 16 GiB visible RAM and approximately 13 GiB available. The cold Writer timing and memory exceeded the reference-PC targets even on this host. [Windows quality gates](../../../WINDOWS-QUALITY.md)
+The constrained host had 16 GiB visible RAM and approximately 13 GiB available. Cold Writer spent a median 3,134 ms connecting to UNO and 1,454.5 ms loading the native model. The cold Writer timing and memory exceeded the reference-PC targets even on this host. [Windows quality gates](../../../WINDOWS-QUALITY.md)
 
 ## Legacy XLS pivot caption
 
