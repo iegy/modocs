@@ -1,5 +1,11 @@
 # Current handoff — Windows First (2026-12-03)
 
+## R09 · Windows queue and chart selection
+
+The [exact-package recheck](https://github.com/iegy/modocs/actions/runs/47365202840) used the 251a67b binaries with the 25e0d67 harness. Both Installed and Portable saved the chart with categories A2:A3 and values B2:B3 on ميزانية, and the pivot with total 13. Waiting for each native selection endpoint resolved the earlier Portable failure. Both advanced workbooks passed the independent formula, chart, protection, conditional format, freeze and filter inspector. All seven export/virtual print comparisons passed again on each distribution. Each desktop completed 100 mixed cycles. XLSX open medians over 13 cycles were 240 ms Installed and 247 ms Portable. Ten constrained cold Writer samples had a median of 5513 ms and 409.34 MiB private, above the reference targets. [Desktop artifact](https://github.com/iegy/modocs/actions/runs/47365202840/artifacts/15858648097) · [Performance artifact](https://github.com/iegy/modocs/actions/runs/47365202840/artifacts/15857464721)
+
+GitHub [cancelled the latest BIFF8 run before any jobs](https://github.com/iegy/modocs/actions/runs/47367579114) because a higher-priority request was waiting for the same PR concurrency group. Windows shell now groups by PR and tested merge SHA. Core result reuse requires a completed run with successful verified-packages. Follow the next Windows shell run for the current BIFF8 implementation, then inspect both reopened-chart.xlsx files. The older package predates the BIFF8 changes. R09 stays in progress.
+
 ## Binary chart and package recheck
 
 Protected BIFF8 column chart editing now passes with the original chart/filter/rule/protection control. The binary parser checks passive shape and object records, the embedded chart substream, local worksheet source ranges and chart counts before publication. Editing B2 to 10 retained both chart cache values (10 and 6), SUM=16, the conditional rule, filter and protection. A new column chart also saved and reopened as XLS. Unsupported objects and external chart sources are refused. Run evidence/r09/linux-xls-chart/verify.py against each Windows rich copy. All 44 local tests passed. The chart implementation needs fresh package evidence.

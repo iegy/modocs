@@ -11,11 +11,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: windows-shell-${{ github.ref }}
-  # Preserve the running packaged acceptance and matched-host measurements during relay pushes.
+  # Each tested merge revision has its own pending slot, including after a base update.
+  group: windows-shell-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
-  # Keep an exact-package harness recheck when a later implementation checkpoint arrives.
-  queue: max
 jobs:
   inputs:
     runs-on: ubuntu-latest
@@ -48,7 +46,6 @@ jobs:
         name: Check for existing package and GUI evidence
         env:
           GH_TOKEN: ${{ github.token }}
-          BEFORE: ${{ github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           SOURCE_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -63,39 +60,23 @@ jobs:
           # this workflow's test jobs and inputs with a previously passing revision.
           current_jobs=$(yq -o=json -I=0 'del(.jobs.inputs, .jobs["hybrid-acceptance"]) | .jobs' "$wf")
           prior=$(gh api -X GET "$api/workflows/windows-shell.yml/runs" -f event=pull_request -f per_page=30)
-          while read -r run sha status; do
+          while read -r run sha; do
             [[ "$run" != "$GITHUB_RUN_ID" ]] || continue
             git merge-base --is-ancestor "$sha" "$HEAD_SHA" 2>/dev/null || continue
             git diff --quiet "$sha" HEAD -- . ':!docs/relay/**' ':!src/windows/r072-acceptance/**' \
               ':!.github/workflows/r072-acceptance.yml' ":!$wf" || continue
             prior_jobs=$(git show "$sha:$wf" | yq -o=json -I=0 'del(.jobs.inputs, .jobs["hybrid-acceptance"]) | .jobs')
             [[ "$prior_jobs" == "$current_jobs" ]] || continue
-            # A scoped GUI failure does not invalidate independent regressions.
-            # While those jobs are still running, keep their original run as evidence.
+            # Reuse only completed, verified core acceptance. A running desktop can still fail.
             prior_results=$(gh api "$api/runs/$run/jobs")
-            jq -e --arg status "$status" '
-              [.jobs[] | select(.name != "hybrid-acceptance")] as $core |
-              if $status == "completed" then
-                any($core[]; .name == "verified-packages" and .conclusion == "success")
-              elif $status == "in_progress" then
-                any($core[]; .name == "package" and .conclusion == "success") and
-                all($core[]; .conclusion == null or .conclusion == "success")
-              else false end' <<< "$prior_results" >/dev/null || continue
+            jq -e 'any(.jobs[]; .name == "verified-packages" and .conclusion == "success")' <<< "$prior_results" >/dev/null || continue
             echo "build=false" >> "$GITHUB_OUTPUT"
             echo "package_run=" >> "$GITHUB_OUTPUT"
-            echo "Follow unchanged Windows shell regression jobs at $sha in run $run ($status)." >> "$GITHUB_STEP_SUMMARY"
+            echo "Follow unchanged Windows shell regression jobs at $sha in run $run (verified)." >> "$GITHUB_STEP_SUMMARY"
             exit 0
-          done < <(jq -r --arg base "$BASE_SHA" --argjson pr "$PR_NUMBER" '.workflow_runs[] | select(any(.pull_requests[]?; .number == $pr and .base.sha == $base)) | [.id,.head_sha,.status] | @tsv' <<< "$prior")
+          done < <(jq -r --arg base "$BASE_SHA" --argjson pr "$PR_NUMBER" '.workflow_runs[] | select(.status == "completed") | select(any(.pull_requests[]?; .number == $pr and .base.sha == $base)) | [.id,.head_sha] | @tsv' <<< "$prior")
           # A run that reused a package has no package artifact of its own.
           # Search the producer artifacts, restricted to this PR's source repository.
-          if [[ -n "$BEFORE" ]] && git cat-file -e "$BEFORE^{commit}" && git diff --quiet "$BEFORE" "$HEAD_SHA" -- . ':!docs/relay/**'; then
-            prior=$(gh api -X GET "$api/workflows/windows-shell.yml/runs" -f head_sha="$BEFORE" -f event=pull_request)
-            if jq -e --arg base "$BASE_SHA" 'any(.workflow_runs[]; .conclusion == "success" and any(.pull_requests[]?; .base.sha == $base))' <<< "$prior" >/dev/null; then
-              echo "build=false" >> "$GITHUB_OUTPUT"
-              echo "package_run=" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-          fi
           artifacts=$(gh api -X GET "$api/artifacts" -f name=MoDocs-R05-x64 -f per_page=100)
           if jq -e 'any(.artifacts[]; .id == 15698321223 and .expired == false)' <<< "$artifacts" >/dev/null; then
             echo "baseline=true" >> "$GITHUB_OUTPUT"
