@@ -47,11 +47,48 @@ internal sealed partial class Shell
         await FocusTab(tab);
         return success;
     }
+    bool SelectCellText(string address,string value,bool insert,out int start,out int end)
+    {
+        start=end=0;
+        using(var box=Dialog(L("Cell text")+" · "+address)) {
+            box.Name="ArabicCellText";
+            var layout=new TableLayoutPanel {Dock=DockStyle.Fill,Padding=new Padding(14),ColumnCount=1,RowCount=3};
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            string hint=insert ? L("Place the caret at the insertion point.") : L("Select text containing diacritics.");
+            var text=new RichTextBox {Name="cellText",AccessibleName=hint,ReadOnly=true,Dock=DockStyle.Fill,
+                DetectUrls=false,HideSelection=false,Text=value};
+            var actions=new FlowLayoutPanel {AutoSize=true,Dock=DockStyle.Fill};
+            var apply=HomeButton(insert ? L("Insert") : L("Preview"),false);
+            apply.Name="apply";apply.DialogResult=DialogResult.OK;
+            var cancel=HomeButton(L("Cancel"),false);
+            cancel.DialogResult=DialogResult.Cancel;
+            text.SelectionChanged+=delegate {apply.Enabled=insert ? text.SelectionLength==0 : text.SelectionLength>0;};
+            apply.Enabled=insert;
+            actions.Controls.AddRange(new Control[]{cancel,apply});
+            layout.Controls.Add(new Label {AutoSize=true,Text=hint});layout.Controls.Add(text);layout.Controls.Add(actions);
+            box.Controls.Add(layout);box.AcceptButton=box.CancelButton=cancel;
+            box.Shown+=delegate {text.Focus();text.Select(value.Length,0);};
+            if(text.Text!=value || box.ShowDialog(this)!=DialogResult.OK) return false;
+            start=text.SelectionStart;end=start+text.SelectionLength;
+            return true;
+        }
+    }
+
     async Task<bool> RunArabicEdit(DocumentTab tab,string action,string character) {
         tab.Busy=true; RefreshUI();
         string feedback=null;
         try {
-            var result=await tab.Editor.Call(new {cmd="arabic",tab=tab.Id,action=action=="clear"?"preview":action,character});
+            bool cell=CalcDocument(tab) && (action=="insert" || action=="clear");
+            var result=await tab.Editor.Call(new {cmd="arabic",tab=tab.Id,
+                action=cell ? "cell_prepare" : action=="clear" ? "preview" : action,character});
+            if(cell && (string)result["state"]=="cell") {
+                int start,end;
+                if(!SelectCellText((string)result["address"],(string)result["text"],action=="insert",out start,out end)) return false;
+                result=await tab.Editor.Call(new {cmd="arabic",tab=tab.Id,action=action=="clear" ? "cell_preview" : "cell_insert",
+                    character,start,end});
+            }
             if(action=="clear" && (string)result["state"]=="ok") {
                 using(var preview=Dialog(L("Remove diacritics"))) {
                     preview.Name="ArabicPreview";
@@ -69,7 +106,7 @@ internal sealed partial class Shell
                     preview.AcceptButton=preview.CancelButton=cancel;
                     if(preview.ShowDialog(this)!=DialogResult.OK) return false;
                 }
-                result=await tab.Editor.Call(new {cmd="arabic",tab=tab.Id,action="clear"});
+                result=await tab.Editor.Call(new {cmd="arabic",tab=tab.Id,action=cell ? "cell_clear" : "clear"});
             }
             switch((string)result["state"]) {
                 case "ok": return true;

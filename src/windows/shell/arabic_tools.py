@@ -1,5 +1,6 @@
 """Mo Arabic editing operations on the live UNO selection."""
 from contextlib import contextmanager
+from itertools import groupby
 
 HARAKAT = "ًٌٍَُِّْٰ"
 CHARACTERS = HARAKAT + "أإآؤئءٱىة،؛؟«»٪٫٬"
@@ -114,3 +115,112 @@ def edit(doc, events, req):
                 portion.String = clean
         return {"state": "ok"}
     raise ValueError("Unknown Mo Arabic action")
+
+
+def editable_cell(doc):
+    cell = doc.CurrentSelection
+    if (not hasattr(cell, "getCellAddress") or cell.Type.value not in ("TEXT", "EMPTY")
+            or cell.Spreadsheet.isProtected() and cell.CellProtection.IsLocked
+            or cell.TextFields.Count):
+        return None
+    return cell
+
+
+def prepare_cell(doc, events):
+    events.cell_edit = None
+    events.preview = None
+    cell = editable_cell(doc)
+    if cell is None:
+        return {"state": "context"}
+    text = cell.String
+    if len(text.encode("utf-16-le")) > 65534:
+        return {"state": "limit"}
+    address = cell.CellAddress
+    events.cell_edit = (cell.Spreadsheet.DrawPage, address.Column, address.Row, text, events.generation)
+    return {"state": "cell", "text": text, "address": cell.AbsoluteName}
+
+
+def cell_range(cell, start, end, encoded):
+    # WinForms selection offsets and Calc's text cursor use UTF-16 code units.
+    prefix = encoded[:2 * start].decode("utf-16-le")
+    selected = encoded[2 * start:2 * end].decode("utf-16-le")
+    cursor = cell.createTextCursor()
+    cursor.gotoStart(False)
+    if start:
+        cursor.goRight(start, True)
+    if cursor.String != prefix:
+        raise ValueError("Cell cursor position changed")
+    cursor.collapseToEnd()
+    if end > start:
+        cursor.goRight(end - start, True)
+    if cursor.String != selected:
+        raise ValueError("Cell selection changed")
+    return cursor
+
+
+def edit_cell(doc, events, req):
+    stored = getattr(events, "cell_edit", None)
+    cell = editable_cell(doc)
+    if cell is None or stored is None:
+        return {"state": "context"}
+    address = cell.CellAddress
+    text = cell.String
+    if stored != (cell.Spreadsheet.DrawPage, address.Column, address.Row, text, events.generation):
+        events.cell_edit = None
+        return {"state": "changed"}
+    action = req["action"]
+    if action == "cell_clear":
+        selection = events.preview
+        events.preview = None
+        if selection is None:
+            return {"state": "changed"}
+        start, end = selection
+    else:
+        start, end = req["start"], req["end"]
+        events.preview = None
+    encoded = text.encode("utf-16-le")
+    if not 0 <= start <= end <= len(encoded) // 2:
+        return {"state": "changed"}
+    try:
+        cursor = cell_range(cell, start, end, encoded)
+    except ValueError:
+        return {"state": "changed"}
+    if action == "cell_insert":
+        char = req["character"]
+        if char not in CHARACTERS or len(char) != 1 or start != end:
+            return {"state": "context"}
+        if len(encoded) >= 65534:
+            return {"state": "limit"}
+        with grouped(doc):
+            cell.insertString(cursor, char, False)
+    else:
+        clean = clear_marks(cursor.String)
+        if clean == cursor.String:
+            return {"state": "empty"}
+        if action == "cell_preview":
+            events.preview = (start, end)
+            return {"state": "ok", "sample": clean[:100], "count": len(cursor.String) - len(clean)}
+        if action != "cell_clear":
+            raise ValueError("Unknown cell edit")
+        # Walk backwards so each deletion leaves the earlier offsets valid.
+        # Keep unselected text and the formatting of every surviving run intact.
+        selected = cursor.String
+        cursor.collapseToEnd()
+        applied = False
+        try:
+            with grouped(doc):
+                for marked, characters in groupby(reversed(selected), key=lambda c: c in HARAKAT):
+                    run = "".join(characters)[::-1]
+                    cursor.goLeft(len(run.encode("utf-16-le")) // 2, True)
+                    if cursor.String != run:
+                        raise ValueError("Cell selection changed")
+                    if marked:
+                        cell.insertString(cursor, "", True)
+                        applied = True
+                    cursor.collapseToStart()
+        except Exception:
+            if applied:
+                doc.UndoManager.undo()
+            raise
+    events.cell_edit = None
+    return {"state": "ok"}

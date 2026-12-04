@@ -24,7 +24,7 @@ from com.sun.star.util import XModifyListener
 from editor_trace import ENABLED, trace
 from delimited import SEPARATORS, copy_display_values, import_rows
 from calc_pivot import load_captions, save_captions
-from arabic_tools import edit as edit_arabic
+from arabic_tools import edit_cell, prepare_cell, edit as edit_arabic
 from arabic_tools import grouped as text_undo, selection as text_selection
 from office_profile import prepare_profile
 from session_files import MAX_BYTES, FORMATS, VIEW_ONLY, OFFICE_TEMPLATES, local_path, save_copy, snapshot, update_owned_copy
@@ -581,6 +581,10 @@ class Editor:
                 raise ValueError("Read-only")
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
+            if req["action"].startswith("cell_") and ext in (".xls", ".xlsx", ".ods"):
+                if req["action"] == "cell_prepare":
+                    return prepare_cell(doc, events)
+                return edit_cell(doc, events, req)
             result = edit_arabic(doc, events, req)
             trace("arabic-" + req["action"], tab=tab, state=result["state"])
             return result
@@ -602,6 +606,14 @@ class Editor:
             if ext not in WRITER_PACKAGE_FORMATS:
                 raise ValueError("Expected a Writer format with tracked changes")
             return writer_review(doc, req["action"], self.service("com.sun.star.frame.DispatchHelper"))
+        elif cmd == "calc_selection" and ext in (".xlsx", ".ods", ".xls"):
+            self.toolkit.reschedule()
+            self.toolkit.waitUntilAllIdlesDispatched()
+            selected = doc.CurrentSelection
+            if hasattr(selected, "getCellAddress"):
+                cell = selected.CellAddress
+                return {"column": cell.Column, "row": cell.Row}
+            return {"column": -1, "row": -1}
         elif cmd in ("writer_format_state", "writer_format", "calc_format_state", "calc_format"):
             if cmd.startswith("calc_") and ext in (".xls", ".ods", ".xlsx"):
                 commands = CALC_FORMAT_COMMANDS

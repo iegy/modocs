@@ -1385,6 +1385,20 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS XLSX print cancellation, timeout, immediate close and unavailable printer");
     }
 
+    static async Task WaitForCalcCell(DocumentTab tab,int column,int row)
+    {
+        var clock=Stopwatch.StartNew();
+        int actualColumn=-1,actualRow=-1;
+        do {
+            var result=await tab.Editor.Call(new {cmd="calc_selection",tab=tab.Id});
+            actualColumn=Convert.ToInt32(result["column"]);
+            actualRow=Convert.ToInt32(result["row"]);
+            if(actualColumn==column && actualRow==row) return;
+            await Task.Delay(40);
+        } while(clock.ElapsedMilliseconds<10000);
+        throw new InvalidOperationException(String.Format("Expected cell ({0},{1}), found ({2},{3})",column,row,actualColumn,actualRow));
+    }
+
     static async Task CheckCalcTemplate(Shell shell,string evidence,string fixtures)
     {
         string source=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","budget.xltx"));
@@ -1417,6 +1431,7 @@ internal static class WorkspaceSmoke
         Key(Keys.Home,true);
         Key(Keys.Right);
         Key(Keys.Down);
+        await WaitForCalcCell(tab,1,1);
         menu.ShowDropDown();
         var freeze=(ToolStripMenuItem)menu.DropDownItems.Find("freeze",false).Single();
         await Wait(()=>freeze.Enabled,"Read native Calc freeze state");
@@ -1464,6 +1479,58 @@ internal static class WorkspaceSmoke
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Restore Calc focus after " + action);
     }
 
+    static async Task<bool> EditArabicCell(Shell shell,string action,string character,bool confirm)
+    {
+        var edited=shell.ArabicEdit(action,character);
+        await Wait(()=>Application.OpenForms["ArabicCellText"]!=null || edited.IsCompleted,"Open the cell text picker");
+        var dialog=Application.OpenForms["ArabicCellText"];
+        Require(dialog!=null,"Expected one editable text cell");
+        var text=(RichTextBox)dialog.Controls.Find("cellText",true).Single();
+        int start=text.Text.IndexOf("م",StringComparison.Ordinal);
+        Require(start>=0,"Locate the Arabic word in the mixed cell");
+        if(action=="clear") text.Select(start,"مُهندس".Length);
+        else text.Select(start+1,0);
+        ((Button)dialog.Controls.Find("apply",true).Single()).PerformClick();
+        if(action=="clear") {
+            await Wait(()=>Application.OpenForms["ArabicPreview"]!=null || edited.IsCompleted,"Preview the selected marks");
+            var preview=Application.OpenForms["ArabicPreview"];
+            Require(preview!=null,"Require confirmation before removing the selected mark");
+            ((Button)preview.Controls.Find(confirm ? "confirm" : "cancel",true).Single()).PerformClick();
+        }
+        return await edited;
+    }
+
+    static async Task CheckArabicCell(Shell shell,string evidence,string fixtures)
+    {
+        string source=Path.GetFullPath(Path.Combine(fixtures,"..","..","..","docs","relay","evidence",
+            "r09","linux-calc-arabic","marked.xlsx"));
+        byte[] original=File.ReadAllBytes(source);
+        Require(await shell.OpenDocument(source),"Open mixed Arabic text and a formula");
+        var tab=shell.Current;
+        await shell.FocusTab(tab);
+        Key(Keys.Home,true);
+        await WaitForCalcCell(tab,0,0);
+        Require(!await EditArabicCell(shell,"clear",null,false),"Cancel cell diacritic removal");
+        Require(await EditArabicCell(shell,"clear",null,true),"Remove only the selected cell mark");
+        Require(await shell.ArabicEdit("undo",null),"Undo cell text removal");
+        Require(await shell.ArabicEdit("redo",null),"Redo cell text removal");
+        Require(await EditArabicCell(shell,"insert","َ",true),"Insert fatha at the chosen cell caret");
+        string saved=Path.Combine(evidence,"arabic-cell.xlsx");
+        Require(await shell.SaveDocument(tab,saved),"Publish edited Arabic cell text");
+        Require(original.SequenceEqual(File.ReadAllBytes(source)),"Keep the original Arabic workbook intact");
+        await CloseTemplate(shell,tab,"Close edited Arabic workbook");
+        Require(await shell.OpenDocument(saved),"Reopen edited Arabic workbook");
+        var strings=Part(saved,"xl/sharedStrings.xml").Root.Elements().ToArray();
+        var cells=Part(saved,"xl/worksheets/sheet1.xml").Descendants().Where(x=>x.Name.LocalName=="c")
+            .ToDictionary(x=>(string)x.Attribute("r"));
+        var value=strings[(int)cells["A1"].Elements().Single(x=>x.Name.LocalName=="v")];
+        Require(value.Value=="A🟦 مَهندس ۖ سَ" && value.Descendants().Any(x=>x.Name.LocalName=="color" &&
+            ((string)x.Attribute("rgb") ?? "").EndsWith("157030",StringComparison.OrdinalIgnoreCase)),
+            "Original alphabet, neighboring marks, emoji and formatted run survive reopen");
+        Require(cells["B1"].Elements().Any(x=>x.Name.LocalName=="f" && x.Value=="1+2"),"Retain adjacent formula");
+        await CloseTemplate(shell,shell.Current,"Close reopened Arabic workbook");
+    }
+
     static async Task CheckSortFilterDirection(Shell shell,string evidence)
     {
         string original=Path.Combine(evidence,"sort-source.csv");
@@ -1508,6 +1575,7 @@ internal static class WorkspaceSmoke
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus the feature workbook");
         // In this workbook the active pane begins at B2. Ctrl+Home selects its first cell.
         Key(Keys.Home,true);
+        await WaitForCalcCell(tab,1,1);
         await NativeKeyboard.TypeText("10",35);
         Key(Keys.Enter);
         await Wait(()=>tab.Dirty,"Change chart source cell B2");
@@ -1706,6 +1774,7 @@ internal static class WorkspaceSmoke
         await CheckBinarySheet(shell,evidence,fixtures);
         await CheckFeatureWorkbook(shell,evidence,fixtures);
         await CheckSortFilterDirection(shell,evidence);
+        await CheckArabicCell(shell,evidence,fixtures);
         await CheckPrintLifecycle(shell,evidence,fixtures);
         await CheckNew(shell,evidence);
         await CheckImage(shell,evidence);
@@ -1887,6 +1956,7 @@ internal static class WorkspaceSmoke
                     await CheckBinarySheet(shell,args[1],args[2]);
                     await CheckFeatureWorkbook(shell,args[1],args[2]);
                     await CheckSortFilterDirection(shell,args[1]);
+                    await CheckArabicCell(shell,args[1],args[2]);
                 }
                 else if (args[0] == "tab-layout") await CheckTabLayoutAfterLocaleSwitch(shell,args[1],args[2]);
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);
