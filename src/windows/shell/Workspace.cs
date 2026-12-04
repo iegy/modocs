@@ -543,6 +543,7 @@ internal sealed partial class Shell
             case "text": return ".txt";
             case "odt": return ".odt";
             case "ods": return ".ods";
+            case "xls": return ".xls";
             case "rtf": return ".rtf";
             case "doc": return ".doc";
             default: return ".docx";
@@ -556,6 +557,7 @@ internal sealed partial class Shell
             case "doc": return L("Word 97–2003 document (.doc)");
             case "sheet": return L("Spreadsheet (.xlsx)");
             case "ods": return L("OpenDocument Spreadsheet (.ods)");
+            case "xls": return L("Excel 97–2003 workbook (.xls)");
             case "presentation": return L("Presentation (.pptx)");
             case "text": return L("Plain text (.txt)");
             case "minutes": return L("Meeting notes");

@@ -18,7 +18,7 @@ This matrix distinguishes the shell from engine-only round trips. “Pending” 
 | XLTX | Protected native template load and XLSX reopen verified in Installed and Portable at bb86ceda | Both [Windows outputs](evidence/r09/desktop-bb86ced/) retained SUM result 13, two-decimal format and the Arabic worksheet name | Pending | Pending |
 | ODS, OTS | Native protected load implemented | ODS and OTS→ODS creation, formatting, recovery and save implemented. [Linux filter comparison](evidence/r09/linux-ods/) preserved the fixture formula, filter, chart and conditional rule | Live export implemented, Windows evidence pending | Pending |
 | UTF-8 CSV, TSV | Literal fields imported into an editable Calc workbook | Create and edit in Calc. Save XLSX to retain formulas and sheets. Export current sheet to a fresh CSV or TSV for displayed values. Source delimiter and field widths covered by synthetic tests. Windows evidence pending | Live workbook export implemented | Pending |
-| XLS | Pending R09 | Pending | Pending | Pending |
+| XLS (BIFF8 cell workbooks) | Protected import implemented for validated records | Create/edit/save and rich-copy routes implemented. Linux same-format budget retained formula and cached 13. Embedded objects, advanced records and formula coverage require further validation. Windows result pending | Implemented, Windows result pending | Pending |
 | PPT, ODP, POTX, OTP | Pending R10 | Pending | Pending | Pending |
 | LOG, Markdown, HTML, XML, JSON, EPUB, XPS | Pending R15 | Pending per format | Pending | Pending |
 | TIFF, WebP, BMP, GIF, SVG, ODG, ICO, HEIC, MHTML | Pending R13/R15 evaluation, including local decoding and license checks | Pending per format | Pending | Pending |

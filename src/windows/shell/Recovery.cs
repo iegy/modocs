@@ -11,8 +11,13 @@ internal sealed partial class Shell
     readonly Timer recoveryTimer = new Timer { Interval = 30000 };
     bool recovering;
 
+    static string RecoveryExtension(DocumentTab tab) {
+        if(tab.ImageView!=null) return ".png";
+        return tab.Extension==".xls" ? ".xlsx" : tab.Extension;
+    }
+
     static string RecoveryPath(DocumentTab tab) {
-        return Path.Combine(recoveryRoot, tab.RecoveryId + (tab.ImageView == null ? tab.Extension : ".png") + ".recovery");
+        return Path.Combine(recoveryRoot, tab.RecoveryId + RecoveryExtension(tab) + ".recovery");
     }
 
     static void ClearRecovery(DocumentTab tab) {
@@ -57,7 +62,7 @@ internal sealed partial class Shell
                     } else {
                         var reply = await tab.Editor.Call(new { cmd = "recovery", tab = tab.Id, generation = tab.RecoveryGeneration });
                         if (!(bool)reply["changed"]) continue;
-                        string staged = Path.Combine(tab.Editor.Session, tab.Id.ToString(), "recovery" + tab.Extension);
+                        string staged = Path.Combine(tab.Editor.Session, tab.Id.ToString(), "recovery" + RecoveryExtension(tab));
                         await Task.Run(delegate {
                             try { StoreRecovery(target, File.ReadAllBytes(staged)); }
                             finally { File.Delete(staged); }

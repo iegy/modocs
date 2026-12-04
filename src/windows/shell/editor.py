@@ -421,9 +421,9 @@ class Editor:
                     template_filter, ext = OFFICE_TEMPLATES[ext]
             else:
                 template = req.get("template", "blank")
-                if template in ("sheet", "budget", "ods"):
+                if template in ("sheet", "budget", "ods", "xls"):
                     url = "private:factory/scalc"
-                    ext = ".ods" if template == "ods" else ".xlsx"
+                    ext = {"ods": ".ods", "xls": ".xls"}.get(template, ".xlsx")
                 elif template in ("presentation", "slides"):
                     url, ext = "private:factory/simpress", ".pptx"
                 elif template == "text":
@@ -456,7 +456,7 @@ class Editor:
                 options += (prop("FilterName", template_filter), prop("AsTemplate", True))
             elif ext == ".txt" and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]), prop("FilterOptions", "UTF8"),)
-            elif ext in (".ods", ".odt", ".rtf", ".doc") and req.get("path"):
+            elif ext in (".xls", ".ods", ".odt", ".rtf", ".doc") and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]),)
             load_start = time.monotonic()
             doc = frame.loadComponentFromURL(url, "_self", 0, options)
@@ -545,8 +545,17 @@ class Editor:
                 send(event="clean", tab=tab)
 
         def write_document(staged, options):
+            if staged.suffix == ".xls":
+                for sheet in doc.Sheets:
+                    cursor = sheet.createCursor()
+                    cursor.gotoEndOfUsedArea(False)
+                    area = cursor.RangeAddress
+                    if area.EndRow >= 65536 or area.EndColumn >= 256:
+                        raise ValueError("Worksheet exceeds Excel 97–2003 dimensions")
+                    if sheet.Charts.Count or sheet.getDataPilotTables().Count or sheet.DrawPage.Count:
+                        raise ValueError("Binary workbook objects need a rich workbook copy")
             doc.storeToURL(staged.as_uri(), options)
-            if ext == ".xlsx":
+            if staged.suffix == ".xlsx":
                 save_captions(staged, doc)
 
         if cmd == "focus":
@@ -588,7 +597,7 @@ class Editor:
                 raise ValueError("Expected a Writer format with tracked changes")
             return writer_review(doc, req["action"], self.service("com.sun.star.frame.DispatchHelper"))
         elif cmd in ("writer_format_state", "writer_format", "calc_format_state", "calc_format"):
-            if cmd.startswith("calc_") and ext in (".ods", ".xlsx"):
+            if cmd.startswith("calc_") and ext in (".xls", ".ods", ".xlsx"):
                 commands = CALC_FORMAT_COMMANDS
             elif cmd.startswith("writer_") and ext in WRITER_FORMATS:
                 commands = WRITER_FORMAT_COMMANDS
@@ -628,17 +637,18 @@ class Editor:
             generation = events.generation
             if generation == req.get("generation"):
                 return {"changed": False}
-            target = folder / ("recovery" + ext)
+            recovery_ext = ".xlsx" if ext == ".xls" else ext
+            target = folder / ("recovery" + recovery_ext)
             target.unlink(missing_ok=True)
-            options = (prop("FilterName", FORMATS[ext]), prop("Overwrite", False))
+            options = (prop("FilterName", FORMATS[recovery_ext]), prop("Overwrite", False))
             if ext == ".txt":
                 options += (prop("FilterOptions", "UTF8"),)
-            save_copy(str(target), ext, lambda staged: write_document(staged, options))
+            save_copy(str(target), recovery_ext, lambda staged: write_document(staged, options))
             return {"changed": True, "generation": generation}
         elif cmd == "export_delimited":
             target = Path(req["path"])
             separator = SEPARATORS[target.suffix.lower()]
-            if ext not in (".xlsx", ".ods"):
+            if ext not in (".xls", ".xlsx", ".ods"):
                 raise ValueError("Expected a spreadsheet")
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
@@ -665,7 +675,7 @@ class Editor:
             finally:
                 preserve_dirty_state(was_dirty)
         elif cmd == "export_pdf":
-            pdf_filter = {".ods": "calc_pdf_Export", ".xlsx": "calc_pdf_Export", ".pptx": "impress_pdf_Export"}.get(ext, "writer_pdf_Export")
+            pdf_filter = {".xls": "calc_pdf_Export", ".ods": "calc_pdf_Export", ".xlsx": "calc_pdf_Export", ".pptx": "impress_pdf_Export"}.get(ext, "writer_pdf_Export")
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
             was_dirty = events.generation != events.saved or doc.isModified()
@@ -676,7 +686,8 @@ class Editor:
             # Let native keystrokes already delivered to the frame reach the model.
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
-            options = (prop("FilterName", FORMATS[ext]), prop("Overwrite", False))
+            save_ext = ".xlsx" if cmd == "save_copy" and ext == ".xls" and Path(req["path"]).suffix.lower() == ".xlsx" else ext
+            options = (prop("FilterName", FORMATS[save_ext]), prop("Overwrite", False))
             if ext == ".txt":
                 options += (prop("FilterOptions", "UTF8"),)
             model("before-store")
@@ -689,7 +700,7 @@ class Editor:
                     raise ValueError("Choose a new destination")
                 digest = update_owned_copy(target, ext, events.published[1], write)
             else:
-                digest = save_copy(target, ext, write, track_digest=cmd == "save")
+                digest = save_copy(target, save_ext, write, track_digest=cmd == "save")
             if cmd == "save_copy":
                 preserve_dirty_state(was_dirty)
                 return {}

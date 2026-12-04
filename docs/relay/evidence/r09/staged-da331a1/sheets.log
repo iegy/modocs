@@ -1,0 +1,7 @@
+Capture calc-cell-formatting | 1040x720 | DPI 96 | en | ocean | dark
+Close new workbook: tab=1 busy=False dirty=False selected=True embedded=True enginePID=7232 foreground=197526
+Close new workbook: closed=True error=(none)
+Capture reopened-budget | 1040x720 | DPI 96 | en | ocean | dark
+Close reopened workbook: tab=2 busy=False dirty=False selected=True embedded=True enginePID=7232 foreground=197526
+Close reopened workbook: closed=True error=(none)
+PASS protected XLTX creation, formula result and XLSX reopen

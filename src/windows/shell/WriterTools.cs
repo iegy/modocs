@@ -26,7 +26,7 @@ internal sealed partial class Shell
         new[]{"undo", "Undo", "redo", "Redo"}
     };
 
-    static bool CalcFormat(string extension) { return extension==".xlsx" || extension==".ods"; }
+    static bool CalcFormat(string extension) { return extension==".xlsx" || extension==".ods" || extension==".xls"; }
     static bool CalcDocument(DocumentTab tab) { return tab!=null && CalcFormat(tab.Extension); }
 
     static bool WriterFormat(string extension) {

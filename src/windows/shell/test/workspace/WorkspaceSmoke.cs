@@ -1450,6 +1450,34 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS protected XLTX creation, formula result and XLSX reopen");
     }
 
+    static async Task CheckBinarySheet(Shell shell,string evidence,string fixtures)
+    {
+        string path=Path.GetFullPath(Path.Combine(fixtures,"..","windows-sheets","budget.xls"));
+        byte[] original=File.ReadAllBytes(path);
+        Require(await shell.OpenDocument(path),"Open BIFF8 budget " + shell.LastError);
+        var tab=shell.Current;
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus native XLS grid");
+        Key(Keys.Home,true);
+        Key(Keys.Tab);
+        Key(Keys.Down);
+        await NativeKeyboard.TypeText("10",35);
+        Key(Keys.Enter);
+        await Wait(()=>tab.Dirty,"Edit native XLS budget");
+        string copy=Path.Combine(evidence,"edited-budget.xls");
+        Require(await shell.SaveDocument(tab,copy),"Publish BIFF8 budget " + shell.LastError);
+        Require(original.SequenceEqual(File.ReadAllBytes(path)),"Original XLS bytes preserved");
+        await CloseTemplate(shell,tab,"Close edited XLS");
+        Require(await shell.OpenDocument(copy),"Reopen edited XLS " + shell.LastError);
+        string rich=Path.Combine(evidence,"reopened-xls.xlsx");
+        Require(await shell.SaveDocument(shell.Current,rich,"save_copy"),"Read reopened XLS through rich workbook copy");
+        var cell=Part(rich,"xl/worksheets/sheet1.xml").Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")=="B4");
+        Require(cell.Elements().Any(x=>x.Name.LocalName=="f" && x.Value=="SUM(B2:B3)") &&
+            cell.Elements().Any(x=>x.Name.LocalName=="v" && x.Value=="16"),"BIFF8 formula and recalculated result survived reopen");
+        Require(await shell.ExportDocument(shell.Current,Path.Combine(evidence,"edited-xls.pdf")),"Live XLS PDF export");
+        await CloseTemplate(shell,shell.Current,"Close reopened XLS budget");
+    }
+
     static async Task CheckDelimitedSheets(Shell shell,string evidence,string fixtures)
     {
         foreach(string ext in new[]{"csv","tsv"}) {
@@ -1544,6 +1572,7 @@ internal static class WorkspaceSmoke
         await CheckPivotCaption(shell,evidence,fixtures);
         await CheckOpenDocumentSheet(shell,evidence,fixtures);
         await CheckDelimitedSheets(shell,evidence,fixtures);
+        await CheckBinarySheet(shell,evidence,fixtures);
         await CheckPrintLifecycle(shell,evidence,fixtures);
         await CheckNew(shell,evidence);
         await CheckImage(shell,evidence);
@@ -1722,6 +1751,7 @@ internal static class WorkspaceSmoke
                     await CheckPivotCaption(shell,args[1],args[2]);
                     await CheckOpenDocumentSheet(shell,args[1],args[2]);
                     await CheckDelimitedSheets(shell,args[1],args[2]);
+                    await CheckBinarySheet(shell,args[1],args[2]);
                 }
                 else if (args[0] == "tab-layout") await CheckTabLayoutAfterLocaleSwitch(shell,args[1],args[2]);
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);

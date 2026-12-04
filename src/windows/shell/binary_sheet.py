@@ -1,0 +1,148 @@
+"""Bounded preflight of passive Excel 97–2003 worksheet streams."""
+from struct import unpack_from
+
+from office_input import ActiveContentError, ExternalLinkError
+
+# MS-XLS record identifiers for cell values, layout, styles, print settings,
+# calculation settings, workbook windows and sheet protection.
+PASSIVE = {
+    0x000C, 0x000D, 0x000E, 0x000F, 0x0010, 0x0011, 0x0012, 0x0013, 0x0014, 0x0015,
+    0x001D, 0x0022, 0x0026, 0x0027, 0x0028, 0x0029, 0x002A, 0x002B, 0x0031, 0x003D,
+    0x0040, 0x0041, 0x0042, 0x0055, 0x005C, 0x005F, 0x0063, 0x007D, 0x0080, 0x0082,
+    0x0083, 0x0084, 0x008C, 0x008D, 0x0092, 0x009C, 0x00A1, 0x00BD, 0x00BE, 0x00C1,
+    0x00DA, 0x00DD, 0x00E0, 0x00E1, 0x00E2, 0x00E5, 0x00FC, 0x00FD, 0x00FF,
+    0x013D, 0x0160, 0x0161, 0x01AF, 0x01B7, 0x01BC, 0x01C0, 0x01C1, 0x0200,
+    0x0201, 0x0203, 0x0204, 0x0205, 0x0207, 0x0208, 0x020B, 0x0225, 0x023E,
+    0x027E, 0x0293, 0x041E, 0x0863, 0x0867,
+}
+
+# Documented BIFF built-in functions with no external inputs (COUNT through
+# SUM, AVERAGE, MIN/MAX, arithmetic, string and date operations).
+FUNCTIONS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 17, 18, 19, 20, 21, 22,
+             24, 25, 26, 27, 32, 33, 34, 35, 36, 37, 38, 39, 65, 66, 67, 68,
+             69, 70, 71, 72, 73, 74, 97, 98, 99, 100, 101, 109, 115, 116, 117}
+
+
+def check_formula(record):
+    if len(record) < 22 or unpack_from("<H", record, 20)[0] != len(record) - 22:
+        raise ValueError("Unsupported or incomplete binary formula")
+    pos = 22
+    while pos < len(record):
+        token = record[pos]
+        pos += 1
+        if token >= 0x80:
+            raise ValueError("Invalid formula token")
+        kind = ((token & 0x1F) | 0x20) if token >= 0x20 else token
+        if 0x03 <= kind <= 0x16:
+            continue
+        if kind in (0x21, 0x22):
+            if kind == 0x22:  # Variable-arity functions carry an argument count.
+                pos += 1
+            if pos + 2 > len(record) or unpack_from("<H", record, pos)[0] not in FUNCTIONS:
+                raise ActiveContentError("Unverified binary formula function")
+            pos += 2
+        elif kind == 0x19 and record[pos:pos+3] == b"\x10\0\0":
+            pos += 3  # Optimized SUM attribute.
+        elif kind in (0x1C, 0x1D, 0x1E, 0x1F, 0x24, 0x25):
+            pos += {0x1C: 1, 0x1D: 1, 0x1E: 2, 0x1F: 8, 0x24: 4, 0x25: 8}[kind]
+        elif kind == 0x17 and pos + 2 <= len(record) and record[pos+1] in (0, 1):
+            pos += 2 + record[pos] * (1 + record[pos+1])
+        else:
+            raise ActiveContentError("Unverified binary formula reference")
+        if pos > len(record):
+            raise ValueError("Incomplete binary formula token")
+
+
+def check_empty_drawing(data, workbook):
+    # Calc emits a drawing group and a patriarch shape even for worksheets
+    # without objects. Only fixed-size geometry, group IDs and the verified
+    # default palette/properties are needed for the empty drawing.
+    allowed = ({0xF000, 0xF006, 0xF00B, 0xF11E} if workbook else
+               {0xF002, 0xF008, 0xF003, 0xF004, 0xF009, 0xF00A})
+    def walk(start, end, depth):
+        while start < end:
+            if depth > 4 or end-start < 8:
+                raise ValueError("Invalid binary drawing container")
+            flags, kind, size = unpack_from("<HHI", data, start)
+            start += 8
+            limit = start + size
+            if limit > end or kind not in allowed:
+                raise ActiveContentError("Unverified binary drawing")
+            if flags & 15 == 15:
+                walk(start, limit, depth+1)
+            elif kind == 0xF00B:
+                if data[start:limit] != bytes.fromhex("bf0008000800810109000008c00140000008"):
+                    raise ActiveContentError("Unverified drawing properties")
+            elif kind == 0xF00A and (size != 8 or unpack_from("<I", data, start+4)[0] != 5):
+                raise ActiveContentError("Unsupported binary shape")
+            start = limit
+    walk(0, len(data), 0)
+
+
+def check_xls(path):
+    import olefile
+
+    if path.stat().st_size > 32 * 1024**2:
+        raise ValueError("Binary spreadsheet exceeds size budget")
+    allowed = {"workbook", "\x01compobj", "\x01ole", "\x05summaryinformation", "\x05documentsummaryinformation"}
+    with olefile.OleFileIO(str(path), raise_defects=olefile.DEFECT_INCORRECT) as package:
+        entries = package.listdir(streams=True, storages=True)
+        names = {parts[0].casefold() for parts in entries if len(parts) == 1}
+        if len(entries) != len(names) or "workbook" not in names or not names <= allowed:
+            raise ActiveContentError("Unexpected spreadsheet storage or active streams")
+        if "\x01ole" in names:
+            with package.openstream("\x01Ole") as stream:
+                if stream.read(21) != b"\x01\0\0\x02" + bytes(16):
+                    raise ExternalLinkError("Unsupported OLE link metadata")
+        with package.openstream("Workbook") as stream:
+            check_workbook(stream)
+
+
+def check_workbook(stream):
+    section = None
+    expected = set()
+    seen = set()
+    while header := stream.read(4):
+        if len(header) != 4:
+            raise ValueError("Incomplete BIFF header")
+        kind, size = unpack_from("<HH", header)
+        offset = stream.tell() - 4
+        if size > 8224:
+            raise ValueError("BIFF record exceeds size budget")
+        if kind == size == 0 and section is None and seen == expected and seen:
+            if any(stream.read()):
+                raise ValueError("Unexpected data after workbook padding")
+            break
+        data = stream.read(size)
+        if len(data) != size:
+            raise ValueError("Incomplete BIFF record")
+        if kind == 0x0809:  # BOF
+            if section is not None or size != 16 or unpack_from("<H", data)[0] != 0x0600:
+                raise ValueError("Expected BIFF8 workbook")
+            section = unpack_from("<H", data, 2)[0]
+            if section != (0x0005 if offset == 0 else 0x0010):
+                raise ActiveContentError("Expected workbook globals or ordinary worksheet")
+            if offset:
+                seen.add(offset)
+        elif section is None:
+            raise ValueError("Unexpected data outside a BIFF substream")
+        elif kind == 0x000A and not size:
+            section = None
+        elif kind == 0x0085 and section == 5 and size >= 8:  # BoundSheet8
+            if data[5] != 0:
+                raise ActiveContentError("Unsupported binary sheet type")
+            address = unpack_from("<I", data)[0]
+            if address in expected:
+                raise ValueError("Duplicate worksheet address")
+            expected.add(address)
+        elif kind == 0x0081 and size == 2:  # WsBool
+            if unpack_from("<H", data)[0] & 0x10:
+                raise ActiveContentError("Binary dialog sheet")
+        elif kind == 0x0006 and section == 0x10:
+            check_formula(data)
+        elif kind in (0x00EB, 0x00EC):
+            check_empty_drawing(data, kind == 0x00EB)
+        elif kind not in PASSIVE:
+            raise ActiveContentError("Unverified binary worksheet record")
+    if section is not None or not seen or seen != expected:
+        raise ValueError("Incomplete worksheet substreams")

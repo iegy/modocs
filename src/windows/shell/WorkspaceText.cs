@@ -240,6 +240,7 @@ internal static class WorkspaceText
         { "Selection changed. Select the passage again.", "تغيّر التحديد. حدّد المقطع من جديد." },
         { "Settings", "الإعدادات" },
         { "Some files could not be restored.", "تعذرت استعادة بعض الملفات." },
+        { "Excel 97–2003 workbook (.xls)", "مصنف إكسل ٩٧–٢٠٠٣ (.xls)" },
         { "OpenDocument Spreadsheet (.ods)", "جدول بيانات أوبن دوكيومنت (.ods)" },
         { "Spreadsheet (.xlsx)", "جدول بيانات (.xlsx)" },
         { "Standard — isolated Office engines", "قياسي — محركات أوفيس معزولة" },
