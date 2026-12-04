@@ -1337,13 +1337,24 @@ internal static class WorkspaceSmoke
         await Wait(() => victim.Editor.IsDisconnected, "Controller failure reported");
         var surviving = Path.Combine(evidence, "survivor.xlsx");
         Require(await shell.SaveDocument(survivor, surviving), "Other editor survives injected failure");
+        bool confirmed=false;
         using (var timer = new Timer { Interval = 100 }) {
             timer.Tick += delegate {
-                var popup = GetLastActivePopup(shell.Handle);
-                if (popup != IntPtr.Zero && popup != shell.Handle) { PostMessage(popup, 0x111, new IntPtr(6), IntPtr.Zero); timer.Stop(); }
+                var dialog=Application.OpenForms["EditorStopped"];
+                if(dialog==null || !dialog.Visible) return;
+                timer.Stop();
+                var confirm=dialog.Controls.Find("confirm",true).SingleOrDefault() as Button;
+                var cancel=dialog.Controls.Find("cancel",true).SingleOrDefault() as Button;
+                bool rtl=dialog.RightToLeft==RightToLeft.Yes;
+                confirmed=confirm!=null && cancel!=null && dialog.RightToLeftLayout==rtl &&
+                    dialog.AcceptButton==cancel && dialog.CancelButton==cancel &&
+                    confirm.Text==WorkspaceText.Get("Close tab",rtl) && cancel.Text==WorkspaceText.Get("Cancel",rtl);
+                Capture(dialog,evidence,"controller-loss-confirmation");
+                if(confirmed) confirm.PerformClick();
+                else dialog.DialogResult=DialogResult.Cancel;
             };
             timer.Start();
-            Require(await shell.CloseDocument(victim), "Confirm close after engine loss");
+            Require(await shell.CloseDocument(victim) && confirmed,"Confirm the localized close after engine loss");
         }
         Require(await shell.CloseDocument(survivor), "Close unaffected editor");
         Require(await shell.OpenDocument(writer) && await shell.CloseDocument(shell.Current), "Reopen after crash");
