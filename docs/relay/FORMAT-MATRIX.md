@@ -32,7 +32,7 @@ R18 verifies associations, offline packaging and fidelity. Default applications 
 
 R07 verified all nine Mo Arabic marks in a saved and reopened DOCX, selection-only removal in DOCX and UTF-8 TXT, and undo/redo in saved DOCX copies on Server x64. Native cell, slide and PDF text contexts still need their own evidence. [Interactive checks and independent output inspection](R07-ARABIC-CLOSE.md)
 
-R10 Mo Arabic supports a selected Impress text or notes shape with plain text portions. Release-matched Linux verified selection-only removal, exact surviving character color, undo/redo and insertion in PPTX and ODP. The packaged Arabic slide acceptance is pending.
+R10 Mo Arabic supports a single selected Impress text or notes shape with plain text portions. Release-matched Linux verified selection-only removal, exact surviving character color, undo/redo and insertion in PPTX and ODP. The Windows harness now selects the exact text shape through native Tab navigation. [Packaged selection failure and native keyboard evidence](evidence/r10/windows-fee51c7/)
 
 Windows Server `4402c1e` verified the native file picker and embedded PNG pixels in PPTX and ODP in both distributions. Legacy PPT recovery uses a protected PPTX checkpoint. Installed and Portable DPAPI round-trip verification remains pending. [Windows picture and regression evidence](evidence/r10/windows-4402c1e/)
 

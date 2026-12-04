@@ -28,6 +28,8 @@ At `4402c1e`, both Windows distributions passed the native picture picker, prote
 
 The bounded PPT checkpoint `7c58916` passed both full Windows desktops, active export, independent presentation output and virtual printing checks, performance comparison and final Setup and Portable digest verification. Both 100-cycle logs and the bilingual rich copy and PDF are archived. These binaries precede the later Arabic, slideshow and recovery changes. [Verified files, hashes and performance for this source](evidence/r10/windows-7c58916/)
 
+The `fee51c7` Windows screenshots show that Ctrl+A selected the bilingual text box and both layout placeholders. Mo Arabic correctly requires one object. A native Linux input replay with the same fixture and pinned Impress selects the intended shape on the third Tab after Escape. The harness uses this keyboard path and requires exact shape text before continuing. The corrected desktop run can reuse the `23b054d` package when its producer completes. [Two Windows failures and the native keyboard replay](evidence/r10/windows-fee51c7/)
+
 SHEET-13 physical name-box input, legacy XLS pivot caches, reference cold open under 3 s and memory under 300 MB, native Windows 10/11, physical printing, security and owner approval remain open.
 
 ## R09 development acceptance · PR #19

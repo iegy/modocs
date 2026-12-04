@@ -2372,7 +2372,8 @@ internal static class WorkspaceSmoke
         Require((string)locale["locale"]=="ar","Arabic Impress editor locale");
         await shell.FocusTab(tab);
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus the embedded Impress editor");
-        Key(Keys.A,true);
+        await SelectArabicSlideShape(tab);
+        Capture(shell,evidence,"slide-arabic-selected");
         Require(!await EditArabicObjectText(shell,"clear",null,false,true),"Cancel slide diacritic removal");
         Require(await EditArabicObjectText(shell,"clear",null,true,true),"Clear only the selected slide mark");
         Require(await shell.ArabicEdit("undo",null) && await shell.ArabicEdit("redo",null),"Undo and redo Mo Arabic slide text");
@@ -2398,6 +2399,21 @@ internal static class WorkspaceSmoke
         await CloseTemplate(shell,shell.Current,"Close reopened Arabic slide");
         Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve the original bilingual presentation");
         if(!startArabic) await SetSheetTestLanguage(shell,false);
+    }
+
+    static async Task SelectArabicSlideShape(DocumentTab tab)
+    {
+        const string expected="A🟦 مُهندس ۖ سَ";
+        Key(Keys.Escape);
+        // The fixture also has two editable layout placeholders. Tab cycles
+        // through native drawing objects while Ctrl+A selects all three.
+        for(int index=0;index<3;index++) {
+            Require(NativeKeyboard.EditorFocused(tab),"Impress owns the keyboard during shape navigation");
+            Key(Keys.Tab);
+            var selected=await tab.Editor.Call(new {cmd="arabic",tab=tab.Id,action="slide_prepare"});
+            if((string)selected["state"]=="text" && (string)selected["text"]==expected) return;
+        }
+        throw new InvalidOperationException("Tab navigation did not select the exact bilingual slide shape");
     }
 
     static async Task CheckSlidePrinting(Shell shell,DocumentTab tab,string evidence)
