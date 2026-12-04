@@ -71,3 +71,5 @@ After changing B2 to 10, the Linux XLSX filter retained the SUM formula, cached 
 The [da331a1 Setup and Portable outputs](evidence/r09/desktop-da331a1/) retained wrapped A1, the Arabic sheet name, formula, cached value and number format after XLTX creation. Both virtual print comparisons passed.
 
 Release-matched Linux Calc preserved both frozen axes when saving a frozen XLS to another XLS and to XLSX through a live document. The earlier development engine lost the pane on the XLSX conversion. [Inputs and inspected outputs](evidence/r09/linux-xls-panes/)
+
+The [release-matched controls](evidence/r09/linux-calc-controls/) include native before/after inspections for a chart, filter, conditional formatting and protected sheet through same-format XLS and ODS saves. Raw pivot conversions retained the numeric total and lost the explicit Arabic caption. Advanced binary-object admission in the shell remains open. [Windows failures for the preceding candidate](evidence/r09/desktop-42da173/) · [Latest operator handoff](HANDOFF.md)
