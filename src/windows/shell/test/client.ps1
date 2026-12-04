@@ -68,6 +68,28 @@ try {
     $rules = @(Get-NetFirewallRule -PolicyStore ActiveStore -Group $group | Where-Object Enabled -eq 'True')
     if (!$rules.Count -or $rules.Count -ne $images.Count) { throw 'Missing active offline rules' }
     "$($rules.Count) outbound block rules for both package trees and their GUI harnesses" | Tee-Object "$evidence\offline.txt"
+    if ($ServerSmoke -and $env:MODOCS_R073_LAYOUT_BASELINE -eq 'true') {
+        $results = @()
+        foreach ($distribution in @(@{App=$app; Name='installed'},@{App=$portableApp; Name='portable'})) {
+            foreach ($language in 'en','ar') {
+                foreach ($palette in 'ocean','violet') {
+                    $env:MODOCS_TAB_START_LANGUAGE = $language
+                    $env:MODOCS_TAB_START_PALETTE = $palette
+                    $case = "$($distribution.Name)-$language-$palette"
+                    $directory = Join-Path $evidence $case
+                    $result = 'passed'
+                    try { & "$PSScriptRoot/workspace/run.ps1" -App $distribution.App -Evidence $directory -LayoutOnly }
+                    catch {
+                        $result = 'failed'
+                        $_ | Out-String | Set-Content "$directory/run-error.txt"
+                    }
+                    $results += [pscustomobject]@{ Distribution=$distribution.Name; StartupLanguage=$language; Palette=$palette; Result=$result }
+                }
+            }
+        }
+        $results | Export-Csv -LiteralPath "$evidence/layout-cases.csv" -NoTypeInformation
+        return
+    }
     $workspaceFailures = @()
     if (!$ServerSmoke -or $env:MODOCS_R08_SCOPED -ne 'true') {
         & "$PSScriptRoot/portable.ps1" -Work $Work -Fixture $fixture

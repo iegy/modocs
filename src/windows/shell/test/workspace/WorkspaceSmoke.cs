@@ -58,6 +58,8 @@ internal static class WorkspaceSmoke
     [StructLayout(LayoutKind.Sequential)]
     struct WindowRect { public int Left,Top,Right,Bottom; }
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out WindowRect bounds);
+    [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr window);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window,uint relationship);
 
     static IntPtr VisibleHelperWindow(Process helper, string className,string caption=null) {
         if (helper == null || helper.HasExited) return IntPtr.Zero;
@@ -504,6 +506,16 @@ internal static class WorkspaceSmoke
         Console.WriteLine("Drag source={0}/{1} point={2} hit={3} target={4}/{5} point={6} hit={7} sameAsStrip={8}/{9}",
             source.Bounds,source.Placement,start,hitStart,target.Bounds,target.Placement,end,hitEnd,
             hitStart==strip.Handle,hitEnd==strip.Handle);
+        WriteWindowGeometry("strip",strip.Handle);
+        WriteWindowGeometry("source hit",hitStart);
+        if(hitEnd!=hitStart) WriteWindowGeometry("target hit",hitEnd);
+        var visibleChrome=Children(strip.FindForm()).OfType<ToolStrip>()
+            .Where(bar=>bar.Visible && (bar.AccessibleName==WorkspaceText.Get("Workspace navigation",rtl) ||
+                bar.AccessibleName==WorkspaceText.Get("Contextual ribbon",rtl))).ToArray();
+        var stripArea=strip.RectangleToScreen(strip.ClientRectangle);
+        foreach(var bar in visibleChrome) WriteWindowGeometry(bar.AccessibleName,bar.Handle);
+        Require(visibleChrome.All(bar=>!stripArea.IntersectsWith(bar.RectangleToScreen(bar.ClientRectangle))),
+            "Document rail does not overlap workspace header or ribbon");
         Require(strip.Visible && source.Placement==ToolStripItemPlacement.Main && target.Placement==ToolStripItemPlacement.Main &&
             hitStart==strip.Handle && hitEnd==strip.Handle,"Visible native tab strip owns both pointer hit points");
         Require(SetCursorPos(start.X,start.Y),"Move pointer to Writer tab");
@@ -529,9 +541,24 @@ internal static class WorkspaceSmoke
         });
     }
 
-    static async Task CheckTabLayoutAfterArabicStartup(Shell shell,string evidence,string fixtures)
+    static void WriteWindowGeometry(string label,IntPtr hwnd)
     {
-        CheckPublisherFooter(shell,true);
+        var windowClass=new System.Text.StringBuilder(128);
+        var caption=new System.Text.StringBuilder(128);
+        WindowRect rect;
+        GetClassName(hwnd,windowClass,windowClass.Capacity);
+        GetWindowText(hwnd,caption,caption.Capacity);
+        GetWindowRect(hwnd,out rect);
+        var managed=Control.FromHandle(hwnd);
+        const uint previousInZOrder=3,nextInZOrder=2;
+        Console.WriteLine("{0}: handle={1} class={2} title={3} accessible={4} rect={5},{6},{7},{8} parent={9} zPrev={10} zNext={11}",
+            label,hwnd,windowClass,caption,managed==null ? "" : managed.AccessibleName,
+            rect.Left,rect.Top,rect.Right,rect.Bottom,GetParent(hwnd),GetWindow(hwnd,previousInZOrder),GetWindow(hwnd,nextInZOrder));
+    }
+
+    static async Task CheckTabLayoutAfterLocaleSwitch(Shell shell,string evidence,string fixtures)
+    {
+        CheckPublisherFooter(shell,WorkspaceSettings.Read("Language","ar")=="ar");
         await SetOptions(shell,false,false,true,false);
         Require(await shell.OpenDocument(Path.Combine(fixtures,"writer.docx")),"Open Writer after the locale switch");
         var writer=shell.Current;
@@ -1442,12 +1469,17 @@ internal static class WorkspaceSmoke
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         if (args[0]=="tab-layout") {
-            WorkspaceSettings.Write("Language","ar");
+            string startupLanguage=Environment.GetEnvironmentVariable("MODOCS_TAB_START_LANGUAGE");
+            string startupPalette=Environment.GetEnvironmentVariable("MODOCS_TAB_START_PALETTE");
+            WorkspaceSettings.Write("Language",startupLanguage=="en" ? "en" : "ar");
             WorkspaceSettings.Write("TabLayout","horizontal");
-            WorkspaceSettings.Write("ThemePalette","violet");
+            WorkspaceSettings.Write("ThemePalette",startupPalette=="ocean" ? "ocean" : "violet");
             WorkspaceSettings.Write("Theme","dark");
             WorkspaceSettings.Write("NavigationPanel","off");
             WorkspaceSettings.Write("PropertiesPanel","off");
+            WorkspaceSettings.Write("CompactRibbon","off");
+            WorkspaceSettings.Write("RememberWorkspace","off");
+            WorkspaceSettings.WritePaths("WorkspaceTabs",new string[0]);
         }
         if (args[0]=="workspace" || args[0]=="tab-layout") Console.WriteLine("Workspace startup settings: language={0} tabs={1} theme={2}/{3} navigation={4} properties={5}",
             WorkspaceSettings.Read("Language","default"),WorkspaceSettings.Read("TabLayout","horizontal"),
@@ -1509,7 +1541,7 @@ internal static class WorkspaceSmoke
                     else if(args[0]=="writer-templates") await CheckWriterTemplates(shell,args[1],args[2]);
                     else throw new ArgumentException("Unknown Writer scenario");
                 }
-                else if (args[0] == "tab-layout") await CheckTabLayoutAfterArabicStartup(shell,args[1],args[2]);
+                else if (args[0] == "tab-layout") await CheckTabLayoutAfterLocaleSwitch(shell,args[1],args[2]);
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);
                 else if (args[0] == "restart") await Restart(shell, args[1]);
                 else throw new ArgumentException("Unknown workspace scenario");
