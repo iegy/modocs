@@ -184,7 +184,8 @@ internal static class WorkspaceSmoke
         Require(cards.Length == 4, "Four visible creation choices");
         var first = cards.Single(c => c.Text == (arabic ? "مستند فارغ" : "Blank document"));
         var last = cards.Single(c => c.AccessibleDescription == "PPTX");
-        Require((first.Left > last.Left) == arabic && first.RightToLeft == (arabic ? RightToLeft.Yes : RightToLeft.No), "Physical template order and reading direction");
+        Require((first.Top<last.Top || (first.Top==last.Top && (first.Left>last.Left)==arabic)) &&
+            first.RightToLeft==(arabic ? RightToLeft.Yes : RightToLeft.No),"Physical template reading order across wrapped rows");
         Require((shell.BackColor.GetBrightness() < 0.4) == dark, "Visible workspace theme");
         foreach (var card in cards)
             Require(card.CanSelect && card.AccessibilityObject.Name == card.Text &&

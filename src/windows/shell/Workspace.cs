@@ -94,6 +94,51 @@ internal sealed class TemplateButton : DashboardButton
         : base(title,format,icon,accent,surface,ink,outline,selection) { }
 }
 
+internal sealed class RecentFileButton : Button
+{
+    readonly string extension;
+    readonly Color border, selected;
+    bool hover;
+
+    internal RecentFileButton(string path,Color surface,Color ink,Color border,Color selected)
+    {
+        Text=AccessibleName=Path.GetFileName(path);
+        Tag=path;
+        extension=Path.GetExtension(path).TrimStart('.').ToUpperInvariant();
+        AccessibleDescription=extension;
+        AccessibleRole=AccessibleRole.PushButton;
+        this.border=border; this.selected=selected;
+        BackColor=surface; ForeColor=ink; Dock=DockStyle.Top;
+        Margin=new Padding(3,2,3,2);
+        FlatStyle=FlatStyle.Flat;
+        SetStyle(ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint,true);
+    }
+
+    protected override void OnFontChanged(EventArgs e) { base.OnFontChanged(e); SizeRow(); }
+    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); SizeRow(); }
+    void SizeRow() { Height=Math.Max(Font.Height+12,(int)Math.Ceiling(32*DeviceDpi/96f)); }
+    protected override void OnMouseEnter(EventArgs e) { hover=true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { hover=false; Invalidate(); base.OnMouseLeave(e); }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var fill=hover || Focused ? selected : BackColor;
+        e.Graphics.Clear(fill);
+        using(var outline=new Pen(border)) e.Graphics.DrawRectangle(outline,0,0,Width-1,Height-1);
+        if(Width<40) return;
+        bool rtl=RightToLeft==RightToLeft.Yes;
+        int inset=(int)Math.Ceiling(9*DeviceDpi/96f);
+        var flags=TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding;
+        int badge=Math.Min(TextRenderer.MeasureText(extension,Font).Width,Width/4);
+        var fileRect=new Rectangle(rtl ? badge+2*inset : inset,0,Math.Max(1,Width-badge-3*inset),Height);
+        var badgeRect=new Rectangle(rtl ? inset : Width-badge-inset,0,badge,Height);
+        TextRenderer.DrawText(e.Graphics,Text,Font,fileRect,ForeColor,flags|TextFormatFlags.EndEllipsis|
+            (rtl ? TextFormatFlags.Right : TextFormatFlags.Left));
+        TextRenderer.DrawText(e.Graphics,extension,Font,badgeRect,ForeColor,flags|TextFormatFlags.EndEllipsis);
+        if(Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(e.Graphics,new Rectangle(3,3,Width-6,Height-6),ForeColor,fill);
+    }
+}
+
 // Keep the text and background paired when Windows highlights a dark toolbar
 // button or the active document tab, including keyboard selection.
 internal sealed class WorkspaceStripRenderer : ToolStripSystemRenderer
@@ -116,15 +161,18 @@ internal sealed class WorkspaceStripRenderer : ToolStripSystemRenderer
     }
     protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e)
     {
-        if (e.Item is DocumentTabButton && !(e.ToolStrip is ToolStripDropDown)) {
+        var tab=e.Item as DocumentTabButton;
+        if (tab!=null && !(e.ToolStrip is ToolStripDropDown)) {
+            bool highlighted=Highlighted(tab);
+            bool filled=tab.Checked || (SystemInformation.HighContrast && highlighted);
             var bounds=new Rectangle(0,0,e.Item.Width-1,e.Item.Height-1);
             using(var path=Rounded(bounds,7))
-            using(var fill=new SolidBrush(Highlighted(e.Item) ? selectedSurface : menuSurface))
-            using(var outline=new Pen(selectedInk)) {
+            using(var fill=new SolidBrush(filled ? selectedSurface : menuSurface))
+            using(var outline=new Pen(filled ? selectedInk : menuInk)) {
                 var mode=e.Graphics.SmoothingMode;
                 e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
                 e.Graphics.FillPath(fill,path);
-                if (Highlighted(e.Item)) e.Graphics.DrawPath(outline,path);
+                if (highlighted) e.Graphics.DrawPath(outline,path);
                 e.Graphics.SmoothingMode=mode;
             }
         }
@@ -170,8 +218,12 @@ internal sealed class WorkspaceStripRenderer : ToolStripSystemRenderer
     }
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
-        if(e.Item is DocumentTabButton) e.TextFormat|=TextFormatFlags.EndEllipsis;
-        if (Highlighted(e.Item)) e.TextColor = selectedInk;
+        var tab=e.Item as DocumentTabButton;
+        if(tab!=null) {
+            e.TextFormat|=TextFormatFlags.EndEllipsis;
+            if(tab.Checked || (SystemInformation.HighContrast && Highlighted(tab))) e.TextColor=selectedInk;
+        }
+        else if (Highlighted(e.Item)) e.TextColor = selectedInk;
         else if(e.Item.Enabled && e.ToolStrip is ToolStripDropDown) e.TextColor=menuInk;
         base.OnRenderItemText(e);
     }
@@ -348,13 +400,26 @@ internal sealed partial class Shell
         stack.Dock=DockStyle.Top;
         home.Controls.Add(stack);
 
-        var hero=HomeStack();
-        hero.Name="homeHero";
-        hero.Padding=new Padding(12,8,12,10);
-        hero.BackColor=Card;
+        var hero=new TableLayoutPanel { Name="homeHero",Dock=DockStyle.Fill,AutoSize=true,BackColor=Card,
+            ColumnCount=2,RowCount=1,Padding=new Padding(12,6,12,6) };
+        hero.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        hero.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         stack.Controls.Add(hero);
-        AddHeading(hero,L("Document workspace"),23);
-        var quick=AddCardRow(hero);
+        var introduction=HomeStack();
+        hero.Controls.Add(introduction,0,0);
+        var emblem=new Panel { Width=82,Height=72,Anchor=AnchorStyles.None };
+        emblem.Paint+=delegate(object sender,PaintEventArgs e) {
+            int size=Math.Min(emblem.Height,emblem.Width)-20;
+            if(size<=0) return;
+            var rect=new Rectangle((emblem.Width-size)/2,(emblem.Height-size)/2,size,size);
+            using(var shape=WorkspaceStripRenderer.Rounded(rect,9))
+            using(var brush=new SolidBrush(SelectionSurface)) e.Graphics.FillPath(brush,shape);
+            var mark=Rectangle.Inflate(rect,-10,-10);
+            if(mark.Width>0) e.Graphics.DrawIcon(Icon,mark);
+        };
+        hero.Controls.Add(emblem,1,0);
+        AddHeading(introduction,L("Document workspace"),23);
+        var quick=AddCardRow(introduction);
         var create=HomeCommand(quick,"new",L("Create a document"));
         create.BackColor=SelectionSurface;
         HomeCommand(quick,"open",L("Open…"));
@@ -383,11 +448,8 @@ internal sealed partial class Shell
         stack.Controls.Add(lists);
         AddHeading(recent,L("Recent files"),13);
         AddFiles(recent,"Recent",L("Files you open will appear here."));
-        AddHeading(favorites,L("Favorites"),13);
-        AddFiles(favorites,"Favorites",L("Star an open document to keep it here."));
-
-        AddHeading(stack,L("Start from a template"),13);
-        var templates=AddCardRow(stack);
+        AddHeading(favorites,L("Start from a template"),13);
+        var templates=AddCardRow(favorites);
         foreach (string key in new[]{"blank","minutes","budget","slides"}) {
             string template=key;
             var ext=NewDocumentExtension(template);
@@ -396,6 +458,8 @@ internal sealed partial class Shell
             AddDashboardCard(templates,template,new TemplateButton(TemplateLabel(key),ext.Substring(1).ToUpperInvariant(),icon,
                 HomeAccent(accent),Card,Ink,OutlineSurface,SelectionSurface),async delegate { await OpenDocument(null,template); });
         }
+        AddHeading(favorites,L("Favorites"),13);
+        AddFiles(favorites,"Favorites",L("Star an open document to keep it here."));
 
         AddHeading(stack,L("Local tools"),13);
         var utilities=AddCardRow(stack);
@@ -512,21 +576,14 @@ internal sealed partial class Shell
     void AddFiles(TableLayoutPanel stack,string name,string hint) {
         var paths=WorkspaceSettings.Paths(name);
         if(paths.Length==0) { stack.Controls.Add(new Label {Text=hint,ForeColor=Ink,AutoSize=true,Margin=new Padding(5,3,5,8)}); return; }
-        foreach(var path in paths.Take(5)) {
+        foreach(var path in paths.Take(4)) {
             string file=path;
-            var item=HomeButton(Path.GetFileName(file),false);
-            item.Tag=file;
-            item.AutoEllipsis=true;
-            item.AutoSize=false;
-            item.Height=Font.Height+14;
-            item.Dock=DockStyle.Top;
-            item.RightToLeft=RightToLeft.No;
-            item.TextAlign=arabic ? ContentAlignment.MiddleRight : ContentAlignment.MiddleLeft;
+            var item=new RecentFileButton(path,Card,Ink,OutlineSurface,SelectionSurface);
             homePaths.SetToolTip(item,file);
             item.Click+=async delegate { await OpenDocument(file); };
             stack.Controls.Add(item);
         }
-        if(paths.Length>5) {
+        if(paths.Length>4) {
             var more=HomeButton(L("Show all files"),false);
             more.Click+=async delegate { await FindHomeFile(name); };
             stack.Controls.Add(more);
