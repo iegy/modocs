@@ -328,9 +328,10 @@
       ],
       "work": "Use verified Windows screenshots to audit the current product, distinguish historical test failures, and prepare a separate review for the native Hybrid home, horizontal and vertical document tabs, contextual tools, panels, dialogs, status and icons. Align app-owned and supported embedded Office visuals, Arabic localization and RTL. Preserve the working engine, offline security, all four themes, accessibility, document state and low-spec performance.",
       "acceptance": "Owner-approved visual direction followed by separate visual and functional acceptance on actual Windows Setup and Portable captures. Preserve all existing quality and release gates. Approval of a design brief alone does not close the phase.",
-      "status": "pending",
+      "status": "in_progress",
       "evidence": [
-        "Owner review of R07–R08 screenshots requires this phase before R09 expansion. R08 functional acceptance does not satisfy R07.3."
+        "Owner review of R07–R08 screenshots requires this phase before R09 expansion. R08 functional acceptance does not satisfy R07.3.",
+        "R08 merged at 3c73246f12bb08f02a853a850f3c4703ce2eb8c1. The separate R07.3 phase starts from that verified development base. Screenshot findings, ownership and historical capture exclusions are documented in R07.3-PREMIUM-UI.md."
       ],
       "blocker": null
     },

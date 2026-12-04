@@ -1,10 +1,10 @@
 # Current handoff — Windows First (2026-12-03)
 
-## R08 integration and R07.3 visual review
+## Active shift · R07.3 Premium UI/UX and Visual Identity
 
-The owner authorized integrating PR #17 if the approved development gates passed. Windows Shell, the Windows engine proof and general CI passed on application-equivalent revision `ad704b9a56ede0686ce61af58b4c6cbead873510`. Later R08 commits record evidence and the roadmap decision. Merge the reviewed head into `develop`, verify GitHub's actual merge SHA, and start a separate R07.3 branch and draft PR from that exact base. [R08 integration evidence](evidence/r08/integration-ad704b9) · [PR #17](https://github.com/iegy/modocs/pull/17)
+R08 is accepted as a functional development milestone. PR #17 merged into verified remote develop `3c73246f12bb08f02a853a850f3c4703ce2eb8c1`. R07.3 runs on `feature/r07-3-premium-ui` and is required before R09 expands. The current checkpoint prepares an owner-reviewable visual direction from verified screenshot evidence. [R08 merge](https://github.com/iegy/modocs/pull/17) · [R08 functional evidence](evidence/r08/integration-ad704b9) · [R07.3 visual review](R07.3-PREMIUM-UI.md)
 
-The owner identified visual shortcomings during screenshot review. R07.3 Premium UI/UX and Visual Identity follows R08 and gates R09. Prepare a source-linked review of current Windows screenshots, an original Hybrid design direction and an incremental native implementation plan. Keep historic test failures intact, keep the existing architecture and security policy, and preserve all feature and release gates. Maintain the verified five-minute GitHub checkpoint policy. [Approved roadmap](MASTER-PLAN.md)
+Continue the design preparation in this branch, then review the design with the owner before changing live UI. Capture stable rendered Windows frames, keep historical harness failures distinct and preserve the current Office engine, security, measured budgets and complete roadmap. Push meaningful checkpoints within five minutes.
 
 ## Previous shifts
 
@@ -385,3 +385,5 @@ Direct-preview candidate 4c9727a passed the staged Windows native regressions an
 The scoped R08 Windows development scenarios all have positive package evidence. The direct-preview 4c9727a run rendered both pages and navigated forward/back on Setup and Portable. Reproduced its independent print and screenshot checks locally and preserved the exact inputs and output. PR #17 moves to review for the complete Windows integration checks with the matching package. Owner review and merge authorization remain pending. [Direct preview and printing evidence](evidence/r08/4c9727a)
 
 Full R08 Windows review checks passed at ad704b9 with exact package reuse from 4c9727a. Both 100-cycle suites, all Writer-format cases, independent preview and printing and development package publication passed. CI passed on the same-SHA retry. Under the 900 MiB Server cap, cold Writer measured 5.583 seconds and 407.57 MiB tree-private medians, with soffice.bin accounting for 335.35 MiB. The native reference targets remain open. Preserve the audited app package and await owner review of PR #17. After approval and merge, verify remote develop and start R09. [Complete archives and development package links](evidence/r08/integration-ad704b9)
+
+R08 merged in PR #17. Verified remote develop `3c73246f12bb08f02a853a850f3c4703ce2eb8c1`. Begin R07.3 on `feature/r07-3-premium-ui` from this exact base. The review compares passing R07/R07.2/R08 captures, notes which product findings remain, and separates earlier harness failures from present behavior. Visual direction awaits owner review. The application, tested package and existing release gates are preserved. [R07.3 design review](R07.3-PREMIUM-UI.md)
