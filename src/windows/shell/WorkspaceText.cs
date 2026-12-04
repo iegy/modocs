@@ -207,6 +207,7 @@ internal static class WorkspaceText
         { "OpenDocument Presentation (.odp)", "عرض تقديمي أوبن دوكيومنت (.odp)" },
         { "PowerPoint 97–2003 presentation (.ppt)", "عرض تقديمي باوربوينت 97–2003 (.ppt)" },
         { "Slide tools", "أدوات الشرائح" },
+        { "Slide text", "نص الشريحة" },
         { "New slide", "شريحة جديدة" },
         { "Duplicate slide", "تكرار الشريحة" },
         { "Delete slide", "حذف الشريحة" },

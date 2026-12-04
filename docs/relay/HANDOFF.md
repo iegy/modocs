@@ -12,6 +12,8 @@ Slide tools now open the native layout, master, transition, text box, shape and 
 
 Bounded PowerPoint 97–2003 support is implemented. The legacy preflight admits passive, single-revision decks with checked CFB streams, nested records, persist offsets, and the native exporter's known default timeline. It refuses unverified pictures, arbitrary timeline data, external links, macros and embedded objects. Release-matched Linux passed protected native PPT duplication, edit/save/reopen, English/Arabic text and a rich PPTX copy. Packaged tests add legacy creation, those round trips and live export. Remaining R10 work includes safe Mo Arabic slide contexts and richer notes, presentation view, and print evidence.
 
+Mo Arabic accepts one selected editable Impress text/notes shape without text fields. It lets the user place a caret or select a range before confirming removal. The native draw-layer text API does not publish undo transactions, so MoDocs registers a bounded character-level action in the UNO undo manager. Pinned Linux verified scoped removal, restoration of the removed mark and its formatting, redo, caret insertion, unrelated marks, emoji and surviving color in PPTX and ODP. The Windows gate uses the contextual Arabic slide interface and reopens the saved ODP.
+
 SHEET-13 physical name-box input, legacy XLS pivot caches, reference cold open under 3 s and memory under 300 MB, native Windows 10/11, physical printing, security and owner approval remain open.
 
 ## R09 development acceptance · PR #19

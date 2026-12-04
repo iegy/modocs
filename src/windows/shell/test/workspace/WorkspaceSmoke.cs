@@ -1515,15 +1515,16 @@ internal static class WorkspaceSmoke
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Restore editor focus after " + action);
     }
 
-    static async Task<bool> EditArabicCell(Shell shell,string action,string character,bool confirm)
+    static async Task<bool> EditArabicObjectText(Shell shell,string action,string character,bool confirm,bool slide=false)
     {
+        string picker=slide ? "ArabicSlideText" : "ArabicCellText";
         var edited=shell.ArabicEdit(action,character);
-        await Wait(()=>Application.OpenForms["ArabicCellText"]!=null || edited.IsCompleted,"Open the cell text picker");
-        var dialog=Application.OpenForms["ArabicCellText"];
-        Require(dialog!=null,"Expected one editable text cell");
-        var text=(RichTextBox)dialog.Controls.Find("cellText",true).Single();
+        await Wait(()=>Application.OpenForms[picker]!=null || edited.IsCompleted,"Open the text picker");
+        var dialog=Application.OpenForms[picker];
+        Require(dialog!=null,"Expected one editable cell or slide text shape");
+        var text=(RichTextBox)dialog.Controls.Find(slide ? "slideText" : "cellText",true).Single();
         int start=text.Text.IndexOf("م",StringComparison.Ordinal);
-        Require(start>=0,"Locate the Arabic word in the mixed cell");
+        Require(start>=0,"Locate the Arabic word in the mixed text");
         if(action=="clear") text.Select(start,"مُهندس".Length);
         else text.Select(start+1,0);
         ((Button)dialog.Controls.Find("apply",true).Single()).PerformClick();
@@ -1546,11 +1547,11 @@ internal static class WorkspaceSmoke
         await shell.FocusTab(tab);
         Key(Keys.Home,true);
         await WaitForCalcCell(tab,0,0);
-        Require(!await EditArabicCell(shell,"clear",null,false),"Cancel cell diacritic removal");
-        Require(await EditArabicCell(shell,"clear",null,true),"Remove only the selected cell mark");
+        Require(!await EditArabicObjectText(shell,"clear",null,false),"Cancel cell diacritic removal");
+        Require(await EditArabicObjectText(shell,"clear",null,true),"Remove only the selected cell mark");
         Require(await shell.ArabicEdit("undo",null),"Undo cell text removal");
         Require(await shell.ArabicEdit("redo",null),"Redo cell text removal");
-        Require(await EditArabicCell(shell,"insert","َ",true),"Insert fatha at the chosen cell caret");
+        Require(await EditArabicObjectText(shell,"insert","َ",true),"Insert fatha at the chosen cell caret");
         string saved=Path.Combine(evidence,"arabic-cell.xlsx");
         Require(await shell.SaveDocument(tab,saved),"Publish edited Arabic cell text");
         Require(original.SequenceEqual(File.ReadAllBytes(source)),"Keep the original Arabic workbook intact");
@@ -2097,6 +2098,7 @@ internal static class WorkspaceSmoke
         await CheckPresentationFormats(shell,evidence,fixtures);
         await CheckSlideStructure(shell,evidence,fixtures);
         await CheckLegacyPresentation(shell,evidence,fixtures);
+        await CheckArabicSlide(shell,evidence,fixtures);
         await CheckCalcTemplate(shell,evidence,fixtures);
         await CheckPivotCaption(shell,evidence,fixtures);
         await CheckOpenDocumentSheet(shell,evidence,fixtures);
@@ -2256,6 +2258,43 @@ internal static class WorkspaceSmoke
         Require(await shell.ExportDocument(tab,Path.Combine(evidence,"legacy-reopened.pdf")),"Live legacy presentation PDF export");
         await CloseTemplate(shell,tab,"Close reopened legacy presentation");
         Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve the original legacy presentation");
+    }
+
+    static async Task CheckArabicSlide(Shell shell,string evidence,string fixtures)
+    {
+        string source=Path.GetFullPath(Path.Combine(fixtures,"..","windows-slides","arabic-input.odp"));
+        byte[] original=File.ReadAllBytes(source);
+        bool startArabic=WorkspaceSettings.Read("Language","en")=="ar";
+        if(!startArabic) await SetSheetTestLanguage(shell,true);
+        Require(await shell.OpenDocument(source),"Open bilingual slide shape " + shell.LastError);
+        var tab=shell.Current;
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus the embedded Impress editor");
+        Key(Keys.A,true);
+        Require(!await EditArabicObjectText(shell,"clear",null,false,true),"Cancel slide diacritic removal");
+        Require(await EditArabicObjectText(shell,"clear",null,true,true),"Clear only the selected slide mark");
+        Require(await shell.ArabicEdit("undo",null) && await shell.ArabicEdit("redo",null),"Undo and redo Mo Arabic slide text");
+        Require(await EditArabicObjectText(shell,"insert","َ",true,true),"Insert at the chosen slide caret");
+        var menu=(ToolStripDropDownButton)Item(shell,"أدوات الشرائح");
+        menu.ShowDropDown();
+        var duplicate=(ToolStripMenuItem)menu.DropDownItems.Find("duplicate_slide",false).Single();
+        await Wait(()=>duplicate.Enabled,"Read native slide tool availability");
+        Require(menu.DropDown.RightToLeft==RightToLeft.Yes && duplicate.AccessibleName=="تكرار الشريحة",
+            "Arabic slide menu and accessible name");
+        Capture(shell,evidence,"slide-tools-ar");
+        menu.HideDropDown();
+        string output=Path.Combine(evidence,"arabic-slide.odp");
+        Require(await shell.SaveDocument(tab,output),"Save scoped slide text " + shell.LastError);
+        var content=Part(output,"content.xml");
+        Require(content.Descendants().Any(node=>node.Name.LocalName=="p" && node.Value=="A🟦 مَهندس ۖ سَ"),
+            "Saved slide retains the unrelated marks, Arabic letters and emoji");
+        Require(content.Descendants().Any(node=>node.Attributes().Any(attribute=>attribute.Name.LocalName=="color" &&
+            attribute.Value.Equals("#157030",StringComparison.OrdinalIgnoreCase))),"Save the original colored text run");
+        await CloseTemplate(shell,tab,"Close edited Arabic slide");
+        Require(await shell.OpenDocument(output),"Reopen Arabic slide");
+        await CloseTemplate(shell,shell.Current,"Close reopened Arabic slide");
+        Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve the original bilingual presentation");
+        if(!startArabic) await SetSheetTestLanguage(shell,false);
     }
 
     [STAThread] static int Main(string[] args)

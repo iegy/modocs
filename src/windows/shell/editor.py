@@ -28,6 +28,7 @@ from calc_table import (edit_table, insert_column_chart, insert_sum_pivot, pivot
 from calc_pivot import load_captions, save_captions
 from arabic_tools import edit_cell, prepare_cell, edit as edit_arabic
 from arabic_tools import grouped as text_undo, selection as text_selection
+from slide_arabic import edit_slide_text, prepare_slide_text
 from office_profile import prepare_profile
 from session_files import MAX_BYTES, FORMATS, VIEW_ONLY, OFFICE_TEMPLATES, local_path, save_copy, snapshot, update_owned_copy
 from worker import contain_process_tree
@@ -637,6 +638,10 @@ class Editor:
                 if req["action"] == "cell_prepare":
                     return prepare_cell(doc, events)
                 return edit_cell(doc, events, req)
+            if req["action"].startswith("slide_") and ext in PRESENTATION_FORMATS:
+                if req["action"] == "slide_prepare":
+                    return prepare_slide_text(doc, events)
+                return edit_slide_text(doc, events, req)
             result = edit_arabic(doc, events, req)
             trace("arabic-" + req["action"], tab=tab, state=result["state"])
             return result

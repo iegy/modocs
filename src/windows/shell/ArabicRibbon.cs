@@ -47,17 +47,17 @@ internal sealed partial class Shell
         await FocusTab(tab);
         return success;
     }
-    bool SelectCellText(string address,string value,bool insert,out int start,out int end)
+    bool SelectArabicText(string address,string value,bool insert,bool slide,out int start,out int end)
     {
         start=end=0;
-        using(var box=Dialog(L("Cell text")+" · "+address)) {
-            box.Name="ArabicCellText";
+        using(var box=Dialog(L(slide ? "Slide text" : "Cell text")+(address.Length==0 ? "" : " · "+address))) {
+            box.Name=slide ? "ArabicSlideText" : "ArabicCellText";
             var layout=new TableLayoutPanel {Dock=DockStyle.Fill,Padding=new Padding(14),ColumnCount=1,RowCount=3};
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             string hint=insert ? L("Place the caret at the insertion point.") : L("Select text containing diacritics.");
-            var text=new RichTextBox {Name="cellText",AccessibleName=hint,ReadOnly=true,Dock=DockStyle.Fill,
+            var text=new RichTextBox {Name=slide ? "slideText" : "cellText",AccessibleName=hint,ReadOnly=true,Dock=DockStyle.Fill,
                 DetectUrls=false,HideSelection=false,Text=value};
             var actions=new FlowLayoutPanel {AutoSize=true,Dock=DockStyle.Fill};
             var apply=HomeButton(insert ? L("Insert") : L("Preview"),false);
@@ -80,13 +80,14 @@ internal sealed partial class Shell
         tab.Busy=true; RefreshUI();
         string feedback=null;
         try {
-            bool cell=CalcDocument(tab) && (action=="insert" || action=="clear");
+            bool scoped=action=="insert" || action=="clear";
+            string scope=scoped && CalcDocument(tab) ? "cell_" : scoped && PresentationDocument(tab) ? "slide_" : "";
             var result=await tab.Editor.Call(new {cmd="arabic",tab=tab.Id,
-                action=cell ? "cell_prepare" : action=="clear" ? "preview" : action,character});
-            if(cell && (string)result["state"]=="cell") {
+                action=scope.Length!=0 ? scope+"prepare" : action=="clear" ? "preview" : action,character});
+            if(scope.Length!=0 && ((string)result["state"]=="cell" || (string)result["state"]=="text")) {
                 int start,end;
-                if(!SelectCellText((string)result["address"],(string)result["text"],action=="insert",out start,out end)) return false;
-                result=await tab.Editor.Call(new {cmd="arabic",tab=tab.Id,action=action=="clear" ? "cell_preview" : "cell_insert",
+                if(!SelectArabicText((string)result["address"],(string)result["text"],action=="insert",scope=="slide_",out start,out end)) return false;
+                result=await tab.Editor.Call(new {cmd="arabic",tab=tab.Id,action=scope+(action=="clear" ? "preview" : "insert"),
                     character,start,end});
             }
             if(action=="clear" && (string)result["state"]=="ok") {
@@ -106,7 +107,7 @@ internal sealed partial class Shell
                     preview.AcceptButton=preview.CancelButton=cancel;
                     if(preview.ShowDialog(this)!=DialogResult.OK) return false;
                 }
-                result=await tab.Editor.Call(new {cmd="arabic",tab=tab.Id,action=cell ? "cell_clear" : "clear"});
+                result=await tab.Editor.Call(new {cmd="arabic",tab=tab.Id,action=scope+"clear"});
             }
             switch((string)result["state"]) {
                 case "ok": return true;
