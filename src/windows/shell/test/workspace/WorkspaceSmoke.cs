@@ -1506,14 +1506,19 @@ internal static class WorkspaceSmoke
         var tab=shell.Current;
         await shell.FocusTab(tab);
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus the feature workbook");
+        // In this workbook the active pane begins at B2. Ctrl+Home selects its first cell.
         Key(Keys.Home,true);
-        Key(Keys.Tab);
-        Key(Keys.Down);
         await NativeKeyboard.TypeText("10",35);
         Key(Keys.Enter);
         await Wait(()=>tab.Dirty,"Change chart source cell B2");
         string copy=Path.Combine(evidence,"edited-features.xlsx");
         Require(await shell.SaveDocument(tab,copy),"Save workbook with updated chart data " + shell.LastError);
+        var cells=Part(copy,"xl/worksheets/sheet1.xml").Descendants().Where(x=>x.Name.LocalName=="c")
+            .ToDictionary(x=>(string)x.Attribute("r"));
+        Require(cells["B2"].Elements().Any(x=>x.Name.LocalName=="v" && (double)x==10) &&
+            cells["B4"].Elements().Any(x=>x.Name.LocalName=="f" && x.Value=="SUM(B2:B3)") &&
+            cells["B4"].Elements().Any(x=>x.Name.LocalName=="v" && (double)x==16),
+            "Native edit reached B2 and recalculated B4 before packaging");
         Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve original feature workbook bytes");
         await CloseTemplate(shell,tab,"Close edited feature workbook");
         Require(await shell.OpenDocument(copy),"Reopen edited feature workbook " + shell.LastError);
@@ -1617,6 +1622,10 @@ internal static class WorkspaceSmoke
             string copy=Path.Combine(evidence,"edited-literal."+ext);
             Require(await shell.ExportDocument(tab,copy),"Export current sheet as " + ext + " " + shell.LastError);
             Require(tab.Dirty && original.SequenceEqual(File.ReadAllBytes(source)),"Delimited export preserves dirty state and source");
+            string expected=File.ReadAllText(source).Replace("\r\n","\n");
+            Require(expected.StartsWith("Code",StringComparison.Ordinal) &&
+                File.ReadAllText(copy).Replace("\r\n","\n")=="Edited"+expected.Substring(4),
+                "Displayed fields retain the fixture's ragged rows and trailing empty records");
             string rich=Path.Combine(evidence,"literal-"+ext+".xlsx");
             Require(await shell.SaveDocument(tab,rich),"Save rich workbook after delimited export");
             var cells=Part(rich,"xl/worksheets/sheet1.xml").Descendants().Where(x=>x.Name.LocalName=="c");

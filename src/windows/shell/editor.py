@@ -496,16 +496,19 @@ class Editor:
             if req.get("path") and ext == ".xlsx" and delimited is None:
                 load_captions(copy, doc)
             events = TabEvents(tab, ext)
-            events.delimited_sheet = None
+            events.delimited_page = None
             events.delimited_widths = ()
             if delimited is not None:
-                events.delimited_sheet = doc.Sheets.getByIndex(0)
+                sheet = doc.Sheets.getByIndex(0)
+                # Calc returns different SheetCell wrappers for the same sheet. The drawing
+                # page retains its UNO identity through rename and move, and dies on deletion.
+                events.delimited_page = sheet.DrawPage
                 doc.lockControllers()
                 try:
                     undo = doc.UndoManager
                     undo.lock()
                     try:
-                        events.delimited_widths = import_rows(delimited, events.delimited_sheet)
+                        events.delimited_widths = import_rows(delimited, sheet)
                     finally:
                         undo.unlock()
                 finally:
@@ -657,7 +660,7 @@ class Editor:
             self.toolkit.waitUntilAllIdlesDispatched()
             sheet = doc.CurrentController.ActiveSheet
             index = sheet.getCellByPosition(0, 0).CellAddress.Sheet + 1
-            widths = events.delimited_widths if sheet == events.delimited_sheet else ()
+            widths = events.delimited_widths if events.delimited_page is not None and sheet.DrawPage == events.delimited_page else ()
             was_dirty = events.generation != events.saved or doc.isModified()
 
             def export(staged):
