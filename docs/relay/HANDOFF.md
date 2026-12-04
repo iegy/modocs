@@ -26,6 +26,8 @@ The `56cca11` desktop run reused the exact `6272e814` package and measured the w
 
 At `4402c1e`, both Windows distributions passed the native picture picker, protected PPTX/ODP output and 100 mixed cycles. A Portable Writer sample lost U+064F and U+0633 before the first RTF save, while the `d3108f6` files contained both characters. The exact RichEdit check remains active. [Screenshots, original RTF bytes and logs](evidence/r10/windows-4402c1e/)
 
+The bounded PPT checkpoint `7c58916` passed both full Windows desktops, active export, independent presentation output and virtual printing checks, performance comparison and final Setup and Portable digest verification. Both 100-cycle logs and the bilingual rich copy and PDF are archived. These binaries precede the later Arabic, slideshow and recovery changes. [Verified files, hashes and performance for this source](evidence/r10/windows-7c58916/)
+
 SHEET-13 physical name-box input, legacy XLS pivot caches, reference cold open under 3 s and memory under 300 MB, native Windows 10/11, physical printing, security and owner approval remain open.
 
 ## R09 development acceptance · PR #19
