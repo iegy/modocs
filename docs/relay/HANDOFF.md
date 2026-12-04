@@ -1,5 +1,11 @@
 # Current handoff — Windows First (2026-12-03)
 
+## Packaged pivot-refresh test revision
+
+The [4e1a62b run](https://github.com/iegy/modocs/actions/runs/47382783531) contains the refresh command and Linux evidence. Its Windows scenario still stopped after reopening the original pivot. This revision adds the actual keyboard edit, switch to Summary, native refresh, save and second reopen to that scenario. Inspect its refreshed-pivot.xlsx for total 21.
+
+[Windows 501e840](https://github.com/iegy/modocs/actions/runs/47381873620/artifacts/15862859840) passed the new active BIFF8 filter edit. Independent inspection of the [saved rich copy](evidence/r09/staged-501e840/reopened-active-filter.xlsx) found all three IDs, the selected Arabic value, hidden row and edited amount 20. Later in the same staged run the unfiltered-header navigation expected B3 and reached A3. The archived error and screenshot precede the stepwise Tab navigation correction in 1bf59b0. No standalone packages came from 501e840.
+
 ## Refresh a selected pivot after editing source data
 
 Sheet tools now exposes Calc's native pivot refresh in Arabic and English. In release-matched Linux testing the command was disabled on Sales and enabled inside Summary. Changing Sales!B2 from 7 to 12 left the old pivot total 16 until refresh. Refresh produced 21 and retained إجمالي المبيعات. Native reopen and independent file inspection confirmed both [XLSX and ODS outputs](evidence/r09/pivot-refresh/). The Windows regression changes the source using the keyboard, switches worksheets, invokes the command, saves and reopens. Track the new product revision separately from the [previous harness](https://github.com/iegy/modocs/actions/runs/47382526142).

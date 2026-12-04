@@ -2025,7 +2025,27 @@ internal static class WorkspaceSmoke
         Require(original.SequenceEqual(File.ReadAllBytes(path)),"Source pivot workbook unchanged");
         await CloseTemplate(shell,tab,"Close pivot workbook");
         Require(await shell.OpenDocument(copy),"Reopen captioned pivot " + shell.LastError);
-        await CloseTemplate(shell,shell.Current,"Close reopened pivot");
+        tab=shell.Current;
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus pivot source workbook");
+        await SelectCalcCell(tab,1,1);
+        await WaitForCalcCell(tab,1,1,sheet:"Sales");
+        await NativeKeyboard.TypeText("12",35);
+        Key(Keys.Enter);
+        await WaitForCalcCell(tab,1,2,sheet:"Sales");
+        Key(Keys.PageDown,true);
+        await WaitForCalcCell(tab,0,0,sheet:"Summary");
+        await ClickCalcCommand(shell,tab,"refresh_pivot");
+        string refreshed=Path.Combine(evidence,"refreshed-pivot.xlsx");
+        Require(await shell.SaveDocument(tab,refreshed),"Save refreshed pivot " + shell.LastError);
+        var totals=Part(refreshed,"xl/worksheets/sheet2.xml");
+        var total=totals.Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")=="B4");
+        Require(total.Elements().Any(x=>x.Name.LocalName=="v" && x.Value=="21") &&
+            (string)Part(refreshed,"xl/pivotTables/pivotTable1.xml").Root.Attribute("grandTotalCaption")==caption,
+            "Refreshed pivot retains the new total and Arabic caption");
+        await CloseTemplate(shell,tab,"Close refreshed pivot workbook");
+        Require(await shell.OpenDocument(refreshed),"Reopen refreshed pivot workbook");
+        await CloseTemplate(shell,shell.Current,"Close reopened refreshed pivot workbook");
     }
 
     static async Task Mixed(Shell shell, string evidence, string fixtures)
