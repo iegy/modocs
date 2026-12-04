@@ -1,0 +1,5 @@
+Capture writer-picker-ready | 1040x720 | DPI 96 | ar | violet | light
+Capture writer-picture-ar | 1040x720 | DPI 96 | ar | violet | light
+Close the picture fixture: tab=1 busy=False dirty=False selected=True embedded=True enginePID=7620 foreground=27853368
+Close the picture fixture: closed=True error=(none)
+PASS real Windows file picker and embedded Writer PNG fidelity

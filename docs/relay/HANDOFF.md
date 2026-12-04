@@ -2,15 +2,20 @@
 
 ## Active shift · R07.3 Premium UI/UX and Visual Identity
 
-[Candidate performance samples](evidence/r07.3/performance-e8a771c/) are archived from the completed Windows Server comparison and 900 MiB cap scenario. Median Home readiness was 688 ms. Cold Writer measured 5.924 s and 408.2 MiB private median, exceeding the existing cold Writer targets. The native i3-4130 check remains open. Inspect the full packaged desktop result and its independent print jobs next.
+## Verified development packages for owner review
 
-**Resume here.** R07.3 is active on draft PR #18. Candidate `e8a771cd76ae4d8cb8268a92c47f882834336573` passed the staged regression and packaging. Use [Windows run 47340261076](https://github.com/iegy/modocs/actions/runs/47340261076) for this candidate. Its exact digests are in the [staged manifest](evidence/r07.3/staged-e8a771c/SHA256SUMS).
+Windows run 47340261076 passed all nine jobs for candidate `e8a771cd76ae4d8cb8268a92c47f882834336573`. The standalone artifacts match the staged, targeted and full desktop SHA-256 manifests. GitHub lists both downloads through 11 December 2026. [Completed run](https://github.com/iegy/modocs/actions/runs/47340261076) · [Standalone verification](https://github.com/iegy/modocs/actions/runs/47340261076/job/145081247597)
 
-1. The staged Arabic-startup regression passed four real-pointer reorders with the native editor handles preserved, then closed protected fixtures with their input bytes intact. The Arabic dialog offered Save Copy, Discard Changes and Cancel. [Raw geometry and dialog](evidence/r07.3/staged-e8a771c/tab-layout/)
-2. The independent active export and recovery check passed. The packaged hybrid checks matched both digests and passed Arabic native hover, protected restore, four palettes, both tab orientations, measured 96/120 DPI and Arabic installer navigation. [Packaged captures and logs](evidence/r07.3/targeted-e8a771c/) · [Visual review index](R07.3-PREMIUM-UI.md#candidate-windows-captures)
-3. Check the [full packaged desktop](https://github.com/iegy/modocs/actions/runs/47340261076/job/145071970402) and [performance comparison](https://github.com/iegy/modocs/actions/runs/47340261076/job/145071970400), then collect the independent print results and standalone artifacts from the same workflow. Preserve the original logs, manifests, measurements and actual screenshots. For a harness failure, reuse the exact package and earlier passing evidence.
-4. The old-package matrix timed out after 24 drag traces across six startup cases. Both Portable Arabic startup cases remained unmeasured in this matrix. The previous saved-workspace trace records the Portable occlusion on that package. [Matrix and coverage](evidence/r07.3/old-layout-matrix-775c7b6/) · [Saved-workspace trace](evidence/r07.3/tab-geometry-85df04a/)
-5. Owner visual approval, cold Writer performance and native i3-4130 verification remain open. Keep PR #18 in draft and R09 gated. Defer cleanup under the [owner's artifact preservation rules](https://github.com/iegy/modocs/pull/18#issuecomment-7411926949). Preserve approved Automation, Batch and manual scope.
+| Download | SHA-256 |
+| --- | --- |
+| [MoDocs-portable-x64.zip](https://github.com/iegy/modocs/actions/runs/47340261076/artifacts/15846289854) | `52e3269edfc570ce91a6ae4830f7a735c114a7a76677eec27d19549911619aaa` |
+| [MoDocs-setup-x64.exe](https://github.com/iegy/modocs/actions/runs/47340261076/artifacts/15846622995) | `52c97b7b74089074f91607ce54564bf8ce09735381591e60e22e00003bf807aa` |
+
+Both distributions completed 100 mixed open/close cycles, workspace reordering and restart, Writer editing and independent Writer, PDF and Calc print inspection. Review the native Home, both tab orientations, protected close, actual installer, Writer formatting and print preview using the packaged captures. [Desktop comparison](evidence/r07.3/packaged-e8a771c/) · [Targeted captures](evidence/r07.3/targeted-e8a771c/) · [Staged Home and focused geometry](evidence/r07.3/staged-e8a771c/)
+
+R07.3 awaits the owner’s visual decision. Under the Windows Server 900 MiB process-tree cap, cold Writer measured 5.924 s and 408.2 MiB private median. The existing cold Writer targets and native i3-4130 measurements remain open. Retain PR #18 in draft, R09 gated, and artifact housekeeping deferred through owner review. [Raw measurements](evidence/r07.3/performance-e8a771c/) · [Artifact preservation rules](https://github.com/iegy/modocs/pull/18#issuecomment-7411926949)
+
+The earlier exact-package matrix recorded 24 native drag traces across six startup configurations. Portable Arabic Ocean and Violet were unreached when the baseline desktop timed out. [Archived old-package matrix](evidence/r07.3/old-layout-matrix-775c7b6/)
 
 R08 is accepted as a functional development milestone. PR #17 merged into verified remote develop `3c73246f12bb08f02a853a850f3c4703ce2eb8c1`. R07.3 runs on `feature/r07-3-premium-ui` and is required before R09 expands. Draft PR #18 holds the owner-reviewable visual audit and four proposed board captures. The boards were rendered with the existing brand icon and checked for RTL, compact editor space and Arabic confirmation text. [R08 merge](https://github.com/iegy/modocs/pull/17) · [R08 functional evidence](evidence/r08/integration-ad704b9) · [R07.3 visual review](R07.3-PREMIUM-UI.md) · [Draft PR #18](https://github.com/iegy/modocs/pull/18)
 

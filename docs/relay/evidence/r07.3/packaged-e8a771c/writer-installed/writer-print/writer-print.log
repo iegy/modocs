@@ -1,0 +1,9 @@
+Capture writer-print-preview | 1040x720 | DPI 96 | ar | violet | light
+Close the one-page preview and print fixture: tab=1 busy=False dirty=False selected=True embedded=True enginePID=1192 foreground=26083358
+Close the one-page preview and print fixture: closed=True error=(none)
+Capture writer-preview-page-one | 1040x720 | DPI 96 | ar | violet | light
+Capture writer-preview-page-two | 1040x720 | DPI 96 | ar | violet | light
+Capture writer-preview-page-one-return | 1040x720 | DPI 96 | ar | violet | light
+Close the two-page preview fixture: tab=2 busy=False dirty=False selected=True embedded=True enginePID=1192 foreground=26083358
+Close the two-page preview fixture: closed=True error=(none)
+PASS localized Writer preview and Windows virtual print
