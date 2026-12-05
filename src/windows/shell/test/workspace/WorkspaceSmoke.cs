@@ -651,8 +651,10 @@ internal static class WorkspaceSmoke
     {
         var host=Children(shell).OfType<DocumentHost>().Single();
         var rail=Children(host).OfType<ToolStrip>().Single(strip=>strip.AccessibleRole==AccessibleRole.PageTabList);
+        bool vertical=rail.Dock!=DockStyle.Top;
         var pages=host.Pages.ToArray();
         var handles=pages.Select(page=>page.Child).ToArray();
+        var surfaces=pages.Select(page=>page.Surface.Handle).ToArray();
         var editors=pages.Select(page=>page.Editor).ToArray();
         var dirty=pages.Select(page=>page.Dirty).ToArray();
         var active=host.Selected;
@@ -668,6 +670,8 @@ internal static class WorkspaceSmoke
         EventHandler destroyed=(sender,args)=>log(((Control)sender).GetType().Name+" handle destroyed");
         EventHandler created=(sender,args)=>log(((Control)sender).GetType().Name+" handle created");
         EventHandler sized=(sender,args)=>log(((Control)sender).GetType().Name+" size changed");
+        EventHandler clicked=(sender,args)=>log("click handlers reached the probe");
+        button.Click+=clicked;
         foreach (var control in controls) {
             control.RightToLeftChanged+=rtl;
             control.HandleDestroyed+=destroyed;
@@ -687,6 +691,7 @@ internal static class WorkspaceSmoke
                 log("switch complete");
             }
         } finally {
+            button.Click-=clicked;
             foreach (var control in controls) {
                 control.RightToLeftChanged-=rtl;
                 control.HandleDestroyed-=destroyed;
@@ -695,12 +700,13 @@ internal static class WorkspaceSmoke
             }
         }
         CheckPublisherFooter(shell,toArabic);
-        Require(rail.Dock==DockStyle.Top || rail.Dock==(toArabic ? DockStyle.Right : DockStyle.Left),
-            "Mirror a vertical tab rail in the selected direction");
+        Require(rail.Dock==(vertical ? (toArabic ? DockStyle.Right : DockStyle.Left) : DockStyle.Top),
+            "Retain the tab rail layout and mirror it in the selected direction");
         Require(host.Selected==active && host.Pages.SequenceEqual(pages),"Retain tab order and active document");
         for(int i=0;i<pages.Length;i++) {
-            Require(pages[i].Child==handles[i] && pages[i].Editor==editors[i] && pages[i].Dirty==dirty[i] &&
-                Shell.IsChild(pages[i].Surface.Handle,pages[i].Child),"Retain each embedded editor and its edit state");
+            Require(pages[i].Child==handles[i] && pages[i].Surface.Handle==surfaces[i] &&
+                pages[i].Editor==editors[i] && pages[i].Dirty==dirty[i] &&
+                Shell.IsChild(surfaces[i],handles[i]),"Retain each embedded editor and its edit state");
         }
         if (active!=null) await CheckOfficeLocale(active,active.Editor.OfficeLocale);
     }
@@ -743,7 +749,9 @@ internal static class WorkspaceSmoke
         string saved=Path.Combine(evidence,"language-edited.docx");
         Require(await shell.SaveDocument(writer,saved),"Read back the preserved edit");
         Require(Part(saved,"word/document.xml").Root.Value.Contains(marker),"The unsaved text survives the language switches");
-        foreach (var page in host.Pages.ToArray()) await CloseTemplate(shell,page,"Close multi-tab language case");
+        foreach (var page in host.Pages.ToArray())
+            Require(await shell.CloseDocument(page) && page.IsDisposed,"Close each document after the language switches");
+        Require(host.Pages.Count==0 && host.Selected==null,"Return to Home after closing the language test files");
         Require(paths.Select((path,index)=>original[index].SequenceEqual(File.ReadAllBytes(path))).All(same=>same),
             "Preserve all original files");
         Require(homeAvailable,"The language command is available on Home");

@@ -1,0 +1,9 @@
+# R10 language switching
+
+## Exact-package baseline
+
+The owner reported that switching between Arabic and English could hang with a document open in the reviewed `c9ca2d2` Windows 10 package, and that Home lacked the command. The Windows Server 2025 x64 diagnostic ran the exact Setup and Portable hashes and clicked the visible editor control. [Owner report](https://github.com/iegy/modocs/issues/5#issuecomment-7442256071) · [Baseline job and traces](https://github.com/iegy/modocs/actions/runs/47548722444/job/145763286765) · [Baseline artifact and package manifest](https://github.com/iegy/modocs/actions/runs/47548722444/artifacts/15945585367)
+
+Both distributions lacked the command on Home. Twenty-four live editor switches completed on Server across English and Arabic starts in 230–363 ms. The traces recorded ToolStrip handle destruction and recreation during the click path in both directions. On both distributions starting in English, Calc completed the switch back to English, and the ensuing close stopped in the shell even after the native trace recorded `frame-close-verified` and `frame-close-return`. The desktop harness timed out. The Arabic-start run reached the dirty multi-tab switches in both distributions. Its cleanup assertion used a single-tab helper, and the missing Home command also prevented the planned persistence checks. The baseline did not reproduce a freeze within the click itself in either direction on Server.
+
+The shell now posts the direction change after the click handlers unwind and returns focus to the active embedded editor after the chrome refresh. A Home header control invokes the same command. An existing native Office session retains its configured native locale as its live frame persists, and a newly started session follows the workspace preference.

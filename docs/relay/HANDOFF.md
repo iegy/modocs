@@ -8,6 +8,8 @@
 
 The owner accepted `c9ca2d2` on Windows 10 subject to fixing the language switch. Resumed from verified `011866a`. The exact-package baseline uses the visible editor button on the isolated Windows desktop from English and Arabic starts and records direction and handle events. It checks Home availability, standalone Writer, Calc and Impress, dirty multi-tab identity and text, and restart persistence. Broader performance and menu design stay outside this review. [Owner decision](https://github.com/iegy/modocs/issues/5#issuecomment-7442256071)
 
+The exact `c9ca2d2` baseline confirmed the missing Home command and strip handle recreation during live switches in both directions. The switches themselves completed on Server. On both English-start cases the following Calc close timed out in the shell after the native frame close had returned. The candidate verifier uses the multi-tab close path for cleanup, checks the original viewport handles and traces the end of the click callback. [Baseline and traces](evidence/r10/language-switch/README.md#exact-package-baseline)
+
 Home now exposes the existing language command in its navigation header. The editor switch applies the live shell direction after the ToolStrip has finished dispatching the click and then returns focus to the currently selected editor. WinForms can recreate strip handles during an RTL change. The switch retains the live embedded Office session and the existing rule that its native command locale is selected when the engine starts. The candidate check covers Standard and Low memory in both distributions and mirrors the vertical tab rail during the dirty multi-tab case. Final package verification requires this focused job on R10.
 
 ### R10 legacy Writer isolation
