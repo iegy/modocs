@@ -1,6 +1,7 @@
 """Mo Arabic for a selected Impress text or notes shape."""
 import unohelper
 from com.sun.star.document import XUndoAction
+from com.sun.star.util import XCloseListener
 
 from editor_trace import trace
 from arabic_tools import CHARACTERS, HARAKAT, cell_range, clearable_runs, clear_marks
@@ -55,6 +56,21 @@ def direct_character_properties(cursor):
                   if prop.Name.startswith("Char") and not prop.Attributes & 16)
     return tuple((name, cursor.getPropertyValue(name)) for name, state in
                  zip(names, cursor.getPropertyStates(names)) if state.value == "DIRECT_VALUE")
+
+
+class SlideHistoryCloseListener(unohelper.Base, XCloseListener):
+    def queryClosing(self, event, ownership):
+        pass
+
+    def notifyClosing(self, event):
+        # All close vetoes have passed. Release the controller's undo actions
+        # while their native shapes and the document undo manager are alive.
+        trace("slide-history-close-enter")
+        event.Source.UndoManager.clear()
+        trace("slide-history-close-return")
+
+    def disposing(self, event):
+        pass
 
 
 class SlideTextUndo(unohelper.Base, XUndoAction):
@@ -200,11 +216,16 @@ def edit_slide_text(doc, events, req):
             offset += len(character.encode("utf-16-le")) // 2
     after = (encoded[:start * 2] + updated.encode("utf-16-le") + encoded[end * 2:]).decode("utf-16-le")
     entry = SlideTextUndo(shape, before, after, characters, action == "slide_clear")
+    if not getattr(events, "slide_history_listener", None):
+        listener = SlideHistoryCloseListener()
+        doc.addCloseListener(listener)
+        events.slide_history_listener = listener
     entry.redo()
     try:
         doc.UndoManager.addUndoAction(entry)
     except Exception:
         entry.undo()
         raise
+    doc.setModified(True)
     events.slide_edit = None
     return {"state": "ok"}
