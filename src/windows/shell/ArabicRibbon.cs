@@ -69,9 +69,14 @@ internal sealed partial class Shell
             apply.Name="apply";
             var cancel=HomeButton(L("Cancel"),false);
             cancel.DialogResult=DialogResult.Cancel;
+            int selectedStart=0,selectedEnd=0;
             apply.Click+=delegate {
-                if(insert ? text.SelectionLength==0 : text.SelectionLength>0) box.DialogResult=DialogResult.OK;
-                else text.Focus();
+                if(text.Text!=display) {ArabicCommandState="picker text changed";box.DialogResult=DialogResult.Cancel;return;}
+                int offset=text.SelectionStart,length=text.SelectionLength;
+                if(insert ? length!=0 : length==0) {text.Focus();return;}
+                selectedStart=ArabicSourceOffset(value,offset);
+                selectedEnd=ArabicSourceOffset(value,offset+length);
+                box.DialogResult=DialogResult.OK;
             };
             actions.Controls.AddRange(new Control[]{cancel,apply});
             layout.Controls.Add(new Label {AutoSize=true,Text=hint});layout.Controls.Add(text);layout.Controls.Add(actions);
@@ -80,9 +85,7 @@ internal sealed partial class Shell
             if(text.Text!=display) {ArabicCommandState="picker text mismatch";return false;}
             ArabicCommandState="picker opened";
             if(box.ShowDialog(this)!=DialogResult.OK) {ArabicCommandState="picker cancelled";return false;}
-            if(text.Text!=display) {ArabicCommandState="picker text changed";return false;}
-            start=ArabicSourceOffset(value,text.SelectionStart);
-            end=ArabicSourceOffset(value,text.SelectionStart+text.SelectionLength);
+            start=selectedStart;end=selectedEnd;
             return true;
         }
     }

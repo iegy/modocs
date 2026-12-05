@@ -1606,10 +1606,12 @@ internal static class WorkspaceSmoke
         Require(start>=0,"Locate the Arabic word in the mixed text");
         if(action=="clear") text.Select(start,"مُهندس".Length);
         else text.Select(start+1,0);
+        Console.WriteLine("Picker offsets start={0} length={1} expectedStart={2}",text.SelectionStart,text.SelectionLength,start);
         ((Button)dialog.Controls.Find("apply",true).Single()).PerformClick();
         if(action=="clear") {
             await Wait(()=>Application.OpenForms["ArabicPreview"]!=null || edited.IsCompleted,"Preview the selected marks");
             var preview=Application.OpenForms["ArabicPreview"];
+            if(preview==null) Console.WriteLine("Arabic preview result={0} state={1} error={2}",await edited,shell.ArabicCommandState,shell.LastError);
             Require(preview!=null,"Require confirmation before removing the selected mark");
             ((Button)preview.Controls.Find(confirm ? "confirm" : "cancel",true).Single()).PerformClick();
         }

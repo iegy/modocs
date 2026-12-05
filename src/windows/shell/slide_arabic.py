@@ -2,6 +2,7 @@
 import unohelper
 from com.sun.star.document import XUndoAction
 
+from editor_trace import trace
 from arabic_tools import CHARACTERS, HARAKAT, cell_range, clearable_runs, clear_marks
 
 
@@ -129,9 +130,12 @@ def edit_slide_text(doc, events, req):
     shape = selected_shape(doc)
     stored = getattr(events, "slide_edit", None)
     if shape is None or stored is None:
+        trace("slide-edit-context", action=req["action"], selected=shape is not None, prepared=stored is not None)
         return {"state": "context"}
     before = shape.String
     if stored != (shape, before, events.generation):
+        trace("slide-edit-stale", action=req["action"], same_shape=stored[0] == shape,
+              same_text=stored[1] == before, prepared_generation=stored[2], generation=events.generation)
         events.slide_edit = None
         return {"state": "changed"}
     action = req["action"]
@@ -148,7 +152,9 @@ def edit_slide_text(doc, events, req):
         return {"state": "changed"}
     try:
         selected = cell_range(shape, start, end, encoded).String
-    except ValueError:
+    except ValueError as exc:
+        trace("slide-edit-offset", action=action, start=start, end=end, units=len(encoded)//2,
+              reason=type(exc).__name__, prefix_mismatch=str(exc) == "Cell cursor position changed")
         return {"state": "changed"}
     if action == "slide_insert":
         character = req["character"]
