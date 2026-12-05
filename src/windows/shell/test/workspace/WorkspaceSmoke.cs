@@ -819,6 +819,51 @@ internal static class WorkspaceSmoke
         return tab;
     }
 
+    static async Task CheckWriterWebRecovery(Shell shell,string evidence,string fixtures,string phase) {
+        bool link=phase.EndsWith("-link",StringComparison.Ordinal);
+        string ext=phase.Contains("-odt-") ? ".odt" : ".docx";
+        string source=ext==".odt" ? Path.Combine(fixtures,"..","windows-writer","preview-two-pages.odt")
+            : Path.Combine(fixtures,"writer.docx");
+        source=Path.GetFullPath(source);
+        byte[] original=File.ReadAllBytes(source);
+        Require(await shell.OpenDocument(source),"Open Writer source");
+        var tab=shell.Current;
+        await TypeWriter(shell,tab,"مستند تجربة "+(link ? "www.iegy.net" : "اختبار"),true);
+        Key(Keys.Space);
+        string saved=Path.Combine(evidence,"saved"+ext);
+        Require(await shell.ExportDocument(tab,Path.Combine(evidence,"before-save.pdf")),"Export hyperlink evidence");
+        bool published=await shell.SaveDocument(tab,saved);
+        Console.WriteLine("save={0} error={1}",published,shell.LastError);
+        if(published) {
+            await CloseTemplate(shell,tab,"Close saved copy");
+            Require(await shell.OpenDocument(saved),"Reopen saved Writer copy");
+            tab=shell.Current;
+        }
+        const string marker="آخر تعديل MoDocsLatest";
+        await TypeWriter(shell,tab,marker,true);
+        await shell.CheckpointEdits();
+        string recovery=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "MoDocs","Recovery",tab.RecoveryId+ext+".recovery");
+        bool latest=false,restored=false,linked=false;
+        if(File.Exists(recovery)) {
+            string dest=Path.Combine(evidence,"restored"+ext);
+            File.WriteAllBytes(dest,ProtectedData.Unprotect(File.ReadAllBytes(recovery),null,DataProtectionScope.CurrentUser));
+            var xml=Part(dest,ext==".odt" ? "content.xml" : "word/document.xml");
+            latest=String.Concat(xml.DescendantNodes().OfType<XText>().Select(x=>x.Value)).Contains(marker);
+            linked=ext==".odt" ? xml.Descendants().Any(x=>x.Name.LocalName=="a" && x.Attributes().Any(a=>a.Name.LocalName=="href" && a.Value.Contains("www.iegy.net"))) :
+                Part(dest,"word/_rels/document.xml.rels").Root.Elements().Any(x=>((string)x.Attribute("Type")??"").EndsWith("/hyperlink") &&
+                    ((string)x.Attribute("Target")??"").Contains("www.iegy.net"));
+            restored=await shell.OpenDocument(dest);
+        } else {
+            try { await tab.Editor.Call(new {cmd="recovery",tab=tab.Id,generation=-1}); }
+            catch(Exception ex) { Console.WriteLine("Recovery controller: "+ex.Message); }
+        }
+        bool unchanged=original.SequenceEqual(File.ReadAllBytes(source));
+        Console.WriteLine("reopenedRecovery={0} latest={1} hyperlink={2} unchangedOriginal={3}",restored,latest,linked,unchanged);
+        Require(published && latest && restored && linked==link && unchanged,"Writer save and latest protected recovery "+phase);
+        Require(await shell.SaveDocument(tab,Path.Combine(evidence,"final"+ext)),"Save final test edit");
+    }
+
     static async Task TypeWriter(Shell shell,DocumentTab tab,string value,bool append=false) {
         await shell.FocusTab(tab);
         if(append) {
@@ -2595,6 +2640,7 @@ internal static class WorkspaceSmoke
                     await CheckSortFilterDirection(shell,args[1]);
                     await CheckArabicCell(shell,args[1],args[2]);
                 }
+                else if (args[0].StartsWith("web-",StringComparison.Ordinal)) await CheckWriterWebRecovery(shell,args[1],args[2],args[0]);
                 else if (args[0] == "slide-close") {
                     await CheckPresentationFormats(shell,args[1],args[2]);
                     await CheckSlideStructure(shell,args[1],args[2]);

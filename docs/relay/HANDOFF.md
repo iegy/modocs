@@ -4,7 +4,11 @@
 
 [Issue #5](https://github.com/iegy/modocs/issues/5) is the technical director's official channel. Review it at every continuation point and before starting a new phase. The [owner instruction](https://github.com/iegy/modocs/issues/5#issuecomment-7424115987) approved R10 after [PR #19](https://github.com/iegy/modocs/pull/19) merged at verified develop `ade10da36921b63dfd7ada75d2a4ff3a83a1bd07`. Work on `feature/r10-mo-slides` targeting develop. Keep R10 open until independent packaged evidence supports review. Only the owner may approve integration and R11.
 
-### Resume here · 5 December 2026
+### Independent review follow-up
+
+Owner review 7429602191: new packaged Writer control and web-link cases for DOCX/ODT in both Setup and Portable. Check writer-web-recovery on the unchanged 9fd0dc0 package. Inspect saved/reopened files, native PDF link annotations, distinct last-edit text in DPAPI recovery and original bytes. No product change in this checkpoint.
+
+### Previous handoff · 5 December 2026
 
 The latest product commit is [9fd0dc033e2b13ecf60eef2434d2c4f832a01c7e](https://github.com/iegy/modocs/commit/9fd0dc033e2b13ecf60eef2434d2c4f832a01c7e). The 48 local tests, relay validation, and eight pinned-engine round trips passed. The Arabic runs reopened with Amiri in both file formats. CI passed. At handoff the matching Windows package was being tested on the staged app, and engine proof was still running. [CI](https://github.com/iegy/modocs/actions/runs/47459578213) · [Matching Windows desktop and packages](https://github.com/iegy/modocs/actions/runs/47459578164) · [Engine proof](https://github.com/iegy/modocs/actions/runs/47459578248) · [Native files and hashes](evidence/r10/notes-placeholder/)
 
