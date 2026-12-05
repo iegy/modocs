@@ -120,6 +120,38 @@ On the latest package, new Standard PPTX spent 411–475 ms longer in cold engin
 | Low, saved | PPTX | 561 → 566 | 2641 → 2608 | 332 → 305 | 4 → 3 | 594 → 562 | 19 / 541 / 21 / 3 |
 
 
+## Additional same-host replay of `c9ca2d2`
+
+This replay used the same exact `7f7857a` and `c9ca2d2` Portable ZIPs on Windows Server 2025 build 26100 with an AMD EPYC 9V45, 2 cores, 4 logical processors and 16 GiB RAM. Both package hashes match their archived manifests. All 144 samples passed first-edit, close and original-byte checks on the first attempt. Each cell is median open / first edit in milliseconds before → after. [Windows job](https://github.com/iegy/modocs/actions/runs/47539282138/job/145733718254) · [Raw samples and environment](replay-c9ca2d2) · [Original artifact](https://github.com/iegy/modocs/actions/runs/47539282138/artifacts/15940448851)
+
+| Memory and operation | DOCX first | DOCX next | XLSX first | XLSX next | PPTX first | PPTX next |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Standard, new | 2780 / 2841 → 2765 / 2818 | 113 / 174 → 119 / 181 | 2656 / 2905 → 2313 / 2547 | 107 / 182 → 106 / 181 | 2726 / 2860 → 2616 / 2721 | 106 / 195 → 105 / 217 |
+| Standard, saved | 3288 / 3354 → 2943 / 3005 | 260 / 299 → 270 / 334 | 2543 / 2756 → 2380 / 2604 | 148 / 205 → 152 / 241 | 2761 / 2895 → 2672 / 2783 | 127 / 238 → 127 / 220 |
+| Low, new | 2790 / 2876 → 2666 / 2731 | 114 / 160 → 113 / 174 | 2539 / 2775 → 2534 / 2752 | 99 / 191 → 99 / 195 | 2578 / 2682 → 2700 / 2819 | 106 / 202 → 111 / 217 |
+| Low, saved | 2739 / 2818 → 2996 / 3055 | 257 / 319 → 262 / 331 | 2563 / 2814 → 2494 / 2718 | 150 / 234 → 143 / 220 | 3072 / 3203 → 3052 / 3190 | 126 / 230 → 132 / 240 |
+
+Standard first edit when creating a blank XLSX improved by 358 ms in this replay and PPTX by 139 ms. The two earlier runs on these same binaries had increases for both formats. New PPTX in Low mode took 137 ms longer in this replay. For new Standard PPTX the UNO/engine stage was 1994 → 1936 ms and native model load and preparation were 422 → 441 ms. For XLSX those intervals were 2020 → 1850 ms and 271 → 274 ms. Cold engine startup remains the dominant phase, and the change across package versions remains variable.
+
+## Process creation and UNO readiness on `c9ca2d2`
+
+The detailed baseline used the same `c9ca2d2` Portable hash on Windows Server 2025 build 26100, AMD EPYC 7763, 2 cores, 4 logical processors, 16 GiB RAM and about 12.9 GiB free before the test. All 72 opening and first-edit samples passed with zero input misses or retries. Each phase is the median in milliseconds across three fresh processes for each format, operation and memory policy. [Windows job](https://github.com/iegy/modocs/actions/runs/47539987781/job/145735910317) · [Raw samples and environment](startup-c9ca2d2) · [Original artifact](https://github.com/iegy/modocs/actions/runs/47539987781/artifacts/15941770161)
+
+| Mode | First open | Command to Office process | Process to UNO ready | Native load and preparation | First edit |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Standard | PPTX, new | 415 | 3280 | 706 | 4626 |
+| Standard | PPTX, saved | 414 | 3362 | 722 | 4767 |
+| Standard | XLSX, new | 426 | 3444 | 433 | 4657 |
+| Standard | XLSX, saved | 444 | 3541 | 530 | 4886 |
+| Standard | DOCX, new | 456 | 3351 | 680 | 4609 |
+| Standard | DOCX, saved | 426 | 3357 | 1029 | 5045 |
+| Low | PPTX, new | 420 | 3373 | 700 | 4727 |
+| Low | PPTX, saved | 419 | 3382 | 717 | 4792 |
+| Low | XLSX, new | 428 | 3477 | 444 | 4732 |
+| Low | XLSX, saved | 420 | 3363 | 499 | 4680 |
+
+Office process creation occurred within roughly 0.4 seconds. The next 3.28–3.54 seconds elapsed after the process was created and before the UNO desktop was available for PPTX and XLSX in both policies. The process-to-UNO interval therefore includes native initialization before the connection, as well as connection overhead. DOCX shows a comparable cold interval. The first edit for a new document in Standard mode was 4.6–4.7 seconds across all three formats on this host.
+
 ## Run the paired check on Windows 10
 
 On a native Windows 10 x64 desktop, close any running MoDocs windows and open 64-bit PowerShell 7 with 7-Zip (`7z`) on `PATH`. Extract the Portable ZIP from each verified package bundle. Use product `c9ca2d2` as the baseline for this follow-up. [Baseline package bundle](https://github.com/iegy/modocs/actions/runs/47485733703/artifacts/15918571734)
