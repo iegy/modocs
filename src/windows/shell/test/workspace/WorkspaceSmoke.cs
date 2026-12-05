@@ -982,7 +982,7 @@ internal static class WorkspaceSmoke
         Require(await shell.SaveDocument(tab,Path.Combine(evidence,"final"+ext)),"Save final test edit");
     }
 
-    static async Task TypeWriter(Shell shell,DocumentTab tab,string value,bool append=false) {
+    static async Task TypeWriter(Shell shell,DocumentTab tab,string value,bool append=false,LegacyWriterKeyboard layouts=null) {
         await shell.FocusTab(tab);
         if(append) {
             // The reopened document can retain focus in an annotation or a
@@ -1005,7 +1005,8 @@ internal static class WorkspaceSmoke
         string[] lines=value.Split(new[]{"\r\n"},StringSplitOptions.None);
         for(int line=0;line<lines.Length;line++) {
             if(line>0) {Key(Keys.Enter);await Task.Delay(60);}
-            await NativeKeyboard.TypeText(lines[line],35);
+            if (layouts==null) await NativeKeyboard.TypeText(lines[line],35);
+            else await layouts.TypeText(tab,lines[line]);
         }
         await Wait(()=>tab.Dirty,"Unicode keystrokes modified the native Writer model");
     }
@@ -1358,8 +1359,9 @@ internal static class WorkspaceSmoke
         string expected=first.Replace("\r\n","\n");
         string source=Path.Combine(evidence,"writer-ar."+format);
         string copy=Path.Combine(evidence,"writer-edited."+format);
+        var layouts=new LegacyWriterKeyboard();
         var tab=await CreateWriter(shell,format,rtf ? "تنسيق نص منسّق (.rtf)" : "مستند وورد ٩٧–٢٠٠٣ (.doc)");
-        await TypeWriter(shell,tab,first);
+        await TypeWriter(shell,tab,first,layouts:layouts);
         string typed=await ReadLegacyWriter(tab,evidence,fixtures,"01-typed");
         await Wait(()=>!tab.Busy,"Writer ready for its first save");
         Require(await shell.SaveDocument(tab,source),"Save the initial "+name+" "+shell.LastError);
@@ -1376,7 +1378,7 @@ internal static class WorkspaceSmoke
         Require(await shell.OpenDocument(source),"Reopen the initial "+name+" "+shell.LastError);
         tab=shell.Current;
         string reopened=await ReadLegacyWriter(tab,evidence,fixtures,"03-reopened");
-        await TypeWriter(shell,tab,edit,true);
+        await TypeWriter(shell,tab,edit,true,layouts);
         string edited=await ReadLegacyWriter(tab,evidence,fixtures,"04-edited");
         await Wait(()=>!tab.Busy,"Writer ready to save the edit");
         Require(await shell.SaveDocument(tab,copy),"Save the edited copy "+name+" "+shell.LastError);
@@ -1393,17 +1395,18 @@ internal static class WorkspaceSmoke
     }
 
     static async Task CheckRtf(Shell shell, string evidence) {
+        var layouts=new LegacyWriterKeyboard();
         var tab=await CreateWriter(shell,"rtf","تنسيق نص منسّق (.rtf)");
         const string first="Mo Writer RTF\r\nمُستند عربي";
         const string second="تعديل محفوظ";
-        await TypeWriter(shell,tab,first);
+        await TypeWriter(shell,tab,first,layouts:layouts);
         string source=Path.Combine(evidence,"writer-ar.rtf");
         Require(await shell.SaveDocument(tab,source),"Publish Writer-generated RTF " + shell.LastError);
         var original=File.ReadAllBytes(source);
         await CloseTemplate(shell,tab,"Close new RTF");
         Require(await shell.OpenDocument(source),"Reopen the saved RTF " + shell.LastError);
         tab=shell.Current;
-        await TypeWriter(shell,tab,second,true);
+        await TypeWriter(shell,tab,second,true,layouts);
         string copy=Path.Combine(evidence,"writer-edited.rtf");
         Require(await shell.SaveDocument(tab,copy),"Save reopened RTF " + shell.LastError);
         using(var reader=new RichTextBox()) {
@@ -1419,15 +1422,16 @@ internal static class WorkspaceSmoke
     static async Task CheckDoc(Shell shell,string evidence) {
         const string arabic="مُستند وورد عربي";
         const string edit="تعديل وورد محفوظ";
+        var layouts=new LegacyWriterKeyboard();
         var tab=await CreateWriter(shell,"doc","مستند وورد ٩٧–٢٠٠٣ (.doc)");
-        await TypeWriter(shell,tab,"Mo Writer DOC\r\n"+arabic);
+        await TypeWriter(shell,tab,"Mo Writer DOC\r\n"+arabic,layouts:layouts);
         string source=Path.Combine(evidence,"writer-ar.doc");
         Require(await shell.SaveDocument(tab,source),"Publish legacy Word document " + shell.LastError);
         var original=File.ReadAllBytes(source);
         await CloseTemplate(shell,tab,"Close new binary Word document");
         Require(await shell.OpenDocument(source),"Reopen protected binary Word document " + shell.LastError);
         tab=shell.Current;
-        await TypeWriter(shell,tab,edit,true);
+        await TypeWriter(shell,tab,edit,true,layouts);
         string copy=Path.Combine(evidence,"writer-edited.doc");
         Require(await shell.SaveDocument(tab,copy),"Publish an edited Word copy " + shell.LastError);
         Require(original.SequenceEqual(File.ReadAllBytes(source)),"Legacy Word edit preserves the original bytes");
