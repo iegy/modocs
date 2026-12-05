@@ -1590,13 +1590,30 @@ internal static class WorkspaceSmoke
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Restore editor focus after " + action);
     }
 
+    static async Task<bool> ClickSlideArabicCommand(Shell shell,string action,string character=null)
+    {
+        var tab=shell.Current;
+        await Wait(()=>!tab.Busy && shell.arabicMenu.Enabled,"Enable the Mo Arabic toolbar");
+        var menu=shell.arabicMenu;
+        menu.ShowDropDown();
+        var items=character==null ? menu.DropDownItems :
+            ((ToolStripMenuItem)menu.DropDownItems.Find("diacritics",false).Single()).DropDownItems;
+        var command=(ToolStripMenuItem)items.Find(character==null ? action : "insert-"+character,false).Single();
+        menu.HideDropDown();
+        await Task.Yield();
+        command.PerformClick();
+        await Wait(()=>!tab.Busy && (NativeKeyboard.EditorFocused(tab) || shell.LastError!=null),
+            "Finish Mo Arabic toolbar command " + action);
+        return shell.ArabicCommandState==action+": ok";
+    }
+
     static async Task<bool> EditArabicObjectText(Shell shell,string action,string character,bool confirm,bool slide=false)
     {
         string picker=slide ? "ArabicSlideText" : "ArabicCellText";
         var tab=shell.Current;
         Console.WriteLine("Arabic action={0} confirm={1} tab={2} busy={3} focused={4} readOnly={5}",
             action,confirm,tab.Id,tab.Busy,NativeKeyboard.EditorFocused(tab),tab.ReadOnly);
-        var edited=shell.ArabicEdit(action,character);
+        var edited=slide ? ClickSlideArabicCommand(shell,action,character) : shell.ArabicEdit(action,character);
         await Wait(()=>Application.OpenForms[picker]!=null || edited.IsCompleted,"Open the text picker");
         var dialog=Application.OpenForms[picker];
         if(dialog==null) Console.WriteLine("Arabic result={0} state={1} error={2}",await edited,shell.ArabicCommandState,shell.LastError);
@@ -1613,6 +1630,8 @@ internal static class WorkspaceSmoke
             var preview=Application.OpenForms["ArabicPreview"];
             if(preview==null) Console.WriteLine("Arabic preview result={0} state={1} error={2}",await edited,shell.ArabicCommandState,shell.LastError);
             Require(preview!=null,"Require confirmation before removing the selected mark");
+            if(slide) Require(Children(preview).OfType<TextBox>().Single().Text=="مهندس",
+                "Preview only the selected word without its damma");
             ((Button)preview.Controls.Find(confirm ? "confirm" : "cancel",true).Single()).PerformClick();
         }
         return await edited;
@@ -2179,7 +2198,8 @@ internal static class WorkspaceSmoke
         await CheckPresentationFormats(shell,evidence,fixtures);
         await CheckSlideStructure(shell,evidence,fixtures);
         await CheckLegacyPresentation(shell,evidence,fixtures);
-        await CheckArabicSlide(shell,evidence,fixtures);
+        await CheckArabicSlide(shell,evidence,fixtures,".odp");
+        await CheckArabicSlide(shell,evidence,fixtures,".pptx");
         await CheckCalcTemplate(shell,evidence,fixtures);
         await CheckPivotCaption(shell,evidence,fixtures);
         await CheckOpenDocumentSheet(shell,evidence,fixtures);
@@ -2570,9 +2590,9 @@ internal static class WorkspaceSmoke
         }
     }
 
-    static async Task CheckArabicSlide(Shell shell,string evidence,string fixtures)
+    static async Task CheckArabicSlide(Shell shell,string evidence,string fixtures,string extension)
     {
-        string source=Path.GetFullPath(Path.Combine(fixtures,"..","windows-slides","arabic-input.odp"));
+        string source=Path.GetFullPath(Path.Combine(fixtures,"..","windows-slides","arabic-input"+extension));
         byte[] original=File.ReadAllBytes(source);
         bool startArabic=WorkspaceSettings.Read("Language","en")=="ar";
         if(!startArabic) await SetSheetTestLanguage(shell,true);
@@ -2589,9 +2609,9 @@ internal static class WorkspaceSmoke
         await CheckSelectedSlideText(tab,originalText,"Cancellation preserves the full original text");
         Require(await EditArabicObjectText(shell,"clear",null,true,true),"Clear only the selected slide mark");
         await CheckSelectedSlideText(tab,clearedText,"Confirmation removes only the selected damma");
-        Require(await shell.ArabicEdit("undo",null),"Undo Mo Arabic slide text");
+        Require(await ClickSlideArabicCommand(shell,"undo"),"Undo Mo Arabic slide text");
         await CheckSelectedSlideText(tab,originalText,"Undo restores the selected damma");
-        Require(await shell.ArabicEdit("redo",null),"Redo Mo Arabic slide text");
+        Require(await ClickSlideArabicCommand(shell,"redo"),"Redo Mo Arabic slide text");
         await CheckSelectedSlideText(tab,clearedText,"Redo removes only that damma");
         Require(await EditArabicObjectText(shell,"insert","َ",true,true),"Insert at the chosen slide caret");
         var menu=(ToolStripDropDownButton)Item(shell,"أدوات الشرائح");
@@ -2602,22 +2622,53 @@ internal static class WorkspaceSmoke
             "Arabic slide menu and accessible name");
         Capture(shell,evidence,"slide-tools-ar");
         menu.HideDropDown();
-        string output=Path.Combine(evidence,"arabic-slide.odp");
+        string output=Path.Combine(evidence,"arabic-slide"+extension);
         Require(await shell.SaveDocument(tab,output),"Save scoped slide text " + shell.LastError);
-        var content=Part(output,"content.xml");
-        Require(content.Descendants().Any(node=>node.Name.LocalName=="p" && node.Value==finalText),
-            "Saved slide retains the unrelated marks, Arabic letters and emoji");
-        Require(content.Descendants().Any(node=>node.Attributes().Any(attribute=>attribute.Name.LocalName=="color" &&
-            attribute.Value.Equals("#157030",StringComparison.OrdinalIgnoreCase))),"Save the original colored text run");
-        await CloseTemplate(shell,tab,"Close edited Arabic slide");
-        Require(await shell.OpenDocument(output),"Reopen Arabic slide");
-        await shell.FocusTab(shell.Current);
-        await Wait(()=>NativeKeyboard.EditorFocused(shell.Current),"Focus reopened Arabic slide");
-        await SelectArabicSlideShape(shell.Current,finalText);
-        await CheckSlidePrinting(shell,shell.Current,evidence);
-        await CloseTemplate(shell,shell.Current,"Close reopened Arabic slide");
-        Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve the original bilingual presentation");
+        CheckSavedArabicSlide(source,output,extension,finalText);
+        await CloseTemplate(shell,tab,"Close edited Arabic slide " + extension);
+        Require(await shell.OpenDocument(output),"Reopen Arabic slide " + extension);
+        var reopened=shell.Current;
+        var state=await reopened.Editor.Call(new {cmd="slide_pages",tab=reopened.Id});
+        var texts=((System.Collections.IEnumerable)state["texts"]).Cast<string>().ToArray();
+        Require(texts.Length==1 && texts[0].Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
+            .SequenceEqual(new[]{finalText}),"Read the exact reopened Arabic slide text " + extension);
+        if(extension==".odp") await CheckSlidePrinting(shell,reopened,evidence);
+        await CloseTemplate(shell,reopened,"Close reopened Arabic slide " + extension);
+        Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve the original bilingual presentation " + extension);
+        Console.WriteLine("PASS Mo Arabic toolbar, undo/redo, saved formatting, close and exact native reopen: " + extension);
         if(!startArabic) await SetSheetTestLanguage(shell,false);
+    }
+
+    static void CheckSavedArabicSlide(string source,string output,string extension,string expected)
+    {
+        bool odp=extension==".odp";
+        var content=Part(output,odp ? "content.xml" : "ppt/slides/slide1.xml");
+        var paragraph=content.Descendants().Single(node=>node.Name.LocalName=="p" && node.Value==expected);
+        var prefix=paragraph.Elements().First();
+        if(!odp) {
+            foreach(string path in new[]{source,output}) {
+                var run=Part(path,"ppt/slides/slide1.xml").Descendants()
+                    .Single(node=>node.Name.LocalName=="r" && node.Value=="A");
+                Require(run.Descendants().Any(node=>node.Name.LocalName=="srgbClr" && (string)node.Attribute("val")=="157030")
+                    && run.Descendants().Any(node=>node.Name.LocalName=="latin" && (string)node.Attribute("typeface")=="Arial"),
+                    "Preserve the colored Arial prefix run in PPTX");
+            }
+            return;
+        }
+        string style=(string)prefix.Attributes().Single(attribute=>attribute.Name.LocalName=="style-name");
+        Require(prefix.Value=="A" && content.Descendants().Any(node=>node.Name.LocalName=="style" &&
+            node.Attributes().Any(attribute=>attribute.Name.LocalName=="name" && attribute.Value==style) &&
+            node.Elements().Any(properties=>properties.Attributes().Any(attribute=>attribute.Name.LocalName=="color" &&
+                attribute.Value.Equals("#157030",StringComparison.OrdinalIgnoreCase)))),
+            "Preserve the original colored prefix run in ODP");
+        Func<string,string[]> standardFonts=path=>Part(path,"styles.xml").Descendants()
+            .Single(node=>node.Name.LocalName=="style" &&
+                node.Attributes().Any(attribute=>attribute.Name.LocalName=="name" && attribute.Value=="standard"))
+            .Elements().Single(node=>node.Name.LocalName=="text-properties").Attributes()
+            .Where(attribute=>new[]{"font-name","font-name-asian","font-name-complex"}.Contains(attribute.Name.LocalName))
+            .OrderBy(attribute=>attribute.Name.LocalName).Select(attribute=>attribute.Value).ToArray();
+        string[] fonts=standardFonts(source);
+        Require(fonts.Length==3 && fonts.SequenceEqual(standardFonts(output)),"Preserve the three ODP script fonts");
     }
 
     static async Task CheckSelectedSlideText(DocumentTab tab,string expected,string message)
@@ -2782,7 +2833,8 @@ internal static class WorkspaceSmoke
                 }
                 else if (args[0].StartsWith("web-",StringComparison.Ordinal)) await CheckWriterWebRecovery(shell,args[1],args[2],args[0]);
                 else if (args[0].StartsWith("slide-case-",StringComparison.Ordinal)) await CheckArabicCloseCase(shell,args[1],args[2],args[0]);
-                else if (args[0] == "slide-arabic") await CheckArabicSlide(shell,args[1],args[2]);
+                else if (args[0] == "slide-arabic" || args[0] == "slide-arabic-pptx")
+                    await CheckArabicSlide(shell,args[1],args[2],args[0]=="slide-arabic" ? ".odp" : ".pptx");
                 else if (args[0] == "slide-close") {
                     await CheckPresentationFormats(shell,args[1],args[2]);
                     await CheckSlideStructure(shell,args[1],args[2]);

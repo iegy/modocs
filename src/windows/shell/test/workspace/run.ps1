@@ -35,7 +35,7 @@ $phases = if ($WriterOnly -and $env:MODOCS_R08_SCOPED -ceq 'true') {
 } elseif ($WebRecoveryOnly) {
     'web-docx-control','web-docx-link','web-odt-control','web-odt-link'
 } elseif ($SlideCloseOnly) {
-    'slide-case-a','slide-case-b','slide-case-c','slide-case-readback','slide-arabic','slide-close'
+    'slide-case-a','slide-case-b','slide-case-c','slide-case-readback','slide-arabic','slide-arabic-pptx','slide-close'
 } elseif ($LayoutOnly) {
     'tab-layout'
 } elseif ($WriterOnly) {

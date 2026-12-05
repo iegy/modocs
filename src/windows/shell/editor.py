@@ -695,7 +695,8 @@ class Editor:
                         kind = obj.getShapeType() if hasattr(obj, "getShapeType") else "other"
                         trace("slide-prepare", tab=tab, selection_count=count, kind=kind, state=result["state"])
                     return result
-                return edit_slide_text(doc, events, req)
+                return edit_slide_text(doc, events, req,
+                                       self.service("com.sun.star.frame.DispatchHelper"), self.toolkit)
             result = edit_arabic(doc, events, req)
             trace("arabic-" + req["action"], tab=tab, state=result["state"])
             return result

@@ -29,7 +29,7 @@ def color(shape, offset):
     return cell_range(shape, offset, offset + 1, shape.String.encode("utf-16-le")).CharColor
 
 
-def verify(desktop, dispatcher, source, output):
+def verify(desktop, dispatcher, toolkit, source, output):
     initial = "A🟦 مُهندس ۖ سَ"
     cleared = "A🟦 مهندس ۖ سَ"
     final = "A🟦 مَهندس ۖ سَ"
@@ -44,7 +44,7 @@ def verify(desktop, dispatcher, source, output):
         assert prepare_slide_text(doc, events)["text"] == shape.String
 
     def edit(action, **params):
-        return edit_slide_text(doc, events, dict(action=action, **params))
+        return edit_slide_text(doc, events, dict(action=action, **params), dispatcher, toolkit)
 
     try:
         for parent in (page, doc.DrawPages.insertNewByIndex(1)):
@@ -76,7 +76,9 @@ def verify(desktop, dispatcher, source, output):
         prefix_color, mark_color = color(shape, 0), color(shape, 5)
         doc.setModified(False)
         assert edit("slide_preview", start=4, end=10) == preview
+        history = doc.UndoManager.AllUndoActionTitles
         assert edit("slide_clear")["state"] == "ok"
+        assert doc.UndoManager.AllUndoActionTitles == ("Mo Arabic",) + history
         assert shape.String == cleared and doc.isModified()
         veto = Veto()
         doc.addCloseListener(veto)
@@ -90,9 +92,12 @@ def verify(desktop, dispatcher, source, output):
         doc.UndoManager.redo()
         assert shape.String == cleared
         prepare()
+        history = doc.UndoManager.AllUndoActionTitles
         assert edit("slide_insert", start=5, end=5, character="َ")["state"] == "ok"
+        assert doc.UndoManager.AllUndoActionTitles == ("Mo Arabic",) + history
         assert shape.String == final and color(shape, 0) == prefix_color
-        doc.storeToURL(output.as_uri(), (PropertyValue("FilterName", 0, "impress8", 0),))
+        filter_name = "impress8" if output.suffix == ".odp" else "Impress MS PowerPoint 2007 XML"
+        doc.storeToURL(output.as_uri(), (PropertyValue("FilterName", 0, filter_name, 0),))
         doc.setModified(False)
         frame = controller.Frame
         dispatcher.executeDispatch(frame, ".uno:CloseFrame", "_self", 0,
@@ -111,14 +116,17 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pipe", help="name of an existing isolated UNO pipe")
     args = parser.parse_args()
-    source = Path(__file__).resolve().parents[5] / "tests/fixtures/windows-slides/arabic-input.odp"
-    digest = sha256(source.read_bytes()).digest()
+    fixtures = Path(__file__).resolve().parents[5] / "tests/fixtures/windows-slides"
     local = uno.getComponentContext()
     resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
     ctx = resolver.resolve("uno:pipe,name=" + args.pipe + ";urp;StarOffice.ComponentContext")
     desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
     dispatcher = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.DispatchHelper", ctx)
+    toolkit = ctx.ServiceManager.createInstanceWithContext("com.sun.star.awt.Toolkit", ctx)
     with TemporaryDirectory() as folder:
-        verify(desktop, dispatcher, source, Path(folder) / "edited.odp")
-    assert sha256(source.read_bytes()).digest() == digest
-    print("PASS selection, stale guards, cancelled preview, scoped clear, veto, undo/redo, insert, close and reopen")
+        for ext in (".odp", ".pptx"):
+            source = fixtures / ("arabic-input" + ext)
+            digest = sha256(source.read_bytes()).digest()
+            verify(desktop, dispatcher, toolkit, source, Path(folder) / ("edited" + ext))
+            assert sha256(source.read_bytes()).digest() == digest
+            print(f"PASS {ext}: stale selection, cancel, clear, native undo/redo, insert, close and reopen")

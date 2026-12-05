@@ -1,10 +1,11 @@
 """Mo Arabic for a selected Impress text or notes shape."""
-import unohelper
-from com.sun.star.document import XUndoAction
-from com.sun.star.util import XCloseListener
+from bisect import bisect_right
+
+import uno
+from com.sun.star.beans import PropertyValue
 
 from editor_trace import trace
-from arabic_tools import CHARACTERS, HARAKAT, cell_range, clearable_runs, clear_marks
+from arabic_tools import CHARACTERS, HARAKAT, cell_range, clearable_runs, clear_marks, grouped
 
 
 def selected_shape(doc):
@@ -14,7 +15,8 @@ def selected_shape(doc):
             return None
         shape = shape.getByIndex(0)
     if not hasattr(shape, "getShapeType") or shape.getShapeType() not in {
-            "com.sun.star.drawing.TextShape", "com.sun.star.presentation.TitleTextShape",
+            "com.sun.star.drawing.TextShape", "com.sun.star.drawing.CustomShape",
+            "com.sun.star.presentation.TitleTextShape",
             "com.sun.star.presentation.SubtitleShape", "com.sun.star.presentation.OutlinerShape",
             "com.sun.star.presentation.NotesShape"}:
         return None
@@ -51,77 +53,88 @@ def prepare_slide_text(doc, events):
     return {"state": "text", "text": text, "address": shape.Name or ""}
 
 
-def direct_character_properties(cursor):
-    names = tuple(prop.Name for prop in cursor.getPropertySetInfo().Properties
-                  if prop.Name.startswith("Char") and not prop.Attributes & 16)
-    return tuple((name, cursor.getPropertyValue(name)) for name, state in
-                 zip(names, cursor.getPropertyStates(names)) if state.value == "DIRECT_VALUE")
+def accessible_children(node):
+    for index in range(node.AccessibleChildCount):
+        yield node.getAccessibleChild(index).AccessibleContext
 
 
-class SlideHistoryCloseListener(unohelper.Base, XCloseListener):
-    def queryClosing(self, event, ownership):
-        pass
-
-    def notifyClosing(self, event):
-        # All close vetoes have passed. Release the controller's undo actions
-        # while their native shapes and the document undo manager are alive.
-        trace("slide-history-close-enter")
-        event.Source.UndoManager.clear()
-        trace("slide-history-close-return")
-
-    def disposing(self, event):
-        pass
+def accessible_descendants(node):
+    yield node
+    for child in accessible_children(node):
+        yield from accessible_descendants(child)
 
 
-class SlideTextUndo(unohelper.Base, XUndoAction):
-    """Store character deltas because UNO shape text writes have no native undo entry."""
+def apply_native_changes(frame, before, changes):
+    root = frame.ComponentWindow.getProperty("XAccessible").AccessibleContext
+    presentation = uno.getConstantByName("com.sun.star.accessibility.AccessibleRole.DOCUMENT_PRESENTATION")
+    paragraph = uno.getConstantByName("com.sun.star.accessibility.AccessibleRole.PARAGRAPH")
+    selected = uno.getConstantByName("com.sun.star.accessibility.AccessibleStateType.SELECTED")
+    lines = before.split("\n")
+    matches = []
+    for canvas in accessible_descendants(root):
+        if canvas.AccessibleRole != presentation:
+            continue
+        for node in accessible_descendants(canvas):
+            if not node.AccessibleStateSet & selected:
+                continue
+            paragraphs = [child for child in accessible_children(node) if child.AccessibleRole == paragraph]
+            if [child.Text for child in paragraphs] == lines:
+                matches.append(paragraphs)
+    if len(matches) != 1:
+        return False
 
-    def __init__(self, shape, before, after, characters, removing):
-        self.shape = shape
-        self.before = before
-        self.after = after
-        self.characters = characters
-        self.removing = removing
+    paragraphs = matches[0]
+    starts, offset = [], 0
+    for line in lines:
+        starts.append(offset)
+        offset += len(line.encode("utf-16-le")) // 2 + 1
+    ranges = []
+    for offset, removed, inserted in changes:
+        index = bisect_right(starts, offset) - 1
+        start = offset - starts[index]
+        end = start + len(removed)
+        text = paragraphs[index]
+        if text.getTextRange(start, end) != removed:
+            return False
+        ranges.append((text, start, end, inserted))
 
-    @property
-    def Title(self):
-        return "Mo Arabic"
+    # Outliner offsets are UTF-16. Editing from the end keeps earlier
+    # offsets and leaves the formatting of every unedited character intact.
+    for text, start, end, inserted in reversed(ranges):
+        applied = text.deleteText(start, end) if start != end else text.insertText(inserted, start)
+        if not applied:
+            raise RuntimeError("Impress did not apply the selected text edit")
+    return True
 
-    def change(self, expected, remove):
-        if self.shape.String != expected:
-            raise ValueError("Slide text changed since the undo operation was recorded")
-        characters = reversed(self.characters) if remove else self.characters
-        completed = []
-        try:
-            for character in characters:
-                self.replace(character, remove)
-                completed.append(character)
-        except Exception:
-            for character in reversed(completed):
-                self.replace(character, not remove)
-            raise
 
-    def replace(self, edit, remove):
-        offset, character, properties = edit
-        encoded = self.shape.String.encode("utf-16-le")
-        cursor = cell_range(self.shape, offset, offset + int(remove), encoded)
-        if remove and cursor.String != character:
-            raise ValueError("Slide text selection changed")
-        self.shape.insertString(cursor, "" if remove else character, remove)
-        if not remove and properties:
-            restored = cell_range(self.shape, offset, offset + 1, self.shape.String.encode("utf-16-le"))
+def edit_native_text(doc, shape, before, after, changes, dispatcher, toolkit):
+    frame = doc.CurrentController.Frame
+    manager = doc.UndoManager
+    title = "Mo Arabic"
+
+    def dispatch(command):
+        dispatcher.executeDispatch(frame, ".uno:" + command, "_self", 0,
+                                   (PropertyValue("OnMainThread", 0, True, 0),))
+        toolkit.reschedule()
+        toolkit.waitUntilAllIdlesDispatched()
+
+    try:
+        with grouped(doc, title):
+            dispatch("Text")
             try:
-                names, values = zip(*properties)
-                restored.setPropertyValues(names, values)
-            except Exception:
-                self.shape.insertString(restored, "", True)
-                raise
-
-    def undo(self):
-        self.change(self.after, not self.removing)
-
-    def redo(self):
-        self.change(self.before, self.removing)
+                applied = apply_native_changes(frame, before, changes)
+            finally:
+                # Leaving text edit commits the Outliner's native undo action.
+                dispatch("SelectObject")
+        if not applied:
+            return False
+        if shape.String != after or not manager.isUndoPossible() or manager.CurrentUndoActionTitle != title:
+            raise RuntimeError("Impress did not commit the selected text edit with native undo")
+    except Exception:
+        if shape.String != before and manager.isUndoPossible() and manager.CurrentUndoActionTitle == title:
+            manager.undo()
+        raise
+    return True
 
 
 def notes_shape(page):
@@ -157,7 +170,7 @@ def copy_notes_format(source, target):
     inserted.setPropertyValues(faces, original_text.getPropertyValues(faces))
 
 
-def edit_slide_text(doc, events, req):
+def edit_slide_text(doc, events, req, dispatcher, toolkit):
     shape = selected_shape(doc)
     stored = getattr(events, "slide_edit", None)
     if shape is None or stored is None:
@@ -195,7 +208,7 @@ def edit_slide_text(doc, events, req):
         if len(encoded) >= 65534:
             return {"state": "limit"}
         updated = character
-        characters = [(start, character, ())]
+        changes = [(start, "", character)]
     else:
         updated = clear_marks(selected)
         count = len(selected) - len(updated)
@@ -208,24 +221,17 @@ def edit_slide_text(doc, events, req):
             return {"state": "ok", "sample": updated[:100], "count": count}
         if action != "slide_clear":
             raise ValueError("Unknown slide text operation")
-        characters, offset = [], start
+        changes, offset = [], start
         for character in selected:
             if character in HARAKAT:
-                cursor = cell_range(shape, offset, offset + 1, encoded)
-                characters.append((offset, character, direct_character_properties(cursor)))
+                changes.append((offset, character, ""))
             offset += len(character.encode("utf-16-le")) // 2
     after = (encoded[:start * 2] + updated.encode("utf-16-le") + encoded[end * 2:]).decode("utf-16-le")
-    entry = SlideTextUndo(shape, before, after, characters, action == "slide_clear")
-    if not getattr(events, "slide_history_listener", None):
-        listener = SlideHistoryCloseListener()
-        doc.addCloseListener(listener)
-        events.slide_history_listener = listener
-    entry.redo()
-    try:
-        doc.UndoManager.addUndoAction(entry)
-    except Exception:
-        entry.undo()
-        raise
-    doc.setModified(True)
     events.slide_edit = None
+    if not edit_native_text(doc, shape, before, after, changes, dispatcher, toolkit):
+        trace("slide-edit-native-context", action=action)
+        return {"state": "changed"}
+    if not doc.isModified():
+        doc.setModified(True)
+    trace("slide-edit-native-commit", action=action, undo_depth=len(doc.UndoManager.AllUndoActionTitles))
     return {"state": "ok"}
