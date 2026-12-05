@@ -29,7 +29,8 @@ $fixture = (New-Item -ItemType Directory "$Evidence/fixtures").FullName
 $os | Select-Object Caption,BuildNumber,OSArchitecture,TotalVisibleMemorySize,FreePhysicalMemory | ConvertTo-Json > "$Evidence/os.json"
 $cpu | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors | ConvertTo-Json > "$Evidence/cpu.json"
 Get-FileHash -LiteralPath @($versions.Values) | Select-Object Path,Hash | ConvertTo-Json > "$Evidence/packages.json"
-$work = Join-Path (Split-Path -Parent $Evidence) "opening-apps-$([guid]::NewGuid())"
+# Keep the extracted controller/cache path under the .NET Framework path limit.
+$work = Join-Path (Split-Path -Parent $Evidence) "m-$([guid]::NewGuid().ToString('N').Substring(0,8))"
 $probeSource = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'OpeningProbe.cs')).Path
 $keyboardSource = (Resolve-Path -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'NativeKeyboard.cs')).Path
 foreach ($version in $versions.Keys) {
