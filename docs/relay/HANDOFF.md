@@ -4,7 +4,13 @@
 
 [Issue #5](https://github.com/iegy/modocs/issues/5) is the technical director's official channel. Review it at every continuation point and before starting a new phase. The [owner instruction](https://github.com/iegy/modocs/issues/5#issuecomment-7424115987) approved R10 after [PR #19](https://github.com/iegy/modocs/pull/19) merged at verified develop `ade10da36921b63dfd7ada75d2a4ff3a83a1bd07`. Work on `feature/r10-mo-slides` targeting develop. Keep R10 open until independent packaged evidence supports review. Only the owner may approve integration and R11.
 
-### Independent review follow-up
+### Current Windows acceptance
+
+The latest application change is 2004a549af60a657412209cfee7db9d9a97a1bc0. Check the focused `writer-web-recovery` and `slide-close-diagnostics` results in run 47465216615, then compare `packaged-server-smoke` on the same package hashes. On a slide failure, read each distribution’s scenario log and native selection/menu trace alongside the passing control. On success check the independent XML, PDF, print, performance and standalone artifact jobs before posting the two owner downloads. Preserve draft PR #20. [Current Windows run](https://github.com/iegy/modocs/actions/runs/47465216615) · [Confirmed Writer fix in Issue #5](https://github.com/iegy/modocs/issues/5#issuecomment-7429879583)
+
+The mixed Setup and Portable logs in artifact 15909855025 reproduced the focused picker refusal at clear/cancel on tab 13, with native focus and no Busy flag. Both compare to isolated tab 1 on identical package hashes. The same Portable package completed slide duplication and clean close on replay (15908423424). The independent Writer inspection job 145500748872 passed. Awaiting the matching 2004a54 packaged scenarios. [Mixed desktop](https://github.com/iegy/modocs/actions/runs/47464168816/artifacts/15909855025) · [Focused and mixed evidence](evidence/r10/windows-arabic-picker/)
+
+### Independent review follow-up history
 
 Owner review 7429602191: new packaged Writer control and web-link cases for DOCX/ODT in both Setup and Portable. Check writer-web-recovery on the unchanged 9fd0dc0 package. Inspect saved/reopened files, native PDF link annotations, distinct last-edit text in DPAPI recovery and original bytes. No product change in this checkpoint.
 
