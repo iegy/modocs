@@ -16,3 +16,14 @@ The first candidate exposed the Home command and deferred mirroring after the cl
 The `229bd09` package completed the no-switch control in all eight cases. The four Arabic-start cases passed through restart. The four English-start cases completed the Home, Writer and Calc switches, then timed out closing Calc. The shell had already received the native close reply and released the editor. Its workspace refresh had yet to finish. The next diagnostic samples the UI stack and tracks the tab header, document surface and Home controls on those same package bytes. [Close watchdog and switch traces](https://github.com/iegy/modocs/actions/runs/47551188376/artifacts/15946277681)
 
 The stack on the same bytes places the UI in `Application.ThreadContext.OnThreadException` and its modal dialog. `DocumentHost.Remove` disposed the hosted header, causing `SetParent`, `ToolStrip.SetVisibleCore`, `ClearAllSelectionsExcept` and synchronous painting. The label still referred to the bitmap that `Remove` had already disposed. The header now clears the image before unparenting and disposes the bitmap after teardown. The test reports WinForms exceptions directly, bypassing the diagnostic dialog. [Sampled UI stack and control events](https://github.com/iegy/modocs/actions/runs/47553013990/artifacts/15946008922)
+
+## Corrected package
+
+Product `4ea15a6243cf77fb810838a878e3a4dbdc502b1f` passed all eight Setup and Portable cases on Windows Server 2025 Datacenter x64, build 26100. The verifier starts independently in Arabic and English for each distribution and memory policy. It completed 88 actual pointer switches from Home, Writer, Calc, Impress and a dirty multi-tab workspace, with the original tab order, active page, embedded frames and source files intact. The close after switching Calc back to English completed in all four previously failing cases.
+
+An independent parse of the evidence counted all 88 click callbacks before the first direction change, eight restart checks and eight saved DOCX copies containing the live Writer edit. The 88 measured switch intervals ranged from 112 to 406 ms on this host. Native Windows 10 confirmation remains open. [Desktop job](https://github.com/iegy/modocs/actions/runs/47553460418/job/145779885052) · [Traces, saved copies and package hashes](https://github.com/iegy/modocs/actions/runs/47553460418/artifacts/15946308814)
+
+| Package | SHA-256 recorded by the language job |
+| --- | --- |
+| Setup EXE | `b70f2d79bda882baa1e0b5205bc1752ed76168adfad4a0aee2b9e7c1c66855e3` |
+| Portable ZIP | `995ab5bc520f1ffeaa714402ebda034cc9fafd7c749365db9c2db91466a7d852` |
