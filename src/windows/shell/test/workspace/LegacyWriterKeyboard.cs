@@ -38,7 +38,10 @@ internal sealed class LegacyWriterKeyboard {
             throw new InvalidOperationException("Native Writer must own the keyboard");
         IntPtr original=GetKeyboardLayout(thread);
         try {
-            await SelectLayout(window,thread,layout);
+            if (GetKeyboardLayout(thread)!=layout) {
+                RequestLayout(window,layout);
+                await WaitForLayout(thread,layout);
+            }
             foreach (char character in text) {
                 if (!NativeKeyboard.EditorFocused(tab) || GetKeyboardLayout(thread)!=layout)
                     throw new InvalidOperationException("Writer lost the expected keyboard layout or focus");
@@ -46,15 +49,18 @@ internal sealed class LegacyWriterKeyboard {
                 await Task.Delay(35);
             }
         } finally {
-            await SelectLayout(window,thread,original);
+            if (GetKeyboardLayout(thread)!=original) RequestLayout(window,original);
         }
+        await WaitForLayout(thread,original);
     }
 
-    static async Task SelectLayout(IntPtr window,uint thread,IntPtr layout) {
+    static void RequestLayout(IntPtr window,IntPtr layout) {
         const uint inputLanguageChangeRequest = 0x0050;
-        if (GetKeyboardLayout(thread)==layout) return;
         if (!PostMessage(window,inputLanguageChangeRequest,IntPtr.Zero,layout))
             throw new InvalidOperationException("Request the native Writer keyboard layout");
+    }
+
+    static async Task WaitForLayout(uint thread,IntPtr layout) {
         for (int attempt=0;attempt<100;attempt++) {
             if (GetKeyboardLayout(thread)==layout) return;
             await Task.Delay(20);
