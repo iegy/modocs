@@ -1341,6 +1341,57 @@ internal static class WorkspaceSmoke
         return body.Descendants(text+"p").Select(p=>p.Value).ToArray();
     }
 
+    static async Task<string> ReadLegacyWriter(DocumentTab tab,string evidence,string fixtures,string stage) {
+        var text=await RunNativeModelProbe(tab,fixtures,"writer_native_read.py",
+            stage);
+        string body=new System.Text.UTF8Encoding(false,true).GetString(Convert.FromBase64String(text.Trim()));
+        File.WriteAllText(Path.Combine(evidence,stage+".txt"),body);
+        Console.WriteLine("{0}: {1}",stage,String.Join(" ",body.Select(ch=>((int)ch).ToString("X4"))));
+        return body.Replace("\r\n","\n");
+    }
+
+    static async Task CheckLegacyWriterStages(Shell shell,string evidence,string fixtures,string format) {
+        bool rtf=format=="rtf";
+        string name=rtf ? "RTF" : "DOC";
+        string first="Mo Writer "+name+"\r\n"+(rtf ? "مُستند عربي" : "مُستند وورد عربي");
+        string edit=rtf ? "تعديل محفوظ" : "تعديل وورد محفوظ";
+        string expected=first.Replace("\r\n","\n");
+        string source=Path.Combine(evidence,"writer-ar."+format);
+        string copy=Path.Combine(evidence,"writer-edited."+format);
+        var tab=await CreateWriter(shell,format,rtf ? "تنسيق نص منسّق (.rtf)" : "مستند وورد ٩٧–٢٠٠٣ (.doc)");
+        await TypeWriter(shell,tab,first);
+        string typed=await ReadLegacyWriter(tab,evidence,fixtures,"01-typed");
+        await Wait(()=>!tab.Busy,"Writer ready for its first save");
+        Require(await shell.SaveDocument(tab,source),"Save the initial "+name+" "+shell.LastError);
+        byte[] original=File.ReadAllBytes(source);
+        string richEdit=null;
+        if(rtf) {
+            using(var reader=new RichTextBox()) {
+                reader.LoadFile(source,RichTextBoxStreamType.RichText);
+                richEdit=reader.Text.Replace("\r\n","\n").TrimEnd('\n');
+                File.WriteAllText(Path.Combine(evidence,"02-saved-richedit.txt"),richEdit);
+            }
+        }
+        await CloseTemplate(shell,tab,"Close initial "+name);
+        Require(await shell.OpenDocument(source),"Reopen the initial "+name+" "+shell.LastError);
+        tab=shell.Current;
+        string reopened=await ReadLegacyWriter(tab,evidence,fixtures,"03-reopened");
+        await TypeWriter(shell,tab,edit,true);
+        string edited=await ReadLegacyWriter(tab,evidence,fixtures,"04-edited");
+        await Wait(()=>!tab.Busy,"Writer ready to save the edit");
+        Require(await shell.SaveDocument(tab,copy),"Save the edited copy "+name+" "+shell.LastError);
+        await CloseTemplate(shell,tab,"Close edited "+name);
+        Require(await shell.OpenDocument(copy),"Reopen the edited "+name+" "+shell.LastError);
+        string final=await ReadLegacyWriter(shell.Current,evidence,fixtures,"05-edited-reopened");
+        await CloseTemplate(shell,shell.Current,"Close verified "+name);
+        Require(original.SequenceEqual(File.ReadAllBytes(source)),"Protect the initial "+name+" bytes");
+        Console.WriteLine("{0}: typed={1}, RichEdit={2}, reopened={3}, edited={4}, editedReopened={5}",
+            name,typed==expected,rtf ? (richEdit==expected).ToString() : "see independent DOC inspection",
+            reopened==expected,edited==expected+"\n"+edit,final==expected+"\n"+edit);
+        Require(typed==expected && (!rtf || richEdit==expected) && reopened==expected &&
+            edited==expected+"\n"+edit && final==expected+"\n"+edit,"Exact Arabic round trip in "+name);
+    }
+
     static async Task CheckRtf(Shell shell, string evidence) {
         var tab=await CreateWriter(shell,"rtf","تنسيق نص منسّق (.rtf)");
         const string first="Mo Writer RTF\r\nمُستند عربي";
@@ -2595,7 +2646,7 @@ internal static class WorkspaceSmoke
         Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve the original legacy presentation");
     }
 
-    static async Task NativeSlideControl(DocumentTab tab,string fixtures,string operation)
+    static async Task<string> RunNativeModelProbe(DocumentTab tab,string fixtures,string scriptName,string argument)
     {
         string program=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"runtime","program");
         string home=Directory.GetDirectories(program,"python-core-*").Single();
@@ -2616,10 +2667,10 @@ internal static class WorkspaceSmoke
                 pid=(uint)proc["ParentProcessId"];
             }
         }
-        Require(pipe!=null,"Locate the selected embedded Impress connection");
-        string script=Path.GetFullPath(Path.Combine(fixtures,"..","..","..","src","windows","shell","test","workspace","slide_native_control.py"));
+        Require(pipe!=null,"Locate the selected embedded Office connection");
+        string script=Path.GetFullPath(Path.Combine(fixtures,"..","..","..","src","windows","shell","test","workspace",scriptName));
         var start=new ProcessStartInfo(Path.Combine(home,"bin","python.exe"),
-            "-B -s \""+script+"\" "+pipe+" "+tab.Id+" "+operation) {
+            "-B -s \""+script+"\" "+pipe+" "+tab.Id+" \""+argument+"\"") {
             WorkingDirectory=program,UseShellExecute=false,CreateNoWindow=true,
             RedirectStandardOutput=true,RedirectStandardError=true
         };
@@ -2632,11 +2683,16 @@ internal static class WorkspaceSmoke
         using(var probe=Process.Start(start)) {
             var output=probe.StandardOutput.ReadToEndAsync();
             var error=probe.StandardError.ReadToEndAsync();
-            await Wait(()=>probe.HasExited,"Complete the native Impress control",30000);
-            Console.Write(await output);
+            try { await Wait(()=>probe.HasExited,"Complete the native model probe",30000); }
+            finally { if(!probe.HasExited) probe.Kill(); }
             Console.Error.Write(await error);
-            Require(probe.ExitCode==0,"Native text edit and undo entry");
+            Require(probe.ExitCode==0,"Native model probe "+scriptName);
+            return await output;
         }
+    }
+
+    static async Task NativeSlideControl(DocumentTab tab,string fixtures,string operation) {
+        Console.Write(await RunNativeModelProbe(tab,fixtures,"slide_native_control.py",operation));
     }
 
     static async Task CheckArabicCloseCase(Shell shell,string evidence,string fixtures,string phase)
@@ -2922,6 +2978,21 @@ internal static class WorkspaceSmoke
                         await CloseTemplate(shell, shell.Current, "Immediate close " + (i + 1));
                     }
                     Console.WriteLine("PASS {0} immediate reopen/close cycles in {1}", cycles, args[0]);
+                } else if (args[0].StartsWith("writer-legacy-",StringComparison.Ordinal)) {
+                    if (args[0]=="writer-legacy-after-mixed") {
+                        var mixed=Directory.CreateDirectory(Path.Combine(args[1],"mixed")).FullName;
+                        await Mixed(shell,mixed,args[2]);
+                    }
+                    await SetOptions(shell,false,true,false,false);
+                    var formats=args[0]=="writer-legacy-after-mixed" ? new[]{"rtf","doc"} :
+                        new[]{args[0].Substring("writer-legacy-".Length)};
+                    var failures=new List<string>();
+                    foreach(string format in formats) {
+                        var folder=Directory.CreateDirectory(Path.Combine(args[1],format)).FullName;
+                        try { await CheckLegacyWriterStages(shell,folder,args[2],format); }
+                        catch(Exception ex) { failures.Add(format+": "+ex.Message); }
+                    }
+                    Require(failures.Count==0,String.Join(Environment.NewLine,failures));
                 } else if (args[0].StartsWith("writer-",StringComparison.Ordinal)) {
                     await SetOptions(shell,false,true,false,false);
                     if(args[0]=="writer-odt") await CheckOdt(shell,args[1]);

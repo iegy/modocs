@@ -4,6 +4,10 @@
 
 [Issue #5](https://github.com/iegy/modocs/issues/5) is the technical director's official channel. Review it at every continuation point and before starting a new phase. The [owner instruction](https://github.com/iegy/modocs/issues/5#issuecomment-7424115987) approved R10 after [PR #19](https://github.com/iegy/modocs/pull/19) merged at verified develop `ade10da36921b63dfd7ada75d2a4ff3a83a1bd07`. Work on `feature/r10-mo-slides` targeting develop. Keep R10 open until independent packaged evidence supports review. Only the owner may approve integration and R11.
 
+### R10 legacy Writer isolation
+
+Resumed from verified branch and draft PR head `a56cf98` per the [latest owner instructions](https://github.com/iegy/modocs/issues/5#issuecomment-7440817931). The focused Windows job compares the native Writer model immediately after real keyboard input, the first saved RTF via RichEdit, and native reopen of both the initial and edited RTF/DOC. It tests Setup and Portable in Standard mode, alone and in the same shell after the existing 100-cycle mixed scenario. A separate Linux job decodes each persisted file and compares literal Unicode. Record the tested package digests and the first stage that differs before changing the product.
+
 ### R10 owner workstation feedback
 
 The owner reported slow opening and creation of blank documents on Windows 10, particularly Calc and Impress. DOCX was relatively responsive. The owner also reported the close button away from its tab and estimated 10–15% untranslated controls or descriptions in Arabic. These are observations from the owner's use of product `7f7857a`. The report does not enumerate the cases tested. [Owner feedback](https://github.com/iegy/modocs/issues/5#issuecomment-7432527584)

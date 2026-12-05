@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Evidence, [switch]$TemplateOnly, [switch]$MixedOnly, [switch]$WriterOnly, [switch]$LayoutOnly, [switch]$SheetsOnly, [switch]$SlideCloseOnly, [switch]$WebRecoveryOnly)
+param([Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Evidence, [switch]$TemplateOnly, [switch]$MixedOnly, [switch]$WriterOnly, [switch]$LayoutOnly, [switch]$SheetsOnly, [switch]$SlideCloseOnly, [switch]$WebRecoveryOnly, [switch]$LegacyWriterProbe)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 New-Item -ItemType Directory -Force $Evidence | Out-Null
@@ -30,6 +30,8 @@ $fixtures = (Resolve-Path "$PSScriptRoot/../../../../../tests/fixtures/windows-e
 $phases = if ($WriterOnly -and $env:MODOCS_R08_SCOPED -ceq 'true') {
     # Editing and image insertion passed on both distributions. Isolate the preview rendering change.
     'writer-print'
+} elseif ($LegacyWriterProbe) {
+    'writer-legacy-rtf','writer-legacy-doc','writer-legacy-after-mixed'
 } elseif ($SheetsOnly) {
     'sheets'
 } elseif ($WebRecoveryOnly) {
@@ -51,19 +53,19 @@ $previousTrace = $env:MODOCS_GUI_DIAGNOSTICS
 $failed = @()
 try {
     foreach ($phase in $phases) {
-        $folder = if ($WriterOnly -or $WebRecoveryOnly -or $SlideCloseOnly) {
+        $folder = if ($WriterOnly -or $WebRecoveryOnly -or $SlideCloseOnly -or $LegacyWriterProbe) {
             (New-Item -ItemType Directory -Path (Join-Path $Evidence $phase)).FullName
         } else { $Evidence }
         if ($phase -eq 'immediate-close') { Remove-Item Env:MODOCS_GUI_DIAGNOSTICS -ErrorAction SilentlyContinue }
         else { $env:MODOCS_GUI_DIAGNOSTICS = $folder }
         $started = Get-Date
         $process = Start-Process $runner -ArgumentList "$phase `"$folder`" `"$fixtures`"" -NoNewWindow -PassThru -RedirectStandardOutput "$folder/$phase.log" -RedirectStandardError "$folder/$phase-error.log"
-        $completed = $process.WaitForExit($(if ($MixedOnly) { 300000 } else { 150000 }))
+        $completed = $process.WaitForExit($(if ($MixedOnly -or $phase -eq 'writer-legacy-after-mixed') { 360000 } else { 150000 }))
         if (!$completed) { $process.Kill($true); $process.WaitForExit() }
         if (Test-Path "$folder/engine.jsonl") { Get-Content "$folder/engine.jsonl" }
         Get-Content "$folder/$phase.log","$folder/$phase-error.log"
         if (!$completed) {
-            if (!$WriterOnly -and !$WebRecoveryOnly -and !$SlideCloseOnly) { throw "$phase timed out" }
+            if (!$WriterOnly -and !$WebRecoveryOnly -and !$SlideCloseOnly -and !$LegacyWriterProbe) { throw "$phase timed out" }
             $failed += "$phase timed out"
             continue
         }
@@ -77,7 +79,7 @@ try {
                         Tee-Object -Append "$folder/native-error.log"
                 }
             }
-            if (!$WriterOnly -and !$WebRecoveryOnly -and !$SlideCloseOnly) { throw "$phase failed ($($process.ExitCode))" }
+            if (!$WriterOnly -and !$WebRecoveryOnly -and !$SlideCloseOnly -and !$LegacyWriterProbe) { throw "$phase failed ($($process.ExitCode))" }
             $failed += "$phase exited $($process.ExitCode)"
         }
     }
