@@ -493,7 +493,8 @@
         "Added an exact-package legacy Writer diagnostic for real keyboard input, first save, native reopen and independent RTF/DOC readback. It runs Setup and Portable in Standard mode standalone and after the mixed scenario. Product changes and cause await the Windows stages.",
         "Windows run 47539282138 reuses the exact c9ca2d2 bundle and passed inline close plus Arabic locale on Setup and Portable. The new opening probe pins c9ca2d2 for same-host comparisons, measures process creation and UNO readiness separately, verifies package hashes, and documents the Windows 10 command. New measurements and Writer isolation results are pending.",
         "Focused job 145733718219 on exact c9ca2d2 passed the standalone RTF and DOC keyboard, saved and reopened stages in Setup and Portable. Earlier mixed preconditions blocked the same-shell cases. Reuse the existing 100-cycle workload directly in the diagnostic and add cold RTF repetitions. Full regression still runs the original feature and watchdog checks.",
-        "Opening probe job 145735242724 stopped before sampling on the .NET Framework path limit. Shortened the temporary extracted application path and will verify a new run on the same baseline package."
+        "Opening probe job 145735242724 stopped before sampling on the .NET Framework path limit. Shortened the temporary extracted application path and will verify a new run on the same baseline package.",
+        "The detailed startup benchmark pairs the archived owner-reviewed 7f7857a and c9ca2d2 Portable packages on one Windows runner when current binaries are unchanged. New product packages are paired with c9ca2d2."
       ],
       "blocker": null
     },

@@ -236,6 +236,13 @@ jobs:
           run-id: ${{ needs.inputs.outputs.package_run || github.run_id }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/r10-opening/after
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: needs.inputs.outputs.package_run == '47485733703'
+        with:
+          artifact-ids: 15912444210
+          run-id: 47473057619
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/r10-opening/reviewed
       - name: Measure blank document opening, activation and first edit
         run: |
           $root = "$env:RUNNER_TEMP/r10-opening"
@@ -248,6 +255,12 @@ jobs:
             if ($check.Count -ne 1) { throw 'Candidate Portable hash missing from its package manifest' }
             $argsForProbe.Candidate = $candidate.FullName
             $argsForProbe.CandidateSha256 = $check[0].Substring(0,64)
+          } elseif (Test-Path "$root/reviewed") {
+            $reviewed = Get-ChildItem "$root/reviewed" -Recurse -File -Filter MoDocs-portable-x64.zip | Select-Object -First 1
+            $argsForProbe.Baseline = $reviewed.FullName
+            $argsForProbe.BaselineSha256 = 'cc6a71849617b71ab712a043e0ef296caf847f6f5e79ee7317b09e99309ec9c0'
+            $argsForProbe.Candidate = $baseline.FullName
+            $argsForProbe.CandidateSha256 = 'afc4e861a388a03e11378425880b009ed7ed0584ce12194a3df56a772ca0e4fe'
           }
           ./src/windows/shell/test/workspace/opening-probe.ps1 @argsForProbe
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
