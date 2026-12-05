@@ -4,6 +4,10 @@
 
 [Issue #5](https://github.com/iegy/modocs/issues/5) is the technical director's official channel. Review it at every continuation point and before starting a new phase. The [owner instruction](https://github.com/iegy/modocs/issues/5#issuecomment-7424115987) approved R10 after [PR #19](https://github.com/iegy/modocs/pull/19) merged at verified develop `ade10da36921b63dfd7ada75d2a4ff3a83a1bd07`. Work on `feature/r10-mo-slides` targeting develop. Keep R10 open until independent packaged evidence supports review. Only the owner may approve integration and R11.
 
+### Packaged Arabic preview investigation · 5 December 2026
+
+On application `6d85bad`, Setup and Portable both selected the six UTF-16 units starting at 4 and stopped before the first removal confirmation. The corresponding engine events (Setup PID 4292 and Portable PID 4168) both reported `slide-edit-stale` for `slide_preview`, with `same_shape=false`, `same_text=true`, and generation 0 at preparation and preview. Neither reached the native cursor offset check. Both structural slide tests and the independent Writer link checks passed. The mixed desktop comparison is in progress on the same package artifact, ID 15909854754. [Focused job](https://github.com/iegy/modocs/actions/runs/47466687450/job/145507784496) · [Paired GUI and engine traces](https://github.com/iegy/modocs/actions/runs/47466687450/artifacts/15910450919) · [Mixed desktop](https://github.com/iegy/modocs/actions/runs/47466687450/job/145507784554)
+
 ### Operator handoff · 5 December 2026
 
 The latest application revision is `6d85badb0645427fff9dc1403969b01fc64b4d08`. It captures the selected UTF-16 range before the picker closes. Its 50 local tests and relay validation passed. The matching Windows run was building at handoff. PR #20 remains draft for owner review. [Current Windows run](https://github.com/iegy/modocs/actions/runs/47466687450)
