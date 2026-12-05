@@ -162,21 +162,8 @@ internal sealed class WorkspaceStripRenderer : ToolStripSystemRenderer
     protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e)
     {
         var tab=e.Item as DocumentTabButton;
-        if (tab!=null && !(e.ToolStrip is ToolStripDropDown)) {
-            bool highlighted=Highlighted(tab);
-            bool filled=tab.Checked || (SystemInformation.HighContrast && highlighted);
-            var bounds=new Rectangle(0,0,e.Item.Width-1,e.Item.Height-1);
-            using(var path=Rounded(bounds,7))
-            using(var fill=new SolidBrush(filled ? selectedSurface : menuSurface))
-            using(var outline=new Pen(filled ? selectedInk : menuInk)) {
-                var mode=e.Graphics.SmoothingMode;
-                e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
-                e.Graphics.FillPath(fill,path);
-                if (highlighted) e.Graphics.DrawPath(outline,path);
-                e.Graphics.SmoothingMode=mode;
-            }
-        }
-        else if (Highlighted(e.Item))
+        if (tab!=null && tab.Checked) return;
+        if (Highlighted(e.Item))
             PaintHighlight(e);
         else base.OnRenderButtonBackground(e);
     }
@@ -194,6 +181,20 @@ internal sealed class WorkspaceStripRenderer : ToolStripSystemRenderer
     {
         if(e.ToolStrip is ToolStripDropDown) {
             using(var brush=new SolidBrush(menuSurface)) e.Graphics.FillRectangle(brush,e.AffectedBounds);
+        } else if(e.ToolStrip is DocumentTabStrip && e.ToolStrip.Items.Count>0) {
+            base.OnRenderToolStripBackground(e);
+            var tab=(DocumentTabButton)e.ToolStrip.Items[0];
+            var bounds=new Rectangle(0,0,e.ToolStrip.Width-1,e.ToolStrip.Height-1);
+            Color outline=tab.Checked ? selectedInk : SystemInformation.HighContrast ? menuInk : Color.FromArgb(60,menuInk);
+            using(var path=Rounded(bounds,7))
+            using(var fill=new SolidBrush(tab.Checked ? selectedSurface : menuSurface))
+            using(var pen=new Pen(outline)) {
+                var mode=e.Graphics.SmoothingMode;
+                e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
+                e.Graphics.FillPath(fill,path);
+                e.Graphics.DrawPath(pen,path);
+                e.Graphics.SmoothingMode=mode;
+            }
         } else base.OnRenderToolStripBackground(e);
     }
     protected override void OnRenderImageMargin(ToolStripRenderEventArgs e)
@@ -341,8 +342,7 @@ internal sealed partial class Shell
         if(tools.OverflowButton.HasDropDownItems) tools.OverflowButton.DropDown.Renderer=workspaceRenderer;
         tabs.BackColor=Canvas;
         foreach (var page in tabs.Pages) page.BackColor=page.Surface.BackColor=Canvas;
-        tabs.UpdateHeaders(dir,Card,Ink,highContrast ? SystemColors.Highlight : theme.Selection(dark),
-            highContrast ? SystemColors.HighlightText : Ink,L("Open documents"),verticalTabs,TabLabel("pinned"),
+        tabs.UpdateHeaders(dir,Card,Ink,highContrast ? SystemColors.HighlightText : Ink,L("Open documents"),verticalTabs,TabLabel("pinned"),
             L("Unsaved changes"),L("Close tab {0}"));
         header.AccessibleName=L("Workspace navigation");
         home.AccessibleName=homeLink.Text=L("Home");

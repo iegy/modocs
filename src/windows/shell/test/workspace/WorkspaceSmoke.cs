@@ -613,6 +613,9 @@ internal static class WorkspaceSmoke
                 button.AccessibleDescription==command[2] && button.ToolTipText==command[2]+" ("+command[3]+")",
                 "Arabic main toolbar label, tooltip and accessible description for "+command[0]);
         }
+        var review=ribbon.Items.OfType<ToolStripDropDownButton>().Single(item=>item.Text==WorkspaceText.Get("Review changes",true));
+        Require(review.ToolTipText==review.Text && review.AccessibleDescription==review.Text,
+            "Writer review descriptions change with the workspace language");
         foreach (var page in host.Pages) {
             host.SelectPage(page);
             string menu=page.Extension==".docx" ? "writerFormatting" :
@@ -630,6 +633,15 @@ internal static class WorkspaceSmoke
     static async Task CheckTabLayoutAfterLocaleSwitch(Shell shell,string evidence,string fixtures)
     {
         CheckPublisherFooter(shell,WorkspaceSettings.Read("Language","ar")=="ar");
+        if(Environment.GetEnvironmentVariable("MODOCS_R10_TAB_CLOSE")=="true") {
+            foreach(var item in new[]{new[]{"blank","docx"},new[]{"sheet","xlsx"},new[]{"presentation","pptx"}}) {
+                Require(await shell.OpenDocument(null,item[0]),"Open the fresh Arabic editor for "+item[1]);
+                var page=shell.Current;
+                await CheckOfficeLocale(page,"ar");
+                Capture(shell,evidence,"native-ar-"+item[1]);
+                Require(await shell.CloseDocument(page),"Close the fresh Arabic editor for "+item[1]);
+            }
+        }
         await SetOptions(shell,false,false,true,false);
         Require(await shell.OpenDocument(Path.Combine(fixtures,"writer.docx")),"Open Writer after the locale switch");
         var writer=shell.Current;

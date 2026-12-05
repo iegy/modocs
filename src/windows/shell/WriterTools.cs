@@ -161,12 +161,12 @@ internal sealed partial class Shell
         tracking.Visible=!showHome && WriterPackageFormat(tab);
         tracking.Enabled=WriterPackageFormat(tab) && CanUseWriterTools(tab);
         tracking.Checked=tab!=null && tab.TrackingChanges;
-        foreach (var item in new[]{writerInsert,writerPage,writerStyles,writerReview,formattingMenu})
-            WorkspaceText.Describe(item);
         writerReview.Text=writerReview.AccessibleName=L("Review changes");
         writerReview.Available=tracking.Available;
         writerReview.Enabled=tracking.Enabled;
         writerReview.DropDown.RightToLeft=writerInsert.DropDown.RightToLeft;
+        foreach (var item in new[]{writerInsert,writerPage,writerStyles,writerReview,formattingMenu})
+            WorkspaceText.Describe(item);
     }
 
     async Task OpenFormatting()

@@ -5,6 +5,8 @@ using System.Windows.Forms;
 
 internal sealed class DocumentTabButton : ToolStripButton { }
 
+internal sealed class DocumentTabStrip : ToolStrip { }
+
 internal sealed class DocumentTabHeader : ToolStripControlHost
 {
     internal readonly DocumentTabButton Label = new DocumentTabButton {
@@ -17,7 +19,7 @@ internal sealed class DocumentTabHeader : ToolStripControlHost
 
     internal ToolStrip Strip { get { return (ToolStrip)Control; } }
 
-    internal DocumentTabHeader(DocumentTab page) : base(new ToolStrip {
+    internal DocumentTabHeader(DocumentTab page) : base(new DocumentTabStrip {
         GripStyle=ToolStripGripStyle.Hidden,CanOverflow=false,AllowDrop=true,AutoSize=false,
         LayoutStyle=ToolStripLayoutStyle.HorizontalStackWithOverflow,Padding=Padding.Empty,TabStop=true
     }) {
@@ -181,7 +183,7 @@ internal sealed class DocumentHost : Panel
         nav.Items.Remove(header);nav.Items.Insert(destination,header);
     }
 
-    internal void UpdateHeaders(RightToLeft dir, Color surface, Color ink, Color selection, Color selectionInk,
+    internal void UpdateHeaders(RightToLeft dir, Color surface, Color ink, Color selectionInk,
         string title, bool vertical, string pinnedLabel, string dirtyLabel, string closeFormat) {
         bool contrast = SystemInformation.HighContrast;
         bool redrawIcons = surface != tabSurface || ink != tabInk || contrast != systemContrast;
@@ -205,11 +207,12 @@ internal sealed class DocumentHost : Panel
                 label.ToolTipText=page.FilePath==null ? page.Title : page.Title+Environment.NewLine+page.FilePath;
                 if (redrawIcons) SetFileIcon(label,page.Extension);
                 header.Strip.RightToLeft=dir;
-                header.Strip.BackColor=page==Selected ? selection : surface;
+                header.Strip.BackColor=surface;
                 header.Close.ForeColor=page==Selected ? selectionInk : ink;
                 header.Close.Enabled=!page.Busy || page.Opening;
                 string close=String.Format(closeFormat,page.Title);
                 header.Close.AccessibleName=header.Close.AccessibleDescription=header.Close.ToolTipText=close;
+                header.Strip.Invalidate();
             }
             SizeHeaders();
         } finally {
