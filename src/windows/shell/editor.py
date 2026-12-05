@@ -687,7 +687,14 @@ class Editor:
                 return edit_cell(doc, events, req)
             if req["action"].startswith("slide_") and ext in PRESENTATION_FORMATS:
                 if req["action"] == "slide_prepare":
-                    return prepare_slide_text(doc, events)
+                    result = prepare_slide_text(doc, events)
+                    if ENABLED:
+                        selection = doc.CurrentSelection
+                        count = selection.Count if hasattr(selection, "getByIndex") else int(selection is not None)
+                        obj = selection.getByIndex(0) if count == 1 and hasattr(selection, "getByIndex") else selection
+                        kind = obj.getShapeType() if hasattr(obj, "getShapeType") else "other"
+                        trace("slide-prepare", tab=tab, selection_count=count, kind=kind, state=result["state"])
+                    return result
                 return edit_slide_text(doc, events, req)
             result = edit_arabic(doc, events, req)
             trace("arabic-" + req["action"], tab=tab, state=result["state"])
@@ -726,6 +733,18 @@ class Editor:
                 return {"sheet": selected.Spreadsheet.Name, "column": area.StartColumn, "row": area.StartRow,
                         "endColumn": area.EndColumn, "endRow": area.EndRow}
             return {"column": -1, "row": -1, "endColumn": -1, "endRow": -1}
+        elif cmd == "writer_web_state" and ENABLED and ext in {".docx", ".odt"}:
+            self.toolkit.reschedule()
+            self.toolkit.waitUntilAllIdlesDispatched()
+            cursor = doc.Text.createTextCursor()
+            cursor.gotoEnd(False)
+            cursor.gotoStartOfParagraph(True)
+            text = cursor.String
+            cursor.collapseToEnd()
+            cursor.goLeft(1, False)
+            cursor.goLeft(1, True)
+            return {"space": text.endswith(" "), "linked": cursor.HyperLinkURL in {
+                "http://www.iegy.net", "http://www.iegy.net/", "https://www.iegy.net", "https://www.iegy.net/"}}
         elif cmd == "slide_pages" and ENABLED and ext in PRESENTATION_FORMATS:
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
@@ -760,6 +779,10 @@ class Editor:
                     result["states"]["column_chart"] = {"enabled": source is not None, "checked": None}
                     result["states"]["sum_pivot"] = {"enabled": ext != ".xls" and pivot_source(doc, source), "checked": None}
                 elif cmd == "slide_format_state":
+                    if ENABLED:
+                        trace("slide-menu", tab=tab, pages=doc.DrawPages.Count,
+                              duplicate=result["states"]["duplicate_slide"]["enabled"],
+                              normal=result["states"]["normal_slides"]["checked"])
                     normal = result["states"]["normal_slides"]["checked"] is True
                     result["states"]["slide_picture"] = {
                         "enabled": ext != ".ppt" and normal, "checked": None}

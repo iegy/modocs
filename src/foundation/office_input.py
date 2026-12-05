@@ -1,5 +1,6 @@
 """Preflight the read-only OOXML snapshot used by the v1 PDF exporter."""
 from pathlib import PurePosixPath
+from urllib.parse import urlsplit
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
@@ -16,6 +17,53 @@ SLIDE_NAVIGATION = {"ppaction://hlinksldjump"} | {
     "ppaction://hlinkshowjump?jump=" + action for action in
     ("firstslide", "lastslide", "nextslide", "previousslide", "lastslideviewed", "endshow")
 }
+
+
+OFFICE_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+PACKAGE_REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+
+
+def passive_web_url(value):
+    if not value or "\\" in value or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in value):
+        return False
+    try:
+        uri = urlsplit(value)
+        return (uri.scheme in {"http", "https"} and bool(uri.hostname)
+                and uri.username is None and uri.password is None and uri.port != 0)
+    except ValueError:
+        return False
+
+
+def writer_web_links(package, relationships):
+    """Allow a URL only when its sole reference type is a Word text hyperlink."""
+    links = set()
+    seen = set()
+    for rel in relationships:
+        ident = rel.get("Id")
+        if not ident or ident in seen:
+            raise ValueError("Ambiguous Word relationship")
+        seen.add(ident)
+        if rel.get("TargetMode", "").lower() == "external":
+            if (relationships.tag != PACKAGE_REL + "Relationships" or rel.tag != PACKAGE_REL + "Relationship"
+                    or rel.get("Type") != OFFICE_REL + "/hyperlink" or not passive_web_url(rel.get("Target"))):
+                raise ExternalLinkError("External relationship")
+            links.add(ident)
+    if not links:
+        return
+    if package.getinfo("word/document.xml").file_size > 32 * 1024**2:
+        raise ValueError("Word XML part exceeds budget")
+    used = set()
+    with package.open("word/document.xml") as stream:
+        for _, node in ElementTree.iterparse(stream):
+            for name, ident in node.attrib.items():
+                if ident in links and name.startswith("{" + OFFICE_REL + "}"):
+                    if node.tag != WORD + "hyperlink" or name != "{" + OFFICE_REL + "}id":
+                        raise ExternalLinkError("External Word resource")
+                    used.add(ident)
+            node.clear()
+    if used != links:
+        raise ExternalLinkError("Unreferenced external relationship")
 
 
 class PresentationXml:
@@ -121,8 +169,11 @@ def check_package(path):
                 if entry.file_size > 1024**2:
                     raise ValueError("Relationship part exceeds budget")
                 root = ElementTree.fromstring(package.read(entry))
+                writer_links = extension == ".docx" and entry.filename == "word/_rels/document.xml.rels"
+                if writer_links:
+                    writer_web_links(package, root)
                 for rel in root:
-                    if rel.get("TargetMode", "").lower() == "external":
+                    if not writer_links and rel.get("TargetMode", "").lower() == "external":
                         raise ExternalLinkError("External relationship")
                     relation = rel.get("Type", "").rsplit("/", 1)[-1].casefold()
                     if relation in {"vbaproject", "activexcontrol", "oleobject"}:

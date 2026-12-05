@@ -40,8 +40,10 @@ internal sealed partial class Shell
             arabicMenu.DropDownItems.Add(item);
         }
     }
+    internal string ArabicCommandState {get; private set;}
     internal async Task<bool> ArabicEdit(string action,string character) {
         var tab=Current;
+        ArabicCommandState="unavailable";
         if(tab==null || tab.Busy || tab.ReadOnly || tab.Editor == null || tab.Editor.IsDisconnected) return false;
         bool success=await RunArabicEdit(tab,action,character);
         await FocusTab(tab);
@@ -70,7 +72,9 @@ internal sealed partial class Shell
             layout.Controls.Add(new Label {AutoSize=true,Text=hint});layout.Controls.Add(text);layout.Controls.Add(actions);
             box.Controls.Add(layout);box.AcceptButton=box.CancelButton=cancel;
             box.Shown+=delegate {text.Focus();text.Select(value.Length,0);};
-            if(text.Text!=value || box.ShowDialog(this)!=DialogResult.OK) return false;
+            if(text.Text!=value) {ArabicCommandState="picker text mismatch";return false;}
+            ArabicCommandState="picker opened";
+            if(box.ShowDialog(this)!=DialogResult.OK) {ArabicCommandState="picker cancelled";return false;}
             start=text.SelectionStart;end=start+text.SelectionLength;
             return true;
         }
@@ -84,6 +88,7 @@ internal sealed partial class Shell
             string scope=scoped && CalcDocument(tab) ? "cell_" : scoped && PresentationDocument(tab) ? "slide_" : "";
             var result=await tab.Editor.Call(new {cmd="arabic",tab=tab.Id,
                 action=scope.Length!=0 ? scope+"prepare" : action=="clear" ? "preview" : action,character});
+            ArabicCommandState=scope+"prepare: "+(string)result["state"];
             if(scope.Length!=0 && ((string)result["state"]=="cell" || (string)result["state"]=="text")) {
                 int start,end;
                 if(!SelectArabicText((string)result["address"],(string)result["text"],action=="insert",scope=="slide_",out start,out end)) return false;
@@ -109,6 +114,7 @@ internal sealed partial class Shell
                 }
                 result=await tab.Editor.Call(new {cmd="arabic",tab=tab.Id,action=scope+"clear"});
             }
+            ArabicCommandState=action+": "+(string)result["state"];
             switch((string)result["state"]) {
                 case "ok": return true;
                 case "empty": feedback=action=="clear"?L("Select text containing diacritics."):L("No edit available.");break;
@@ -117,7 +123,7 @@ internal sealed partial class Shell
                 default: feedback=L("Place the caret in editable text.");break;
             }
             return false;
-        } catch(Exception ex) {Error(ex);feedback=message.Text;return false;}
+        } catch(Exception ex) {ArabicCommandState=ex.GetType().Name;Error(ex);feedback=message.Text;return false;}
         finally {tab.Busy=false;RefreshUI();if(feedback!=null) message.Text=feedback;}
     }
 }

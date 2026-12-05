@@ -829,7 +829,16 @@ internal static class WorkspaceSmoke
         Require(await shell.OpenDocument(source),"Open Writer source");
         var tab=shell.Current;
         await TypeWriter(shell,tab,"مستند تجربة "+(link ? "www.iegy.net" : "اختبار"),true);
+        Require(NativeKeyboard.EditorFocused(tab),"Writer owns the keyboard before Space");
         Key(Keys.Space);
+        bool space=false,nativeLink=false;
+        var timer=Stopwatch.StartNew();
+        do {
+            await Task.Delay(100);
+            var state=await tab.Editor.Call(new {cmd="writer_web_state",tab=tab.Id});
+            space=(bool)state["space"];nativeLink=(bool)state["linked"];
+        } while(timer.ElapsedMilliseconds<5000 && (!space || nativeLink!=link));
+        Console.WriteLine("nativeSpace={0} nativeHyperlink={1}",space,nativeLink);
         string saved=Path.Combine(evidence,"saved"+ext);
         Require(await shell.ExportDocument(tab,Path.Combine(evidence,"before-save.pdf")),"Export hyperlink evidence");
         bool published=await shell.SaveDocument(tab,saved);
@@ -860,7 +869,7 @@ internal static class WorkspaceSmoke
         }
         bool unchanged=original.SequenceEqual(File.ReadAllBytes(source));
         Console.WriteLine("reopenedRecovery={0} latest={1} hyperlink={2} unchangedOriginal={3}",restored,latest,linked,unchanged);
-        Require(published && latest && restored && linked==link && unchanged,"Writer save and latest protected recovery "+phase);
+        Require(space && nativeLink==link && published && latest && restored && linked==link && unchanged,"Writer save and latest protected recovery "+phase);
         Require(await shell.SaveDocument(tab,Path.Combine(evidence,"final"+ext)),"Save final test edit");
     }
 
@@ -1568,7 +1577,12 @@ internal static class WorkspaceSmoke
         await Wait(()=>shell.Current==tab && !tab.Busy && menu.Enabled,"Open document menu for " + action);
         menu.ShowDropDown();
         var command=(ToolStripMenuItem)menu.DropDownItems.Find(action,false).Single();
-        await Wait(()=>command.Enabled && !tab.Busy,"Enable document command " + action);
+        try {await Wait(()=>command.Enabled && !tab.Busy,"Enable document command " + action);}
+        catch {
+            Console.WriteLine("Menu action={0} file={1} current={2} busy={3} focus={4} enabled={5} error={6}",
+                action,tab.Extension,shell.Current==tab,tab.Busy,NativeKeyboard.EditorFocused(tab),command.Enabled,shell.LastError);
+            throw;
+        }
         if(!enableOnly || !command.Checked) command.PerformClick();
         menu.HideDropDown();
         await Wait(()=>!tab.Busy,"Complete document command " + action);
@@ -1579,9 +1593,13 @@ internal static class WorkspaceSmoke
     static async Task<bool> EditArabicObjectText(Shell shell,string action,string character,bool confirm,bool slide=false)
     {
         string picker=slide ? "ArabicSlideText" : "ArabicCellText";
+        var tab=shell.Current;
+        Console.WriteLine("Arabic action={0} confirm={1} tab={2} busy={3} focused={4} readOnly={5}",
+            action,confirm,tab.Id,tab.Busy,NativeKeyboard.EditorFocused(tab),tab.ReadOnly);
         var edited=shell.ArabicEdit(action,character);
         await Wait(()=>Application.OpenForms[picker]!=null || edited.IsCompleted,"Open the text picker");
         var dialog=Application.OpenForms[picker];
+        if(dialog==null) Console.WriteLine("Arabic result={0} state={1} error={2}",await edited,shell.ArabicCommandState,shell.LastError);
         Require(dialog!=null,"Expected one editable cell or slide text shape");
         var text=(RichTextBox)dialog.Controls.Find(slide ? "slideText" : "cellText",true).Single();
         int start=text.Text.IndexOf("م",StringComparison.Ordinal);
@@ -2641,6 +2659,7 @@ internal static class WorkspaceSmoke
                     await CheckArabicCell(shell,args[1],args[2]);
                 }
                 else if (args[0].StartsWith("web-",StringComparison.Ordinal)) await CheckWriterWebRecovery(shell,args[1],args[2],args[0]);
+                else if (args[0] == "slide-arabic") await CheckArabicSlide(shell,args[1],args[2]);
                 else if (args[0] == "slide-close") {
                     await CheckPresentationFormats(shell,args[1],args[2]);
                     await CheckSlideStructure(shell,args[1],args[2]);
