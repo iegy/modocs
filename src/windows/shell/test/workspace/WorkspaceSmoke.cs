@@ -519,6 +519,17 @@ internal static class WorkspaceSmoke
         return strip.Items.OfType<DocumentTabHeader>().Single(item=>item.Tag==page);
     }
 
+    static void ClickInlineTabClose(ToolStrip strip,DocumentTab page)
+    {
+        var header=TabHeader(strip,page);
+        var bounds=header.Close.Bounds;
+        var point=header.Strip.PointToScreen(new Point(bounds.Left+bounds.Width/2,bounds.Top+bounds.Height/2));
+        Require(WindowFromPoint(point)==header.Strip.Handle && SetCursorPos(point.X,point.Y),
+            "Point to the selected tab header's inline close control");
+        mouse_event(2,0,0,0,UIntPtr.Zero);
+        mouse_event(4,0,0,0,UIntPtr.Zero);
+    }
+
     static Task DragTab(ToolStrip strip,DocumentTab from,DocumentTab after)
     {
         var source=TabHeader(strip,from);
@@ -595,10 +606,13 @@ internal static class WorkspaceSmoke
         var active=shell.Current;
         var ribbon=Children(shell).OfType<ToolStrip>()
             .Single(bar=>bar.AccessibleName==WorkspaceText.Get("Contextual ribbon",true));
-        var create=ribbon.Items.Find("new",false).Single();
-        Require(create.Text=="جديد" && create.AccessibilityObject.Name==create.Text &&
-            create.AccessibleDescription=="إنشاء مستند جديد" && create.ToolTipText=="إنشاء مستند جديد (Ctrl+N)",
-            "Arabic main toolbar label, tooltip and accessible description");
+        foreach(var command in new[]{new[]{"new","جديد","إنشاء مستند جديد","Ctrl+N"},
+            new[]{"open","فتح…","فتح مستند محلي","Ctrl+O"},new[]{"save","حفظ","حفظ المستند الحالي","Ctrl+S"}}) {
+            var button=ribbon.Items.Find(command[0],false).Single();
+            Require(button.Text==command[1] && button.AccessibilityObject.Name==command[1] &&
+                button.AccessibleDescription==command[2] && button.ToolTipText==command[2]+" ("+command[3]+")",
+                "Arabic main toolbar label, tooltip and accessible description for "+command[0]);
+        }
         foreach (var page in host.Pages) {
             host.SelectPage(page);
             string menu=page.Extension==".docx" ? "writerFormatting" :
@@ -643,7 +657,7 @@ internal static class WorkspaceSmoke
                     var close=header.Close;
                     string name=String.Format(WorkspaceText.Get("Close tab {0}",rtl),page.Title);
                     Require(header.Placement==ToolStripItemPlacement.Main && close.Available &&
-                        close.AccessibilityObject.Name==name && close.ToolTipText==name,
+                        close.AccessibilityObject.Name==name && close.AccessibleDescription==name && close.ToolTipText==name,
                         "Each visible tab exposes its localized inline close action");
                     Require(rtl ? close.Bounds.Right<=header.Label.Bounds.Left :
                         close.Bounds.Left>=header.Label.Bounds.Right,"Close trails its own title in the current direction");
@@ -667,15 +681,26 @@ internal static class WorkspaceSmoke
         Require(await shell.OpenDocument(inactivePath),"Open the inactive close fixture");
         var inactive=shell.Current;
         host.SelectPage(active);
-        var inactiveHeader=TabHeader(strip,inactive);
-        var buttonBounds=inactiveHeader.Close.Bounds;
-        var closePoint=inactiveHeader.Strip.PointToScreen(new Point(
-            buttonBounds.Left+buttonBounds.Width/2,buttonBounds.Top+buttonBounds.Height/2));
-        Require(SetCursorPos(closePoint.X,closePoint.Y),"Point to the inactive tab's inline close");
-        mouse_event(2,0,0,0,UIntPtr.Zero);mouse_event(4,0,0,0,UIntPtr.Zero);
+        ClickInlineTabClose(strip,inactive);
         await Wait(()=>inactive.IsDisposed,"Inline close targets the inactive tab");
         Require(shell.Current==active && untouched.SequenceEqual(File.ReadAllBytes(inactivePath)),
             "Closing an inactive tab keeps the active editor and input file");
+        string dirtyPath=Path.Combine(evidence,"active-close-source.docx");
+        File.Copy(Path.Combine(fixtures,"writer.docx"),dirtyPath);
+        byte[] dirtySource=File.ReadAllBytes(dirtyPath);
+        Require(await shell.OpenDocument(dirtyPath),"Open the active dirty-close fixture");
+        var dirty=shell.Current;
+        await TypeWriter(shell,dirty," — تعديل");
+        await Wait(()=>dirty.Dirty,"Active Writer tab records its unsaved edit");
+        ClickInlineTabClose(strip,dirty);
+        await Wait(()=>Application.OpenForms["SaveCopyBeforeClosing"]!=null,"Active inline close asks about unsaved edits");
+        var dirtyPrompt=Application.OpenForms["SaveCopyBeforeClosing"];
+        var cancelClose=(Button)dirtyPrompt.Controls.Find("cancel",true).Single();
+        Require(cancelClose.Text==WorkspaceText.Get("Cancel",true),"Arabic inline close cancellation");
+        cancelClose.PerformClick();
+        await Wait(()=>!dirty.Busy && Application.OpenForms["SaveCopyBeforeClosing"]==null,"Cancel the active inline close");
+        Require(shell.Current==dirty && dirty.Dirty && dirtySource.SequenceEqual(File.ReadAllBytes(dirtyPath)),
+            "Cancelling the active inline close keeps the edit and protects the original");
         foreach(var page in host.Pages.ToArray()) {
             var source=page.FilePath;
             byte[] original=File.ReadAllBytes(source);

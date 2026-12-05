@@ -83,11 +83,14 @@ try {
         if ($failures.Count) { throw ($failures -join '; ') }
         return
     }
-    if ($ServerSmoke -and $env:MODOCS_R073_LAYOUT_BASELINE -eq 'true') {
+    $inlineClose = $env:MODOCS_R10_TAB_CLOSE -eq 'true'
+    if ($ServerSmoke -and ($inlineClose -or $env:MODOCS_R073_LAYOUT_BASELINE -eq 'true')) {
         $results = @()
+        $languages = if ($inlineClose) { 'ar' } else { 'en','ar' }
+        $palettes = if ($inlineClose) { 'ocean' } else { 'ocean','violet' }
         foreach ($distribution in @(@{App=$app; Name='installed'},@{App=$portableApp; Name='portable'})) {
-            foreach ($language in 'en','ar') {
-                foreach ($palette in 'ocean','violet') {
+            foreach ($language in $languages) {
+                foreach ($palette in $palettes) {
                     $env:MODOCS_TAB_START_LANGUAGE = $language
                     $env:MODOCS_TAB_START_PALETTE = $palette
                     $case = "$($distribution.Name)-$language-$palette"
@@ -96,6 +99,7 @@ try {
                     try { & "$PSScriptRoot/workspace/run.ps1" -App $distribution.App -Evidence $directory -LayoutOnly }
                     catch {
                         $result = 'failed'
+                        New-Item -ItemType Directory -Path $directory -Force | Out-Null
                         $_ | Out-String | Set-Content "$directory/run-error.txt"
                     }
                     $results += [pscustomobject]@{ Distribution=$distribution.Name; StartupLanguage=$language; Palette=$palette; Result=$result }
@@ -103,6 +107,10 @@ try {
             }
         }
         $results | Export-Csv -LiteralPath "$evidence/layout-cases.csv" -NoTypeInformation
+        if ($inlineClose) {
+            $failed = @($results | Where-Object Result -eq 'failed')
+            if ($failed.Count) { throw "Inline tab layout failed in $($failed.Distribution -join ', ')" }
+        }
         return
     }
     $workspaceFailures = @()
