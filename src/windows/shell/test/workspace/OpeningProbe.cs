@@ -72,10 +72,13 @@ internal static class OpeningProbe
             }
             await Until(() => tab.Dirty, "First edit in " + format);
             long edited = clock.ElapsedMilliseconds;
-            Require(tab.OpeningTimes != null && tab.OpeningTimes.Split(',').Length >= 7, "Open stage timings");
+            Require(tab.OpeningTimes != null, "Open stage timings");
+            string stages = tab.OpeningTimes;
+            if (stages.Split(',').Length == 7) stages += ",,,,";
+            Require(stages.Split(',').Length == 11, "Open stage timing columns");
             File.AppendAllText(output, String.Format(CultureInfo.InvariantCulture,
                 "{0},{1},{2},{3},{4},{5},{6},{7},{8}{9}", format, mode, ordinal == 0 ? "first" : "next",
-                opened, attached, focused, inputSent, edited, tab.OpeningTimes, Environment.NewLine));
+                opened, attached, focused, inputSent, edited, stages, Environment.NewLine));
             string copy = Path.Combine(Path.GetDirectoryName(output), "edited-" + mode + "-" + ordinal + "." + format);
             if (File.Exists(copy)) File.Delete(copy);
             Require(await shell.SaveDocument(tab, copy), "Save the edited probe " + format);

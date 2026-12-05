@@ -13,11 +13,13 @@ $versions = [ordered]@{ before = $Baseline }
 if ($Candidate -and (Get-FileHash $Candidate).Hash -ne $baselineDigest) { $versions.after = $Candidate }
 Get-FileHash @($versions.Values) | Select-Object Path,Hash | ConvertTo-Json > "$Evidence/packages.json"
 $work = Join-Path (Split-Path -Parent $Evidence) opening-apps
+$probeSource = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'OpeningProbe.cs')).Path
+$keyboardSource = (Resolve-Path -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'NativeKeyboard.cs')).Path
 foreach ($version in $versions.Keys) {
     $destination = Join-Path $work $version
     7z x $versions[$version] "-o$destination" -bso0 -bsp0
     $app = Join-Path $destination MoDocs
-    & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /platform:x64 "/r:$app/MoDocs.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll "/out:$app/MoDocs.GuiSmoke.exe" "$PSScriptRoot/OpeningProbe.cs" "$PSScriptRoot/../NativeKeyboard.cs"
+    & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /platform:x64 "/r:$app/MoDocs.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll "/out:$app/MoDocs.GuiSmoke.exe" $probeSource $keyboardSource
 }
 function Invoke-Probe($version,$format,$mode,$memory) {
     $csv = "$Evidence/$version-$memory.csv"
