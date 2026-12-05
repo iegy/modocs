@@ -1892,6 +1892,7 @@ internal static class WorkspaceSmoke
         freeze=(ToolStripMenuItem)menu.DropDownItems.Find("freeze",false).Single();
         await Wait(()=>freeze.Enabled && freeze.Checked,"Native selection reports frozen rows and columns");
         menu.HideDropDown();
+        await Wait(()=>!tab.Busy,"Calc ready to publish the workbook");
         string copy=Path.Combine(evidence,"budget-from-template.xlsx");
         Require(await shell.SaveDocument(tab,copy),"Publish the new workbook " + shell.LastError);
         var cell=Part(copy,"xl/worksheets/sheet1.xml").Descendants().Single(x=>x.Name.LocalName=="c" && (string)x.Attribute("r")=="B4");
