@@ -1601,7 +1601,7 @@ internal static class WorkspaceSmoke
         var dialog=Application.OpenForms[picker];
         if(dialog==null) Console.WriteLine("Arabic result={0} state={1} error={2}",await edited,shell.ArabicCommandState,shell.LastError);
         Require(dialog!=null,"Expected one editable cell or slide text shape");
-        var text=(RichTextBox)dialog.Controls.Find(slide ? "slideText" : "cellText",true).Single();
+        var text=(TextBoxBase)dialog.Controls.Find(slide ? "slideText" : "cellText",true).Single();
         int start=text.Text.IndexOf("م",StringComparison.Ordinal);
         Require(start>=0,"Locate the Arabic word in the mixed text");
         if(action=="clear") text.Select(start,"مُهندس".Length);

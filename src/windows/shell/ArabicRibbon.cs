@@ -59,25 +59,44 @@ internal sealed partial class Shell
             layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             string hint=insert ? L("Place the caret at the insertion point.") : L("Select text containing diacritics.");
-            var text=new RichTextBox {Name=slide ? "slideText" : "cellText",AccessibleName=hint,ReadOnly=true,Dock=DockStyle.Fill,
-                DetectUrls=false,HideSelection=false,Text=value};
+            // RichEdit may inject directional formatting when its RTL handle is created.
+            // The picker only selects UTF-16 offsets. Use the plain Unicode edit control.
+            string display=value.Replace("\r\n","\n").Replace('\r','\n').Replace("\n","\r\n");
+            var text=new TextBox {Name=slide ? "slideText" : "cellText",AccessibleName=hint,ReadOnly=true,Dock=DockStyle.Fill,
+                Multiline=true,ScrollBars=ScrollBars.Vertical,HideSelection=false,Text=display};
             var actions=new FlowLayoutPanel {AutoSize=true,Dock=DockStyle.Fill};
             var apply=HomeButton(insert ? L("Insert") : L("Preview"),false);
-            apply.Name="apply";apply.DialogResult=DialogResult.OK;
+            apply.Name="apply";
             var cancel=HomeButton(L("Cancel"),false);
             cancel.DialogResult=DialogResult.Cancel;
-            text.SelectionChanged+=delegate {apply.Enabled=insert ? text.SelectionLength==0 : text.SelectionLength>0;};
-            apply.Enabled=insert;
+            apply.Click+=delegate {
+                if(insert ? text.SelectionLength==0 : text.SelectionLength>0) box.DialogResult=DialogResult.OK;
+                else text.Focus();
+            };
             actions.Controls.AddRange(new Control[]{cancel,apply});
             layout.Controls.Add(new Label {AutoSize=true,Text=hint});layout.Controls.Add(text);layout.Controls.Add(actions);
             box.Controls.Add(layout);box.AcceptButton=box.CancelButton=cancel;
-            box.Shown+=delegate {text.Focus();text.Select(value.Length,0);};
-            if(text.Text!=value) {ArabicCommandState="picker text mismatch";return false;}
+            box.Shown+=delegate {text.Focus();text.Select(display.Length,0);};
+            if(text.Text!=display) {ArabicCommandState="picker text mismatch";return false;}
             ArabicCommandState="picker opened";
             if(box.ShowDialog(this)!=DialogResult.OK) {ArabicCommandState="picker cancelled";return false;}
-            start=text.SelectionStart;end=start+text.SelectionLength;
+            if(text.Text!=display) {ArabicCommandState="picker text changed";return false;}
+            start=ArabicSourceOffset(value,text.SelectionStart);
+            end=ArabicSourceOffset(value,text.SelectionStart+text.SelectionLength);
             return true;
         }
+    }
+
+    static int ArabicSourceOffset(string value,int displayOffset) {
+        int source=0,display=0;
+        while(source<value.Length && display<displayOffset) {
+            char unit=value[source++];
+            if(unit=='\r' || unit=='\n') {
+                if(unit=='\r' && source<value.Length && value[source]=='\n') source++;
+                display+=2;
+            } else display++;
+        }
+        return source;
     }
 
     async Task<bool> RunArabicEdit(DocumentTab tab,string action,string character) {

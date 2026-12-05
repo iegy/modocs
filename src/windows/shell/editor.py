@@ -781,7 +781,10 @@ class Editor:
                 elif cmd == "slide_format_state":
                     if ENABLED:
                         trace("slide-menu", tab=tab, pages=doc.DrawPages.Count,
+                              page=getattr(doc.CurrentController.CurrentPage, "Number", None),
                               duplicate=result["states"]["duplicate_slide"]["enabled"],
+                              redo=result["states"]["redo"]["enabled"],
+                              layout=result["states"]["slide_title_layout"]["enabled"],
                               normal=result["states"]["normal_slides"]["checked"])
                     normal = result["states"]["normal_slides"]["checked"] is True
                     result["states"]["slide_picture"] = {

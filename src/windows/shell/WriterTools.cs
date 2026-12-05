@@ -173,7 +173,7 @@ internal sealed partial class Shell
         var tab=Current;
         var items=formattingMenu.DropDownItems;
         while(items.Count>0) items[0].Dispose();
-        if(!CanFormat(tab)) return;
+        if(tab==null || tab.ReadOnly || tab.Editor==null || tab.Editor.IsDisconnected) return;
         var commands=new Dictionary<string,ToolStripMenuItem>();
         bool calc=CalcDocument(tab), slides=PresentationDocument(tab);
         string commandName=calc ? "calc_format" : slides ? "slide_format" : "writer_format";
@@ -201,9 +201,15 @@ internal sealed partial class Shell
             }
         }
         try {
+            while(Current==tab && tab.Busy && items.Contains(commands["undo"]))
+                await Task.Delay(40);
+            if(!CanFormat(tab) || Current!=tab || !items.Contains(commands["undo"])) return;
             var result=await tab.Editor.Call(new {cmd=commandName+"_state",tab=tab.Id});
-            if(Current!=tab || !CanFormat(tab) || !formattingMenu.DropDown.Visible ||
-                !items.Contains(commands["undo"])) return;
+            // An automatic recovery checkpoint may acquire Busy while this query is
+            // in flight. Leaving the initial disabled items here stalls this menu.
+            while(Current==tab && tab.Busy && items.Contains(commands["undo"]))
+                await Task.Delay(40);
+            if(Current!=tab || !CanFormat(tab) || !items.Contains(commands["undo"])) return;
             var states=(Dictionary<string,object>)result["states"];
             foreach(var command in commands) {
                 var state=(Dictionary<string,object>)states[command.Key];
