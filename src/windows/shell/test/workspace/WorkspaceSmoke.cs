@@ -2513,7 +2513,8 @@ internal static class WorkspaceSmoke
     static async Task CheckArabicCloseCase(Shell shell,string evidence,string fixtures,string phase)
     {
         const string original="A🟦 مُهندس ۖ سَ",cleared="A🟦 مهندس ۖ سَ",final="A🟦 مَهندس ۖ سَ";
-        if(WorkspaceSettings.Read("Language","en")!="ar") await SetSheetTestLanguage(shell,true);
+        Console.WriteLine("{0}: Arabic startup, standard memory, Windows build {1}, x64={2}",
+            phase,Environment.OSVersion.Version,Environment.Is64BitProcess);
         if(phase=="slide-case-readback") {
             foreach(string name in new[]{"a","b","c"}) {
                 string output=Path.Combine(evidence,"..","slide-case-"+name,"result.odp");
@@ -2720,7 +2721,9 @@ internal static class WorkspaceSmoke
         var activated = new List<Uri>();
         string writerMemory=args[0].StartsWith("writer-",StringComparison.Ordinal)
             ? Environment.GetEnvironmentVariable("MODOCS_WRITER_TEST_MEMORY") : null;
-        var shell = new Shell(uri => activated.Add(uri),writerMemory);
+        bool slideComparison=args[0].StartsWith("slide-case-",StringComparison.Ordinal);
+        if(slideComparison) WorkspaceSettings.Write("Language","ar");
+        var shell = new Shell(uri => activated.Add(uri),slideComparison ? "standard" : writerMemory);
         Process exitPrinter = null;
         Task exitPrint = null;
         var shutdown = new Stopwatch();
