@@ -62,11 +62,15 @@ try {
         else { $env:MODOCS_GUI_DIAGNOSTICS = $folder }
         $started = Get-Date
         $process = Start-Process $runner -ArgumentList "$phase `"$folder`" `"$fixtures`"" -NoNewWindow -PassThru -RedirectStandardOutput "$folder/$phase.log" -RedirectStandardError "$folder/$phase-error.log"
-        $completed = $process.WaitForExit($(if ($MixedOnly -or $phase -eq 'writer-legacy-after-mixed') { 360000 } elseif ($LanguageOnly) { 90000 } else { 150000 }))
+        $completed = $process.WaitForExit($(if ($MixedOnly -or $phase -eq 'writer-legacy-after-mixed') { 360000 } elseif ($LanguageOnly) { 60000 } else { 150000 }))
         if (!$completed) { $process.Kill($true); $process.WaitForExit() }
         if (Test-Path "$folder/engine.jsonl") { Get-Content "$folder/engine.jsonl" }
         Get-Content "$folder/$phase.log","$folder/$phase-error.log"
         if (!$completed) {
+            if ($LanguageOnly -and (Test-Path "$folder/language-close-watchdog.txt")) {
+                if (Test-Path "$folder/language-close-stack.txt") { Get-Content "$folder/language-close-stack.txt" }
+                throw "$phase timed out with a language-close watchdog report"
+            }
             if (!$WriterOnly -and !$WebRecoveryOnly -and !$SlideCloseOnly -and !$LegacyWriterProbe -and !$LanguageOnly) { throw "$phase timed out" }
             $failed += "$phase timed out"
             continue

@@ -101,7 +101,10 @@ try {
                 $env:MODOCS_R10_LANGUAGE_MEMORY = $memory
                 try {
                     & "$PSScriptRoot/workspace/run.ps1" -App $test.App -Evidence "$evidence/language-$($test.Kind)-$memory" -LanguageOnly
-                } catch { $failures += "$($test.Kind)/${memory}: $_" }
+                } catch {
+                    if ($_.Exception.Message -like '*with a language-close watchdog report') { throw }
+                    $failures += "$($test.Kind)/${memory}: $_"
+                }
             }
         }
         if ($failures.Count) { throw ($failures -join '; ') }

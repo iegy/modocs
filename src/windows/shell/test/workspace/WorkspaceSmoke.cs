@@ -714,13 +714,53 @@ internal static class WorkspaceSmoke
     static async Task CloseLanguageDocument(Shell shell,DocumentTab page,string evidence)
     {
         string extension=page.Extension;
+        var uiThread=System.Threading.Thread.CurrentThread;
+        var host=Children(shell).OfType<DocumentHost>().Single();
+        var rail=host.Controls.OfType<ToolStrip>().Single();
+        var header=rail.Items.OfType<DocumentTabHeader>().Single(item=>item.Tag==page);
+        var home=Children(shell).OfType<Panel>().First(panel=>panel.AutoScroll);
+        var container=page.Parent;
+        string eventPath=Path.Combine(evidence,"language-close-events.log");
+        Action<string> log=message=>File.AppendAllText(eventPath,DateTime.UtcNow.ToString("O")+
+            " "+extension+" "+message+Environment.NewLine);
+        ControlEventHandler pageRemoved=(sender,args)=>log("document surface removed");
+        ControlEventHandler homeRemoved=(sender,args)=>log("previous Home removed");
+        ControlEventHandler homeAdded=(sender,args)=>log("new Home added");
+        EventHandler homeVisibility=(sender,args)=>log("Home visible="+home.Visible);
+        EventHandler tabDisposed=(sender,args)=>log("document header disposed");
         using (var watchdog=new System.Threading.Timer(delegate {
             File.WriteAllText(Path.Combine(evidence,"language-close-watchdog.txt"),shell.DiagnosticReport);
-        },null,TimeSpan.FromSeconds(12),System.Threading.Timeout.InfiniteTimeSpan)) {
-            Console.WriteLine("Close language case "+extension);
-            Require(await shell.CloseDocument(page) && page.IsDisposed,
-                "Close the "+extension+" language case");
-            Console.WriteLine("Closed language case "+extension);
+            string stackPath=Path.Combine(evidence,"language-close-stack.txt");
+            try {
+                StackTrace stack;
+                // The .NET Framework debugger API can sample a suspended
+                // thread in this diagnostic process. Resume before formatting.
+#pragma warning disable 618
+                uiThread.Suspend();
+                try { stack=new StackTrace(uiThread,false); }
+                finally { uiThread.Resume(); }
+#pragma warning restore 618
+                File.WriteAllText(stackPath,stack.ToString());
+            } catch (Exception ex) { File.WriteAllText(stackPath,ex.ToString()); }
+        },null,TimeSpan.FromSeconds(18),System.Threading.Timeout.InfiniteTimeSpan)) {
+            container.ControlRemoved+=pageRemoved;
+            home.ControlRemoved+=homeRemoved;
+            home.ControlAdded+=homeAdded;
+            home.VisibleChanged+=homeVisibility;
+            header.Disposed+=tabDisposed;
+            try {
+                log("close requested");
+                Console.WriteLine("Close language case "+extension);
+                Require(await shell.CloseDocument(page) && page.IsDisposed,
+                    "Close the "+extension+" language case");
+                Console.WriteLine("Closed language case "+extension);
+            } finally {
+                container.ControlRemoved-=pageRemoved;
+                home.ControlRemoved-=homeRemoved;
+                home.ControlAdded-=homeAdded;
+                home.VisibleChanged-=homeVisibility;
+                header.Disposed-=tabDisposed;
+            }
         }
     }
 
