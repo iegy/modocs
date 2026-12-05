@@ -3107,6 +3107,8 @@ internal static class WorkspaceSmoke
             }
             return 0;
         }
+        if (args[0].StartsWith("language-",StringComparison.Ordinal))
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         if (args[0]=="language-en" || args[0]=="language-ar") {

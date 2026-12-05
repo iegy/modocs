@@ -30,6 +30,15 @@ internal sealed class DocumentTabHeader : ToolStripControlHost
         Overflow=ToolStripItemOverflow.Never;
         Strip.Items.AddRange(new ToolStripItem[] { Label,Close });
     }
+
+    protected override void Dispose(bool disposing) {
+        var image=disposing ? Label.Image : null;
+        // Unparenting the hosted strip can repaint it synchronously. Remove
+        // the image from the label while the bitmap is still valid.
+        if(image!=null) Label.Image=null;
+        try { base.Dispose(disposing); }
+        finally { if(image!=null) image.Dispose(); }
+    }
 }
 
 // Keep each embedded HWND under a stable parent while mirroring the separate
@@ -107,7 +116,6 @@ internal sealed class DocumentHost : Panel
         Pages.Remove(page);content.Controls.Remove(page);
         pinned.Remove(page);
         var header=headers[page];
-        if (header.Label.Image != null) header.Label.Image.Dispose();
         header.Dispose();headers.Remove(page);
         if(Selected==page) SelectPage(Pages.Count==0?null:Pages[Math.Min(index,Pages.Count-1)]);
     }
@@ -238,10 +246,4 @@ internal sealed class DocumentHost : Panel
         }
     }
 
-    protected override void Dispose(bool disposing) {
-        if(disposing)
-            foreach(var header in headers.Values)
-                if(header.Label.Image!=null) header.Label.Image.Dispose();
-        base.Dispose(disposing);
-    }
 }

@@ -529,13 +529,9 @@ internal sealed partial class Shell : Form
                 RemoveTab(tab);
                 return true;
             }
-            bool traceClose = Environment.GetEnvironmentVariable("MODOCS_GUI_DIAGNOSTICS")!=null;
-            if (traceClose) journal.Write("document close native frame returned");
             ClearRecovery(tab);
             await ReleaseEditor(tab, true);
-            if (traceClose) journal.Write("document close released editor");
             RemoveTab(tab);
-            if (traceClose) journal.Write("document close refreshed workspace");
             return true;
         }
         catch (Exception ex) { Error(ex); return false; }
