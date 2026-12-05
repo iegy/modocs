@@ -70,3 +70,51 @@ The dominant phase remained the first engine lease and UNO connection. The repea
 | Low, saved | DOCX | 406 → 413 | 1846 → 1851 | 241 → 245 | 1 → 1 | 636 → 656 | 16 / 617 / 39 / 3 |
 | Low, saved | XLSX | 402 → 399 | 1863 → 1858 | 251 → 245 | 1 → 1 | 314 → 315 | 16 / 289 / 26 / 8 |
 | Low, saved | PPTX | 400 → 414 | 1856 → 1867 | 251 → 246 | 3 → 3 | 445 → 449 | 15 / 436 / 16 / 2 |
+
+
+## Paired results for product `c9ca2d2`
+
+The most recent candidate Portable SHA-256 was `afc4e861a388a03e11378425880b009ed7ed0584ce12194a3df56a772ca0e4fe`. Both runners used Windows Server 2025 build 26100, 2 cores, 4 logical processors and 16 GiB RAM. The first used AMD EPYC 9V45 and the repeat used AMD EPYC 9V74. Both jobs verified the reviewed and candidate digests and recorded all 288 samples with no edit misses or keyboard retries. Each cell shows the median open / first edit in milliseconds before → after within the same runner.
+
+### First runner
+
+| Memory and operation | DOCX first | DOCX next | XLSX first | XLSX next | PPTX first | PPTX next |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Standard, new | 2690 / 2744 → 2632 / 2712 | 122 / 191 → 114 / 189 | 2606 / 2829 → 2608 / 2848 | 112 / 196 → 105 / 180 | 2672 / 2809 → 3036 / 3177 | 107 / 212 → 114 / 229 |
+| Standard, saved | 3776 / 3838 → 3411 / 3469 | 263 / 327 → 277 / 356 | 2559 / 2798 → 3205 / 3466 | 143 / 223 → 153 / 250 | 3224 / 3372 → 3339 / 3468 | 127 / 251 → 130 / 251 |
+| Low, new | 3351 / 3422 → 2733 / 2826 | 128 / 181 → 114 / 177 | 2858 / 3090 → 2897 / 3128 | 111 / 200 → 106 / 170 | 3126 / 3254 → 3130 / 3260 | 115 / 242 → 113 / 249 |
+| Low, saved | 2952 / 3029 → 2996 / 3054 | 258 / 312 → 254 / 321 | 2734 / 2965 → 3145 / 3374 | 154 / 229 → 141 / 212 | 3344 / 3478 → 3641 / 3769 | 126 / 237 → 134 / 247 |
+
+[Raw samples and environment](paired-c9ca2d2) · [First package comparison](https://github.com/iegy/modocs/actions/runs/47485733703/job/145568565845)
+
+### Repeat on an independent runner
+
+| Memory and operation | DOCX first | DOCX next | XLSX first | XLSX next | PPTX first | PPTX next |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Standard, new | 3977 / 4041 → 3622 / 3695 | 145 / 201 → 148 / 216 | 3359 / 3644 → 3455 / 3726 | 122 / 205 → 122 / 196 | 3779 / 3944 → 4077 / 4226 | 143 / 270 → 139 / 266 |
+| Standard, saved | 4712 / 4765 → 3791 / 3865 | 323 / 397 → 329 / 388 | 3453 / 3727 → 3317 / 3584 | 161 / 243 → 181 / 261 | 3899 / 4051 → 4100 / 4261 | 167 / 302 → 175 / 313 |
+| Low, new | 3440 / 3518 → 3544 / 3616 | 139 / 201 → 138 / 189 | 3350 / 3633 → 3352 / 3628 | 132 / 199 → 123 / 208 | 3450 / 3602 → 3680 / 3848 | 139 / 272 → 137 / 258 |
+| Low, saved | 3638 / 3695 → 3654 / 3705 | 319 / 389 → 318 / 388 | 3399 / 3671 → 3340 / 3634 | 184 / 274 → 179 / 242 | 3636 / 3797 → 3566 / 3709 | 162 / 281 → 158 / 286 |
+
+[Raw samples and environment](repeat-c9ca2d2) · [Same-package repeat](https://github.com/iegy/modocs/actions/runs/47486306988/job/145568688633)
+
+In the latest Standard results, first edit of new DOCX improved by 32 and 346 ms. New XLSX increased by 19 and 82 ms, and new PPTX increased by 368 and 282 ms. First edit of saved XLSX changed by +668 and −143 ms. Saved PPTX increased by 96 and 210 ms. The early package's Standard XLSX and PPTX gains did not carry over to these repeats. Standard next open and first edit remained in a similar range. In Low memory, the new XLSX first-edit deltas were +38 and −5 ms. The earlier 1454 ms increase in that case did not recur on the latest package.
+
+On the latest package, new Standard PPTX spent 411–475 ms longer in cold engine lease and UNO connection. Candidate peer creation took 16–20 ms, native load and preparation together took 450–577 ms, and activation took 2 ms. The largest cost and variability were in cold engine startup and connection. The first-edit time for saved or new DOCX, XLSX and PPTX depends on the operation and runner. These Windows Server tests leave performance acceptance open for Windows 10 and establish no repeatable improvement for Standard XLSX/PPTX across the current candidate runs.
+
+### Stage medians on the same-package repeat
+
+| Memory and operation | File | App to ready | First engine | First imports | First snapshot | First model | Candidate peer / load / prepare / activate |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Standard, new | DOCX | 557 → 564 | 3022 → 2811 | 300 → 313 | 0 → 0 | 537 → 564 | 20 / 487 / 76 / 3 |
+| Standard, new | XLSX | 555 → 558 | 2625 → 2883 | 290 → 288 | 0 → 0 | 331 → 339 | 19 / 299 / 35 / 3 |
+| Standard, new | PPTX | 570 → 563 | 2819 → 3230 | 302 → 308 | 0 → 0 | 556 → 577 | 20 / 364 / 256 / 2 |
+| Standard, saved | DOCX | 559 → 575 | 2646 → 2710 | 292 → 289 | 2 → 2 | 905 → 820 | 19 / 772 / 47 / 9 |
+| Standard, saved | XLSX | 556 → 569 | 2632 → 2703 | 292 → 291 | 2 → 2 | 396 → 384 | 19 / 344 / 33 / 7 |
+| Standard, saved | PPTX | 566 → 572 | 2923 → 3239 | 298 → 310 | 3 → 3 | 562 → 610 | 19 / 590 / 19 / 2 |
+| Low, new | DOCX | 567 → 566 | 2506 → 2609 | 325 → 314 | 0 → 0 | 533 → 542 | 19 / 469 / 72 / 3 |
+| Low, new | XLSX | 559 → 562 | 2617 → 2611 | 308 → 318 | 0 → 0 | 338 → 341 | 19 / 305 / 35 / 7 |
+| Low, new | PPTX | 560 → 567 | 2511 → 2713 | 310 → 315 | 0 → 0 | 536 → 570 | 25 / 321 / 273 / 2 |
+| Low, saved | DOCX | 556 → 564 | 2423 → 2420 | 312 → 318 | 2 → 2 | 817 → 813 | 19 / 771 / 41 / 7 |
+| Low, saved | XLSX | 564 → 561 | 2610 → 2514 | 312 → 320 | 2 → 2 | 394 → 385 | 19 / 343 / 41 / 10 |
+| Low, saved | PPTX | 561 → 566 | 2641 → 2608 | 332 → 305 | 4 → 3 | 594 → 562 | 19 / 541 / 21 / 3 |
