@@ -20,6 +20,18 @@ def selected_shape(doc):
     return shape
 
 
+def shape_address(shape):
+    # ZOrder is local to a group or page. Include every containing group,
+    # and distinguish the slide, its notes page and master pages.
+    path = []
+    while hasattr(shape, "getShapeType"):
+        path.append(shape.ZOrder)
+        shape = shape.getParent()
+    if shape is None:
+        return None
+    return (shape.ImplementationName, shape.Number, shape.LinkDisplayName, tuple(path))
+
+
 def prepare_slide_text(doc, events):
     events.slide_edit = None
     events.preview = None
@@ -31,7 +43,10 @@ def prepare_slide_text(doc, events):
         return {"state": "limit"}
     if clearable_runs(shape, plain_only=True) is None:
         return {"state": "context"}
-    events.slide_edit = (shape, text, events.generation)
+    address = shape_address(shape)
+    if address is None:
+        return {"state": "context"}
+    events.slide_edit = (address, text, events.generation)
     return {"state": "text", "text": text, "address": shape.Name or ""}
 
 
@@ -133,8 +148,9 @@ def edit_slide_text(doc, events, req):
         trace("slide-edit-context", action=req["action"], selected=shape is not None, prepared=stored is not None)
         return {"state": "context"}
     before = shape.String
-    if stored != (shape, before, events.generation):
-        trace("slide-edit-stale", action=req["action"], same_shape=stored[0] == shape,
+    address = shape_address(shape)
+    if stored != (address, before, events.generation):
+        trace("slide-edit-stale", action=req["action"], same_shape=stored[0] == address,
               same_text=stored[1] == before, prepared_generation=stored[2], generation=events.generation)
         events.slide_edit = None
         return {"state": "changed"}

@@ -2478,11 +2478,17 @@ internal static class WorkspaceSmoke
         Require((string)locale["locale"]=="ar","Arabic Impress editor locale");
         await shell.FocusTab(tab);
         await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus the embedded Impress editor");
-        await SelectArabicSlideShape(tab);
+        const string originalText="A🟦 مُهندس ۖ سَ",clearedText="A🟦 مهندس ۖ سَ",finalText="A🟦 مَهندس ۖ سَ";
+        await SelectArabicSlideShape(tab,originalText);
         Capture(shell,evidence,"slide-arabic-selected");
         Require(!await EditArabicObjectText(shell,"clear",null,false,true),"Cancel slide diacritic removal");
+        await CheckSelectedSlideText(tab,originalText,"Cancellation preserves the full original text");
         Require(await EditArabicObjectText(shell,"clear",null,true,true),"Clear only the selected slide mark");
-        Require(await shell.ArabicEdit("undo",null) && await shell.ArabicEdit("redo",null),"Undo and redo Mo Arabic slide text");
+        await CheckSelectedSlideText(tab,clearedText,"Confirmation removes only the selected damma");
+        Require(await shell.ArabicEdit("undo",null),"Undo Mo Arabic slide text");
+        await CheckSelectedSlideText(tab,originalText,"Undo restores the selected damma");
+        Require(await shell.ArabicEdit("redo",null),"Redo Mo Arabic slide text");
+        await CheckSelectedSlideText(tab,clearedText,"Redo removes only that damma");
         Require(await EditArabicObjectText(shell,"insert","َ",true,true),"Insert at the chosen slide caret");
         var menu=(ToolStripDropDownButton)Item(shell,"أدوات الشرائح");
         menu.ShowDropDown();
@@ -2495,21 +2501,29 @@ internal static class WorkspaceSmoke
         string output=Path.Combine(evidence,"arabic-slide.odp");
         Require(await shell.SaveDocument(tab,output),"Save scoped slide text " + shell.LastError);
         var content=Part(output,"content.xml");
-        Require(content.Descendants().Any(node=>node.Name.LocalName=="p" && node.Value=="A🟦 مَهندس ۖ سَ"),
+        Require(content.Descendants().Any(node=>node.Name.LocalName=="p" && node.Value==finalText),
             "Saved slide retains the unrelated marks, Arabic letters and emoji");
         Require(content.Descendants().Any(node=>node.Attributes().Any(attribute=>attribute.Name.LocalName=="color" &&
             attribute.Value.Equals("#157030",StringComparison.OrdinalIgnoreCase))),"Save the original colored text run");
         await CloseTemplate(shell,tab,"Close edited Arabic slide");
         Require(await shell.OpenDocument(output),"Reopen Arabic slide");
+        await shell.FocusTab(shell.Current);
+        await Wait(()=>NativeKeyboard.EditorFocused(shell.Current),"Focus reopened Arabic slide");
+        await SelectArabicSlideShape(shell.Current,finalText);
         await CheckSlidePrinting(shell,shell.Current,evidence);
         await CloseTemplate(shell,shell.Current,"Close reopened Arabic slide");
         Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve the original bilingual presentation");
         if(!startArabic) await SetSheetTestLanguage(shell,false);
     }
 
-    static async Task SelectArabicSlideShape(DocumentTab tab)
+    static async Task CheckSelectedSlideText(DocumentTab tab,string expected,string message)
     {
-        const string expected="A🟦 مُهندس ۖ سَ";
+        var selected=await tab.Editor.Call(new {cmd="arabic",tab=tab.Id,action="slide_prepare"});
+        Require((string)selected["state"]=="text" && (string)selected["text"]==expected,message);
+    }
+
+    static async Task SelectArabicSlideShape(DocumentTab tab,string expected)
+    {
         Key(Keys.Escape);
         // The fixture also has two editable layout placeholders. Tab cycles
         // through native drawing objects while Ctrl+A selects all three.
