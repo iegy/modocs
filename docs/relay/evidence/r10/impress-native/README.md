@@ -12,6 +12,12 @@ The controls ran on Linux LibreOffice 26.8.3.1, build `861effc5289d539f15c4c18d1
 - The native presenter-note undo transaction preserved the empty placeholder's geometry and style. Undo restored that placeholder and redo restored both bilingual lines. Existing notes were retained on a second Add request. The edited notes survived reopening [PPTX](native-reversible-notes.pptx) and [ODP](native-reversible-notes.odp). [Controller test log](notes-product.log)
 - The native `InsertTable` dispatch created an editable 2 × 2 table. The UNO model set the text box, rectangle, ellipse, master and 800 ms crossfade for the control. The engine reopened both [PPTX](content.pptx) and [ODP](content.odp) with the bilingual cells, applied master and fade intact. Independent XML readers verified the editable cells, geometry, master references and fade. Poppler extracted the bilingual cells and text box and the applied master footer from the [PPTX PDF](content-pptx.pdf) and [ODP PDF](content-odp.pdf). [Native replay log](content-engine.log)
 
+The [Arabic selection and close replay](verify-arabic-selection.py) uses the immutable packaged-test ODP fixture. Run it from the repository root with the release-matched UNO Python and an isolated Impress process listening on the named pipe.
+
+```sh
+PYTHONPATH="$PWD/src/windows/shell" "$office_program/python" docs/relay/evidence/r10/impress-native/verify-arabic-selection.py "$pipe_name"
+```
+
 The [SHA-256 manifest](SHA256SUMS) covers these exact outputs. XML/media inspection and the PDF self-comparison ran locally. Native Windows virtual printing, physical printing and native client acceptance require their own results.
 
 [Mohammed Hussein | iegy.net](https://iegy.net)
