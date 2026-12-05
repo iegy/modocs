@@ -711,24 +711,42 @@ internal static class WorkspaceSmoke
         if (active!=null) await CheckOfficeLocale(active,active.Editor.OfficeLocale);
     }
 
+    static async Task CloseLanguageDocument(Shell shell,DocumentTab page,string evidence)
+    {
+        string extension=page.Extension;
+        using (var watchdog=new System.Threading.Timer(delegate {
+            File.WriteAllText(Path.Combine(evidence,"language-close-watchdog.txt"),shell.DiagnosticReport);
+        },null,TimeSpan.FromSeconds(12),System.Threading.Timeout.InfiniteTimeSpan)) {
+            Console.WriteLine("Close language case "+extension);
+            Require(await shell.CloseDocument(page) && page.IsDisposed,
+                "Close the "+extension+" language case");
+            Console.WriteLine("Closed language case "+extension);
+        }
+    }
+
     static async Task CheckLanguageSwitch(Shell shell,string evidence,string fixtures,bool startedArabic)
     {
         Console.WriteLine("Language switch start: {0}, {1} memory",startedArabic ? "Arabic" : "English",
             shell.LowMemory ? "low" : "standard");
+        var paths=new[]{"writer.docx","calc.xlsx","impress.pptx"}.Select(name=>Path.Combine(fixtures,name)).ToArray();
+        var original=paths.Select(File.ReadAllBytes).ToArray();
+        foreach (var path in paths.Take(2)) {
+            Require(await shell.OpenDocument(path),"Open the no-switch control "+Path.GetFileName(path));
+            await CloseLanguageDocument(shell,shell.Current,evidence);
+        }
+        Console.WriteLine("PASS Writer and Calc close without switching");
         bool homeAvailable=FindLanguageButton(shell)!=null;
         if (homeAvailable) {
             await SwitchLanguage(shell,evidence,!startedArabic,"home-away");
             await SwitchLanguage(shell,evidence,startedArabic,"home-back");
             Capture(shell,evidence,"home-language");
         } else Console.WriteLine("No language command is visible on Home");
-        var paths=new[]{"writer.docx","calc.xlsx","impress.pptx"}.Select(name=>Path.Combine(fixtures,name)).ToArray();
-        var original=paths.Select(File.ReadAllBytes).ToArray();
         foreach (var path in paths) {
             Require(await shell.OpenDocument(path),"Open "+Path.GetFileName(path));
             var page=shell.Current;
             await SwitchLanguage(shell,evidence,!startedArabic,page.Extension+"-away");
             await SwitchLanguage(shell,evidence,startedArabic,page.Extension+"-back");
-            await CloseTemplate(shell,page,"Close language case "+page.Extension);
+            await CloseLanguageDocument(shell,page,evidence);
         }
         Require(await shell.OpenDocument(paths[0]),"Open Writer for unsaved-edit case");
         var writer=shell.Current;
@@ -750,7 +768,7 @@ internal static class WorkspaceSmoke
         Require(await shell.SaveDocument(writer,saved),"Read back the preserved edit");
         Require(Part(saved,"word/document.xml").Root.Value.Contains(marker),"The unsaved text survives the language switches");
         foreach (var page in host.Pages.ToArray())
-            Require(await shell.CloseDocument(page) && page.IsDisposed,"Close each document after the language switches");
+            await CloseLanguageDocument(shell,page,evidence);
         Require(host.Pages.Count==0 && host.Selected==null,"Return to Home after closing the language test files");
         Require(paths.Select((path,index)=>original[index].SequenceEqual(File.ReadAllBytes(path))).All(same=>same),
             "Preserve all original files");

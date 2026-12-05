@@ -333,11 +333,12 @@ internal sealed partial class Shell
     void RefreshWorkspace()
     {
         bool showHome = tabs.Pages.Count == 0 || homeSelected;
-        home.Visible = showHome; tabs.Visible = !showHome;
+        if (showHome) tabs.Visible=false;
+        else { home.Visible=false; tabs.Visible=true; }
         var dir = arabic ? RightToLeft.Yes : RightToLeft.No;
         workspaceRenderer.SetColors(Card,Ink,highContrast ? SystemColors.Highlight : theme.Selection(dark),
             highContrast ? SystemColors.HighlightText : Ink);
-        header.RightToLeft = home.RightToLeft = dir;
+        header.RightToLeft = dir;
         header.BackColor=highContrast ? SystemColors.Window : theme.Primary; header.ForeColor=HeaderInk;
         home.BackColor=BackColor=Canvas; tools.BackColor=Card;
         tools.ForeColor=Ink;
@@ -381,7 +382,16 @@ internal sealed partial class Shell
             star.Text=star.Checked ? L("Unfavorite") : L("Favorite");
             WorkspaceText.Describe(star);
         }
-        if (showHome && homeDirty) { BuildHome(); homeDirty=false; }
+        if (showHome) {
+            if (homeDirty) {
+                homeDirty=false;
+                // Build in the new direction before showing Home. Recreating
+                // the old dashboard controls can leave pending WinForms layout.
+                home.Visible=false;
+                BuildHome(dir);
+            }
+            home.Visible=true;
+        }
         RefreshWorkspaceView(showHome);
     }
     void NewHome() { homeDirty=true; RefreshUI(); }
@@ -404,11 +414,14 @@ internal sealed partial class Shell
         footer.Apply(arabic ? RightToLeft.Yes : RightToLeft.No, workspaceRenderer, Card, Ink, AccentInk(Card));
     }
 
-    void BuildHome()
+    void BuildHome(RightToLeft direction)
     {
         home.SuspendLayout();
+        var previous=home.Controls.Cast<Control>().ToArray();
         homePaths.RemoveAll();
-        while (home.Controls.Count > 0) home.Controls[0].Dispose();
+        home.Controls.Clear();
+        foreach (var control in previous) control.Dispose();
+        home.RightToLeft=direction;
         var stack=HomeStack();
         stack.Dock=DockStyle.Top;
         home.Controls.Add(stack);

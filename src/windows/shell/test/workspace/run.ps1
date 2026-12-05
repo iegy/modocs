@@ -62,7 +62,7 @@ try {
         else { $env:MODOCS_GUI_DIAGNOSTICS = $folder }
         $started = Get-Date
         $process = Start-Process $runner -ArgumentList "$phase `"$folder`" `"$fixtures`"" -NoNewWindow -PassThru -RedirectStandardOutput "$folder/$phase.log" -RedirectStandardError "$folder/$phase-error.log"
-        $completed = $process.WaitForExit($(if ($MixedOnly -or $phase -eq 'writer-legacy-after-mixed') { 360000 } else { 150000 }))
+        $completed = $process.WaitForExit($(if ($MixedOnly -or $phase -eq 'writer-legacy-after-mixed') { 360000 } elseif ($LanguageOnly) { 90000 } else { 150000 }))
         if (!$completed) { $process.Kill($true); $process.WaitForExit() }
         if (Test-Path "$folder/engine.jsonl") { Get-Content "$folder/engine.jsonl" }
         Get-Content "$folder/$phase.log","$folder/$phase-error.log"
