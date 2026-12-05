@@ -64,7 +64,7 @@ def accessible_descendants(node):
         yield from accessible_descendants(child)
 
 
-def apply_native_changes(frame, before, changes):
+def apply_native_changes(frame, before, after, changes):
     root = frame.ComponentWindow.getProperty("XAccessible").AccessibleContext
     presentation = uno.getConstantByName("com.sun.star.accessibility.AccessibleRole.DOCUMENT_PRESENTATION")
     paragraph = uno.getConstantByName("com.sun.star.accessibility.AccessibleRole.PARAGRAPH")
@@ -104,13 +104,19 @@ def apply_native_changes(frame, before, changes):
         applied = text.deleteText(start, end) if start != end else text.insertText(inserted, start)
         if not applied:
             raise RuntimeError("Impress did not apply the selected text edit")
+    # Read the native text view before it closes. Reading the UNO shape
+    # here or after commit can leave stale shape text when undo restores
+    # an empty Outliner.
+    if "\n".join(text.Text for text in paragraphs) != after:
+        raise RuntimeError("Impress did not apply the expected text")
     return True
 
 
-def edit_native_text(doc, shape, before, after, changes, dispatcher, toolkit):
+def edit_native_text(doc, before, after, changes, dispatcher, toolkit):
     frame = doc.CurrentController.Frame
     manager = doc.UndoManager
     title = "Mo Arabic"
+    history = manager.AllUndoActionTitles
 
     def dispatch(command):
         dispatcher.executeDispatch(frame, ".uno:" + command, "_self", 0,
@@ -122,16 +128,16 @@ def edit_native_text(doc, shape, before, after, changes, dispatcher, toolkit):
         with grouped(doc, title):
             dispatch("Text")
             try:
-                applied = apply_native_changes(frame, before, changes)
+                applied = apply_native_changes(frame, before, after, changes)
             finally:
                 # Leaving text edit commits the Outliner's native undo action.
                 dispatch("SelectObject")
         if not applied:
             return False
-        if shape.String != after or not manager.isUndoPossible() or manager.CurrentUndoActionTitle != title:
+        if not manager.isUndoPossible() or manager.CurrentUndoActionTitle != title:
             raise RuntimeError("Impress did not commit the selected text edit with native undo")
     except Exception:
-        if shape.String != before and manager.isUndoPossible() and manager.CurrentUndoActionTitle == title:
+        if manager.AllUndoActionTitles != history and manager.CurrentUndoActionTitle == title:
             manager.undo()
         raise
     return True
@@ -228,7 +234,7 @@ def edit_slide_text(doc, events, req, dispatcher, toolkit):
             offset += len(character.encode("utf-16-le")) // 2
     after = (encoded[:start * 2] + updated.encode("utf-16-le") + encoded[end * 2:]).decode("utf-16-le")
     events.slide_edit = None
-    if not edit_native_text(doc, shape, before, after, changes, dispatcher, toolkit):
+    if not edit_native_text(doc, before, after, changes, dispatcher, toolkit):
         trace("slide-edit-native-context", action=action)
         return {"state": "changed"}
     if not doc.isModified():

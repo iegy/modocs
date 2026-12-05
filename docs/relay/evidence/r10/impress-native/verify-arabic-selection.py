@@ -112,6 +112,34 @@ def verify(desktop, dispatcher, toolkit, source, output):
             doc.close(True)
 
 
+def verify_empty_text_box(desktop, dispatcher, toolkit, source, folder):
+    options = (PropertyValue("FilterName", 0, "impress8", 0),)
+    empty = folder / "empty.odp"
+    doc = desktop.loadComponentFromURL(source.as_uri(), "_blank", 0, ())
+    try:
+        shape = next(s for s in doc.DrawPages[0] if s.String.startswith("A🟦"))
+        shape.String = ""
+        doc.storeToURL(empty.as_uri(), options)
+    finally:
+        doc.close(True)
+    doc = desktop.loadComponentFromURL(empty.as_uri(), "_blank", 0, ())
+    try:
+        shape = next(s for s in doc.DrawPages[0] if s.ShapeType == "com.sun.star.drawing.TextShape")
+        assert doc.CurrentController.select(shape)
+        events = SimpleNamespace(generation=0)
+        assert prepare_slide_text(doc, events)["text"] == ""
+        history = doc.UndoManager.AllUndoActionTitles
+        assert edit_slide_text(doc, events, dict(action="slide_insert", start=0, end=0, character="أ"),
+                               dispatcher, toolkit)["state"] == "ok"
+        assert doc.UndoManager.AllUndoActionTitles == ("Mo Arabic",) + history
+        doc.UndoManager.undo()
+        assert shape.String == ""
+        doc.UndoManager.redo()
+        assert shape.String == "أ"
+    finally:
+        doc.close(True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pipe", help="name of an existing isolated UNO pipe")
@@ -130,3 +158,5 @@ if __name__ == "__main__":
             verify(desktop, dispatcher, toolkit, source, Path(folder) / ("edited" + ext))
             assert sha256(source.read_bytes()).digest() == digest
             print(f"PASS {ext}: stale selection, cancel, clear, native undo/redo, insert, close and reopen")
+        verify_empty_text_box(desktop, dispatcher, toolkit, fixtures / "arabic-input.odp", Path(folder))
+        print("PASS empty Impress text box: native insertion, undo to empty, and redo")
