@@ -152,6 +152,25 @@ The detailed baseline used the same `c9ca2d2` Portable hash on Windows Server 20
 
 Office process creation occurred within roughly 0.4 seconds. The next 3.28–3.54 seconds elapsed after the process was created and before the UNO desktop was available for PPTX and XLSX in both policies. The process-to-UNO interval therefore includes native initialization before the connection, as well as connection overhead. DOCX shows a comparable cold interval. The first edit for a new document in Standard mode was 4.6–4.7 seconds across all three formats on this host.
 
+## Paired process and UNO timings
+
+This paired replay alternated the exact owner-reviewed `7f7857a` and current `c9ca2d2` Portable ZIPs on one Windows Server 2025 build 26100 host, AMD EPYC 7763, 2 cores, 4 logical processors and 16 GiB RAM. Host RAM available at the start was about 13.3 GiB. All 144 samples received the first edit on the first attempt and passed close and preservation checks. Each value is a median in milliseconds before → after. [Windows job](https://github.com/iegy/modocs/actions/runs/47540254915/job/145736762770) · [All raw samples, including following opens](paired-startup-c9ca2d2) · [Original artifact](https://github.com/iegy/modocs/actions/runs/47540254915/artifacts/15941906636)
+
+| Mode | First open | Command to Office process | Process to UNO ready | Native load and preparation | First edit |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Standard | PPTX, new | 622 → 420 | 3222 → 3158 | 693 → 697 | 4769 → 4501 |
+| Standard | PPTX, saved | 618 → 422 | 3222 → 3349 | 708 → 720 | 4783 → 4729 |
+| Standard | XLSX, new | 641 → 423 | 3225 → 3169 | 430 → 437 | 4648 → 4411 |
+| Standard | XLSX, saved | 932 → 427 | 3325 → 3257 | 505 → 531 | 5180 → 4591 |
+| Standard | DOCX, new | 630 → 429 | 3326 → 3145 | 689 → 672 | 4802 → 4364 |
+| Standard | DOCX, saved | 635 → 430 | 3122 → 3151 | 1027 → 1035 | 4931 → 4724 |
+| Low | PPTX, new | 419 → 421 | 3171 → 3271 | 686 → 689 | 4557 → 4602 |
+| Low | PPTX, saved | 416 → 424 | 3167 → 3179 | 718 → 705 | 4551 → 4567 |
+| Low | XLSX, new | 435 → 426 | 3473 → 3261 | 446 → 435 | 4710 → 4473 |
+| Low | XLSX, saved | 423 → 445 | 3408 → 3266 | 523 → 514 | 4740 → 4600 |
+
+In Standard, the Office process started 202 ms sooner for new PPTX and 218 ms sooner for new XLSX, consistent with the existing overlap of private Office launch and controller imports. The much longer process-to-UNO interval changed by −64 ms for new PPTX and −56 ms for new XLSX, and increased by 127 ms for saved PPTX. The largest remaining cold interval is still after process creation and before UNO readiness. First-edit changes differed across runners testing the same packages. Windows 10 performance acceptance remains open.
+
 ## Run the paired check on Windows 10
 
 On a native Windows 10 x64 desktop, close any running MoDocs windows and open 64-bit PowerShell 7 with 7-Zip (`7z`) on `PATH`. Extract the Portable ZIP from each verified package bundle. Use product `c9ca2d2` as the baseline for this follow-up. [Baseline package bundle](https://github.com/iegy/modocs/actions/runs/47485733703/artifacts/15918571734)
