@@ -747,7 +747,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y poppler-utils python3-pil
           /usr/bin/python3 src/windows/shell/test/inspect_print.py --writer gui
   verified-packages:
-    needs: [inputs, packaged-server-smoke, writer-web-recovery, inspect-writer-links, slide-close-diagnostics, hybrid-acceptance, inspect-active-export, inspect-printed-pages, inspect-writer-print, compare-performance]
+    needs: [inputs, packaged-server-smoke, writer-web-recovery, inspect-writer-links, slide-close-diagnostics, hybrid-acceptance, inspect-active-export, inspect-printed-pages, inspect-writer-print, compare-performance, r10-language-switch]
     if: >-
       !cancelled() && needs.inputs.result == 'success' && needs.packaged-server-smoke.result == 'success' &&
       needs.writer-web-recovery.result == 'success' && needs.inspect-writer-links.result == 'success' && needs.slide-close-diagnostics.result == 'success' &&
@@ -755,6 +755,7 @@ jobs:
       (github.head_ref != 'feature/r07-3-premium-ui' || needs.hybrid-acceptance.result == 'success' ||
         needs.inputs.outputs.reuse_hybrid == 'true') &&
       needs.inspect-writer-print.result == 'success' &&
+      (github.head_ref != 'feature/r10-mo-slides' || needs.r10-language-switch.result == 'success') &&
       (needs.compare-performance.result == 'success' || needs.inputs.outputs.reuse_performance == 'true')
     runs-on: ubuntu-latest
     permissions:

@@ -237,6 +237,9 @@ internal sealed partial class Shell
     readonly ToolStripLabel wordmark = new ToolStripLabel("MoDocs");
     readonly ToolStripLabel section = new ToolStripLabel();
     readonly ToolStripButton homeLink = new ToolStripButton(), findLink = new ToolStripButton(), settingsLink = new ToolStripButton();
+    readonly ToolStripButton homeLanguage = new ToolStripButton {
+        Name="homeLanguage",Alignment=ToolStripItemAlignment.Right,Overflow=ToolStripItemOverflow.Never
+    };
     readonly ToolStripButton star = new ToolStripButton();
     readonly ToolStripStatusLabel homeAppearance = new ToolStripStatusLabel();
     readonly ToolStripStatusLabel documentState = new ToolStripStatusLabel();
@@ -260,7 +263,7 @@ internal sealed partial class Shell
         wordmark.Font = new Font("Segoe UI", 15, FontStyle.Bold);
         wordmark.Image = Icon.ToBitmap(); wordmark.Margin = new Padding(5,0,18,0);
         section.Margin = new Padding(6,0,12,0);
-        header.Items.AddRange(new ToolStripItem[] { wordmark, homeLink, findLink, settingsLink });
+        header.Items.AddRange(new ToolStripItem[] { wordmark, homeLink, findLink, settingsLink, homeLanguage });
         header.Renderer = tools.Renderer = status.Renderer = workspaceRenderer;
         status.Items.Insert(2,homeAppearance);
         status.Items.Insert(3,documentState);
@@ -269,6 +272,7 @@ internal sealed partial class Shell
         tools.Items.Insert(0,section);
         tools.Items.Insert(tools.Items.IndexOf(buttons["language"]),star);
         Bind(homeLink,"home"); Bind(findLink,"search"); Bind(settingsLink,"settings"); Bind(star,"star");
+        Bind(homeLanguage,"language");
         InitTabs();
         InitWorkspaceView();
         InitWriterTools();
@@ -296,6 +300,7 @@ internal sealed partial class Shell
         WorkspaceIcons.Set(homeLink, WorkspaceIcons.Kind.Home, HeaderInk);
         WorkspaceIcons.Set(findLink, WorkspaceIcons.Kind.Search, HeaderInk);
         WorkspaceIcons.Set(settingsLink, WorkspaceIcons.Kind.Settings, HeaderInk);
+        WorkspaceIcons.Set(homeLanguage, WorkspaceIcons.Kind.Language, HeaderInk);
     }
 
     void SystemAppearanceChanged(object sender, UserPreferenceChangedEventArgs e)
@@ -351,6 +356,9 @@ internal sealed partial class Shell
         WorkspaceText.Describe(findLink,null,"Ctrl+K");
         settingsLink.Text=L("Settings");
         WorkspaceText.Describe(settingsLink,L("Open workspace settings"));
+        homeLanguage.Available=showHome;
+        homeLanguage.Text=L("العربية");
+        WorkspaceText.Describe(homeLanguage,L("Switch the interface language"));
         tabsLink.Text=TabLabel("tabs");
         WorkspaceText.Describe(tabsLink);
         foreach (ToolStripItem item in header.Items) item.ForeColor=HeaderInk;

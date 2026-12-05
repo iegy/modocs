@@ -97,9 +97,12 @@ try {
     if ($env:MODOCS_R10_LANGUAGE_SWITCH -eq 'true') {
         $failures = @()
         foreach ($test in @(@{App=$app; Kind='installed'},@{App=$portableApp; Kind='portable'})) {
-            try {
-                & "$PSScriptRoot/workspace/run.ps1" -App $test.App -Evidence "$evidence/language-$($test.Kind)" -LanguageOnly
-            } catch { $failures += "$($test.Kind): $_" }
+            foreach ($memory in 'standard','low') {
+                $env:MODOCS_R10_LANGUAGE_MEMORY = $memory
+                try {
+                    & "$PSScriptRoot/workspace/run.ps1" -App $test.App -Evidence "$evidence/language-$($test.Kind)-$memory" -LanguageOnly
+                } catch { $failures += "$($test.Kind)/${memory}: $_" }
+            }
         }
         if ($failures.Count) { throw ($failures -join '; ') }
         return

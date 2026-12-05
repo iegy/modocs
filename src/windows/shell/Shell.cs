@@ -696,7 +696,17 @@ internal sealed partial class Shell : Form
                 break;
             case "findTab":case "reopenTab": await TabCommand(action,tab);break;
             case "fullScreen":case "distractionFree": WorkspaceViewCommand(action);break;
-            case "language": SetWorkspaceLanguage(!arabic); NewHome(); break;
+            case "language":
+                // Applying RTL can recreate ToolStrip handles. Let the ribbon
+                // finish dispatching the click before rebuilding its layout.
+                await Task.Yield();
+                if (closing || IsDisposed) break;
+                journal.Write("workspace language switch start");
+                SetWorkspaceLanguage(!arabic);
+                NewHome();
+                journal.Write("workspace language switch layout complete");
+                await FocusTab(Current);
+                break;
             case "home": homeSelected = true; NewHome(); break;
             case "settings": Settings(); break;
             case "search": await FindTool(); break;

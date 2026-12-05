@@ -695,6 +695,8 @@ internal static class WorkspaceSmoke
             }
         }
         CheckPublisherFooter(shell,toArabic);
+        Require(rail.Dock==DockStyle.Top || rail.Dock==(toArabic ? DockStyle.Right : DockStyle.Left),
+            "Mirror a vertical tab rail in the selected direction");
         Require(host.Selected==active && host.Pages.SequenceEqual(pages),"Retain tab order and active document");
         for(int i=0;i<pages.Length;i++) {
             Require(pages[i].Child==handles[i] && pages[i].Editor==editors[i] && pages[i].Dirty==dirty[i] &&
@@ -705,6 +707,8 @@ internal static class WorkspaceSmoke
 
     static async Task CheckLanguageSwitch(Shell shell,string evidence,string fixtures,bool startedArabic)
     {
+        Console.WriteLine("Language switch start: {0}, {1} memory",startedArabic ? "Arabic" : "English",
+            shell.LowMemory ? "low" : "standard");
         bool homeAvailable=FindLanguageButton(shell)!=null;
         if (homeAvailable) {
             await SwitchLanguage(shell,evidence,!startedArabic,"home-away");
@@ -722,9 +726,14 @@ internal static class WorkspaceSmoke
         }
         Require(await shell.OpenDocument(paths[0]),"Open Writer for unsaved-edit case");
         var writer=shell.Current;
-        const string marker="Unsaved language switch marker";
+        const string marker="Locale edit";
         await TypeWriter(shell,writer,marker,true);
+        Require((await ReadLegacyWriter(writer,evidence,fixtures,"before-switch-edit")).Contains(marker),
+            "The intended edit is present in the live Writer model before switching");
         Require(await shell.OpenDocument(paths[1]) && await shell.OpenDocument(paths[2]),"Open Calc and Impress beside dirty Writer");
+        TabMenu(shell,"vertical");
+        shell.Size=new Size(860,620);
+        await Task.Delay(120);
         await SwitchLanguage(shell,evidence,!startedArabic,"mixed-dirty-inactive");
         var host=Children(shell).OfType<DocumentHost>().Single();
         host.SelectPage(writer);
@@ -3073,6 +3082,8 @@ internal static class WorkspaceSmoke
             ? Environment.GetEnvironmentVariable("MODOCS_WRITER_TEST_MEMORY") : null;
         bool slideComparison=args[0].StartsWith("slide-case-",StringComparison.Ordinal);
         if(slideComparison) WorkspaceSettings.Write("Language","ar");
+        if (args[0].StartsWith("language-",StringComparison.Ordinal))
+            writerMemory=Environment.GetEnvironmentVariable("MODOCS_R10_LANGUAGE_MEMORY");
         var shell = new Shell(uri => activated.Add(uri),slideComparison ? "standard" : writerMemory);
         Process exitPrinter = null;
         Task exitPrint = null;
