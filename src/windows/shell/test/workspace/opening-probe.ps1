@@ -24,7 +24,7 @@ foreach ($version in $versions.Keys) {
 function Invoke-Probe($version,$format,$mode,$memory) {
     $csv = "$Evidence/$version-$memory.csv"
     if (!(Test-Path $csv)) {
-        'format,operation,sequence,open_ms,child_observed_ms,focus_observed_ms,input_sent_ms,first_edit_ms,lease_ms,integrity_ms,launch_ms,imports_ms,uno_ms,snapshot_ms,model_ms,peer_ms,load_ms,prepare_ms,activate_ms' > $csv
+        'format,operation,sequence,open_ms,child_observed_ms,focus_observed_ms,input_sent_ms,first_edit_ms,lease_ms,integrity_ms,launch_ms,imports_ms,uno_ms,snapshot_ms,model_ms,peer_ms,load_ms,prepare_ms,activate_ms,input_attempts' > $csv
     }
     $exe = Join-Path $work "$version/MoDocs/MoDocs.GuiSmoke.exe"
     $start = [Diagnostics.ProcessStartInfo]::new($exe)

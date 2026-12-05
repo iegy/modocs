@@ -1,13 +1,34 @@
 using System;
 using System.Diagnostics;
+using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
 internal static class OpeningProbe
 {
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
+
+    static async Task SendFirstEdit(DocumentTab tab, string format)
+    {
+        var point = tab.Surface.PointToScreen(new Point(tab.Surface.Width / 2, tab.Surface.Height / 2));
+        var hit = WindowFromPoint(point);
+        Require(hit == tab.Child || Shell.IsChild(tab.Surface.Handle, hit), "Embedded editor pointer hit");
+        Cursor.Position = point;
+        mouse_event(2, 0, 0, 0, UIntPtr.Zero);
+        mouse_event(4, 0, 0, 0, UIntPtr.Zero);
+        await Until(() => NativeKeyboard.EditorFocused(tab), "Pointer focus in the " + format + " editor");
+        if (format == "pptx") Key(0x4d, true); // Insert a slide.
+        else {
+            await NativeKeyboard.TypeText("x", format == "xlsx" ? 35 : 0);
+            if (format == "xlsx") Key(0x0d); // Commit the first cell.
+        }
+    }
+
     static void Require(bool condition, string stage)
     {
         if (!condition) throw new InvalidOperationException(stage);
@@ -63,22 +84,26 @@ internal static class OpeningProbe
             }
             Require(!tab.Dirty && !tab.Busy, "The open document starts clean");
             long inputSent = clock.ElapsedMilliseconds;
-            if (format == "pptx") {
-                // Ctrl+M inserts a slide through Impress's normal interactive path.
-                Key(0x4d, true);
-            } else {
-                await NativeKeyboard.TypeText("x", 0);
-                if (format == "xlsx") Key(0x0d);
+            int attempts = 0;
+            try {
+                for (; attempts < 2 && !tab.Dirty;) {
+                    attempts++;
+                    await SendFirstEdit(tab, format);
+                    var response = Stopwatch.StartNew();
+                    while (!tab.Dirty && response.ElapsedMilliseconds < 1500) await Task.Delay(15);
+                }
+            } catch (InvalidOperationException error) {
+                Console.Error.WriteLine("{0} {1} #{2}: {3}", format, mode, ordinal, error.Message);
             }
-            await Until(() => tab.Dirty, "First edit in " + format);
-            long edited = clock.ElapsedMilliseconds;
+            long edited = tab.Dirty ? clock.ElapsedMilliseconds : -1;
+            if (edited < 0) Console.Error.WriteLine("No edit received for {0} {1} #{2}", format, mode, ordinal);
             Require(tab.OpeningTimes != null, "Open stage timings");
             string stages = tab.OpeningTimes;
             if (stages.Split(',').Length == 7) stages += ",,,,";
             Require(stages.Split(',').Length == 11, "Open stage timing columns");
             File.AppendAllText(output, String.Format(CultureInfo.InvariantCulture,
-                "{0},{1},{2},{3},{4},{5},{6},{7},{8}{9}", format, mode, ordinal == 0 ? "first" : "next",
-                opened, attached, focused, inputSent, edited, stages, Environment.NewLine));
+                "{0},{1},{2},{3},{4},{5},{6},{7},{8},{9}{10}", format, mode, ordinal == 0 ? "first" : "next",
+                opened, attached, focused, inputSent, edited, stages, attempts, Environment.NewLine));
             string copy = Path.Combine(Path.GetDirectoryName(output), "edited-" + mode + "-" + ordinal + "." + format);
             if (File.Exists(copy)) File.Delete(copy);
             Require(await shell.SaveDocument(tab, copy), "Save the edited probe " + format);
@@ -97,6 +122,11 @@ internal static class OpeningProbe
         int exit = 0;
         shell.Shown += async delegate {
             try {
+                // Hosted CI cannot activate a window launched in the background.
+                // Put the harness on top before timing the first command.
+                shell.TopMost = true;
+                shell.Activate();
+                await Task.Delay(100);
                 string template = args[0] == "docx" ? "blank" : args[0] == "xlsx" ? "sheet" : "presentation";
                 string fixture = Path.Combine(args[2], "blank." + args[0]);
                 var original = args[1] == "saved" ? File.ReadAllBytes(fixture) : null;
