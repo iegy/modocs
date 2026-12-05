@@ -2466,6 +2466,107 @@ internal static class WorkspaceSmoke
         Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve the original legacy presentation");
     }
 
+    static async Task NativeSlideControl(DocumentTab tab,string fixtures,string operation)
+    {
+        string program=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"runtime","program");
+        string home=Directory.GetDirectories(program,"python-core-*").Single();
+        uint pid;
+        GetWindowThreadProcessId(tab.Child,out pid);
+        var pipePattern=new System.Text.RegularExpressions.Regex(@"--accept=pipe,name=(modocs_edit_[a-f0-9]{32});urp");
+        string pipe=null;
+        // Windows can leave the --accept argument on the soffice launcher.
+        // Only inspect the actual child-window owner and its packaged launcher.
+        for(int i=0;i<2;i++) {
+            using(var proc=new System.Management.ManagementObject("Win32_Process.Handle=\""+pid+"\"")) {
+                string binary=(string)proc["ExecutablePath"];
+                Require(String.Equals(Path.GetDirectoryName(binary),program,StringComparison.OrdinalIgnoreCase)
+                    && (Path.GetFileName(binary).Equals("soffice.bin",StringComparison.OrdinalIgnoreCase)
+                    || Path.GetFileName(binary).Equals("soffice.exe",StringComparison.OrdinalIgnoreCase)),"Identify the packaged Office process");
+                var match=pipePattern.Match((string)proc["CommandLine"]);
+                if(match.Success) { pipe=match.Groups[1].Value;break; }
+                pid=(uint)proc["ParentProcessId"];
+            }
+        }
+        Require(pipe!=null,"Locate the selected embedded Impress connection");
+        string script=Path.GetFullPath(Path.Combine(fixtures,"..","..","..","src","windows","shell","test","workspace","slide_native_control.py"));
+        var start=new ProcessStartInfo(Path.Combine(home,"bin","python.exe"),
+            "-B -s \""+script+"\" "+pipe+" "+tab.Id+" "+operation) {
+            WorkingDirectory=program,UseShellExecute=false,CreateNoWindow=true,
+            RedirectStandardOutput=true,RedirectStandardError=true
+        };
+        start.EnvironmentVariables["PATH"]=program+";"+start.EnvironmentVariables["PATH"];
+        start.EnvironmentVariables["PYTHONHOME"]=home;
+        start.EnvironmentVariables["PYTHONPATH"]=program;
+        start.EnvironmentVariables["UNO_PATH"]=program;
+        start.EnvironmentVariables["URE_BOOTSTRAP"]="vnd.sun.star.pathname:"+Path.Combine(program,"fundamental.ini");
+        start.EnvironmentVariables["PYTHONIOENCODING"]="utf-8";
+        using(var probe=Process.Start(start)) {
+            var output=probe.StandardOutput.ReadToEndAsync();
+            var error=probe.StandardError.ReadToEndAsync();
+            await Wait(()=>probe.HasExited,"Complete the native Impress control",30000);
+            Console.Write(await output);
+            Console.Error.Write(await error);
+            Require(probe.ExitCode==0,"Native text edit and undo entry");
+        }
+    }
+
+    static async Task CheckArabicCloseCase(Shell shell,string evidence,string fixtures,string phase)
+    {
+        const string original="A🟦 مُهندس ۖ سَ",cleared="A🟦 مهندس ۖ سَ",final="A🟦 مَهندس ۖ سَ";
+        if(WorkspaceSettings.Read("Language","en")!="ar") await SetSheetTestLanguage(shell,true);
+        if(phase=="slide-case-readback") {
+            foreach(string name in new[]{"a","b","c"}) {
+                string output=Path.Combine(evidence,"..","slide-case-"+name,"result.odp");
+                Require(await shell.OpenDocument(Path.GetFullPath(output)),"Reopen case "+name);
+                await shell.FocusTab(shell.Current);
+                await Wait(()=>NativeKeyboard.EditorFocused(shell.Current),"Focus the reopened case");
+                await SelectArabicSlideShape(shell.Current,name=="a" ? original : final);
+                Console.WriteLine("Case {0}: reopened ODP and verified the full text",name);
+                await CloseTemplate(shell,shell.Current,"Close readback "+name);
+            }
+            return;
+        }
+        string source=Path.GetFullPath(Path.Combine(fixtures,"..","windows-slides","arabic-input.odp"));
+        byte[] input=File.ReadAllBytes(source);
+        Require(await shell.OpenDocument(source),"Open the common test ODP");
+        var tab=shell.Current;
+        var locale=await tab.Editor.Call(new {cmd="ui_locale",tab=tab.Id});
+        Require((string)locale["locale"]=="ar","Use the same Arabic Impress locale");
+        await shell.FocusTab(tab);
+        await Wait(()=>NativeKeyboard.EditorFocused(tab),"Focus the common test ODP");
+        await SelectArabicSlideShape(tab,original);
+        bool edit=phase!="slide-case-a",native=phase=="slide-case-c";
+        if(edit) {
+            Require(!await EditArabicObjectText(shell,"clear",null,false,true),"Cancel preview");
+            await CheckSelectedSlideText(tab,original,"Cancelled preview preserves all text");
+            if(native) await NativeSlideControl(tab,fixtures,"clear");
+            else Require(await EditArabicObjectText(shell,"clear",null,true,true),"Confirm scoped removal");
+            await CheckSelectedSlideText(tab,cleared,"Clear only the selected damma");
+            Require(await shell.ArabicEdit("undo",null),"Undo the selected edit");
+            await CheckSelectedSlideText(tab,original,"Undo restored the full source text");
+            Require(await shell.ArabicEdit("redo",null),"Redo the selected edit");
+            await CheckSelectedSlideText(tab,cleared,"Redo removed only the selected damma");
+            if(native) await NativeSlideControl(tab,fixtures,"insert");
+            else Require(await EditArabicObjectText(shell,"insert","َ",true,true),"Insert at the selected caret");
+        }
+        await CheckSelectedSlideText(tab,edit ? final : original,"Verify exact final live text");
+        string result=Path.Combine(evidence,"result.odp");
+        Require(await shell.SaveDocument(tab,result),"Save the comparison result");
+        Require(Part(result,"content.xml").Descendants().Any(n=>n.Name.LocalName=="p" && n.Value==(edit ? final : original)),
+            "Verify exact independently saved text");
+        Require(input.SequenceEqual(File.ReadAllBytes(source)),"Original test ODP bytes preserved");
+        uint enginePid;
+        GetWindowThreadProcessId(tab.Child,out enginePid);
+        using(var engine=Process.GetProcessById((int)enginePid)) {
+            var handle=engine.Handle;
+            try { await CloseTemplate(shell,tab,"Close "+phase); }
+            finally {
+                Console.WriteLine("{0}: engine PID={1} exited={2} exitCode={3}",phase,enginePid,
+                    engine.HasExited,engine.HasExited ? engine.ExitCode.ToString("X8") : "running");
+            }
+        }
+    }
+
     static async Task CheckArabicSlide(Shell shell,string evidence,string fixtures)
     {
         string source=Path.GetFullPath(Path.Combine(fixtures,"..","windows-slides","arabic-input.odp"));
@@ -2675,6 +2776,7 @@ internal static class WorkspaceSmoke
                     await CheckArabicCell(shell,args[1],args[2]);
                 }
                 else if (args[0].StartsWith("web-",StringComparison.Ordinal)) await CheckWriterWebRecovery(shell,args[1],args[2],args[0]);
+                else if (args[0].StartsWith("slide-case-",StringComparison.Ordinal)) await CheckArabicCloseCase(shell,args[1],args[2],args[0]);
                 else if (args[0] == "slide-arabic") await CheckArabicSlide(shell,args[1],args[2]);
                 else if (args[0] == "slide-close") {
                     await CheckPresentationFormats(shell,args[1],args[2]);
