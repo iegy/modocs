@@ -161,7 +161,8 @@ internal sealed partial class Shell
         tracking.Visible=!showHome && WriterPackageFormat(tab);
         tracking.Enabled=WriterPackageFormat(tab) && CanUseWriterTools(tab);
         tracking.Checked=tab!=null && tab.TrackingChanges;
-        tracking.ToolTipText=tracking.Text+" (Ctrl+Shift+E)";
+        foreach (var item in new[]{writerInsert,writerPage,writerStyles,writerReview,formattingMenu})
+            WorkspaceText.Describe(item);
         writerReview.Text=writerReview.AccessibleName=L("Review changes");
         writerReview.Available=tracking.Available;
         writerReview.Enabled=tracking.Enabled;
@@ -182,7 +183,8 @@ internal sealed partial class Shell
             for(int i=0;i<group.Length;i+=2) {
                 string action=group[i];
                 string label=L(group[i+1]);
-                var item=new ToolStripMenuItem(label) { Name=action,AccessibleName=label,Enabled=false };
+                var item=new ToolStripMenuItem(label) { Name=action,Enabled=false };
+                WorkspaceText.Describe(item);
                 item.Click+=async delegate {
                     if(Current!=tab || !CanFormat(tab)) return;
                     if(action=="slide_picture") {

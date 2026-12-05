@@ -341,14 +341,18 @@ internal sealed partial class Shell
         if(tools.OverflowButton.HasDropDownItems) tools.OverflowButton.DropDown.Renderer=workspaceRenderer;
         tabs.BackColor=Canvas;
         foreach (var page in tabs.Pages) page.BackColor=page.Surface.BackColor=Canvas;
-        tabs.UpdateHeaders(dir,Card,Ink,L("Open documents"),verticalTabs,TabLabel("pinned"),
-            L("Unsaved changes"),TabLabel("closeTab")+" (Ctrl+W)");
+        tabs.UpdateHeaders(dir,Card,Ink,highContrast ? SystemColors.Highlight : theme.Selection(dark),
+            highContrast ? SystemColors.HighlightText : Ink,L("Open documents"),verticalTabs,TabLabel("pinned"),
+            L("Unsaved changes"),L("Close tab {0}"));
         header.AccessibleName=L("Workspace navigation");
         home.AccessibleName=homeLink.Text=L("Home");
         findLink.Text=L("Find a tool");
-        findLink.ToolTipText=findLink.Text+" (Ctrl+K)";
+        WorkspaceText.Describe(homeLink);
+        WorkspaceText.Describe(findLink,null,"Ctrl+K");
         settingsLink.Text=L("Settings");
-        tabsLink.Text=tabsLink.AccessibleName=TabLabel("tabs");
+        WorkspaceText.Describe(settingsLink,L("Open workspace settings"));
+        tabsLink.Text=TabLabel("tabs");
+        WorkspaceText.Describe(tabsLink);
         foreach (ToolStripItem item in header.Items) item.ForeColor=HeaderInk;
         var tab=Current;
         documentState.Available=!showHome && tab!=null;
@@ -367,6 +371,7 @@ internal sealed partial class Shell
         if (star.Available) {
             star.Checked = WorkspaceSettings.Paths("Favorites").Contains(tab.FilePath,StringComparer.OrdinalIgnoreCase);
             star.Text=star.Checked ? L("Unfavorite") : L("Favorite");
+            WorkspaceText.Describe(star);
         }
         if (showHome && homeDirty) { BuildHome(); homeDirty=false; }
         RefreshWorkspaceView(showHome);

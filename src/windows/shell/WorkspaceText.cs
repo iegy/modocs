@@ -34,6 +34,7 @@ internal static class WorkspaceText
         { "Close open Office tabs to apply the interface language to their native controls.", "أغلق تبويبات أوفيس المفتوحة لتطبيق لغة الواجهة على أدوات المحرر الأصلية." },
         { "Close other tabs", "إغلاق التبويبات الأخرى" },
         { "Close tab", "إغلاق التبويب" },
+        { "Close tab {0}", "إغلاق تبويب {0}" },
         { "Close", "إغلاق" },
         { "Compact ribbon", "شريط أدوات مضغوط" },
         { "Contextual ribbon", "شريط الأدوات السياقي" },
@@ -307,7 +308,13 @@ internal static class WorkspaceText
         { "Workspace", "مساحة العمل" },
         { "Zoom in", "تكبير" },
         { "Zoom out", "تصغير" },
-        { "العربية", "English" },
+        { "العربية", "الإنجليزية" },
+        { "Switch the interface language", "تغيير لغة الواجهة" },
+        { "Create a new document", "إنشاء مستند جديد" },
+        { "Open a local document", "فتح مستند محلي" },
+        { "Save the current document", "حفظ المستند الحالي" },
+        { "Preview the current document before printing", "معاينة المستند الحالي قبل الطباعة" },
+        { "Open workspace settings", "فتح إعدادات مساحة العمل" },
         { "Fatha", "فتحة" },
         { "Damma", "ضمة" },
         { "Kasra", "كسرة" },
@@ -349,10 +356,23 @@ internal static class WorkspaceText
         return item;
     }
 
+    internal static void Describe(ToolStripItem item,string description=null,string shortcut=null)
+    {
+        string label=description ?? item.Text;
+        string tooltip=shortcut==null ? label : label+" ("+shortcut+")";
+        if(item.AccessibleName!=item.Text) item.AccessibleName=item.Text;
+        if(item.AccessibleDescription!=label) item.AccessibleDescription=label;
+        if(item.AutoToolTip) item.AutoToolTip=false;
+        if(item.ToolTipText!=tooltip) item.ToolTipText=tooltip;
+    }
+
     internal static void SetLanguage(ToolStrip toolbar,bool arabic)
     {
         toolbar.RightToLeft=arabic ? RightToLeft.Yes : RightToLeft.No;
         foreach(ToolStripItem item in toolbar.Items)
-            if(item.Tag is string) item.Text=item.AccessibleName=Get((string)item.Tag,arabic);
+            if(item.Tag is string) {
+                item.Text=Get((string)item.Tag,arabic);
+                Describe(item);
+            }
     }
 }

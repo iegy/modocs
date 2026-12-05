@@ -147,7 +147,7 @@ internal sealed partial class Shell : Form
         foreach (string id in new[] { "new", "open", "save", "saveAs", "copy", "writerSearch", "writerTrack", "print", "preview", "export", "convert", "language" })
         {
             string action = id;
-            var button = new ToolStripButton { DisplayStyle = ToolStripItemDisplayStyle.Text, Margin = new Padding(4, 1, 4, 1) };
+            var button = new ToolStripButton { Name=id, DisplayStyle = ToolStripItemDisplayStyle.Text, Margin = new Padding(4, 1, 4, 1) };
             button.Click += async delegate { await Command(action); };
             buttons.Add(id, button);
             tools.Items.Add(button);
@@ -255,7 +255,6 @@ internal sealed partial class Shell : Form
         buttons["save"].Text = L("Save");
         buttons["saveAs"].Text = L("Save as…");
         buttons["writerSearch"].Text = L("Find and replace…");
-        buttons["writerSearch"].ToolTipText = buttons["writerSearch"].Text + " (Ctrl+H)";
         buttons["print"].Text = L("Print…");
         buttons["preview"].Text = L("Print preview…");
         buttons["copy"].Text = L("Save a copy…");
@@ -277,6 +276,14 @@ internal sealed partial class Shell : Form
             page.Text = (page.Dirty ? "* " : "") + page.Title + (page.ReadOnly && page.ImageView == null ? L(" (view)") : "");
         Text = tab == null ? "MoDocs" : tab.Title + " — MoDocs";
         RefreshWorkspace();
+        foreach (var button in buttons.Values) WorkspaceText.Describe(button);
+        WorkspaceText.Describe(buttons["new"],L("Create a new document"),"Ctrl+N");
+        WorkspaceText.Describe(buttons["open"],L("Open a local document"),"Ctrl+O");
+        WorkspaceText.Describe(buttons["save"],L("Save the current document"),"Ctrl+S");
+        WorkspaceText.Describe(buttons["writerSearch"],null,"Ctrl+H");
+        WorkspaceText.Describe(buttons["writerTrack"],null,"Ctrl+Shift+E");
+        WorkspaceText.Describe(buttons["preview"],L("Preview the current document before printing"));
+        WorkspaceText.Describe(buttons["language"],L("Switch the interface language"));
         message.Text = tab != null && tab.Busy ? L("Working…") : "";
     }
 
@@ -316,8 +323,7 @@ internal sealed partial class Shell : Form
             ReadOnly = new[] { ".pdf", ".jpg", ".jpeg", ".png" }.Contains(ext),
             Title = path == null ? TemplateLabel(template) : Path.GetFileName(path) };
         homeSelected = false; homeDirty = true;
-        tabs.Add(tab);
-        RefreshUI();
+        tabs.Add(tab); // Selecting the new tab refreshes the workspace.
         var surface = tab.Surface;
         IntPtr parent = surface.Handle;
         surface.Resize += delegate { Fit(tab); };
@@ -359,10 +365,6 @@ internal sealed partial class Shell : Form
                                                    width = Math.Max(1, surface.Width), height = Math.Max(1, surface.Height) });
             if (tab.CancelOpen) throw new OperationCanceledException();
             bool freshController = Convert.ToInt32(result["import_ms"]) > 0 || Convert.ToInt32(result["uno_connect_ms"]) > 0;
-            tab.OpeningTimes = String.Format(CultureInfo.InvariantCulture,"{0},{1},{2},{3},{4},{5},{6}",leaseTime.ElapsedMilliseconds,
-                freshController ? tab.Editor.IntegrityMilliseconds : 0, freshController ? tab.Editor.LaunchMilliseconds : 0,
-                result["import_ms"],result["uno_connect_ms"],result["snapshot_ms"],result["model_ms"]);
-            journal.Write("office lease,integrity,launch,imports,uno,snapshot,model-ms=" + tab.OpeningTimes);
             loading.Dispose();
             tab.Child = new IntPtr(Convert.ToInt64(result["hwnd"]));
             tab.TrackingChanges = result.ContainsKey("tracking_changes") && (bool)result["tracking_changes"];
@@ -371,7 +373,15 @@ internal sealed partial class Shell : Form
             tab.Opening = false;
             tab.Busy = false;
             RefreshUI();
+            string stages = String.Format(CultureInfo.InvariantCulture,
+                "{0},{1},{2},{3},{4},{5},{6},{7},{8},{9}",leaseTime.ElapsedMilliseconds,
+                freshController ? tab.Editor.IntegrityMilliseconds : 0, freshController ? tab.Editor.LaunchMilliseconds : 0,
+                result["import_ms"],result["uno_connect_ms"],result["snapshot_ms"],result["model_ms"],
+                result["peer_ms"],result["load_ms"],result["prepare_ms"]);
+            var activation = System.Diagnostics.Stopwatch.StartNew();
             await FocusTab(tab);
+            tab.OpeningTimes = stages + "," + activation.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture);
+            journal.Write("office lease,integrity,launch,imports,uno,snapshot,model,peer,load,prepare,activate-ms=" + tab.OpeningTimes);
             if (path != null) Remember(path);
             return true;
         }
@@ -597,7 +607,7 @@ internal sealed partial class Shell : Form
     async Task PickDocuments(string filter=null)
     {
         if (closing) return;
-        using (var dialog = new OpenFileDialog { Multiselect = true, Filter = filter ??
+        using (var dialog = new OpenFileDialog { Title = L("Open…"), Multiselect = true, Filter = filter ??
             L("Supported files")+"|*.docx;*.odt;*.rtf;*.doc;*.dotx;*.ott;*.xlsx;*.xltx;*.xls;*.ods;*.ots;*.csv;*.tsv;*.pptx;*.odp;*.ppt;*.potx;*.otp;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
             if (dialog.ShowDialog(this)==DialogResult.OK)
                 foreach (string file in dialog.FileNames) await OpenDocument(file);

@@ -4,14 +4,46 @@ import time
 IMPORT_START = time.monotonic()
 import ctypes
 import json
+from itertools import chain
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 import threading
 from tempfile import TemporaryDirectory
 import unicodedata
 import uuid
+
+from office_profile import launch_office
+from worker import contain_process_tree
+
+
+def launch_private_office(program, session, language):
+    started = time.monotonic()
+    pipe = "modocs_edit_" + uuid.uuid4().hex
+    return pipe, launch_office(program, session, pipe, language), started
+
+
+def begin_interactive():
+    contain_process_tree()
+    program, session = map(Path, sys.argv[1:])
+    first_line = sys.stdin.buffer.readline()
+    if not first_line:
+        return program, session, (), None, None
+    request = json.loads(first_line)
+    office = error = None
+    try:
+        if not request.get("shared_pipe"):
+            # The protected Office process can start loading while this controller imports
+            # UNO and its editing modules. It still belongs to this controller's job.
+            office = launch_private_office(program, session, request.get("ui_language", "en-US"))
+    except OSError as exc:
+        error = exc
+    return program, session, chain((request,), map(json.loads, sys.stdin.buffer)), office, error
+
+
+bootstrap_time = time.monotonic()
+startup = begin_interactive() if __name__ == "__main__" else ()
+bootstrap_seconds = time.monotonic() - bootstrap_time
 
 import uno
 import unohelper
@@ -29,9 +61,7 @@ from calc_pivot import load_captions, save_captions
 from arabic_tools import edit_cell, prepare_cell, edit as edit_arabic
 from arabic_tools import grouped as text_undo, selection as text_selection
 from slide_arabic import copy_notes_format, edit_slide_text, notes_shape, prepare_slide_text, selected_shape
-from office_profile import prepare_profile
 from session_files import MAX_BYTES, FORMATS, VIEW_ONLY, OFFICE_TEMPLATES, local_path, save_copy, snapshot, update_owned_copy
-from worker import contain_process_tree
 
 PRINT_LOCK = threading.Lock()
 WRITER_FORMATS = {".docx", ".odt", ".rtf", ".doc"}
@@ -459,21 +489,14 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
 
 
 class Editor:
-    def __init__(self, program, session, shared_pipe=None, ui_language="en-US"):
-        started = time.monotonic()
+    def __init__(self, program, session, shared_pipe=None, ui_language="en-US", started_office=None):
         self.session = session
         self.tabs = {}
-        pipe = shared_pipe or "modocs_edit_" + uuid.uuid4().hex
+        if shared_pipe:
+            pipe, self.office, started = shared_pipe, None, time.monotonic()
+        else:
+            pipe, self.office, started = started_office or launch_private_office(program, session, ui_language)
         address = "pipe,name=" + pipe + ";urp"
-        self.office = None
-        if not shared_pipe:
-            profile = prepare_profile(program, session)
-            self.office = subprocess.Popen(
-                [str(program / "soffice.exe"), "-env:UserInstallation=" + profile.as_uri(),
-                 "--nologo", "--nodefault", "--norestore", "--nofirststartwizard", "--language=" + ui_language,
-                 "--accept=" + address + ";StarOffice.ServiceManager"],
-                cwd=program, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL)
         local = uno.getComponentContext()
         resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
         deadline = time.monotonic() + 35
@@ -529,7 +552,8 @@ class Editor:
                     ext = ".doc"
                 elif template not in ("blank", "minutes"):
                     raise ValueError("Unknown template")
-            snapshot_ms = int((time.monotonic() - opened) * 1000)
+            peer_start = time.monotonic()
+            snapshot_ms = int((peer_start - opened) * 1000)
             parent = int(req["host"])
             system = uno.getConstantByName("com.sun.star.lang.SystemDependent.SYSTEM_WIN32")
             peer = uno.invoke(self.toolkit, "createSystemChild",
@@ -553,6 +577,7 @@ class Editor:
                 options += (prop("FilterName", FORMATS[ext]),)
             load_start = time.monotonic()
             doc = frame.loadComponentFromURL(url, "_self", 0, options)
+            prepare_start = time.monotonic()
             if doc is None or doc.CurrentController.Frame != frame:
                 raise RuntimeError("embed")
             hwnd = int(peer.getWindowHandle(uno.ByteSequence(b""), system))
@@ -607,8 +632,12 @@ class Editor:
             doc.addModifyListener(events)
             doc.CurrentController.addKeyHandler(events)
             self.tabs[tab] = (doc, frame, events, ext, folder, hwnd)
+            completed = time.monotonic()
             return {"hwnd": hwnd, "tracking_changes": ext in WRITER_PACKAGE_FORMATS and bool(doc.RecordChanges),
-                    "snapshot_ms": snapshot_ms, "model_ms": int((time.monotonic() - load_start) * 1000),
+                    "snapshot_ms": snapshot_ms, "model_ms": int((completed - load_start) * 1000),
+                    "peer_ms": int((load_start - peer_start) * 1000),
+                    "load_ms": int((prepare_start - load_start) * 1000),
+                    "prepare_ms": int((completed - prepare_start) * 1000),
                     "uno_connect_ms": self.connection_ms, "import_ms": IMPORT_MS}
         except Exception:
             try:
@@ -990,16 +1019,16 @@ class Editor:
         return {}
 
 
-def main():
-    contain_process_tree()
-    program, session = map(Path, sys.argv[1:])
+def main(program, session, requests, started_office, startup_error):
     editor = None
-    for line in sys.stdin.buffer:
-        req = json.loads(line)
+    for index, req in enumerate(requests):
         try:
             fresh = editor is None
             if fresh:
-                editor = Editor(program, session, req.get("shared_pipe"), req.get("ui_language", "en-US"))
+                if index == 0 and startup_error is not None:
+                    raise startup_error
+                editor = Editor(program, session, req.get("shared_pipe"), req.get("ui_language", "en-US"),
+                                started_office if index == 0 else None)
             info = editor.dispatch(req)
             if req["cmd"] == "open" and not fresh:
                 info.update(uno_connect_ms=0, import_ms=0)
@@ -1022,7 +1051,7 @@ def main():
             pass
 
 
-IMPORT_MS = int((time.monotonic() - IMPORT_START) * 1000)
+IMPORT_MS = int((time.monotonic() - IMPORT_START - bootstrap_seconds) * 1000)
 
 if __name__ == "__main__":
-    main()
+    main(*startup)

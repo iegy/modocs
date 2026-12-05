@@ -493,21 +493,40 @@ internal static class WorkspaceSmoke
         Key(Keys.T,true,true);
         await Wait(()=>host.Pages.Count==2 && !shell.Current.Busy,"Reopen the last closed file");
         Require(shell.Current.FilePath==sheet,"Reopen resolved the last closed Calc path");
-        var close=strip.Items.Find("closeActiveDocument",false).Single() as ToolStripButton;
-        Require(close!=null && close.Enabled && close.AccessibilityObject.Name.Contains("Close tab"),"Visible accessible close action");
+        var close=TabHeader(strip,shell.Current).Close;
+        Require(close.Enabled && close.AccessibilityObject.Name.Contains("Close tab"),"Visible accessible close action");
         close.PerformClick();
-        await Wait(()=>shell.Current==writer && host.Pages.Count==1,"Close reopened tab from native rail");
+        await Wait(()=>shell.Current==writer && host.Pages.Count==1,"Close reopened tab from its header");
         Require(writer.Child==handle,"Closing from the rail preserves Writer");
+
+        Require(await shell.OpenDocument(null),"Open a tab for the dirty close check");
+        var dirty=shell.Current;
+        await TypeWriter(shell,dirty,"Keep this edit");
+        await Wait(()=>dirty.Dirty,"Dirty tab ready for an inline close");
+        shell.BeginInvoke((Action)delegate { TabHeader(strip,dirty).Close.PerformClick(); });
+        await Wait(()=>Application.OpenForms["SaveCopyBeforeClosing"]!=null,"Inline close asks before discarding edits");
+        var prompt=Application.OpenForms["SaveCopyBeforeClosing"];
+        ((Button)prompt.Controls.Find("cancel",true).Single()).PerformClick();
+        await Wait(()=>!dirty.Busy,"Cancel the inline close");
+        Require(host.Pages.Contains(dirty) && dirty.Dirty,"Cancel preserves the dirty document");
+        string saved=Path.Combine(evidence,"inline-close-preserved.docx");
+        Require(await shell.SaveDocument(dirty,saved) && await shell.CloseDocument(dirty),"Save the edit kept by cancellation");
         Console.WriteLine("PASS pin, reorder, vertical layout, tab search, close others and reopen.");
+    }
+
+    static DocumentTabHeader TabHeader(ToolStrip strip,DocumentTab page)
+    {
+        return strip.Items.OfType<DocumentTabHeader>().Single(item=>item.Tag==page);
     }
 
     static Task DragTab(ToolStrip strip,DocumentTab from,DocumentTab after)
     {
-        var source=strip.Items.Cast<ToolStripItem>().Single(item=>item.Text==from.Text);
-        var target=strip.Items.Cast<ToolStripItem>().Single(item=>item.Text==after.Text);
+        var source=TabHeader(strip,from);
+        var target=TabHeader(strip,after);
         bool vertical=strip.Dock!=DockStyle.Top;
         bool rtl=strip.RightToLeft==RightToLeft.Yes;
-        var start=strip.PointToScreen(new Point(source.Bounds.Left+source.Width/2,source.Bounds.Top+source.Height/2));
+        var start=source.Strip.PointToScreen(new Point(source.Label.Bounds.Left+source.Label.Width/2,
+            source.Label.Bounds.Top+source.Label.Height/2));
         var destination=vertical ? new Point(target.Bounds.Left+target.Width/2,target.Bounds.Bottom-5) :
             new Point(rtl ? target.Bounds.Left+5 : target.Bounds.Right-5,target.Bounds.Top+target.Height/2);
         var end=strip.PointToScreen(destination);
@@ -531,7 +550,8 @@ internal static class WorkspaceSmoke
         Require(visibleChrome.All(bar=>!stripArea.IntersectsWith(bar.RectangleToScreen(bar.ClientRectangle))),
             "Document rail does not overlap workspace header or ribbon");
         Require(strip.Visible && source.Placement==ToolStripItemPlacement.Main && target.Placement==ToolStripItemPlacement.Main &&
-            hitStart==strip.Handle && hitEnd==strip.Handle,"Visible native tab strip owns both pointer hit points");
+            (hitStart==strip.Handle || Shell.IsChild(strip.Handle,hitStart)) &&
+            (hitEnd==strip.Handle || Shell.IsChild(strip.Handle,hitEnd)),"Visible tab headers own both pointer hit points");
         Require(SetCursorPos(start.X,start.Y),"Move pointer to Writer tab");
         var dragSize=SystemInformation.DragSize;
         int threshold=(vertical ? dragSize.Height : dragSize.Width)+4;
@@ -570,6 +590,29 @@ internal static class WorkspaceSmoke
             rect.Left,rect.Top,rect.Right,rect.Bottom,GetParent(hwnd),GetWindow(hwnd,previousInZOrder),GetWindow(hwnd,nextInZOrder));
     }
 
+    static void CheckArabicCommandDescriptions(Shell shell,DocumentHost host)
+    {
+        var active=shell.Current;
+        var ribbon=Children(shell).OfType<ToolStrip>()
+            .Single(bar=>bar.AccessibleName==WorkspaceText.Get("Contextual ribbon",true));
+        var create=ribbon.Items.Find("new",false).Single();
+        Require(create.Text=="جديد" && create.AccessibilityObject.Name==create.Text &&
+            create.AccessibleDescription=="إنشاء مستند جديد" && create.ToolTipText=="إنشاء مستند جديد (Ctrl+N)",
+            "Arabic main toolbar label, tooltip and accessible description");
+        foreach (var page in host.Pages) {
+            host.SelectPage(page);
+            string menu=page.Extension==".docx" ? "writerFormatting" :
+                page.Extension==".xlsx" ? "calcFormatting" : "slideFormatting";
+            string expected=WorkspaceText.Get(page.Extension==".docx" ? "Formatting" :
+                page.Extension==".xlsx" ? "Sheet tools" : "Slide tools",true);
+            var item=ribbon.Items.Find(menu,false).Single();
+            Require(item.Text==expected && item.AccessibilityObject.Name==expected &&
+                item.AccessibleDescription==expected && item.ToolTipText==expected,
+                "Arabic contextual menu metadata for "+page.Extension);
+        }
+        host.SelectPage(active);
+    }
+
     static async Task CheckTabLayoutAfterLocaleSwitch(Shell shell,string evidence,string fixtures)
     {
         CheckPublisherFooter(shell,WorkspaceSettings.Read("Language","ar")=="ar");
@@ -585,13 +628,26 @@ internal static class WorkspaceSmoke
         var strip=Children(host).OfType<ToolStrip>().Single(bar=>bar.AccessibleRole==AccessibleRole.PageTabList);
         TabMenu(shell,"pinTab");
         foreach (bool rtl in new[]{false,true}) {
-            if(rtl) await shell.Command("language");
+            if(rtl) {
+                await shell.Command("language");
+                CheckArabicCommandDescriptions(shell,host);
+            }
             foreach (bool vertical in new[]{false,true}) {
                 if (vertical!=(strip.Dock!=DockStyle.Top)) TabMenu(shell,vertical ? "vertical" : "horizontal");
                 shell.Size=new Size(640,420);
                 await Task.Delay(120);
                 Require(strip.Dock==(vertical ? (rtl ? DockStyle.Right : DockStyle.Left) : DockStyle.Top) &&
                     strip.RightToLeft==(rtl ? RightToLeft.Yes : RightToLeft.No),"Native rail orientation and direction");
+                foreach (var page in host.Pages) {
+                    var header=TabHeader(strip,page);
+                    var close=header.Close;
+                    string name=String.Format(WorkspaceText.Get("Close tab {0}",rtl),page.Title);
+                    Require(header.Placement==ToolStripItemPlacement.Main && close.Available &&
+                        close.AccessibilityObject.Name==name && close.ToolTipText==name,
+                        "Each visible tab exposes its localized inline close action");
+                    Require(rtl ? close.Bounds.Right<=header.Label.Bounds.Left :
+                        close.Bounds.Left>=header.Label.Bounds.Right,"Close trails its own title in the current direction");
+                }
                 var a=host.Pages[1];
                 var b=host.Pages[2];
                 Require(host.Pages[0]==slides && host.IsPinned(slides),"Pinned group remains first");
@@ -604,6 +660,22 @@ internal static class WorkspaceSmoke
                     vertical ? "vertical" : "horizontal");
             }
         }
+        var active=shell.Current;
+        string inactivePath=Path.Combine(evidence,"inactive-close-source.txt");
+        File.WriteAllText(inactivePath,"Keep the inactive source");
+        byte[] untouched=File.ReadAllBytes(inactivePath);
+        Require(await shell.OpenDocument(inactivePath),"Open the inactive close fixture");
+        var inactive=shell.Current;
+        host.SelectPage(active);
+        var inactiveHeader=TabHeader(strip,inactive);
+        var buttonBounds=inactiveHeader.Close.Bounds;
+        var closePoint=inactiveHeader.Strip.PointToScreen(new Point(
+            buttonBounds.Left+buttonBounds.Width/2,buttonBounds.Top+buttonBounds.Height/2));
+        Require(SetCursorPos(closePoint.X,closePoint.Y),"Point to the inactive tab's inline close");
+        mouse_event(2,0,0,0,UIntPtr.Zero);mouse_event(4,0,0,0,UIntPtr.Zero);
+        await Wait(()=>inactive.IsDisposed,"Inline close targets the inactive tab");
+        Require(shell.Current==active && untouched.SequenceEqual(File.ReadAllBytes(inactivePath)),
+            "Closing an inactive tab keeps the active editor and input file");
         foreach(var page in host.Pages.ToArray()) {
             var source=page.FilePath;
             byte[] original=File.ReadAllBytes(source);

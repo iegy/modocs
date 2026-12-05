@@ -55,7 +55,7 @@ internal static class OpeningProbe
     }
 
     static async Task Open(Shell shell, string fixture, string template, string format,
-        string mode, string output, int ordinal)
+        string mode, string output, int ordinal, long shellReady)
     {
         string source = mode == "saved" ? fixture : null;
         var clock = Stopwatch.StartNew();
@@ -102,8 +102,8 @@ internal static class OpeningProbe
             if (stages.Split(',').Length == 7) stages += ",,,,";
             Require(stages.Split(',').Length == 11, "Open stage timing columns");
             File.AppendAllText(output, String.Format(CultureInfo.InvariantCulture,
-                "{0},{1},{2},{3},{4},{5},{6},{7},{8},{9}{10}", format, mode, ordinal == 0 ? "first" : "next",
-                opened, attached, focused, inputSent, edited, stages, attempts, Environment.NewLine));
+                "{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10}{11}", format, mode, ordinal == 0 ? "first" : "next",
+                opened, attached, focused, inputSent, edited, stages, attempts, shellReady, Environment.NewLine));
             string copy = Path.Combine(Path.GetDirectoryName(output), "edited-" + mode + "-" + ordinal + "." + format);
             if (File.Exists(copy)) File.Delete(copy);
             Require(await shell.SaveDocument(tab, copy), "Save the edited probe " + format);
@@ -115,12 +115,14 @@ internal static class OpeningProbe
     [STAThread]
     static int Main(string[] args)
     {
+        var startup = Stopwatch.StartNew();
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         WorkspaceSettings.Write("Language", "ar");
         var shell = new Shell(uri => {}, args[4]);
         int exit = 0;
         shell.Shown += async delegate {
+            long shellReady = startup.ElapsedMilliseconds;
             try {
                 // Hosted CI cannot activate a window launched in the background.
                 // Put the harness on top before timing the first command.
@@ -132,7 +134,7 @@ internal static class OpeningProbe
                 var original = args[1] == "saved" ? File.ReadAllBytes(fixture) : null;
                 int rounds = args[1] == "seed" ? 1 : 2;
                 for (int ordinal = 0; ordinal < rounds; ordinal++)
-                    await Open(shell, fixture, template, args[0], args[1], args[3], ordinal);
+                    await Open(shell, fixture, template, args[0], args[1], args[3], ordinal, shellReady);
                 Require(original == null || original.SequenceEqual(File.ReadAllBytes(fixture)), "Original blank fixture bytes");
             } catch (Exception ex) {
                 Console.Error.WriteLine(ex);
