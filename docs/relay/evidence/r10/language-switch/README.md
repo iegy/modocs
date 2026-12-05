@@ -27,3 +27,5 @@ An independent parse of the evidence counted all 88 click callbacks before the f
 | --- | --- |
 | Setup EXE | `b70f2d79bda882baa1e0b5205bc1752ed76168adfad4a0aee2b9e7c1c66855e3` |
 | Portable ZIP | `995ab5bc520f1ffeaa714402ebda034cc9fafd7c749365db9c2db91466a7d852` |
+
+Verifier `729c700` reused the same binaries and repeated all 88 pointer switches, eight restarts, eight saved-edit checks and the previously stalled closes. The repeat language and full desktop manifests match the first language run byte for byte. The full Setup run timed out waiting for a return from an ODP slide show, and the separate slide gate passed. The combined build artifact contains both language-tested packages. [Repeat language evidence](https://github.com/iegy/modocs/actions/runs/47555516861/artifacts/15947991726) · [Full desktop result](https://github.com/iegy/modocs/actions/runs/47555516861/job/145784807471) · [Combined Setup and Portable archive](https://github.com/iegy/modocs/actions/runs/47553460418/artifacts/15946559323)
