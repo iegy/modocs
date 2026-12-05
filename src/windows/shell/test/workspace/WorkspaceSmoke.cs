@@ -2519,9 +2519,11 @@ internal static class WorkspaceSmoke
             foreach(string name in new[]{"a","b","c"}) {
                 string output=Path.Combine(evidence,"..","slide-case-"+name,"result.odp");
                 Require(await shell.OpenDocument(Path.GetFullPath(output)),"Reopen case "+name);
-                await shell.FocusTab(shell.Current);
-                await Wait(()=>NativeKeyboard.EditorFocused(shell.Current),"Focus the reopened case");
-                await SelectArabicSlideShape(shell.Current,name=="a" ? original : final);
+                var state=await shell.Current.Editor.Call(new {cmd="slide_pages",tab=shell.Current.Id});
+                var pages=((System.Collections.IEnumerable)state["texts"]).Cast<string>().ToArray();
+                string expected=name=="a" ? original : final;
+                Require(pages.Length==1 && pages[0].Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
+                    .SequenceEqual(new[]{expected}),"Read the exact reopened shape text for case "+name);
                 Console.WriteLine("Case {0}: reopened ODP and verified the full text",name);
                 await CloseTemplate(shell,shell.Current,"Close readback "+name);
             }
