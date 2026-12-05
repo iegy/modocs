@@ -249,6 +249,23 @@ jobs:
           name: R10-writer-web-recovery
           path: ${{ runner.temp }}/r05/gui/
           retention-days: 14
+  inspect-writer-links:
+    needs: writer-web-recovery
+    if: "!cancelled() && (needs.writer-web-recovery.result == 'success' || needs.writer-web-recovery.result == 'failure')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: R10-writer-web-recovery
+          path: gui
+      - name: Inspect PDF link annotations and independently parse the saved and recovered documents
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y poppler-utils python3-pil
+          /usr/bin/python3 src/windows/shell/test/inspect_print.py --writer-links gui
   slide-close-diagnostics:
     needs: [inputs, package]
     if: >-
@@ -361,7 +378,10 @@ jobs:
             $candidate = "$env:RUNNER_TEMP/candidate/$file"
             $installed = $file.EndsWith('.exe')
             $kind = if ($installed) { 'installed' } else { 'portable' }
-            ./src/windows/shell/test/performance.ps1 -Baseline $base -Candidate $candidate -Work "$env:RUNNER_TEMP/perf/$kind" -Installed:$installed
+            $line = @(Get-Content "$env:RUNNER_TEMP/perf/reference/samples/SHA256SUMS" | Where-Object { $_.EndsWith("  $file") })
+            if ($line.Count -ne 1) { throw "Missing unique reference hash for $file" }
+            $expected = $line[0].Split(' ')[0]
+            ./src/windows/shell/test/performance.ps1 -RebuiltBaselineSHA256 $expected -Baseline $base -Candidate $candidate -Work "$env:RUNNER_TEMP/perf/$kind" -Installed:$installed
           }
       - name: Measure the low-memory policy with a 900 MiB application-tree cap
         run: |
@@ -546,10 +566,10 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y poppler-utils python3-pil
           /usr/bin/python3 src/windows/shell/test/inspect_print.py --writer gui
   verified-packages:
-    needs: [inputs, packaged-server-smoke, writer-web-recovery, slide-close-diagnostics, hybrid-acceptance, inspect-active-export, inspect-printed-pages, inspect-writer-print, compare-performance]
+    needs: [inputs, packaged-server-smoke, writer-web-recovery, inspect-writer-links, slide-close-diagnostics, hybrid-acceptance, inspect-active-export, inspect-printed-pages, inspect-writer-print, compare-performance]
     if: >-
       !cancelled() && needs.inputs.result == 'success' && needs.packaged-server-smoke.result == 'success' &&
-      needs.writer-web-recovery.result == 'success' && needs.slide-close-diagnostics.result == 'success' &&
+      needs.writer-web-recovery.result == 'success' && needs.inspect-writer-links.result == 'success' && needs.slide-close-diagnostics.result == 'success' &&
       needs.inspect-active-export.result == 'success' && needs.inspect-printed-pages.result == 'success' &&
       (github.head_ref != 'feature/r07-3-premium-ui' || needs.hybrid-acceptance.result == 'success' ||
         needs.inputs.outputs.reuse_hybrid == 'true') &&

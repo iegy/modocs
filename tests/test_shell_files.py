@@ -156,6 +156,22 @@ class ShellFilesTest(unittest.TestCase):
                     with self.assertRaises(ExternalLinkError):
                         check_package(target)
 
+    def test_spreadsheet_and_slide_odf_links_remain_restricted(self):
+        for fixture in ("docs/relay/evidence/r09/linux-ods/budget.ods", "tests/fixtures/windows-slides/impress.odp"):
+            with self.subTest(fixture=fixture):
+                source = ROOT / fixture
+                check_odf(source)
+                target = self.directory / source.name
+                with ZipFile(source) as base, ZipFile(target, "w") as out:
+                    for part in base.infolist():
+                        data = base.read(part)
+                        if part.filename == "content.xml":
+                            self.assertIn(b"</text:p>", data)
+                            data = data.replace(b"</text:p>", b'<text:a xlink:type="simple" xlink:href="https://www.iegy.net/">www.iegy.net</text:a></text:p>', 1)
+                        out.writestr(part, data)
+                with self.assertRaises(ExternalLinkError):
+                    check_odf(target)
+
     def test_odt_rejects_script_storage_and_ambiguous_members(self):
         for name, expected in (("Basic/Standard/script.xml", ActiveContentError), ("../content.xml", ValueError)):
             with self.subTest(member=name), tempfile.TemporaryDirectory(dir=self.directory) as folder:

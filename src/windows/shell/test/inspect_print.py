@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unicodedata
 from xml.etree import ElementTree as ET
+from zipfile import ZipFile
 
 from PIL import Image, ImageChops, ImageFilter
 
@@ -157,8 +158,50 @@ def verify_slides(root, temp):
         print("PASS independent slide PDF and virtual printing", distribution, flush=True)
 
 
+def verify_writer_links(root):
+    urls = {"http://www.iegy.net", "https://www.iegy.net"}
+    failures = []
+    for distribution in ("installed", "portable"):
+        for ext in ("docx", "odt"):
+            for kind in ("control", "link"):
+                folder = root / f"web-{distribution}" / f"web-{ext}-{kind}"
+                expected = kind == "link"
+                try:
+                    output = subprocess.check_output(["pdfinfo", "-url", str(folder / "before-save.pdf")], text=True)
+                    pdf_link = any(line.split()[-1].rstrip("/") in urls for line in output.splitlines() if line.split())
+                    if pdf_link != expected:
+                        raise ValueError("unexpected PDF link annotation")
+                    for name in ("saved", "restored"):
+                        with ZipFile(folder / f"{name}.{ext}") as package:
+                            if ext == "odt":
+                                body = ET.fromstring(package.read("content.xml"))
+                                targets = [node.get("{http://www.w3.org/1999/xlink}href", "")
+                                           for node in body.iter("{urn:oasis:names:tc:opendocument:xmlns:text:1.0}a")]
+                            else:
+                                body = ET.fromstring(package.read("word/document.xml"))
+                                rels = ET.fromstring(package.read("word/_rels/document.xml.rels"))
+                                ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+                                ids = {node.get("{" + ns + "}id") for node in
+                                       body.iter("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}hyperlink")}
+                                targets = [r.get("Target", "") for r in rels if r.get("Id") in ids
+                                           and r.get("Type") == ns + "/hyperlink" and r.get("TargetMode") == "External"]
+                            text = "".join(body.itertext())
+                            if ("www.iegy.net" in text) != expected or ("آخر تعديل MoDocsLatest" in text) != (name == "restored"):
+                                raise ValueError(f"unexpected text in {name}")
+                            if any(t.rstrip("/") in urls for t in targets) != expected:
+                                raise ValueError(f"unexpected hyperlink in {name}")
+                    print("PASS", folder, flush=True)
+                except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
+                    failures.append(f"{folder}: {exc}")
+    if failures:
+        raise ValueError("\n".join(failures))
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
+        if sys.argv[1] == "--writer-links":
+            verify_writer_links(Path(sys.argv[2]))
+            sys.exit(0)
         if sys.argv[1] == "--sheets":
             verify_sheet_formats(Path(sys.argv[2]), Path(folder))
             sys.exit(0)
