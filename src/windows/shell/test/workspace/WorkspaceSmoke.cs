@@ -2239,6 +2239,8 @@ internal static class WorkspaceSmoke
             await ClickFormattingCommand(shell,tab,"slideFormatting","slide_notes");
             await ClickFormattingCommand(shell,tab,"slideFormatting","normal_slides");
             await CheckSlideNotes(shell,tab);
+            await CheckSlideShow(shell,tab,evidence,"slide-show-edited-"+suffix.Substring(1));
+            await CheckNativeNotes(tab,PresenterCue,"after Escape "+suffix);
             await ClickFormattingCommand(shell,tab,"slideFormatting","slide_title_layout");
             await AddOfficePicture(shell,tab,evidence,"slide-"+suffix.Substring(1),
                 ()=>ClickFormattingCommand(shell,tab,"slideFormatting","slide_picture"));
@@ -2267,7 +2269,8 @@ internal static class WorkspaceSmoke
             Require(await shell.OpenDocument(output),"Reopen reordered presentation " + suffix);
             tab=shell.Current;
             Require((await read()).SequenceEqual(new[]{true,true}),"Reopened presentation preserves both slides " + suffix);
-            if(suffix==".pptx") await CheckSlideShow(shell,tab,evidence);
+            await CheckNativeNotes(tab,PresenterCue,"after reopening "+suffix);
+            if(suffix==".pptx") await CheckSlideShow(shell,tab,evidence,"slide-show");
             await CloseTemplate(shell,tab,"Close reopened presentation " + suffix);
             Require(original.SequenceEqual(File.ReadAllBytes(source)),"Preserve the original presentation " + suffix);
         }
@@ -2288,8 +2291,20 @@ internal static class WorkspaceSmoke
         return snapshot;
     }
 
+    const string PresenterCue="Presenter cue · مُلاحَظات العَرْض\nNext slide · التَّالي";
+
+    static async Task CheckNativeNotes(DocumentTab tab,string expected,string step)
+    {
+        var state=await tab.Editor.Call(new {cmd="slide_pages",tab=tab.Id});
+        var notes=((System.Collections.IEnumerable)state["notes"]).Cast<string>().ToArray();
+        var empty=((System.Collections.IEnumerable)state["empty_notes"]).Cast<object>().ToArray();
+        Require(notes.SequenceEqual(new[]{"",expected}) && empty.SequenceEqual(new object[]{true,expected==""}),
+            "Native notes on original and duplicated slides "+step+" "+tab.Extension);
+    }
+
     static async Task CheckSlideNotes(Shell shell,DocumentTab tab)
     {
+        await CheckNativeNotes(tab,"","before adding");
         var opened=new TaskCompletionSource<bool>();
         shell.BeginInvoke((Action)(async delegate {
             try {
@@ -2301,20 +2316,23 @@ internal static class WorkspaceSmoke
         var dialog=Application.OpenForms["PresenterNotes"];
         Require(dialog!=null,"Add notes to the current slide");
         var text=(TextBox)dialog.Controls.Find("notes",true).Single();
-        text.Text="Presenter cue · ملاحظات العرض";
+        text.Text=PresenterCue.Replace("\n",Environment.NewLine);
         ((Button)dialog.Controls.Find("insert",true).Single()).PerformClick();
         await opened.Task;
         Require(shell.LastError==null,"Add bilingual presenter notes " + shell.LastError);
+        await CheckNativeNotes(tab,PresenterCue,"after adding");
         await ClickFormattingCommand(shell,tab,"slideFormatting","undo");
         var menu=(ToolStripDropDownButton)Item(shell,"Slide tools");
         menu.ShowDropDown();
         var add=(ToolStripMenuItem)menu.DropDownItems.Find("slide_add_notes",false).Single();
         await Wait(()=>add.Enabled,"Undo restores the empty native notes placeholder");
         menu.HideDropDown();
+        await CheckNativeNotes(tab,"","after undo");
         await ClickFormattingCommand(shell,tab,"slideFormatting","redo");
+        await CheckNativeNotes(tab,PresenterCue,"after redo");
     }
 
-    static async Task CheckSlideShow(Shell shell,DocumentTab tab,string evidence)
+    static async Task CheckSlideShow(Shell shell,DocumentTab tab,string evidence,string capture)
     {
         var menu=Children(shell).OfType<ToolStrip>().SelectMany(bar=>bar.Items.OfType<ToolStripDropDownButton>())
             .Single(item=>item.Name=="slideFormatting");
@@ -2331,7 +2349,7 @@ internal static class WorkspaceSmoke
             GetWindowThreadProcessId(GetForegroundWindow(),out foreground);
             return foreground==engine;
         },"Focus the actual native slideshow");
-        Capture(shell,evidence,"slide-show");
+        Capture(shell,evidence,capture);
         Key(Keys.Escape);
         await WaitForSlideShow(tab,false);
         await shell.FocusTab(tab);

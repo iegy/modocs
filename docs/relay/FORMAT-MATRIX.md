@@ -38,6 +38,8 @@ Windows Server `4402c1e` verified the native file picker and embedded PNG pixels
 
 Windows Server `f8ece63` confirmed the native PPTX slideshow and keyboard return. The next ODP tab saved cleanly after notes and picture and then lost its native editor during close. The exact-package diagnostic captured the native Office failure. [Windows outputs and original close traces](evidence/r10/windows-f8ece63/) · [Native error and dialogs](evidence/r10/windows-ace4225/)
 
+On a duplicated slide, undo in a5513dc removed the notes role in both formats. In-place editing on pinned Linux now restores the empty NotesShape and reapplies two lines with Arabic combining marks. Full Windows closure remains pending. [Failure on Setup and Portable](https://github.com/iegy/modocs/actions/runs/47434586906)
+
 The two Windows distributions passed the slideshow and close with the note action omitted. Both reproduced the close failure after Add presenter notes without the slideshow. The native notes replacement maintains the placeholder's style and dimensions and verified bilingual save, reopen and undo/redo on pinned Linux. [Exact-package Windows comparison](evidence/r10/windows-2e08617/) · [Native outputs](evidence/r10/impress-native/)
 
 PPTX and POTX preflight rejects program and macro actions, signed packages, OLE and control objects, XML document types and external relationships. Ordinary internal slide navigation is allowed. [Release-matched native outputs](evidence/r10/impress-native/)

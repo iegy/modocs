@@ -28,7 +28,7 @@ from calc_table import (edit_table, insert_column_chart, insert_sum_pivot, pivot
 from calc_pivot import load_captions, save_captions
 from arabic_tools import edit_cell, prepare_cell, edit as edit_arabic
 from arabic_tools import grouped as text_undo, selection as text_selection
-from slide_arabic import add_notes, edit_slide_text, notes_shape, prepare_slide_text
+from slide_arabic import edit_slide_text, notes_shape, prepare_slide_text
 from office_profile import prepare_profile
 from session_files import MAX_BYTES, FORMATS, VIEW_ONLY, OFFICE_TEMPLATES, local_path, save_copy, snapshot, update_owned_copy
 from worker import contain_process_tree
@@ -263,6 +263,39 @@ def format_selection(frame, transformer, dispatcher, commands, action=None):
     # UNO Undo and Redo can return an empty result after a successful mutation.
     dispatcher.executeDispatch(frame, command, "_self", 0, (prop("OnMainThread", True),))
     return {"dispatched": True}
+
+
+def add_notes(doc, text, title, dispatcher, toolkit):
+    controller = doc.CurrentController
+    page = controller.CurrentPage
+    notes = notes_shape(page)
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    if notes is None or notes.String or not text.strip() or len(text) > 4096:
+        raise ValueError("Expected an empty notes placeholder and bounded note text")
+
+    def dispatch(command, *args):
+        dispatcher.executeDispatch(controller.Frame, ".uno:" + command, "_self", 0,
+                                   (prop("OnMainThread", True),) + args)
+        toolkit.reschedule()
+        toolkit.waitUntilAllIdlesDispatched()
+
+    # Edit the existing placeholder. UNO page.remove() unregisters presentation
+    # shapes before drawing undo records them, losing their role on undo.
+    dispatch("NotesMode")
+    try:
+        if not controller.select(notes):
+            raise RuntimeError("Cannot select the presenter notes placeholder")
+        with text_undo(doc, title):
+            dispatch("Text")
+            try:
+                dispatch("InsertSymbol", prop("Symbols", text))
+            finally:
+                dispatch("SelectObject")
+    finally:
+        dispatch("NormalMultiPaneGUI")
+    if controller.CurrentPage != page or notes.String != text:
+        raise RuntimeError("Impress did not commit the note to the selected slide")
+    return {}
 
 
 def writer_style(doc, request):
@@ -682,8 +715,11 @@ class Editor:
         elif cmd == "slide_pages" and ENABLED and ext in PRESENTATION_FORMATS:
             self.toolkit.reschedule()
             self.toolkit.waitUntilAllIdlesDispatched()
+            notes = [notes_shape(page) for page in doc.DrawPages]
             return {"texts": ["\n".join(shape.String for shape in page if hasattr(shape, "getString"))
-                              for page in doc.DrawPages]}
+                              for page in doc.DrawPages],
+                    "notes": [shape.String if shape is not None else None for shape in notes],
+                    "empty_notes": [shape.IsEmptyPresentationObject if shape is not None else None for shape in notes]}
         elif cmd == "slide_show_running" and ENABLED and ext in PRESENTATION_FORMATS:
             self.toolkit.reschedule()
             return {"running": doc.Presentation.isRunning()}
@@ -740,7 +776,8 @@ class Editor:
         elif cmd == "slide_add_notes":
             if ext not in PRESENTATION_FORMATS or doc.isReadonly():
                 raise ValueError("Expected an editable presentation")
-            return add_notes(doc, req["text"], req["undo_label"])
+            return add_notes(doc, req["text"], req["undo_label"],
+                             self.service("com.sun.star.frame.DispatchHelper"), self.toolkit)
         elif cmd == "writer_contents_update":
             if ext not in WRITER_PACKAGE_FORMATS:
                 raise ValueError("Expected a Writer format with table of contents support")

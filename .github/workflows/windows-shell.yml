@@ -419,7 +419,9 @@ jobs:
                           assert len(content.findall("./{*}body/{*}presentation/{*}page")) == 2, file
                           notes = content.findall(".//{*}notes")
                           media = "Pictures/"
-                      assert any("Presenter cue · ملاحظات العرض" in "".join(note.itertext()) for note in notes), file
+                      paragraphs = [["".join(p.itertext()) for p in note.findall(".//{*}p")] for note in notes]
+                      cue = ["Presenter cue · مُلاحَظات العَرْض", "Next slide · التَّالي"]
+                      assert sum(any(lines[i:i+2] == cue for i in range(len(lines))) for lines in paragraphs) == 1, file
                       found = False
                       for name in deck.namelist():
                           if name.startswith(media) and name.lower().endswith(".png"):

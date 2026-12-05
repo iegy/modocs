@@ -2,7 +2,7 @@
 import unohelper
 from com.sun.star.document import XUndoAction
 
-from arabic_tools import CHARACTERS, HARAKAT, cell_range, clearable_runs, clear_marks, grouped
+from arabic_tools import CHARACTERS, HARAKAT, cell_range, clearable_runs, clear_marks
 
 
 def selected_shape(doc):
@@ -98,30 +98,6 @@ def notes_shape(page):
     shapes = [shape for shape in page.getNotesPage()
               if shape.getShapeType() == "com.sun.star.presentation.NotesShape"]
     return shapes[0] if len(shapes) == 1 else None
-
-
-def add_notes(doc, text, title):
-    page = doc.CurrentController.CurrentPage
-    notes = notes_shape(page)
-    if notes is None or notes.String or not text.strip() or len(text) > 4096:
-        raise ValueError("Expected an empty notes placeholder and bounded note text")
-    notes_page = page.getNotesPage()
-    position, size, style = notes.Position, notes.Size, notes.Style
-    replacement = doc.createInstance("com.sun.star.presentation.NotesShape")
-    # The draw layer records shape insertion and removal in the native undo
-    # history. Direct writes to the notes text do not create a native entry.
-    with grouped(doc, title):
-        notes_page.add(replacement)
-        try:
-            replacement.Position = position
-            replacement.Size = size
-            replacement.Style = style
-            replacement.String = text
-            notes_page.remove(notes)
-        except Exception:
-            notes_page.remove(replacement)
-            raise
-    return {}
 
 
 def edit_slide_text(doc, events, req):
