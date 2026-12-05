@@ -31,7 +31,7 @@ $phases = if ($WriterOnly -and $env:MODOCS_R08_SCOPED -ceq 'true') {
     # Editing and image insertion passed on both distributions. Isolate the preview rendering change.
     'writer-print'
 } elseif ($LegacyWriterProbe) {
-    'writer-legacy-rtf','writer-legacy-doc','writer-legacy-after-mixed'
+    'writer-legacy-rtf','writer-legacy-doc','writer-legacy-rtf-repeat-2','writer-legacy-rtf-repeat-3','writer-legacy-after-mixed'
 } elseif ($SheetsOnly) {
     'sheets'
 } elseif ($WebRecoveryOnly) {

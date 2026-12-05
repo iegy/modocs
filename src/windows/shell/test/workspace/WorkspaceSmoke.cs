@@ -2353,27 +2353,8 @@ internal static class WorkspaceSmoke
         }
     }
 
-    static async Task Mixed(Shell shell, string evidence, string fixtures)
+    static async Task MixedCycles(Shell shell,string evidence,string fixtures,string odp,string ppt)
     {
-        await CheckPresentationFormats(shell,evidence,fixtures);
-        await CheckSlideStructure(shell,evidence,fixtures);
-        await CheckLegacyPresentation(shell,evidence,fixtures);
-        await CheckArabicSlide(shell,evidence,fixtures,".odp");
-        await CheckArabicSlide(shell,evidence,fixtures,".pptx");
-        await CheckCalcTemplate(shell,evidence,fixtures);
-        await CheckPivotCaption(shell,evidence,fixtures);
-        await CheckOpenDocumentSheet(shell,evidence,fixtures);
-        await CheckDelimitedSheets(shell,evidence,fixtures);
-        await CheckBinarySheet(shell,evidence,fixtures);
-        await CheckFeatureWorkbook(shell,evidence,fixtures);
-        await CheckChartPivotCreation(shell,evidence,fixtures);
-        await CheckSortFilterDirection(shell,evidence);
-        await CheckArabicCell(shell,evidence,fixtures);
-        await CheckSheetFormatPrints(shell,evidence,fixtures);
-        await CheckPrintLifecycle(shell,evidence,fixtures);
-        await CheckNew(shell,evidence);
-        await CheckImage(shell,evidence);
-        await CheckBilingual(shell,evidence,fixtures);
         var pdf = Path.Combine(evidence, "mixed.pdf");
         string writer = Path.Combine(fixtures, "writer.docx");
         Require(await shell.OpenDocument(writer), "Open source for live PDF export");
@@ -2386,8 +2367,7 @@ internal static class WorkspaceSmoke
         using (var bitmap = new Bitmap(Path.Combine(fixtures, "original.png"))) bitmap.Save(jpg, System.Drawing.Imaging.ImageFormat.Jpeg);
         File.Copy(jpg, jpeg);
         var paths = new[] { writer, Path.Combine(fixtures,"calc.xlsx"), Path.Combine(fixtures,"impress.pptx"), textFile,
-            pdf, Path.Combine(fixtures,"original.png"), jpg, jpeg, Path.Combine(evidence,"slide-structure.odp"),
-            Path.Combine(evidence,"legacy-edited.ppt") };
+            pdf, Path.Combine(fixtures,"original.png"), jpg, jpeg, odp, ppt };
         using (var samples = new StreamWriter(Path.Combine(evidence, "mixed-timings.csv"))) {
             samples.WriteLine("cycle,format,open_ms,close_ms,shell_private_bytes,shell_cpu_ms");
             for (int cycle = 0; cycle < 100; cycle++) {
@@ -2411,6 +2391,33 @@ internal static class WorkspaceSmoke
                 samples.Flush();
             }
         }
+        Console.WriteLine("PASS 100 mixed open/close cycles");
+    }
+
+    static async Task Mixed(Shell shell, string evidence, string fixtures)
+    {
+        await CheckPresentationFormats(shell,evidence,fixtures);
+        await CheckSlideStructure(shell,evidence,fixtures);
+        await CheckLegacyPresentation(shell,evidence,fixtures);
+        await CheckArabicSlide(shell,evidence,fixtures,".odp");
+        await CheckArabicSlide(shell,evidence,fixtures,".pptx");
+        await CheckCalcTemplate(shell,evidence,fixtures);
+        await CheckPivotCaption(shell,evidence,fixtures);
+        await CheckOpenDocumentSheet(shell,evidence,fixtures);
+        await CheckDelimitedSheets(shell,evidence,fixtures);
+        await CheckBinarySheet(shell,evidence,fixtures);
+        await CheckFeatureWorkbook(shell,evidence,fixtures);
+        await CheckChartPivotCreation(shell,evidence,fixtures);
+        await CheckSortFilterDirection(shell,evidence);
+        await CheckArabicCell(shell,evidence,fixtures);
+        await CheckSheetFormatPrints(shell,evidence,fixtures);
+        await CheckPrintLifecycle(shell,evidence,fixtures);
+        await CheckNew(shell,evidence);
+        await CheckImage(shell,evidence);
+        await CheckBilingual(shell,evidence,fixtures);
+        await MixedCycles(shell,evidence,fixtures,Path.Combine(evidence,"slide-structure.odp"),
+            Path.Combine(evidence,"legacy-edited.ppt"));
+        string writer = Path.Combine(fixtures,"writer.docx");
         var opening = shell.OpenDocument(writer);
         var loading = shell.Current;
         Require(await shell.CloseDocument(loading) && !await opening && loading.IsDisposed, "Cancel while opening");
@@ -2981,11 +2988,13 @@ internal static class WorkspaceSmoke
                 } else if (args[0].StartsWith("writer-legacy-",StringComparison.Ordinal)) {
                     if (args[0]=="writer-legacy-after-mixed") {
                         var mixed=Directory.CreateDirectory(Path.Combine(args[1],"mixed")).FullName;
-                        await Mixed(shell,mixed,args[2]);
+                        string slides=Path.Combine(args[2],"..","windows-slides");
+                        await MixedCycles(shell,mixed,args[2],Path.GetFullPath(Path.Combine(slides,"impress.odp")),
+                            Path.GetFullPath(Path.Combine(slides,"legacy-text.ppt")));
                     }
                     await SetOptions(shell,false,true,false,false);
                     var formats=args[0]=="writer-legacy-after-mixed" ? new[]{"rtf","doc"} :
-                        new[]{args[0].Substring("writer-legacy-".Length)};
+                        new[]{args[0].Split('-')[2]};
                     var failures=new List<string>();
                     foreach(string format in formats) {
                         var folder=Directory.CreateDirectory(Path.Combine(args[1],format)).FullName;

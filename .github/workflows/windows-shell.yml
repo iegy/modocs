@@ -327,7 +327,9 @@ jobs:
             ${{ runner.temp }}/r10-legacy-writer/gui/verified-SHA256SUMS
             ${{ runner.temp }}/r10-legacy-writer/gui/host.txt
             ${{ runner.temp }}/r10-legacy-writer/gui/legacy-*
-            !${{ runner.temp }}/r10-legacy-writer/gui/legacy-*/writer-legacy-after-mixed/mixed/**
+            !${{ runner.temp }}/r10-legacy-writer/gui/legacy-*/writer-legacy-after-mixed/mixed/mixed.pdf
+            !${{ runner.temp }}/r10-legacy-writer/gui/legacy-*/writer-legacy-after-mixed/mixed/mixed.txt
+            !${{ runner.temp }}/r10-legacy-writer/gui/legacy-*/writer-legacy-after-mixed/mixed/mixed.jp*g
           retention-days: 14
   inspect-r10-legacy-writer:
     needs: r10-legacy-writer
