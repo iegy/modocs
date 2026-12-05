@@ -2790,10 +2790,13 @@ internal static class WorkspaceSmoke
     {
         Key(Keys.Escape);
         // The fixture also has two editable layout placeholders. Tab cycles
-        // through native drawing objects while Ctrl+A selects all three.
-        for(int index=0;index<3;index++) {
+        // through native drawing objects. Read after the Windows input queue
+        // settles and let a delayed first press finish a second circuit.
+        await Task.Delay(60);
+        for(int index=0;index<6;index++) {
             Require(NativeKeyboard.EditorFocused(tab),"Impress owns the keyboard during shape navigation");
             Key(Keys.Tab);
+            await Task.Delay(60);
             var selected=await tab.Editor.Call(new {cmd="arabic",tab=tab.Id,action="slide_prepare"});
             if((string)selected["state"]=="text" && (string)selected["text"]==expected) return;
         }
