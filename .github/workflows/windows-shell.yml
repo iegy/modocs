@@ -7,6 +7,9 @@ on:
       - 'src/windows/shell/**'
       - 'src/windows/office/**'
       - 'src/foundation/**'
+      - 'tests/fixtures/**'
+      - 'docs/relay/evidence/r09/linux-calc-baseline/verify.py'
+      - 'docs/relay/evidence/r09/linux-xls-chart/verify.py'
       - '.github/workflows/windows-shell.yml'
 permissions:
   contents: read
@@ -24,7 +27,6 @@ jobs:
       build: ${{ steps.check.outputs.build }}
       package_run: ${{ steps.check.outputs.package_run }}
       baseline: ${{ steps.check.outputs.baseline }}
-      writer_only: ${{ steps.scope.outputs.writer_only }}
       reuse_hybrid: ${{ steps.check.outputs.reuse_hybrid }}
       reuse_performance: ${{ steps.check.outputs.reuse_performance }}
     steps:
@@ -37,11 +39,6 @@ jobs:
           python3 tools/relay.py validate
           python3 tools/relay.py status
           python3 tools/relay.py next
-      - id: scope
-        name: Select the draft Writer desktop gate
-        env:
-          WRITER_ONLY: ${{ github.event.pull_request.draft && github.head_ref == 'feature/r08-mo-writer' }}
-        run: echo "writer_only=$WRITER_ONLY" >> "$GITHUB_OUTPUT"
       - id: check
         name: Check for existing package and GUI evidence
         env:
@@ -66,6 +63,7 @@ jobs:
             git merge-base --is-ancestor "$sha" "$HEAD_SHA" 2>/dev/null || continue
             git diff --quiet "$sha" HEAD -- . ':!docs/relay/**' ':!src/windows/r072-acceptance/**' \
               ':!.github/workflows/r072-acceptance.yml' ":!$wf" || continue
+            git diff --quiet "$sha" HEAD -- docs/relay/evidence/r09/linux-{calc-baseline,xls-chart}/verify.py || continue
             prior_jobs=$(git show "$sha:$wf" | yq -o=json -I=0 'del(.jobs.inputs, .jobs["hybrid-acceptance"]) | .jobs')
             [[ "$prior_jobs" == "$current_jobs" ]] || continue
             # Reuse only completed, verified core acceptance. A running desktop can still fail.
@@ -163,7 +161,6 @@ jobs:
         if: github.head_ref == 'feature/r07-3-premium-ui'
         run: ./src/windows/shell/test/workspace/run.ps1 -App "$env:RUNNER_TEMP/r05/MoDocs" -Evidence "$env:RUNNER_TEMP/r05/gui/tab-layout" -LayoutOnly
       - name: Verify native Calc formatting and protected workbook creation
-        if: github.head_ref == 'feature/r09-mo-sheets'
         run: ./src/windows/shell/test/workspace/run.ps1 -App "$env:RUNNER_TEMP/r05/MoDocs" -Evidence "$env:RUNNER_TEMP/r05/gui/sheets" -SheetsOnly
       - name: Package EXE and portable ZIP
         run: ./src/windows/shell/package.ps1 -Work "$env:RUNNER_TEMP/r05"
@@ -212,7 +209,6 @@ jobs:
           run-id: ${{ needs.inputs.outputs.package_run }}
       - name: Exercise packaged x64 app on an isolated Windows Server desktop
         env:
-          MODOCS_R08_SCOPED: ${{ needs.inputs.outputs.writer_only }}
           MODOCS_R073_VISUAL: ${{ github.head_ref == 'feature/r07-3-premium-ui' }}
         run: ./src/windows/shell/test/client.ps1 -ServerSmoke -Work "$env:RUNNER_TEMP/r05"
       - name: Upload packaged Server evidence
@@ -225,7 +221,7 @@ jobs:
   writer-web-recovery:
     needs: [inputs, package]
     if: >-
-      always() && !cancelled() && github.head_ref == 'feature/r10-mo-slides' &&
+      always() && !cancelled() &&
       needs.inputs.result == 'success' && (needs.package.result == 'success' || needs.inputs.outputs.package_run != '')
     permissions:
       actions: read
@@ -256,7 +252,7 @@ jobs:
   slide-close-diagnostics:
     needs: [inputs, package]
     if: >-
-      always() && !cancelled() && github.head_ref == 'feature/r10-mo-slides' &&
+      always() && !cancelled() &&
       needs.inputs.result == 'success' && (needs.package.result == 'success' || needs.inputs.outputs.package_run != '')
     permissions:
       actions: read
@@ -320,7 +316,7 @@ jobs:
   compare-performance:
     needs: [inputs, package]
     if: >-
-      always() && !cancelled() && needs.inputs.result == 'success' && needs.inputs.outputs.writer_only != 'true' &&
+      always() && !cancelled() && needs.inputs.result == 'success' &&
       needs.inputs.outputs.reuse_performance != 'true' &&
       (needs.package.result == 'success' || needs.inputs.outputs.package_run != '')
     runs-on: windows-2025
@@ -332,12 +328,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      - name: Check out the original R07 benchmark source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          artifact-ids: 15709406391
-          run-id: 47086753181
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/r07
+          ref: 4a344d97bd58e2354f5794cb0c3438356b465f2c
+          path: r07-source
+          persist-credentials: false
+      - name: Rebuild the reference with its pinned signed runtime and record exact package hashes
+        run: |
+          $revision = git -C r07-source rev-parse HEAD
+          if ($revision -cne '4a344d97bd58e2354f5794cb0c3438356b465f2c') { throw 'Wrong R07 source revision' }
+          $work = "$env:RUNNER_TEMP/r07"
+          ./r07-source/src/windows/shell/build.ps1 -Work $work
+          ./r07-source/src/windows/shell/package.ps1 -Work $work
+          $samples = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/perf/reference/samples"
+          $revision | Set-Content "$samples/source-sha.txt"
+          foreach ($file in 'MoDocs-portable-x64.zip','MoDocs-setup-x64.exe') {
+            $hash = (Get-FileHash "$work/packages/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ("$hash  $file" -cnotin (Get-Content "$work/packages/SHA256SUMS")) { throw "Baseline digest mismatch: $file" }
+          }
+          Copy-Item "$work/packages/SHA256SUMS" $samples
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: MoDocs-R05-x64
@@ -347,7 +357,7 @@ jobs:
       - name: Compare ten interleaved process launches per version for both distributions
         run: |
           foreach ($file in 'MoDocs-portable-x64.zip','MoDocs-setup-x64.exe') {
-            $base = (Get-ChildItem "$env:RUNNER_TEMP/r07" -Filter $file -Recurse -File).FullName
+            $base = "$env:RUNNER_TEMP/r07/packages/$file"
             $candidate = "$env:RUNNER_TEMP/candidate/$file"
             $installed = $file.EndsWith('.exe')
             $kind = if ($installed) { 'installed' } else { 'portable' }
@@ -394,7 +404,7 @@ jobs:
           PY
   inspect-printed-pages:
     needs: [inputs, packaged-server-smoke]
-    if: ${{ !cancelled() && needs.packaged-server-smoke.result == 'success' && needs.inputs.outputs.writer_only != 'true' }}
+    if: ${{ !cancelled() && needs.packaged-server-smoke.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -410,7 +420,6 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y poppler-utils python3-pil
           /usr/bin/python3 src/windows/shell/test/inspect_print.py tests/fixtures/pdf/bilingual.pdf gui
       - name: Inspect live presentations in both distributions
-        if: github.head_ref == 'feature/r10-mo-slides'
         run: |
           /usr/bin/python3 src/windows/shell/test/inspect_print.py --slides gui
           /usr/bin/python3 - <<'PY'
@@ -463,7 +472,6 @@ jobs:
               print(f"PASS {distribution} slide content, protected templates, recovery and embedded picture")
           PY
       - name: Verify workbook data, chart ranges, filter, formatting, panes and sheet protection
-        if: github.head_ref == 'feature/r09-mo-sheets' || github.head_ref == 'feature/r10-mo-slides'
         run: |
           sudo apt-get install -y python3-openpyxl
           /usr/bin/python3 src/windows/shell/test/inspect_print.py --sheets gui
@@ -475,7 +483,6 @@ jobs:
             /usr/bin/python3 docs/relay/evidence/r09/linux-xls-chart/verify.py "$folder/reopened-chart.xlsx"
           done
       - name: Independently inspect refreshed pivots, OpenDocument PDF exports and UTF-8 table round trips
-        if: github.head_ref == 'feature/r09-mo-sheets' || github.head_ref == 'feature/r10-mo-slides'
         run: |
           python3 - <<'PYTHON'
           import re
@@ -522,8 +529,7 @@ jobs:
   inspect-writer-print:
     needs: packaged-server-smoke
     if: >-
-      !cancelled() && (github.head_ref == 'feature/r08-mo-writer' || github.head_ref == 'feature/r07-3-premium-ui' ||
-      github.head_ref == 'feature/r10-mo-slides') &&
+      !cancelled() &&
       (needs.packaged-server-smoke.result == 'success' || needs.packaged-server-smoke.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -540,13 +546,14 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y poppler-utils python3-pil
           /usr/bin/python3 src/windows/shell/test/inspect_print.py --writer gui
   verified-packages:
-    needs: [inputs, packaged-server-smoke, hybrid-acceptance, inspect-active-export, inspect-printed-pages, inspect-writer-print, compare-performance]
+    needs: [inputs, packaged-server-smoke, writer-web-recovery, slide-close-diagnostics, hybrid-acceptance, inspect-active-export, inspect-printed-pages, inspect-writer-print, compare-performance]
     if: >-
       !cancelled() && needs.inputs.result == 'success' && needs.packaged-server-smoke.result == 'success' &&
+      needs.writer-web-recovery.result == 'success' && needs.slide-close-diagnostics.result == 'success' &&
       needs.inspect-active-export.result == 'success' && needs.inspect-printed-pages.result == 'success' &&
       (github.head_ref != 'feature/r07-3-premium-ui' || needs.hybrid-acceptance.result == 'success' ||
         needs.inputs.outputs.reuse_hybrid == 'true') &&
-      (needs.inspect-writer-print.result == 'success' || needs.inspect-writer-print.result == 'skipped') &&
+      needs.inspect-writer-print.result == 'success' &&
       (needs.compare-performance.result == 'success' || needs.inputs.outputs.reuse_performance == 'true')
     runs-on: ubuntu-latest
     permissions:

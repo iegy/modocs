@@ -8,6 +8,8 @@
 
 Owner review 7429602191: new packaged Writer control and web-link cases for DOCX/ODT in both Setup and Portable. Check writer-web-recovery on the unchanged 9fd0dc0 package. Inspect saved/reopened files, native PDF link annotations, distinct last-edit text in DPAPI recovery and original bytes. No product change in this checkpoint.
 
+Windows continuity: spreadsheet and presentation checks now apply on future feature branches. Performance rebuilds its mandatory R07 reference from 4a344d97bd58e2354f5794cb0c3438356b465f2c (producer 47086753181), verifies the signed runtime, and records both package digests. Original reference artifact 15709406391 expires Dec 10 at 10:35:19 UTC. Optional runtime 15698321223 expires at 08:04:51 UTC that day; its existing pinned MSI fallback remains available. Windows rebuild proof and the eight Writer cases are pending. Read run 47463617915 before changing file policy. [Writer and slide diagnostics](https://github.com/iegy/modocs/actions/runs/47463617915)
+
 ### Previous handoff · 5 December 2026
 
 The latest product commit is [9fd0dc033e2b13ecf60eef2434d2c4f832a01c7e](https://github.com/iegy/modocs/commit/9fd0dc033e2b13ecf60eef2434d2c4f832a01c7e). The 48 local tests, relay validation, and eight pinned-engine round trips passed. The Arabic runs reopened with Amiri in both file formats. CI passed. At handoff the matching Windows package was being tested on the staged app, and engine proof was still running. [CI](https://github.com/iegy/modocs/actions/runs/47459578213) · [Matching Windows desktop and packages](https://github.com/iegy/modocs/actions/runs/47459578164) · [Engine proof](https://github.com/iegy/modocs/actions/runs/47459578248) · [Native files and hashes](evidence/r10/notes-placeholder/)
