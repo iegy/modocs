@@ -4,6 +4,12 @@
 
 [Issue #5](https://github.com/iegy/modocs/issues/5) is the technical director's official channel. Review it at every continuation point and before starting a new phase. The [owner instruction](https://github.com/iegy/modocs/issues/5#issuecomment-7424115987) approved R10 after [PR #19](https://github.com/iegy/modocs/pull/19) merged at verified develop `ade10da36921b63dfd7ada75d2a4ff3a83a1bd07`. Work on `feature/r10-mo-slides` targeting develop. Keep R10 open until independent packaged evidence supports review. Only the owner may approve integration and R11.
 
+### R10 owner workstation feedback
+
+The owner reported slow opening and creation of blank documents on Windows 10, particularly Calc and Impress. DOCX was relatively responsive. The owner also reported the close button away from its tab and estimated 10–15% untranslated controls or descriptions in Arabic. These are observations from the owner's use of product `7f7857a`. The report does not enumerate the cases tested. [Owner feedback](https://github.com/iegy/modocs/issues/5#issuecomment-7432527584)
+
+The first checkpoint adds a baseline probe for the exact reviewed Portable ZIP. It records the initial and following open in a fresh app process for native blank creation and previously saved empty DOCX, XLSX and PPTX in Arabic, with both memory policies. The same fixtures and first native edit are used for baseline and candidate. Review `R10-blank-opening` stage timings before choosing the optimization. Server measurements are development evidence. Windows 10 measurements require the owner's workstation or a native client runner. The Arabic menu layout awaits owner review before rollout.
+
 ### Mo Arabic toolbar uses native Impress text undo · 5 December 2026
 
 Resumed from verified remote `8ea19dc`. The [direct model readback](https://github.com/iegy/modocs/actions/runs/47471131894/job/145519772538) confirmed the exact `A🟦 مَهندس ۖ سَ` and clean C reopen/close in both distributions. B still disconnected during close on the old binaries. The archived C outputs independently match the expected text and the package hashes recorded below.
