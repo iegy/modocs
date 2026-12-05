@@ -8,8 +8,7 @@ on:
       - 'src/windows/office/**'
       - 'src/foundation/**'
       - 'tests/fixtures/**'
-      - 'docs/relay/evidence/r09/linux-calc-baseline/verify.py'
-      - 'docs/relay/evidence/r09/linux-xls-chart/verify.py'
+      - 'docs/relay/evidence/r09/**'
       - '.github/workflows/windows-shell.yml'
 permissions:
   contents: read
@@ -63,7 +62,7 @@ jobs:
             git merge-base --is-ancestor "$sha" "$HEAD_SHA" 2>/dev/null || continue
             git diff --quiet "$sha" HEAD -- . ':!docs/relay/**' ':!src/windows/r072-acceptance/**' \
               ':!.github/workflows/r072-acceptance.yml' ":!$wf" || continue
-            git diff --quiet "$sha" HEAD -- docs/relay/evidence/r09/linux-{calc-baseline,xls-chart}/verify.py || continue
+            git diff --quiet "$sha" HEAD -- docs/relay/evidence/r09 || continue
             prior_jobs=$(git show "$sha:$wf" | yq -o=json -I=0 'del(.jobs.inputs, .jobs["hybrid-acceptance"]) | .jobs')
             [[ "$prior_jobs" == "$current_jobs" ]] || continue
             # Reuse only completed, verified core acceptance. A running desktop can still fail.
@@ -84,7 +83,8 @@ jobs:
           while read -r run sha; do
             git merge-base --is-ancestor "$BASE_SHA" "$sha" 2>/dev/null || continue
             git merge-base --is-ancestor "$sha" "$HEAD_SHA" || continue
-            git diff --quiet "$sha" HEAD -- . ':!docs/relay/**' ':!src/windows/r072-acceptance/**' ':!.github/workflows/r072-acceptance.yml' ':!src/windows/shell/test/workspace/**' ':!src/windows/shell/test/client.ps1' ':!src/windows/shell/test/ClientDesktop.cs' ':!src/windows/shell/test/Performance.cs' ':!src/windows/shell/test/performance.ps1' ':!src/windows/shell/test/ReferencePerformance.cs' ':!src/windows/shell/test/reference-performance.ps1' ':!src/windows/shell/test/inspect_print.py' ':!src/windows/engine-probe/run.ps1' ':!.github/workflows/windows-shell.yml' || continue
+            git diff --quiet "$sha" HEAD -- . ':!docs/relay/**' ':!src/windows/r072-acceptance/**' ':!.github/workflows/r072-acceptance.yml' ':!src/windows/shell/test/workspace/**' ':!src/windows/shell/test/client.ps1' ':!src/windows/shell/test/ClientDesktop.cs' ':!src/windows/shell/test/Performance.cs' ':!src/windows/shell/test/performance.ps1' ':!src/windows/shell/test/ReferencePerformance.cs' ':!src/windows/shell/test/reference-performance.ps1' ':!src/windows/shell/test/inspect_print.py' ':!src/windows/engine-probe/run.ps1' ':!tests/test_*.py' ':!.github/workflows/windows-shell.yml' || continue
+            git diff --quiet "$sha" HEAD -- docs/relay/evidence/r09 || continue
             old_recipe=$(git show "$sha:$wf" | yq -o=json -I=0 '.jobs.package')
             [[ "$recipe" == "$old_recipe" ]] || continue
             metadata=$(gh api "$api/runs/$run")
@@ -356,10 +356,18 @@ jobs:
           $revision = git -C r07-source rev-parse HEAD
           if ($revision -cne '4a344d97bd58e2354f5794cb0c3438356b465f2c') { throw 'Wrong R07 source revision' }
           $work = "$env:RUNNER_TEMP/r07"
-          ./r07-source/src/windows/shell/build.ps1 -Work $work
+          # The historical script pins the MSI digest and signer. Its stable mirror
+          # rotates. Change only the download URL in a sibling copy of the script.
+          $stable = 'https://download.documentfoundation.org/libreoffice/stable/26.8.3/win/x86_64/LibreOffice_26.8.3_Win_x86-64.msi'
+          $archive = 'https://downloadarchive.documentfoundation.org/libreoffice/old/26.8.3.1/win/x86_64/LibreOffice_26.8.3.1_Win_x86-64.msi'
+          $script = Get-Content -Raw r07-source/src/windows/shell/build.ps1
+          if ([regex]::Matches($script,[regex]::Escape($stable)).Count -ne 1) { throw 'Unexpected pinned R07 build recipe' }
+          $script.Replace($stable,$archive) | Set-Content r07-source/src/windows/shell/build-archived.ps1
+          ./r07-source/src/windows/shell/build-archived.ps1 -Work $work
           ./r07-source/src/windows/shell/package.ps1 -Work $work
           $samples = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/perf/reference/samples"
           $revision | Set-Content "$samples/source-sha.txt"
+          $archive | Set-Content "$samples/runtime-url.txt"
           foreach ($file in 'MoDocs-portable-x64.zip','MoDocs-setup-x64.exe') {
             $hash = (Get-FileHash "$work/packages/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
             if ("$hash  $file" -cnotin (Get-Content "$work/packages/SHA256SUMS")) { throw "Baseline digest mismatch: $file" }
