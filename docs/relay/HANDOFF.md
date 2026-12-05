@@ -4,6 +4,10 @@
 
 [Issue #5](https://github.com/iegy/modocs/issues/5) is the technical director's official channel. Review it at every continuation point and before starting a new phase. The [owner instruction](https://github.com/iegy/modocs/issues/5#issuecomment-7424115987) approved R10 after [PR #19](https://github.com/iegy/modocs/pull/19) merged at verified develop `ade10da36921b63dfd7ada75d2a4ff3a83a1bd07`. Work on `feature/r10-mo-slides` targeting develop. Keep R10 open until independent packaged evidence supports review. Only the owner may approve integration and R11.
 
+### R10 language-switch release review
+
+The owner accepted `c9ca2d2` on Windows 10 subject to fixing the language switch. Resumed from verified `011866a`. The exact-package baseline uses the visible editor button on the isolated Windows desktop from English and Arabic starts and records direction and handle events. It checks Home availability, standalone Writer, Calc and Impress, dirty multi-tab identity and text, and restart persistence. Broader performance and menu design stay outside this review. [Owner decision](https://github.com/iegy/modocs/issues/5#issuecomment-7442256071)
+
 ### R10 legacy Writer isolation
 
 Resumed from verified branch and draft PR head `a56cf98` per the [latest owner instructions](https://github.com/iegy/modocs/issues/5#issuecomment-7440817931). The focused Windows job compares the native Writer model immediately after real keyboard input, the first saved RTF via RichEdit, and native reopen of both the initial and edited RTF/DOC. It tests Setup and Portable in Standard mode, alone and in the same shell after the existing 100-cycle mixed scenario. A separate Linux job decodes each persisted file and compares literal Unicode. Record the tested package digests and the first stage that differs before changing the product.

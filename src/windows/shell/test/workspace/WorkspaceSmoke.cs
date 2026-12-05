@@ -630,6 +630,117 @@ internal static class WorkspaceSmoke
         host.SelectPage(active);
     }
 
+    static void ClickLanguageItem(ToolStripItem item)
+    {
+        var owner=item.GetCurrentParent();
+        Point point=owner.PointToScreen(new Point(item.Bounds.Left+item.Width/2,item.Bounds.Top+item.Height/2));
+        Require(WindowFromPoint(point)==owner.Handle && SetCursorPos(point.X,point.Y),
+            "Hit-test the visible language control");
+        mouse_event(2,0,0,0,UIntPtr.Zero);
+        mouse_event(4,0,0,0,UIntPtr.Zero);
+    }
+
+    static ToolStripButton FindLanguageButton(Shell shell)
+    {
+        return Children(shell).OfType<ToolStrip>().Where(strip=>strip.Visible)
+            .SelectMany(strip=>strip.Items.OfType<ToolStripButton>())
+            .FirstOrDefault(item=>item.Available && (item.Name=="language" || item.Name=="homeLanguage"));
+    }
+
+    static async Task SwitchLanguage(Shell shell, string evidence, bool toArabic, string stage)
+    {
+        var host=Children(shell).OfType<DocumentHost>().Single();
+        var rail=Children(host).OfType<ToolStrip>().Single(strip=>strip.AccessibleRole==AccessibleRole.PageTabList);
+        var pages=host.Pages.ToArray();
+        var handles=pages.Select(page=>page.Child).ToArray();
+        var editors=pages.Select(page=>page.Editor).ToArray();
+        var dirty=pages.Select(page=>page.Dirty).ToArray();
+        var active=host.Selected;
+        var button=FindLanguageButton(shell);
+        Require(button!=null,"Find the visible language button at "+stage);
+        if (button.Placement==ToolStripItemPlacement.Overflow) button.Owner.OverflowButton.ShowDropDown();
+        var direction=toArabic ? RightToLeft.Yes : RightToLeft.No;
+        string trace=Path.Combine(evidence,"language-events.log");
+        Action<string> log=value=>File.AppendAllText(trace,DateTime.UtcNow.ToString("O")+" "+stage+" "+value+Environment.NewLine);
+        var controls=new List<Control>{button.Owner,rail,host};
+        if (active!=null) controls.Add(active.Surface);
+        EventHandler rtl=(sender,args)=>log(((Control)sender).GetType().Name+" direction changed");
+        EventHandler destroyed=(sender,args)=>log(((Control)sender).GetType().Name+" handle destroyed");
+        EventHandler created=(sender,args)=>log(((Control)sender).GetType().Name+" handle created");
+        EventHandler sized=(sender,args)=>log(((Control)sender).GetType().Name+" size changed");
+        foreach (var control in controls) {
+            control.RightToLeftChanged+=rtl;
+            control.HandleDestroyed+=destroyed;
+            control.HandleCreated+=created;
+            control.SizeChanged+=sized;
+        }
+        try {
+            log("click "+button.Text);
+            using (var watchdog=new System.Threading.Timer(delegate {
+                log("switch deadline elapsed");
+                File.WriteAllText(Path.Combine(evidence,"language-watchdog.txt"),shell.DiagnosticReport);
+            },null,TimeSpan.FromSeconds(12),System.Threading.Timeout.InfiniteTimeSpan)) {
+                ClickLanguageItem(button);
+                await Wait(()=>WorkspaceSettings.Read("Language","")==(toArabic ? "ar" : "en") &&
+                    rail.RightToLeft==direction && FindLanguageButton(shell)!=null &&
+                    FindLanguageButton(shell).Text==WorkspaceText.Get("العربية",toArabic),"Language switch "+stage);
+                log("switch complete");
+            }
+        } finally {
+            foreach (var control in controls) {
+                control.RightToLeftChanged-=rtl;
+                control.HandleDestroyed-=destroyed;
+                control.HandleCreated-=created;
+                control.SizeChanged-=sized;
+            }
+        }
+        CheckPublisherFooter(shell,toArabic);
+        Require(host.Selected==active && host.Pages.SequenceEqual(pages),"Retain tab order and active document");
+        for(int i=0;i<pages.Length;i++) {
+            Require(pages[i].Child==handles[i] && pages[i].Editor==editors[i] && pages[i].Dirty==dirty[i] &&
+                Shell.IsChild(pages[i].Surface.Handle,pages[i].Child),"Retain each embedded editor and its edit state");
+        }
+        if (active!=null) await CheckOfficeLocale(active,active.Editor.OfficeLocale);
+    }
+
+    static async Task CheckLanguageSwitch(Shell shell,string evidence,string fixtures,bool startedArabic)
+    {
+        bool homeAvailable=FindLanguageButton(shell)!=null;
+        if (homeAvailable) {
+            await SwitchLanguage(shell,evidence,!startedArabic,"home-away");
+            await SwitchLanguage(shell,evidence,startedArabic,"home-back");
+            Capture(shell,evidence,"home-language");
+        } else Console.WriteLine("No language command is visible on Home");
+        var paths=new[]{"writer.docx","calc.xlsx","impress.pptx"}.Select(name=>Path.Combine(fixtures,name)).ToArray();
+        var original=paths.Select(File.ReadAllBytes).ToArray();
+        foreach (var path in paths) {
+            Require(await shell.OpenDocument(path),"Open "+Path.GetFileName(path));
+            var page=shell.Current;
+            await SwitchLanguage(shell,evidence,!startedArabic,page.Extension+"-away");
+            await SwitchLanguage(shell,evidence,startedArabic,page.Extension+"-back");
+            await CloseTemplate(shell,page,"Close language case "+page.Extension);
+        }
+        Require(await shell.OpenDocument(paths[0]),"Open Writer for unsaved-edit case");
+        var writer=shell.Current;
+        const string marker="Unsaved language switch marker";
+        await TypeWriter(shell,writer,marker,true);
+        Require(await shell.OpenDocument(paths[1]) && await shell.OpenDocument(paths[2]),"Open Calc and Impress beside dirty Writer");
+        await SwitchLanguage(shell,evidence,!startedArabic,"mixed-dirty-inactive");
+        var host=Children(shell).OfType<DocumentHost>().Single();
+        host.SelectPage(writer);
+        await SwitchLanguage(shell,evidence,startedArabic,"mixed-dirty-active");
+        Require(writer.Dirty,"Preserve the unsaved Writer edit");
+        Capture(shell,evidence,"dirty-language");
+        string saved=Path.Combine(evidence,"language-edited.docx");
+        Require(await shell.SaveDocument(writer,saved),"Read back the preserved edit");
+        Require(Part(saved,"word/document.xml").Root.Value.Contains(marker),"The unsaved text survives the language switches");
+        foreach (var page in host.Pages.ToArray()) await CloseTemplate(shell,page,"Close multi-tab language case");
+        Require(paths.Select((path,index)=>original[index].SequenceEqual(File.ReadAllBytes(path))).All(same=>same),
+            "Preserve all original files");
+        Require(homeAvailable,"The language command is available on Home");
+        await SwitchLanguage(shell,evidence,!startedArabic,"home-before-restart");
+    }
+
     static async Task CheckTabLayoutAfterLocaleSwitch(Shell shell,string evidence,string fixtures)
     {
         CheckPublisherFooter(shell,WorkspaceSettings.Read("Language","ar")=="ar");
@@ -2923,6 +3034,14 @@ internal static class WorkspaceSmoke
         }
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        if (args[0]=="language-en" || args[0]=="language-ar") {
+            WorkspaceSettings.Write("Language",args[0]=="language-ar" ? "ar" : "en");
+            WorkspaceSettings.Write("TabLayout","horizontal");
+            WorkspaceSettings.Write("NavigationPanel","off");
+            WorkspaceSettings.Write("PropertiesPanel","off");
+            WorkspaceSettings.Write("CompactRibbon","off");
+            WorkspaceSettings.Write("RememberWorkspace","off");
+        }
         if (args[0]=="tab-layout") {
             string startupLanguage=Environment.GetEnvironmentVariable("MODOCS_TAB_START_LANGUAGE");
             string startupPalette=Environment.GetEnvironmentVariable("MODOCS_TAB_START_PALETTE");
@@ -3034,6 +3153,16 @@ internal static class WorkspaceSmoke
                     await CheckPresentationFormats(shell,args[1],args[2]);
                     await CheckSlideStructure(shell,args[1],args[2]);
                     Console.WriteLine("PASS native presentation teardown with presenter notes and slideshow");
+                }
+                else if (args[0]=="language-en" || args[0]=="language-ar")
+                    await CheckLanguageSwitch(shell,args[1],args[2],args[0]=="language-ar");
+                else if (args[0]=="language-restart-ar" || args[0]=="language-restart-en") {
+                    bool rtl=args[0]=="language-restart-ar";
+                    CheckPublisherFooter(shell,rtl);
+                    var language=FindLanguageButton(shell);
+                    Require(language!=null && language.Text==WorkspaceText.Get("العربية",rtl),"Restart retains the selected language");
+                    Capture(shell,args[1],"restarted-language");
+                    Console.WriteLine("PASS persisted language after restart: "+(rtl ? "ar" : "en"));
                 }
                 else if (args[0] == "tab-layout") await CheckTabLayoutAfterLocaleSwitch(shell,args[1],args[2]);
                 else if (args[0] == "workspace") await Exercise(shell, args[1]);

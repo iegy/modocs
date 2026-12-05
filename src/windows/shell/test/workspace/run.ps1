@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Evidence, [switch]$TemplateOnly, [switch]$MixedOnly, [switch]$WriterOnly, [switch]$LayoutOnly, [switch]$SheetsOnly, [switch]$SlideCloseOnly, [switch]$WebRecoveryOnly, [switch]$LegacyWriterProbe)
+param([Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Evidence, [switch]$TemplateOnly, [switch]$MixedOnly, [switch]$WriterOnly, [switch]$LayoutOnly, [switch]$SheetsOnly, [switch]$SlideCloseOnly, [switch]$WebRecoveryOnly, [switch]$LegacyWriterProbe, [switch]$LanguageOnly)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 New-Item -ItemType Directory -Force $Evidence | Out-Null
@@ -38,6 +38,8 @@ $phases = if ($WriterOnly -and $env:MODOCS_R08_SCOPED -ceq 'true') {
     'web-docx-control','web-docx-link','web-odt-control','web-odt-link'
 } elseif ($SlideCloseOnly) {
     'slide-case-a','slide-case-b','slide-case-c','slide-case-readback','slide-arabic','slide-arabic-pptx','slide-close'
+} elseif ($LanguageOnly) {
+    'language-en','language-restart-ar','language-ar','language-restart-en'
 } elseif ($LayoutOnly) {
     'tab-layout'
 } elseif ($WriterOnly) {
@@ -53,7 +55,7 @@ $previousTrace = $env:MODOCS_GUI_DIAGNOSTICS
 $failed = @()
 try {
     foreach ($phase in $phases) {
-        $folder = if ($WriterOnly -or $WebRecoveryOnly -or $SlideCloseOnly -or $LegacyWriterProbe) {
+        $folder = if ($WriterOnly -or $WebRecoveryOnly -or $SlideCloseOnly -or $LegacyWriterProbe -or $LanguageOnly) {
             (New-Item -ItemType Directory -Path (Join-Path $Evidence $phase)).FullName
         } else { $Evidence }
         if ($phase -eq 'immediate-close') { Remove-Item Env:MODOCS_GUI_DIAGNOSTICS -ErrorAction SilentlyContinue }
@@ -65,7 +67,7 @@ try {
         if (Test-Path "$folder/engine.jsonl") { Get-Content "$folder/engine.jsonl" }
         Get-Content "$folder/$phase.log","$folder/$phase-error.log"
         if (!$completed) {
-            if (!$WriterOnly -and !$WebRecoveryOnly -and !$SlideCloseOnly -and !$LegacyWriterProbe) { throw "$phase timed out" }
+            if (!$WriterOnly -and !$WebRecoveryOnly -and !$SlideCloseOnly -and !$LegacyWriterProbe -and !$LanguageOnly) { throw "$phase timed out" }
             $failed += "$phase timed out"
             continue
         }
@@ -79,7 +81,7 @@ try {
                         Tee-Object -Append "$folder/native-error.log"
                 }
             }
-            if (!$WriterOnly -and !$WebRecoveryOnly -and !$SlideCloseOnly -and !$LegacyWriterProbe) { throw "$phase failed ($($process.ExitCode))" }
+            if (!$WriterOnly -and !$WebRecoveryOnly -and !$SlideCloseOnly -and !$LegacyWriterProbe -and !$LanguageOnly) { throw "$phase failed ($($process.ExitCode))" }
             $failed += "$phase exited $($process.ExitCode)"
         }
     }

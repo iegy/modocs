@@ -94,6 +94,16 @@ try {
         if ($failures.Count) { throw ($failures -join '; ') }
         return
     }
+    if ($env:MODOCS_R10_LANGUAGE_SWITCH -eq 'true') {
+        $failures = @()
+        foreach ($test in @(@{App=$app; Kind='installed'},@{App=$portableApp; Kind='portable'})) {
+            try {
+                & "$PSScriptRoot/workspace/run.ps1" -App $test.App -Evidence "$evidence/language-$($test.Kind)" -LanguageOnly
+            } catch { $failures += "$($test.Kind): $_" }
+        }
+        if ($failures.Count) { throw ($failures -join '; ') }
+        return
+    }
     $inlineClose = $env:MODOCS_R10_TAB_CLOSE -eq 'true'
     if ($ServerSmoke -and ($inlineClose -or $env:MODOCS_R073_LAYOUT_BASELINE -eq 'true')) {
         $results = @()
