@@ -1520,9 +1520,10 @@ internal static class WorkspaceSmoke
     {
         var menu=Children(shell).OfType<ToolStrip>().SelectMany(bar=>bar.Items.OfType<ToolStripDropDownButton>())
             .Single(item=>item.Name==menuName);
+        await Wait(()=>shell.Current==tab && !tab.Busy && menu.Enabled,"Open document menu for " + action);
         menu.ShowDropDown();
         var command=(ToolStripMenuItem)menu.DropDownItems.Find(action,false).Single();
-        await Wait(()=>command.Enabled,"Enable document command " + action);
+        await Wait(()=>command.Enabled && !tab.Busy,"Enable document command " + action);
         if(!enableOnly || !command.Checked) command.PerformClick();
         menu.HideDropDown();
         await Wait(()=>!tab.Busy,"Complete document command " + action);
@@ -2314,7 +2315,8 @@ internal static class WorkspaceSmoke
         }));
         await Wait(()=>Application.OpenForms["PresenterNotes"]!=null || opened.Task.IsCompleted,"Open actual presenter notes dialog");
         var dialog=Application.OpenForms["PresenterNotes"];
-        Require(dialog!=null,"Add notes to the current slide");
+        if(dialog==null && opened.Task.IsCompleted) await opened.Task;
+        Require(dialog!=null,"Add notes to the current slide " + tab.Extension + " " + shell.LastError);
         var text=(TextBox)dialog.Controls.Find("notes",true).Single();
         text.Text=PresenterCue.Replace("\n",Environment.NewLine);
         ((Button)dialog.Controls.Find("insert",true).Single()).PerformClick();
