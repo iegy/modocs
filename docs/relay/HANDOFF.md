@@ -8,6 +8,10 @@
 
 Resumed from verified branch and draft PR head `a56cf98` per the [latest owner instructions](https://github.com/iegy/modocs/issues/5#issuecomment-7440817931). The focused Windows job compares the native Writer model immediately after real keyboard input, the first saved RTF via RichEdit, and native reopen of both the initial and edited RTF/DOC. It tests Setup and Portable in Standard mode, alone and in the same shell after the existing 100-cycle mixed scenario. A separate Linux job decodes each persisted file and compares literal Unicode. Record the tested package digests and the first stage that differs before changing the product.
 
+Baseline diagnostic run [47539282138](https://github.com/iegy/modocs/actions/runs/47539282138) reused the `c9ca2d2` package. The packaged inline close and Arabic locale job passed. Earlier Setup RTF bytes independently confirm U+0633 and U+062A absent before the first reopen, while Portable RTF and both DOC outputs in that archive retained the original word. The new pre-save model result is pending.
+
+The follow-up opening probe compares against the exact `c9ca2d2` Portable ZIP on the same host. It records the embedded Office process creation, the successful UNO desktop connection, and elapsed time between them on first opens. It also provides a native Windows 10 mode with package hashes and a one-sample quick check. [Command and output columns](evidence/r10/blank-opening/README.md#run-the-paired-check-on-windows-10)
+
 ### R10 owner workstation feedback
 
 The owner reported slow opening and creation of blank documents on Windows 10, particularly Calc and Impress. DOCX was relatively responsive. The owner also reported the close button away from its tab and estimated 10–15% untranslated controls or descriptions in Arabic. These are observations from the owner's use of product `7f7857a`. The report does not enumerate the cases tested. [Owner feedback](https://github.com/iegy/modocs/issues/5#issuecomment-7432527584)

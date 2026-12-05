@@ -7,10 +7,12 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using System.Web.Script.Serialization;
 
 internal static class OpeningProbe
 {
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
 
     static async Task SendFirstEdit(DocumentTab tab, string format)
@@ -54,10 +56,33 @@ internal static class OpeningProbe
                 new NativeKeyboard.KeyStroke { VirtualKey = key, Flags = 2 });
     }
 
+    static string StartupStages(DocumentTab tab, DateTime command)
+    {
+        uint pid;
+        Require(GetWindowThreadProcessId(tab.Child, out pid) != 0, "Identify the embedded Office process");
+        DateTime officeStart;
+        using (var office = Process.GetProcessById((int)pid)) officeStart = office.StartTime.ToUniversalTime();
+        string processMs = Math.Round((officeStart - command).TotalMilliseconds).ToString(CultureInfo.InvariantCulture);
+        string folder = Environment.GetEnvironmentVariable("MODOCS_GUI_DIAGNOSTICS");
+        if (String.IsNullOrEmpty(folder)) return processMs + ",,";
+        string trace = Path.Combine(folder, "engine.jsonl");
+        if (!File.Exists(trace)) return processMs + ",,";
+        var json = new JavaScriptSerializer();
+        var connected = File.ReadLines(trace).Select(line => json.DeserializeObject(line))
+            .Cast<System.Collections.Generic.Dictionary<string,object>>()
+            .FirstOrDefault(item => (string)item["stage"] == "engine-connected");
+        if (connected == null) return processMs + ",,";
+        double timestamp = Convert.ToDouble(connected["time"], CultureInfo.InvariantCulture);
+        var unoReady = new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(timestamp);
+        return String.Format(CultureInfo.InvariantCulture, "{0},{1:0},{2:0}", processMs,
+            (unoReady - command).TotalMilliseconds, (unoReady - officeStart).TotalMilliseconds);
+    }
+
     static async Task Open(Shell shell, string fixture, string template, string format,
         string mode, string output, int ordinal, long shellReady)
     {
         string source = mode == "saved" ? fixture : null;
+        var command = DateTime.UtcNow;
         var clock = Stopwatch.StartNew();
         long attached = -1, focused = -1;
         using (var watch = new Timer { Interval = 15 }) {
@@ -101,9 +126,10 @@ internal static class OpeningProbe
             string stages = tab.OpeningTimes;
             if (stages.Split(',').Length == 7) stages += ",,,,";
             Require(stages.Split(',').Length == 11, "Open stage timing columns");
+            string startupStages = ordinal == 0 ? StartupStages(tab, command) : ",,";
             File.AppendAllText(output, String.Format(CultureInfo.InvariantCulture,
-                "{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10}{11}", format, mode, ordinal == 0 ? "first" : "next",
-                opened, attached, focused, inputSent, edited, stages, attempts, shellReady, Environment.NewLine));
+                "{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10},{11}{12}", format, mode, ordinal == 0 ? "first" : "next",
+                opened, attached, focused, inputSent, edited, stages, attempts, shellReady, startupStages, Environment.NewLine));
             string copy = Path.Combine(Path.GetDirectoryName(output), "edited-" + mode + "-" + ordinal + "." + format);
             if (File.Exists(copy)) File.Delete(copy);
             Require(await shell.SaveDocument(tab, copy), "Save the edited probe " + format);

@@ -225,12 +225,12 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          artifact-ids: 15912444210
-          run-id: 47473057619
+          artifact-ids: 15918571734
+          run-id: 47485733703
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/r10-opening/before
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        if: needs.inputs.outputs.package_run != '47473057619'
+        if: needs.inputs.outputs.package_run != '47485733703'
         with:
           name: MoDocs-R05-x64
           run-id: ${{ needs.inputs.outputs.package_run || github.run_id }}
@@ -242,7 +242,12 @@ jobs:
           $baseline = Get-ChildItem "$root/before" -Recurse -File -Filter MoDocs-portable-x64.zip | Select-Object -First 1
           $argsForProbe = @{ Baseline = $baseline.FullName; Evidence = "$root/evidence" }
           if (Test-Path "$root/after") {
-            $argsForProbe.Candidate = (Get-ChildItem "$root/after" -Recurse -File -Filter MoDocs-portable-x64.zip | Select-Object -First 1).FullName
+            $candidate = Get-ChildItem "$root/after" -Recurse -File -Filter MoDocs-portable-x64.zip | Select-Object -First 1
+            $manifest = Get-Content (Join-Path $candidate.DirectoryName SHA256SUMS)
+            $check = @($manifest | Where-Object { $_ -match '^[a-f0-9]{64}  MoDocs-portable-x64\.zip$' })
+            if ($check.Count -ne 1) { throw 'Candidate Portable hash missing from its package manifest' }
+            $argsForProbe.Candidate = $candidate.FullName
+            $argsForProbe.CandidateSha256 = $check[0].Substring(0,64)
           }
           ./src/windows/shell/test/workspace/opening-probe.ps1 @argsForProbe
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

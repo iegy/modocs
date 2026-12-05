@@ -118,3 +118,19 @@ On the latest package, new Standard PPTX spent 411–475 ms longer in cold engin
 | Low, saved | DOCX | 556 → 564 | 2423 → 2420 | 312 → 318 | 2 → 2 | 817 → 813 | 19 / 771 / 41 / 7 |
 | Low, saved | XLSX | 564 → 561 | 2610 → 2514 | 312 → 320 | 2 → 2 | 394 → 385 | 19 / 343 / 41 / 10 |
 | Low, saved | PPTX | 561 → 566 | 2641 → 2608 | 332 → 305 | 4 → 3 | 594 → 562 | 19 / 541 / 21 / 3 |
+
+
+## Run the paired check on Windows 10
+
+On a native Windows 10 x64 desktop, close any running MoDocs windows and open 64-bit PowerShell 7 with 7-Zip (`7z`) on `PATH`. Extract the Portable ZIP from each verified package bundle. Use product `c9ca2d2` as the baseline for this follow-up. [Baseline package bundle](https://github.com/iegy/modocs/actions/runs/47485733703/artifacts/15918571734)
+
+From the checkout, set `$candidateHash` to the SHA-256 in the candidate package manifest. Use a fresh output directory. Keep the desktop unlocked for the native pointer and keyboard steps.
+
+```powershell
+./src/windows/shell/test/workspace/opening-probe.ps1 -Windows10 `
+  -Baseline C:\MoDocs-test\before\MoDocs-portable-x64.zip `
+  -Candidate C:\MoDocs-test\after\MoDocs-portable-x64.zip `
+  -CandidateSha256 $candidateHash -Evidence C:\MoDocs-test\r10-open -Samples 3
+```
+
+Use `-Samples 1` for a quick check. Three samples alternate the package order and record first/next, new/saved, Standard/Low and DOCX/XLSX/PPTX on the same host. The evidence directory includes raw CSVs, OS and CPU details, visible and available RAM, package and fixture SHA-256 hashes and native input attempts. Compare `open_ms` and `first_edit_ms` together. First-open rows also record the time from command to the embedded Office process creation (`office_process_ms`), to the successful UNO desktop connection (`uno_ready_ms`), and the interval between those events (`process_to_uno_ms`). These timestamps use the same host clock and supplement the monotonic shell timings. A blank interval means the package did not emit the connection marker. An edit reported as `-1` did not arrive and must be counted as a miss when summarizing results.
