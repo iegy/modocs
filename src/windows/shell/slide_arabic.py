@@ -100,6 +100,31 @@ def notes_shape(page):
     return shapes[0] if len(shapes) == 1 else None
 
 
+def copy_notes_format(source, target):
+    # Keep template overrides as well as the inherited notes style. Text is
+    # initially blank, so its single insertion point supplies the run format.
+    metadata = {"Name", "Title", "Description", "Decorative", "Visible", "Printable",
+                "RotateAngle", "MoveProtect", "SizeProtect", "LayerName", "IsPlaceholderDependent"}
+    original_text, inserted = source.createTextCursor(), target.createTextCursor()
+    inserted.gotoEnd(True)
+    for original, copy, prefixes in ((source, target, ("Fill", "Line", "Shadow", "Text", "Char", "Para")),
+                                     (original_text, inserted, ("Char", "Para"))):
+        names = tuple(p.Name for p in original.PropertySetInfo.Properties
+                      if not p.Attributes & 16 and (p.Name in metadata or p.Name.startswith(prefixes)))
+        direct = tuple(name for name, state in zip(names, original.getPropertyStates(names))
+                       if state.value == "DIRECT_VALUE")
+        changes = [(name, value) for name, value, current in
+                   zip(direct, original.getPropertyValues(direct), copy.getPropertyValues(direct))
+                   if value is not None and value != current]
+        if changes:
+            properties, values = zip(*changes)
+            copy.setPropertyValues(properties, values)
+    # The PPTX notes exporter omits inherited complex-script and Asian faces
+    # from the run. Preserve the source faces when publishing the new text.
+    faces = ("CharFontNameComplex", "CharFontNameAsian")
+    inserted.setPropertyValues(faces, original_text.getPropertyValues(faces))
+
+
 def edit_slide_text(doc, events, req):
     shape = selected_shape(doc)
     stored = getattr(events, "slide_edit", None)

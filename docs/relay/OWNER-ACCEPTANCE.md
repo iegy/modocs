@@ -28,6 +28,15 @@ For every case record Pass / Fail / N/A with reason, actual result, notes, evide
 | SLIDE-03 | Open legacy-text.ppt, duplicate its bilingual slide, save a new PPT and a rich PPTX copy. Export a PDF and compare the editable ODP slide's preview and physical print. افتح ملف PPT القديم وكرّر شريحته، ثم احفظ ملف PPT جديدًا ونسخة PPTX. صدّر PDF وقارن معاينة شريحة ODP القابلة للتحرير بطباعتها الورقية. | Reopened copies retain the two slides and the original is intact. The printed slide retains the Arabic text, layout and ink. تحتفظ النسختان بالشريحتين ويبقى الأصل سليمًا، وتحافظ الطباعة على النص العربي والتخطيط والألوان. | Pending / قيد الانتظار |
 | SLIDE-04 | In [impress.odp](../../tests/fixtures/windows-slides/impress.odp), apply a master and layout, then add a bilingual text box, a table, a shape, a local PNG and a fade. Keep the edits open until a checkpoint appears. From Home, use Recover a document to restore into a new file. طبّق شريحة رئيسية وتخطيطًا، ثم أضف مربع نص باللغتين وجدولًا وشكلًا وصورة PNG محلية وانتقال تلاشي. اترك التعديلات مفتوحة حتى تظهر نسخة استرداد، ثم استردها من الرئيسية إلى ملف جديد. | The restored ODP reopens with the editable objects, layout and slide transition. The original hash matches. يُفتح ملف ODP المسترد بعناصره القابلة للتحرير وتخطيطه وانتقاله، وتطابق بصمة الأصل قيمتها السابقة. | Pending / قيد الانتظار |
 
+For SLIDE-02, repeat the notes check in Setup and Portable with both impress.pptx and impress.odp. Duplicate the first slide. On slide 2 enter the following two lines, undo once and confirm the empty notes box, then redo. Start the slideshow, press Escape, save a new file, close and reopen. Check both lines and marks on slide 2, the blank notes on slide 1, and a clean second close.
+
+في اختبار SLIDE-02 كرّر الخطوات في النسختين المثبتة والمحمولة باستخدام PPTX وODP. كرّر الشريحة الأولى وأدخل السطرين التاليين في ملاحظات الشريحة الثانية. تراجع مرة وتحقق من فراغ المربع، ثم أعد العملية. شغّل العرض، واخرج بمفتاح Escape، واحفظ نسخة جديدة وأغلقها وافتحها. تحقّق من النص والتشكيل في الشريحة الثانية وفراغ ملاحظات الأولى، ثم أغلق الملف مرة أخرى.
+
+```text
+Presenter cue · مُلاحَظات العَرْض
+Next slide · التَّالي
+```
+
 ## Deferred verification ledger
 
 | Owner | Work remaining | Evidence and completion gate |

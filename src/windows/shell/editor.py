@@ -28,7 +28,7 @@ from calc_table import (edit_table, insert_column_chart, insert_sum_pivot, pivot
 from calc_pivot import load_captions, save_captions
 from arabic_tools import edit_cell, prepare_cell, edit as edit_arabic
 from arabic_tools import grouped as text_undo, selection as text_selection
-from slide_arabic import edit_slide_text, notes_shape, prepare_slide_text
+from slide_arabic import copy_notes_format, edit_slide_text, notes_shape, prepare_slide_text, selected_shape
 from office_profile import prepare_profile
 from session_files import MAX_BYTES, FORMATS, VIEW_ONLY, OFFICE_TEMPLATES, local_path, save_copy, snapshot, update_owned_copy
 from worker import contain_process_tree
@@ -273,28 +273,42 @@ def add_notes(doc, text, title, dispatcher, toolkit):
     if notes is None or notes.String or not text.strip() or len(text) > 4096:
         raise ValueError("Expected an empty notes placeholder and bounded note text")
 
-    def dispatch(command, *args):
-        dispatcher.executeDispatch(controller.Frame, ".uno:" + command, "_self", 0,
-                                   (prop("OnMainThread", True),) + args)
+    def dispatch(command):
+        dispatcher.executeDispatch(controller.Frame, ".uno:" + command, "_self", 0, (prop("OnMainThread", True),))
         toolkit.reschedule()
         toolkit.waitUntilAllIdlesDispatched()
 
-    # Edit the existing placeholder. UNO page.remove() unregisters presentation
-    # shapes before drawing undo records them, losing their role on undo.
+    notes_page = page.getNotesPage()
+    old_order = notes.ZOrder
+    added = False
     dispatch("NotesMode")
     try:
-        if not controller.select(notes):
-            raise RuntimeError("Cannot select the presenter notes placeholder")
         with text_undo(doc, title):
-            dispatch("Text")
-            try:
-                dispatch("InsertSymbol", prop("Symbols", text))
-            finally:
-                dispatch("SelectObject")
+            replacement = doc.createInstance("com.sun.star.presentation.NotesShape")
+            notes_page.add(replacement)
+            added = True
+            replacement.Style = notes.Style
+            replacement.Position, replacement.Size = notes.Position, notes.Size
+            replacement.String = text
+            copy_notes_format(notes, replacement)
+            # SdDrawPage.remove() unregisters the presentation role before
+            # recording undo. Impress Delete retains that role on restoration.
+            if not controller.select(notes) or selected_shape(doc) != notes:
+                raise RuntimeError("Cannot select the original presenter notes placeholder")
+            dispatch("Delete")
+            if notes_shape(page) != replacement:
+                raise RuntimeError("Impress did not replace the selected notes placeholder")
+            if replacement.ZOrder != old_order:
+                replacement.ZOrder = old_order
+            if replacement.String != text:
+                raise RuntimeError("Impress did not commit the presenter note")
+    except Exception:
+        # Undo only the group created by this call if a native edit failed.
+        if added and doc.UndoManager.isUndoPossible() and doc.UndoManager.CurrentUndoActionTitle == title:
+            doc.UndoManager.undo()
+        raise
     finally:
         dispatch("NormalMultiPaneGUI")
-    if controller.CurrentPage != page or notes.String != text:
-        raise RuntimeError("Impress did not commit the note to the selected slide")
     return {}
 
 

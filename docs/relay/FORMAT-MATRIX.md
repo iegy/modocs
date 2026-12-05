@@ -38,6 +38,8 @@ Windows Server `4402c1e` verified the native file picker and embedded PNG pixels
 
 Windows Server `f8ece63` confirmed the native PPTX slideshow and keyboard return. The next ODP tab saved cleanly after notes and picture and then lost its native editor during close. The exact-package diagnostic captured the native Office failure. [Windows outputs and original close traces](evidence/r10/windows-f8ece63/) · [Native error and dialogs](evidence/r10/windows-ace4225/)
 
+The revised notes transaction preserves native undo, the notes style, direct formatting and script-specific typefaces. Pinned Impress reopened the exact Arabic run in Amiri in both formats. A synchronized Windows harness also verified the earlier d14de1e package in both distributions. [Native evidence](evidence/r10/notes-placeholder/) · [Earlier Windows diagnostic](https://github.com/iegy/modocs/actions/runs/47459073044/artifacts/15906712392)
+
 Windows d14de1e verified both saved formats on Setup and PPTX on Portable. The Portable ODP diagnostic stopped before data entry. Linux stress also exposed intermittent failure entering notes and a complex-script font override. [Diagnostic outputs](https://github.com/iegy/modocs/actions/runs/47457798027/artifacts/15906326610)
 
 On a duplicated slide, undo in a5513dc removed the notes role in both formats. In-place editing on pinned Linux now restores the empty NotesShape and reapplies two lines with Arabic combining marks. Full Windows closure remains pending. [Failure on Setup and Portable](https://github.com/iegy/modocs/actions/runs/47434586906)
