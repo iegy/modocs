@@ -142,15 +142,42 @@ def verify_writer(root, temp):
         print("PASS independent Writer virtual printing", distribution, flush=True)
 
 
+def slide_has_arabic_marker(path):
+    def base_letters(text):
+        return "".join(c for c in unicodedata.normalize("NFKC", text)
+                       if unicodedata.category(c) not in {"Cf", "Mn"})
+
+    text = subprocess.check_output(["pdftotext", "-layout", str(path), "-"], text=True)
+    letters = base_letters(text)
+    if "مهندس" in letters:
+        return True
+    if not re.search(r"م[ \t]+هندس", letters):
+        return False
+
+    # Poppler can report the joined word as a separate rightmost meem when
+    # the glyphs use different font runs. Require the two pieces to share a
+    # line and meet at a gap narrower than the surrounding word spaces.
+    xml = subprocess.check_output(["pdftotext", "-bbox-layout", str(path), "-"])
+    for line in ET.fromstring(xml).iterfind(".//{*}line"):
+        words = sorted(line.findall("{*}word"), key=lambda word: float(word.attrib["xMin"]))
+        for left, right in zip(words, words[1:]):
+            if base_letters(left.text or "").strip() not in {"هندس", "سدنه"}:
+                continue
+            if base_letters(right.text or "").strip() != "م":
+                continue
+            gap = float(right.attrib["xMin"]) - float(left.attrib["xMax"])
+            height = min(float(word.attrib["yMax"]) - float(word.attrib["yMin"]) for word in (left, right))
+            if gap <= height / 8:
+                return True
+    return False
+
+
 def verify_slides(root, temp):
     for distribution in ("installed", "portable"):
         folder = root / f"mixed-{distribution}" / "slide-print"
         source, snapshot = folder / "export.pdf", folder / "calc-print-source.pdf"
         for page in (source, snapshot):
-            text = subprocess.check_output(["pdftotext", "-layout", str(page), "-"], text=True)
-            letters = "".join(c for c in unicodedata.normalize("NFKC", text)
-                              if unicodedata.category(c) not in {"Cf", "Mn"})
-            if "مهندس" not in letters:
+            if not slide_has_arabic_marker(page):
                 raise ValueError(f"Missing Arabic text in {distribution} {page.name}")
         words = arabic_word_boxes(source)
         verify(source, snapshot, temp, spreadsheet=True, word_boxes=words)
