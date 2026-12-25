@@ -82,10 +82,9 @@ os.environ["LOCALAPPDATA"] = "/keep"  # where the vault and the earlier versions
 HOME = Path("/work")
 SESSION = HOME / "session"
 # The two Office conversions are described here and done by the application's document engine.
-# These need an engine that is not in the phone application yet, so the screen does not offer them.
-ABSENT = ("convert.to_tmo", "convert.tmo_pdf",
-          "convert.tmo_word", "protect.tmo_lock", "file.backup")
-MODULES = ("tool_pdf", "tool_pdf_edit", "tool_redact", "tool_text", "tool_image", "tool_scan", "tool_protect", "tool_rescue", "tool_office", "tool_files",
+# This one needs a whole folder, which a phone does not hand over.
+ABSENT = ("file.backup",)
+MODULES = ("tool_pdf", "tool_pdf_edit", "tool_redact", "tool_text", "tool_image", "tool_scan", "tool_protect", "tool_rescue", "tool_tmo", "tool_office", "tool_files",
            "tool_archive", "tool_vault", "automation")
 tell = None  # set by the page: tell(fraction, note)
 
@@ -120,7 +119,7 @@ def seven(job, arguments, password=None, cwd=None, output=None, timeout=3600):
 
 
 def convert(job, source, target, kind, folder, extra=None, timeout=0):
-    """PDF to Word ends here with a page of simple text. Everything else goes to the application's document engine."""
+    """PDF and TMO to Word end here with a page of simple text. Everything else goes to the application's document engine."""
     import small_docx
     if source.suffix != ".html" or not kind.startswith("docx"):
         raise toolkit.ToolError("This conversion is not on the phone yet.", "هذا التحويل غير متاح على الموبايل حتى الآن.")

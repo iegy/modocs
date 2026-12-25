@@ -1,6 +1,6 @@
 """Writes the simple pages that the PDF reader makes as a Word file, for a phone that has no converter to call.
 
-It knows headings, paragraphs, lists, bold, italic, underline and strike, in both directions. That is all those pages hold.
+It knows headings, paragraphs, lists, tables, bold, italic, underline and strike, in both directions. Pictures are left out.
 """
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -40,6 +40,8 @@ def body(node, right):
     for child in node:
         if child.tag in SIZES or child.tag in ("p", "pre"):
             out += paragraph(child, right)
+        elif child.tag == "table":
+            out += table(child, right)
         elif child.tag in ("ul", "ol"):
             for number, item in enumerate(child, 1):
                 mark = "• " if child.tag == "ul" else f"{number}. "
@@ -48,6 +50,21 @@ def body(node, right):
         elif isinstance(child.tag, str):
             out += body(child, right)
     return out
+
+
+def table(node, right):
+    rows = [[cell for cell in row if cell.tag in ("td", "th")] for row in node.iter("tr")]
+    width = 9638 // max(1, max((sum(int(c.get("colspan", 1)) for c in row) for row in rows), default=1))
+    edges = "".join(f'<w:{side} w:val="single" w:sz="4" w:space="0" w:color="808080"/>' for side in ("top", "left", "bottom", "right", "insideH", "insideV"))
+    out = f'<w:tbl><w:tblPr>{"<w:bidiVisual/>" if right else ""}<w:tblW w:w="0" w:type="auto"/><w:tblBorders>{edges}</w:tblBorders></w:tblPr>'
+    for row in rows:
+        out += "<w:tr>"
+        for cell in row:
+            span = int(cell.get("colspan", 1))
+            grid = f'<w:gridSpan w:val="{span}"/>' if span > 1 else ""
+            out += f'<w:tc><w:tcPr><w:tcW w:w="{width * span}" w:type="dxa"/>{grid}</w:tcPr>{body(cell, right) or "<w:p/>"}</w:tc>'
+        out += "</w:tr>"
+    return out + "</w:tbl><w:p/>"
 
 
 def write(page, target):

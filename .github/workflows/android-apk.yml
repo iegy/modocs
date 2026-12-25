@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.14'
-      - run: bash tools/android/pikepdf-wasm.sh wheel
+      - run: bash tools/android/python-wasm.sh wheel
       - run: bash tools/android/phone-tools.sh wheel phone
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:

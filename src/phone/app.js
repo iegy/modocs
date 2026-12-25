@@ -22,7 +22,17 @@ async function open(file) {
   if (office.includes(extension(file.name)) && file.uri) { const kept_ = remember(file).catch(() => { }); await Promise.race([kept_, new Promise(d => setTimeout(d, 1500))]); return host.open(file.uri); }
   const found = await tools();
   if (kind(file.name) === 'pdf') return openPdf(file, found);
+  if (extension(file.name) === 'tmo') return openPdf(await tmo(file), found);
   return offer(found, file);
+}
+
+// A TMO document is shown as the pages it makes. Its own file is only read.
+async function tmo(file) {
+  const path = await engine.put(file); let password = '';
+  for (;;) {
+    try { const got = await busy(t('فتح الملف', 'Opening'), () => engine.api('tmo.view', { path, password }), engine), bytes = await engine.read(got.path); return { ...file, name: file.name.replace(/\.tmo$/i, '.pdf'), uri: '', bytes: async () => bytes.slice() }; }
+    catch (error) { if (!error.told || !/كلمة|password/i.test(error.message)) throw error; password = await write(error.message, { hint: t('كلمة السر', 'Password') }); if (password == null) throw new Error('stopped'); }
+  }
 }
 
 async function home() {
@@ -30,7 +40,7 @@ async function home() {
   const quick = el('div.tools');
   const fresh = (what, name, label, tint) => el('button.card', { onclick: guard(async () => { const title = await write(t('اسم الملف', 'File name'), { value: label, yes: t('أنشئ', 'Create') }); if (title?.trim()) await host.create(what, title.trim()).catch(e => { if (e.message !== 'browser') throw e; toast(t('إنشاء المستندات يعمل داخل تطبيق الموبايل.', 'New documents are made in the phone application.')); }); }) }, badge(name, tint), label);
   show([el('header.head', {}, el('div.brand', {}, el('span', {}, 'MoDocs'), el('img', { src: 'icon.png', alt: '' }))),
-    el('button.open', { 'data-action': 'open', onclick: guard(async () => { const [file] = await choose({ accept: ['*'], any: true }); if (file) await open(file); }) }, icon('folder'), el('span', { style: 'opacity:1' }, el('b', {}, t('افتح ملف', 'Open a file')), el('span', {}, t('وورد، إكسل، باوربوينت، PDF، صور', 'Word, Excel, PowerPoint, PDF, pictures')))),
+    el('button.open', { 'data-action': 'open', onclick: guard(async () => { const [file] = await choose({ accept: ['*'], any: true }); if (file) await open(file); }) }, icon('folder'), el('span', { style: 'opacity:1' }, el('b', {}, t('افتح ملف', 'Open a file')), el('span', {}, t('وورد، إكسل، باوربوينت، PDF، TMO، صور', 'Word, Excel, PowerPoint, PDF, TMO, pictures')))),
     el('div.trio', {}, fresh('docx', 'doc', t('مستند جديد', 'New document'), 'word'), fresh('xlsx', 'sheet', t('جدول جديد', 'New sheet'), 'sheet'), fresh('pptx', 'slide', t('عرض جديد', 'New slides'), 'slide')),
     el('div.trio', {}, el('button.card', { 'data-go': 'scan', onclick: () => go('#scan') }, badge('scan', 'sheet'), t('صوّر مستند', 'Scan')), el('button.card', { 'data-go': 'vault', onclick: () => go('#vault') }, badge('lock', 'brand'), t('الخزنة', 'Vault')), el('button.card', { 'data-go': 'compare', onclick: () => go('#compare') }, badge('copy', 'picture'), t('قارن ملفين', 'Compare'))),
     el('h2', {}, t('أدوات سريعة', 'Quick tools'), el('button', { onclick: () => go('#tools') }, t('كل الأدوات', 'All tools'))), quick,

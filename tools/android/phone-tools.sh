@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Puts the phone's pages, its Python, the packages and the tools in one folder that the application carries.
-# Usage: phone-tools.sh PIKEPDF_WHEEL_FOLDER OUTPUT_FOLDER
+# Usage: phone-tools.sh WHEEL_FOLDER OUTPUT_FOLDER
 set -euo pipefail
 wheels=$(cd "$1" && pwd); rm -rf "$2"; mkdir -p "$2/python"; out=$(cd "$2" && pwd)
 repo=$(cd "$(dirname "$0")/../.." && pwd); work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
@@ -25,7 +25,7 @@ fast=https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/8741641865735
 model ara.traineddata "$fast/ara.traineddata" e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729
 model eng.traineddata "$fast/eng.traineddata" 7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2
 model pdf.ttf https://raw.githubusercontent.com/tesseract-ocr/tesseract/5.5.1/tessdata/pdf.ttf c7845420925a23d88ed830a63957b8af85a66a8daf8d9fc90e843673b2ef1a59
-cp "$wheels"/pikepdf-*.whl "$out/python/"
+cp "$wheels"/pikepdf-*.whl "$wheels"/tmo_format-*.whl "$out/python/"
 (cd "$out/python" && python3 -c "import glob,json; json.dump(sorted(glob.glob('*.whl')), open('packages.json', 'w'))")
 mkdir "$work/tools"; cp "$repo"/src/tools/*.py "$repo"/src/windows/shell/{binary_sheet,delimited,binary_slides,writer_input,pdf_view,session_files}.py "$repo"/src/windows/office/worker.py "$repo"/src/foundation/office_input.py "$work/tools/"; cp -r "$repo/src/tools/fonts" "$repo"/src/phone/python/. "$work/tools/"
 find "$work/tools" -name __pycache__ -prune -exec rm -rf {} +

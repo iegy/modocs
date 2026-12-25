@@ -33,7 +33,7 @@ Downloads and SHA-256 digests are pinned in `tools/android/`.
 | Pyodide with CPython | 314.0.8 | Running the tools | MPL-2.0, PSF-2.0 |
 | Tesseract, built by tesseract.js-core, and `tessdata_fast` | 6.1.2 | Text recognition | Apache-2.0 |
 | 7-Zip, built by 7z-wasm | 1.2.0, from 7-Zip 24.09 | Archives | LGPL-2.1-or-later, unRAR restriction |
-| pikepdf with qpdf, built by `pikepdf-wasm.sh` | 10.19.0, 12.4.4 | PDF editing | MPL-2.0, Apache-2.0 |
+| pikepdf with qpdf, built by `python-wasm.sh` | 10.19.0, 12.4.4 | PDF editing | MPL-2.0, Apache-2.0 |
 | The Python packages in `phone-packages.json` | see that file | As on Windows | As above |
 | AndroidX | see the build files | System interfaces | Apache-2.0 |
 

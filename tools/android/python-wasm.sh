@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Builds pikepdf and the qpdf library inside it for the phone's Python. No ready package exists for this version.
-# Usage: pikepdf-wasm.sh OUTPUT_FOLDER   (needs Python 3.14 as python3.14, cmake and git)
+# Builds two packages for the phone's Python that have no ready build: pikepdf with its qpdf library, and the TMO engine.
+# Usage: python-wasm.sh OUTPUT_FOLDER   (needs Python 3.14 as python3.14, cmake, git and rustup)
 set -euo pipefail
-out=$(mkdir -p "$1" && cd "$1" && pwd); work=$(mktemp -d); cd "$work"
+out=$(mkdir -p "$1" && cd "$1" && pwd); repo=$(cd "$(dirname "$0")/../.." && pwd); work=$(mktemp -d); cd "$work"
 pyodide=314.0.8 emsdk=5.0.3 qpdf=12.4.4 pikepdf=10.19.0
 python3.14 -m venv py; . py/bin/activate
 pip install -q pyodide-build==0.39.4 pip
@@ -24,4 +24,15 @@ emcmake cmake -S "qpdf-$qpdf" -B qpdf-build -G "Unix Makefiles" -DCMAKE_BUILD_TY
 make -C qpdf-build -j"$(nproc)" libqpdf >> qpdf.log 2>&1 || { tail -30 qpdf.log; exit 1; }
 export QPDF_SOURCE_TREE=$work/qpdf-$qpdf QPDF_BUILD_LIBDIR=$work/qpdf-build/libqpdf LDFLAGS="$libraries/libz.a $libraries/libjpeg.a" SKBUILD_CMAKE_ARGS="-DCMAKE_CXX_FLAGS=-includecstdio"
 cd "pikepdf-$pikepdf"; pyodide build . --outdir "$out" > "$work/pikepdf.log" 2>&1 || { tail -40 "$work/pikepdf.log"; exit 1; }
+
+# The TMO engine, from the same commit as on Windows.
+commit=$(grep -oE '[0-9a-f]{40}' "$repo/third_party/tmo/README.md" | head -1)
+git init -q "$work/tmo"; git -C "$work/tmo" fetch -q --depth 1 https://github.com/iegy/tmo "$commit"; git -C "$work/tmo" checkout -q FETCH_HEAD
+unset LDFLAGS SKBUILD_CMAKE_ARGS
+# Its functions are also marked for JavaScript pages. Those marks ask for a loader that Python does not have, so they come off here.
+sed -i -E '/^\s*#\[wasm_bindgen(\([^]]*\))?\]\s*$/d; s/^use wasm_bindgen::prelude::\*;$/pub struct JsError(#[allow(dead_code)] String);\nimpl JsError { pub fn new(text: \&str) -> Self { JsError(text.to_string()) } }/' "$work/tmo/crates/tmo-wasm/src/lib.rs"
+sed -i -E '/^wasm-bindgen\b/d' "$work/tmo/crates/tmo-wasm/Cargo.toml"
+rust=$(pyodide config get rust_toolchain); rustup toolchain install "$rust" --profile minimal --target wasm32-unknown-emscripten > "$work/rust.log" 2>&1 || { tail -5 "$work/rust.log"; exit 1; }
+export RUSTUP_TOOLCHAIN=$rust CARGO_BUILD_TARGET=wasm32-unknown-emscripten RUSTFLAGS="$(pyodide config get rustflags)"
+cd "$work/tmo/packages/python"; pyodide build . --outdir "$out" > "$work/tmo.log" 2>&1 || { tail -40 "$work/tmo.log"; exit 1; }
 ls -la "$out"
