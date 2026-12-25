@@ -498,7 +498,6 @@ class Editor:
     def __init__(self, program, session, shared_pipe=None, ui_language="en-US", started_office=None):
         self.session = session
         self.tabs = {}
-        self.warm = False
         if shared_pipe:
             pipe, self.office, started = shared_pipe, None, time.monotonic()
         else:
@@ -536,17 +535,6 @@ class Editor:
         if config.DefaultLocale_CTL != value:
             config.DefaultLocale_CTL = value
             config.commitChanges()
-        if wanted and not self.warm:
-            # The first Arabic word loads the dictionary for about half a second. Load it beside the document instead of while typing.
-            self.warm = True
-            threading.Thread(target=self.load_arabic_dictionary, daemon=True).start()
-
-    def load_arabic_dictionary(self):
-        try:
-            checker = self.service("com.sun.star.linguistic2.LinguServiceManager").getSpellChecker()
-            uno.invoke(checker, "isValid", ("كتاب", uno.Any("short", 0x0C01), ()))  # Arabic (Egypt)
-        except Exception as error:
-            trace("arabic-dictionary-failed", error=type(error).__name__)
 
     def open(self, req):
         opened = time.monotonic()
