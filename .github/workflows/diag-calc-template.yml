@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        settings: [beta1, current]
+        settings: [controller, runtime, shell, toolbox]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -25,15 +25,20 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}
       - run: 7z x -bso0 "-o$env:RUNNER_TEMP" "$env:RUNNER_TEMP/app.zip"
-      - if: matrix.settings == 'beta1'
+      - name: Put one part of beta 1 back
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          Remove-Item "$env:RUNNER_TEMP/MoDocs" -Recurse -Force
           gh release download v0.8.0-beta.1 -R iegy/modocs -p MoDocs-portable-x64.zip -D "$env:RUNNER_TEMP"
           7z x -bso0 "-o$env:RUNNER_TEMP/p" "$env:RUNNER_TEMP/MoDocs-portable-x64.zip"
           $exe = (Get-ChildItem "$env:RUNNER_TEMP/p" -Recurse -Filter MoDocs.exe)[0].DirectoryName
-          Move-Item $exe "$env:RUNNER_TEMP/MoDocs"
+          $app = "$env:RUNNER_TEMP/MoDocs"
+          foreach ($side in $app, $exe) { Get-ChildItem $side | ForEach-Object { "$($_.Name) $(if ($_.PSIsContainer) { $f = Get-ChildItem $_.FullName -Recurse -File; "$($f.Count) files $(($f | Measure-Object Length -Sum).Sum)" } else { $_.Length })" }; '--' }
+          $index = { param($root) $h = @{}; Get-ChildItem "$root/runtime", "$root/controller" -Recurse -File | ForEach-Object { $h[$_.FullName.Substring($root.Length)] = $_.Length }; $h }
+          $new = & $index $app; $old = & $index $exe
+          @($new.Keys + $old.Keys | Sort-Object -Unique | Where-Object { $new[$_] -ne $old[$_] }) | Select-Object -First 60 | ForEach-Object { "DIFF $_ new=$($new[$_]) old=$($old[$_])" }
+          $parts = @{ controller = 'controller', 'controller.sha256'; runtime = @('runtime'); shell = @('MoDocs.exe'); toolbox = 'toolbox', 'toolbox.sha256' }['${{ matrix.settings }}']
+          foreach ($part in $parts) { Remove-Item "$app/$part" -Recurse -Force; Move-Item "$exe/$part" "$app/$part" }
       - name: Open the template again and again
         run: |
           $app = "$env:RUNNER_TEMP/MoDocs"
@@ -52,7 +57,7 @@ jobs:
           }
           Start-Sleep 5
           $cdb = "${env:ProgramFiles(x86)}/Windows Kits/10/Debuggers/x64/cdb.exe"; Test-Path $cdb
-          foreach ($dump in Get-ChildItem $dumps -Filter 'soffice*' | Select-Object -First 1) {
+          foreach ($dump in Get-ChildItem $dumps -Filter 'soffice*' | Select-Object -First 0) {
             Write-Output "DUMP $dump $($dump.Length)"
             & $cdb -z $dump.FullName -c '.ecxr; .exr -1; kn 60; !analyze -v; q' | Select-Object -First 220
           }
