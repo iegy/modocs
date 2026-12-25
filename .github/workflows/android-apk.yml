@@ -77,7 +77,7 @@ jobs:
           export CONFIG_SHELL=/bin/bash
           ./autogen.sh > "$EVIDENCE/engine-configure.log" 2>&1 || { tail -60 "$EVIDENCE/engine-configure.log"; exit 1; }
           # The application links these small libraries itself. Everything else comes from the finished engine.
-          make -j"$(nproc)" libpng.build zstd.build expat.build poco.build > "$EVIDENCE/engine-libraries.log" 2>&1 || { tail -60 "$EVIDENCE/engine-libraries.log"; exit 1; }
+          make nodep=t -j"$(nproc)" libpng.build zstd.build expat.build poco.build > "$EVIDENCE/engine-libraries.log" 2>&1 || { tail -60 "$EVIDENCE/engine-libraries.log"; exit 1; }
           ls -la workdir/LinkTarget/StaticLibrary
           tar --zstd -xf "$RUNNER_TEMP/engine.tar.zst" --anchored --exclude='config_*' --exclude='workdir/UnpackedTarball' --exclude=include
           sha256sum android/jniLibs/${{ matrix.abi }}/liblo-native-code.so | tee "$EVIDENCE/engine.sha256"
