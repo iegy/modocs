@@ -51,7 +51,7 @@ $use = {
         "Windows App Certification Kit: $($report.REPORT.OVERALL_RESULT)" | Tee-Object "$kit/reports/wack.txt"
         $report.REPORT.REQUIREMENTS.REQUIREMENT.TEST | Where-Object { $_.RESULT.InnerText -ne 'PASS' } | ForEach-Object { "$($_.RESULT.InnerText): $($_.NAME) $(@($_.MESSAGES.MESSAGE.TEXT) -join ' | ')" } | Tee-Object -Append "$kit/reports/wack.txt"
     } else { 'Windows App Certification Kit gave no report on this machine' | Tee-Object "$kit/reports/wack.txt" }
-}
+}.GetNewClosure()  # build_msix.ps1 runs this and has a $Version and an $Out of its own.
 & "$repo/tools/build_msix.ps1" -AppDir $trial -Version 0.7.9.0 -Out "$Out/trial-package" -Test -TestLaunch $use
 if (Test-Path (Join-Path $env:LOCALAPPDATA 'Packages\iegy.netMOHAMMEDHUSSEIN.MoDocs_g4tsa1896qc42\LocalCache\Local\MoDocs')) { throw 'Uninstall left private data' }
 'Install, use, upgrade and uninstall passed. Private data is removed with the application.' | Tee-Object -Append "$kit/reports/upgrade.txt"
