@@ -76,7 +76,10 @@ internal abstract class ToolPage : Panel
         footer.Controls.Add(status, 0, 0); footer.Controls.Add(bar, 1, 0); footer.Controls.Add(stop, 2, 0);
         var page = Stack();
         page.Dock = DockStyle.Top;
+        // One layout at the end instead of one for every control that is added.
+        page.SuspendLayout();
         Build(page);
+        page.ResumeLayout(false);
         body.Controls.Add(page);
         body.AutoScrollPosition = new Point(-scroll.X, -scroll.Y);
         body.ResumeLayout(true); ResumeLayout(true);
