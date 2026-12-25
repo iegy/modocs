@@ -16,4 +16,7 @@ try {
     Get-Content "$Evidence/tools.log", "$Evidence/error.log"
     if (!$done) { throw 'Tool page test timed out' }
     if ($proc.ExitCode -ne 0) { throw "Tool page test failed ($($proc.ExitCode))" }
-} finally { Remove-Item -LiteralPath $test }
+} finally {
+    # Windows can hold a program for a moment after it ends.
+    foreach ($try in 1..20) { try { Remove-Item -LiteralPath $test; break } catch { if ($try -eq 20) { throw }; Start-Sleep -Milliseconds 500 } }
+}

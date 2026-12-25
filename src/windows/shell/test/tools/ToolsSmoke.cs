@@ -131,6 +131,10 @@ static partial class ToolsSmoke
         File.Copy(Directory.GetFiles(Path.Combine(fixtures, "windows-engine"), "*.docx")[0], word);
         File.Copy(Path.Combine(fixtures, "report-ar.tmo"), tmo);
 
+        // Closing the window releases every helper. One that already ended, or was released before, must not stop that.
+        var helper = new EditorBridge("tool_service.py", null, "toolbox"); await helper.Call(new { cmd = "manifest" });
+        helper.CancelLoading(); helper.Dispose(); helper.Dispose(); Console.WriteLine("ok  a helper that ended early is released twice without an error");
+
         await shell.Command("home"); await Task.Delay(800); Shot("home-ar");
         var start = Stopwatch.StartNew();
         var box = await Page("toolbox");

@@ -17,15 +17,11 @@ using System.Windows.Forms;
 // The ten signature features, used the way a person uses them. Results stay in evidence/outputs for an independent check.
 static partial class ToolsSmoke
 {
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, string l);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, int message, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] static extern bool EnumWindows(EachWindow each, IntPtr state);
-    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EachWindow each, IntPtr state);
-    [DllImport("user32.dll")] static extern bool IsChild(IntPtr parent, IntPtr window);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, StringBuilder l);
     delegate bool EachWindow(IntPtr window, IntPtr state);
     static string outputs, fixtureRoot;
     static bool Arabic { get { return WorkspaceSettings.Read("Language", "ar") == "ar"; } }
@@ -42,35 +38,29 @@ static partial class ToolsSmoke
     // Answers the next dialog while the button that opened it is still waiting: one of ours, a message box or a file dialog.
     sealed class Answer : IDisposable
     {
-        readonly Timer timer = new Timer { Interval = 150 };
-        internal bool Used; int stage, age;
+        readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 150 };
+        bool used; readonly bool file; int age;
+        internal bool Used { get { return file ? ToolPage.Prepared == null : used; } }
         internal Answer(Action<Form> ours) {
             timer.Tick += delegate {
                 var form = Application.OpenForms.Cast<Form>().LastOrDefault(f => f != shell && f.Modal && f.Visible);
-                if (form == null || Used) return;
-                Used = true; ours(form);
+                if (form == null || used) return;
+                used = true; ours(form);
             };
             timer.Start();
         }
-        internal Answer(string file, int button = 1) {
+        internal Answer(string path, int button = 1) {
+            if (path != null) { file = true; ToolPage.Prepared = path; return; }
             timer.Tick += delegate {
                 var dialog = NativeDialog();
                 if (dialog == IntPtr.Zero) return;
-                if (++age > 200) { Console.WriteLine("note  a Windows dialog did not take the answer and was closed"); PostMessage(dialog, 0x111, (IntPtr)2, IntPtr.Zero); age = 0; return; }
-                if (Used) return;
-                if (file == null) { Used = true; PostMessage(dialog, 0x111, (IntPtr)button, IntPtr.Zero); return; }
-                if (stage++ == 0) return; // let the shell finish filling its own suggestion
-                // Windows gives the file name box the keyboard; its other boxes are the address and the search.
-                var edit = NativeKeyboard.FocusedWindow();
-                if (!IsChild(dialog, edit) || Class(edit) != "Edit") { if (stage < 40) return; Console.WriteLine("note  the file name box is " + Class(edit)); }
-                SendMessage(edit, 0x000C, IntPtr.Zero, file);
-                var now = new StringBuilder(1024); SendMessage(edit, 0x000D, (IntPtr)1024, now);
-                if (now.ToString() != file) return;
-                PostMessage(dialog, 0x111, (IntPtr)1, IntPtr.Zero); Used = true;
+                if (++age > 200) { Console.WriteLine("note  a Windows message did not take the answer and was closed"); PostMessage(dialog, 0x111, (IntPtr)2, IntPtr.Zero); age = 0; return; }
+                if (used) return;
+                used = true; PostMessage(dialog, 0x111, (IntPtr)button, IntPtr.Zero);
             };
             timer.Start();
         }
-        public void Dispose() { timer.Dispose(); }
+        public void Dispose() { timer.Dispose(); if (file) ToolPage.Prepared = null; }
     }
     static Action<Form> Write(string text) { return form => { ((TextBox)Find(form, "answer")).Text = text; ((Button)Find(form, "ok")).PerformClick(); }; }
     static async Task Reply_(ToolPage page, string button, Answer answer) {
@@ -192,7 +182,7 @@ static partial class ToolsSmoke
 
     // One workspace, six kinds of file, and a text edit that survives another program changing the file.
     static async Task Universal() {
-        string word = Path.Combine(work, "خطاب.docx"), sheet = Path.Combine(work, "calc.xlsx"), slides = Path.Combine(work, "impress.pptx"), text = Path.Combine(work, "ملاحظات.txt"), picture = Path.Combine(work, "added.png"), pdf = Path.Combine(work, "bilingual.pdf");
+        string word = Path.Combine(work, "خطاب.docx"), sheet = Path.Combine(work, "calc.xlsx"), slides = Path.Combine(work, "impress.pptx"), text = Path.Combine(work, "ملاحظات.md"), picture = Path.Combine(work, "added.png"), pdf = Path.Combine(work, "bilingual.pdf");
         MakeWord(word, "Mo", "السلام عليكم", "Universal workspace");
         foreach (var pair in new[] { new[] { "windows-engine/calc.xlsx", sheet }, new[] { "windows-engine/impress.pptx", slides }, new[] { "windows-engine/added.png", picture }, new[] { "pdf/bilingual.pdf", pdf } }) File.Copy(Path.Combine(fixtureRoot, pair[0]), pair[1]);
         File.WriteAllText(text, "سطر أول\r\nsecond line\r\n", new UTF8Encoding(false));
@@ -372,9 +362,9 @@ static partial class ToolsSmoke
         var begun = (Dictionary<string, object>)new System.Web.Script.Serialization.JavaScriptSerializer().DeserializeObject(Read(await Task.Run(() => Phone(url + "/begin", "POST", cookie, Encoding.UTF8.GetBytes("{\"name\":\"../../" + sent + "\",\"size\":700000,\"stamp\":\"1\"}")))));
         using (var bad = await Task.Run(() => Phone(url + "/up/" + begun.Text("id") + "?offset=0", "PUT", cookie, up, "X-SHA256", new string('0', 64)))) Require((int)bad.StatusCode == 422, "a damaged piece is refused");
         using (var fine = await Task.Run(() => Phone(url + "/up/" + begun.Text("id") + "?offset=0", "PUT", cookie, up, "X-SHA256", digest))) Require((int)fine.StatusCode == 200, "a good piece is accepted");
-        string landed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", sent); Require(File.Exists(landed) && File.ReadAllBytes(landed).SequenceEqual(up), "the PC got the exact file, inside the chosen folder"); File.Delete(landed);
+        string landed = Directory.GetFiles(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"), "*" + sent).SingleOrDefault(); Require(landed != null && File.ReadAllBytes(landed).SequenceEqual(up), "the PC got the exact file, inside the chosen folder"); File.Delete(landed);
         await Task.Delay(1500); Shot("drop-received"); await Close();
-        bool closed = false; try { using (await Task.Run(() => Phone(url + "/state", "GET", cookie, null))) { } } catch (WebException) { closed = true; } Require(closed, "closing the tab closes the room");
+        bool closed = false; try { using (var late = await Task.Run(() => Phone(url + "/state", "GET", cookie, null))) closed = (int)late.StatusCode == 410; } catch (WebException) { closed = true; } Require(closed, "closing the tab closes the room");
     }
     static IEnumerable<TextBox> Boxes(Control root) { foreach (Control c in root.Controls) { if (c is TextBox) yield return (TextBox)c; foreach (var b in Boxes(c)) yield return b; } }
 

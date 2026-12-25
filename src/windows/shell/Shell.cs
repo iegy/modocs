@@ -296,7 +296,6 @@ internal sealed partial class Shell : Form
     async Task<bool> OpenDocumentCore(string path, string template)
     {
         if (closing) return false;
-        if (Full(tabs.Pages.Count(t => t.Page == null), 5)) { message.Text = L("Close a tab to open another."); return false; }
         string ext = path == null ? NewDocumentExtension(template) : Path.GetExtension(path).ToLowerInvariant();
         if (ext == ".dotx") ext = ".docx";
         else if (ext == ".ott") ext = ".odt";
@@ -308,6 +307,7 @@ internal sealed partial class Shell : Form
             !new[] { ".txt", ".pdf", ".tmo", ".png", ".jpg", ".jpeg" }.Contains(ext))
         { if (path != null && File.Exists(path) && OfferTools(path)) return true;
           message.Text = L("Unsupported file type."); return false; }
+        if (Full(ext)) { message.Text = L("Close a tab to open another."); return false; }
         if (lowMemory) {
             var memory = OperationJournal.ReadMemory();
             if (memory != null && memory.Available < (192UL << 20)) {
@@ -770,6 +770,14 @@ internal sealed partial class Shell : Form
         return base.ProcessCmdKey(ref msg, keyData);
     }
 
+    async Task StopExport()
+    {
+        if (exportResult == null) return;
+        Task<string> end = exportResult.Task;
+        await exports.Call(new { cmd = "cancel" });
+        await end;
+    }
+
     async void OnClosing(object sender, FormClosingEventArgs e)
     {
         if (finished) return;
@@ -786,15 +794,10 @@ internal sealed partial class Shell : Form
                 await tab.WhenIdle;
                 if (!tab.IsDisposed && !await CloseDocument(tab)) return;
             }
-            if (exportResult != null) {
-                Task<string> end = exportResult.Task;
-                await exports.Call(new { cmd = "cancel" });
-                await end;
-            }
+            // Every document is closed by now. A background service that will not stop must not keep the window open.
             trimTimer.Dispose();
-            await TrimIdle(true);
-            await Task.Run((Action)exports.Dispose);
-            await Task.Run((Action)toolClient.Dispose);
+            foreach (var stop in new Func<Task>[] { () => Task.WhenAny(keeping, Task.Delay(15000)), StopExport, () => TrimIdle(true), () => Task.Run((Action)exports.Dispose), () => Task.Run((Action)toolClient.Dispose) })
+                try { await stop(); } catch (Exception ex) { RecordError(ex); }
             recoveryTimer.Dispose();
             if(workspace!=null) SaveWorkspace(workspace);
             journal.Dispose();

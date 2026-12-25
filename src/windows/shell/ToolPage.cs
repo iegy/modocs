@@ -311,7 +311,12 @@ internal abstract class ToolPage : Panel
         }
     }
 
+    // The acceptance test answers a file dialog here. Windows' own dialogs do not take text from another program reliably.
+    internal static string Prepared;
+    protected static bool Answered(out string path) { path = Prepared; Prepared = null; return path != null; }
+
     protected string[] PickFiles(IEnumerable<string> extensions, bool many = true, string title = null) {
+        string ready; if (Answered(out ready)) return new[] { ready };
         var masks = extensions == null ? new string[0] : extensions.Where(e => e != "*").Select(e => "*" + e).ToArray();
         using (var dialog = new OpenFileDialog { Multiselect = many, Title = title ?? T("Choose files", "اختر الملفات"),
             Filter = masks.Length == 0 ? T("All files", "كل الملفات") + "|*.*" : T("Suitable files", "الملفات المناسبة") + "|" + String.Join(";", masks) })
@@ -319,11 +324,13 @@ internal abstract class ToolPage : Panel
     }
 
     protected string PickFolder(string title) {
+        string ready; if (Answered(out ready)) return ready;
         using (var dialog = new FolderBrowserDialog { Description = title })
             return dialog.ShowDialog(FindForm()) == DialogResult.OK ? dialog.SelectedPath : null;
     }
 
     protected string PickTarget(string name, string extension) {
+        string ready; if (Answered(out ready)) return ready;
         using (var dialog = new SaveFileDialog { FileName = name, DefaultExt = extension.TrimStart('.'), Filter = "*" + extension + "|*" + extension, OverwritePrompt = false }) {
             dialog.FileOk += delegate(object sender, System.ComponentModel.CancelEventArgs e) {
                 if (!File.Exists(dialog.FileName)) return;

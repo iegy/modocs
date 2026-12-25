@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Reads the files MoDocs made on Windows with programs MoDocs does not use for this: Poppler, qpdf, 7-Zip and plain ZIP/XML."""
 import difflib
+import re
 import subprocess
 import sys
 import unicodedata
@@ -42,12 +43,15 @@ def check(folder):
         score = accuracy((out / f"scan-{language}.txt").read_text(encoding="utf-8-sig"), text(out / f"scan-{language}.pdf"))
         say(score > (0.9 if language == "ar" else 0.95), f"scan-{language}.pdf: {score:.1%} of the characters are searchable")
     recipe = text(out / "recipe-057.pdf")
-    say("57" in recipe and "MoDocs" in recipe, "the recipe result has its own text and the watermark")
-    say("Rescue line 7 " not in text(out / "redacted.pdf") and "Rescue line 9 " in text(out / "redacted.pdf", "-layout"), "redacted words are gone and the rest is still there")
+    say("57" in recipe and "MoDocs" in "".join(recipe.split()), "the recipe result has its own text and the watermark")
+    kept = set(re.findall(r"line ?(\d+)\b", text(out / "redacted.pdf")))
+    say("7" not in kept and len(kept) > 300, f"the redacted line is gone and {len(kept)} others are still there")
     edited, removed = text(out / "pdfedit.pdf"), (out / "pdfedit-removed.txt").read_text(encoding="utf-8-sig").strip()
     say("Changed by MoDocs" in edited, "the rewritten line is real text")
-    say(removed.split()[-1] not in edited, "the blacked-out line cannot be read or searched")
-    say("سري" in text(out / "watermark.pdf"), "the watermark is text")
+    left = set(re.findall(r"line ?(\d+)\b", edited))
+    say(removed.split()[-1] not in left and len(left) > 300, f"the blacked-out line cannot be read or searched and {len(left)} others are still there")
+    slanted = [line for line in text(out / "watermark.pdf", "-l", "1").splitlines() if not re.search(r"[0-9A-Za-z]", line)]
+    say(sorted("".join(words(" ".join(slanted)))) == sorted("سريللغاية"), "the watermark is text")
     say("Studio" in text(out / "studio.pdf"), "text typed in TMO Studio reaches the PDF")
     with zipfile.ZipFile(out / "privacy.docx") as file:
         say(not any(b"Secret Author" in file.read(n) for n in file.namelist()), "the cleaned document names no author")

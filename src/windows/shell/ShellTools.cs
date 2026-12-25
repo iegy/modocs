@@ -76,8 +76,9 @@ internal sealed partial class Shell : IToolHost
         }
     }
 
-    // Documents use the engine's memory, so five at a time. Tool, text and book pages are light.
-    bool Full(int documents, int limit) { return documents >= limit || tabs.Pages.Count >= 10; }
+    // Five editors at a time, because each one uses the engine's memory. PDF, picture, text and tool tabs are light.
+    static bool Heavy(string extension) { return WriterFormat(extension) || CalcFormat(extension) || PresentationFormat(extension) || extension == ".txt"; }
+    bool Full(string extension) { return tabs.Pages.Count >= 10 || (Heavy(extension) && tabs.Pages.Count(t => t.Page == null && Heavy(t.Extension)) >= 5); }
 
     internal DocumentTab ShowToolPage(string name, string[] files) {
         files = files ?? new string[0];
@@ -89,7 +90,7 @@ internal sealed partial class Shell : IToolHost
             RefreshUI();
             return open;
         }
-        if (Full(0, 1)) { message.Text = L("Close a tab to open another."); return null; }
+        if (Full(".tools")) { message.Text = L("Close a tab to open another."); return null; }
         var page = CreateToolPage(name, files);
         var tab = new DocumentTab { Id = ++sequence, Extension = ".tools", ReadOnly = true, Page = page, PageName = name, Title = page.Title };
         page.AllowDrop = true;
@@ -128,14 +129,16 @@ internal sealed partial class Shell : IToolHost
         return true;
     }
 
-    // Time Machine: every completed save adds an encrypted local version.
-    async void KeepVersion(string path) {
+    // Time Machine: every completed save adds an encrypted local version. Closing waits for it.
+    Task keeping = Task.FromResult(0);
+    void KeepVersion(string path) { keeping = Task.WhenAll(keeping, AddVersion(path)); }
+    async Task AddVersion(string path) {
         if (WorkspaceSettings.Read("Versions", "on") != "on") return;
         bool idle = !toolClient.Started;
         try { await toolClient.Api("versions.add", new { path }); }
         catch (ToolFailure ex) { if (!closing) message.Text = arabic ? ex.Arabic : ex.English; }
         catch (IOException ex) { RecordError(ex); }
-        catch (ObjectDisposedException) { return; }
+        catch (InvalidOperationException ex) { RecordError(ex); return; }
         if (lowMemory && idle && !tabs.Pages.Any(t => t.Page != null)) toolClient.Rest();
     }
 

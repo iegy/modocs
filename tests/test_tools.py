@@ -79,7 +79,8 @@ class ToolCase(unittest.TestCase):
         cls.home.cleanup()
 
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
+        # MODOCS_TEST_DIR puts the documents on another drive than the temporary folder, as on many PCs.
+        self.temp = tempfile.TemporaryDirectory(dir=os.environ.get("MODOCS_TEST_DIR"))
         self.dir = Path(self.temp.name)
         self.addCleanup(self.temp.cleanup)
 
@@ -392,6 +393,14 @@ class Pictures(ToolCase):
 
 @unittest.skipUnless(shutil.which("tesseract"), "Tesseract is not installed")
 class Recognition(ToolCase):
+    def test_arabic_lines_with_many_dots_are_kept(self):
+        page = self.dir / "arabic.png"
+        shutil.copy(ROOT / "tests/fixtures/scan-arabic.png", page)
+        text = self.run_tool("scan.text", page).read_text(encoding="utf-8-sig")
+        self.assertEqual(len([line for line in text.splitlines() if line.strip()]), 4, text)
+        self.assertIn("الرحمن", text)
+        self.assertIn("التسليم", text)
+
     def test_arabic_and_english_scan_becomes_searchable(self):
         source = self.text_pdf(["Invoice number 4471 for the company", "هذا المستند مكتوب باللغة العربية", "وتم المسح الضوئي بنجاح"])
         import tool_pdf
@@ -791,6 +800,24 @@ class Drop(ToolCase):
         self.assertEqual(done["sha256"], hashlib.sha256(data).hexdigest())
         received = list((self.dir / "in").iterdir())
         self.assertEqual([(p.parent, digest(p)) for p in received], [(self.dir / "in", done["sha256"])])
+
+    def test_an_open_connection_ends_with_the_room(self):
+        import http.client
+        cookie = self.pair(self.state["pin"])[2]["Set-Cookie"].split(";")[0]
+        self.api("drop.allow", id=self.api("drop.status")["guests"][0]["id"])
+        host = self.state["url"].split("/")[2]
+        phone = http.client.HTTPSConnection(host, context=self.context, timeout=10)
+        self.addCleanup(phone.close)
+        def ask(path):
+            phone.request("GET", path, headers=dict(Cookie=cookie))
+            reply = phone.getresponse()
+            return reply.status, reply.read()
+        self.assertEqual(ask("/state")[0], 200)
+        self.api("drop.stop")
+        try:
+            self.assertEqual(ask("/state")[0], 410)
+        except (OSError, http.client.HTTPException):
+            pass  # cut off is fine too
 
     def test_wrong_codes_close_the_room(self):
         for _ in range(5):
