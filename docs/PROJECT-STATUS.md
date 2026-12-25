@@ -18,7 +18,7 @@ Preview: `0.8.0-beta.1`, for testing only.
 ## Not done
 
 - Acceptance on real Windows 10 and 11 workstations (R23), and with a physical printer and phone.
-- Reading from a scanner device. Pictures and PDFs of scans work.
+- Scanning from a device is written but has not been tried with a real scanner. Pictures and PDFs of scans work.
 - Editing text in rotated PDF pages, and moving text to a new line.
 - Long-run performance and memory comparison for the tool pages (R17).
 - Code signing. No certificate exists.

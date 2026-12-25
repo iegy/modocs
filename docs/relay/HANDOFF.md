@@ -20,7 +20,7 @@ Windows findings that were fixed on the way: Git for Windows carries an xpdf `pd
 
 1. Pass the full `windows-shell.yml` suite on the pull request.
 2. Owner: try the preview on Windows 10 or 11, print chosen pages on a real printer, and pair a phone with Mo Drop.
-3. Remaining work: scanner device input, saving from TMO Studio in the native test, and R17 performance.
+3. Remaining work: a check with a real scanner, saving from TMO Studio in the native test, and R17 performance.
 4. The website is in `website/` and mirrored to `gh-pages`. GitHub Pages still serves the old README from main until the owner selects `gh-pages` under Settings, Pages.
 
 # Earlier handoff — Windows First (2026-12-05)

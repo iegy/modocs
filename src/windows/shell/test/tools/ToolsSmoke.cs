@@ -156,6 +156,9 @@ static class ToolsSmoke
         Require(File.Exists(await Tool("scan.searchable", null, picture)), "OCR made a searchable PDF");
 
         await CheckPrintedPages(made, pdf, Path.Combine(fixtures, "pdf", "bilingual.pdf"));
+        var scan = (ToolboxPage)await Page("scan.searchable");
+        Get<Button>(scan, "fromScanner"); scan.Scan(); await Task.Delay(300); Shot("scanner-missing");
+        Console.WriteLine("note  scanner: " + Status(scan)); await Close();
         await CheckReaders(pdf);
         var edit = await Page("pdfedit", pdf);
         await Task.Delay(500); await Settle(edit); Shot("pdfedit-ar");

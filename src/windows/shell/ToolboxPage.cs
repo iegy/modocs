@@ -201,6 +201,7 @@ internal sealed class ToolboxPage : ToolPage
         if (files.Count == 0) {
             page.Controls.Add(DropBox(T("Drop files here, or click to choose them", "اسحب الملفات إلى هنا، أو اضغط لاختيارها") + (kinds.Contains("*") ? "" : "\n" +
                 String.Join("  ", kinds.Take(9).Select(k => k.TrimStart('.').ToUpperInvariant()))), delegate { Add(PickFiles(kinds)); Rebuild(); }));
+            if (kinds.Contains(".png")) page.Controls.Add(Row(Scanner()));
             return;
         }
         var list = List(Math.Min(210, 52 + files.Count * 21), T("Name", "الاسم"), 55, T("Folder", "المجلد"), 45);
@@ -217,11 +218,50 @@ internal sealed class ToolboxPage : ToolPage
                 if (marked.Count == 0) files.Clear(); else foreach (int i in marked) files.RemoveAt(i);
                 Rebuild();
             }, "removeFiles", false, T("Removes the selected files, or all of them when none is selected.", "يزيل الملفات المحددة، أو كلها إذا لم تحدد شيئًا.")));
+        if (kinds.Contains(".png")) actions.Controls.Add(Scanner());
         if (ordered && files.Count > 1) {
             actions.Controls.Add(Button(T("Move up", "لأعلى"), delegate { Move(list, -1); }, "moveUp"));
             actions.Controls.Add(Button(T("Move down", "لأسفل"), delegate { Move(list, 1); }, "moveDown"));
         }
         page.Controls.Add(actions);
+    }
+
+    Button Scanner() { return Button(T("From a scanner…", "من ماسح ضوئي…"), delegate { Scan(); }, "fromScanner"); }
+
+    // Windows' own scanning window. Each page is kept as a file in Pictures, then used like any other picture.
+    internal void Scan() {
+        var kind = Type.GetTypeFromProgID("WIA.CommonDialog");
+        if (kind == null) { Say(T("Windows image scanning is not available on this PC.", "خدمة المسح الضوئي في ويندوز غير متاحة على هذا الجهاز."), true); return; }
+        object dialog = null, image = null;
+        try {
+            dialog = Activator.CreateInstance(kind);
+            // Scanner, colour, best quality, PNG, ask which device, use the device's window, no error when cancelled.
+            image = kind.InvokeMember("ShowAcquireImage", System.Reflection.BindingFlags.InvokeMethod, null, dialog,
+                new object[] { 1, 1, 131072, "{B96B3CAF-0728-11D3-9D7B-0000F81EF32E}", false, true, false });
+            if (image == null) return;
+            string folder = Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "MoDocs Scans")).FullName;
+            // Some devices ignore the asked format, so read what came back and always write PNG.
+            string raw = Path.Combine(folder, ".scan-" + Guid.NewGuid().ToString("N")), file = Path.Combine(folder, DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss") + ".png");
+            image.GetType().InvokeMember("SaveFile", System.Reflection.BindingFlags.InvokeMethod, null, image, new object[] { raw });
+            try { using (var picture = new Bitmap(raw)) picture.Save(file, System.Drawing.Imaging.ImageFormat.Png); }
+            finally { File.Delete(raw); }
+            Add(new[] { file }); Rebuild();
+            Say(T("Scanned. Press the button again for the next page.", "تم المسح. اضغط الزر مرة أخرى للصفحة التالية."), false);
+        }
+        catch (System.Reflection.TargetInvocationException ex) { ScanProblem(ex.InnerException); }
+        catch (System.Runtime.InteropServices.COMException ex) { ScanProblem(ex); }
+        catch (Exception ex) { if (!(ex is IOException) && !(ex is UnauthorizedAccessException) && !(ex is ArgumentException)) throw; ScanProblem(ex); }
+        finally {
+            if (image != null && System.Runtime.InteropServices.Marshal.IsComObject(image)) System.Runtime.InteropServices.Marshal.ReleaseComObject(image);
+            if (dialog != null) System.Runtime.InteropServices.Marshal.ReleaseComObject(dialog);
+        }
+    }
+
+    void ScanProblem(Exception error) {
+        var com = error as System.Runtime.InteropServices.COMException;
+        bool none = com != null && com.ErrorCode == unchecked((int)0x80210015);
+        Say(none ? T("No scanner was found. Connect it, turn it on and try again.", "لم يتم العثور على ماسح ضوئي. وصّله وشغّله ثم حاول مرة أخرى.") :
+            T("The scanner did not send a page. Check it and try again.", "لم يرسل الماسح الضوئي أي صفحة. افحصه ثم حاول مرة أخرى."), true);
     }
 
     void Move(ListView list, int step) {

@@ -569,7 +569,7 @@
       "acceptance": "Real scan fixtures and OCR metrics; no cloud dependency.",
       "status": "in_progress",
       "evidence": [
-        "Arabic and English recognition with Tesseract 5.5.3 and tessdata_best, straightening and clean-up. Native run made a searchable PDF. Reading from a scanner device is open."
+        "Arabic and English recognition with Tesseract 5.5.3 and tessdata_best, straightening and clean-up. Native run made a searchable PDF. Scanning through Windows WIA is written; a real device is open."
       ],
       "blocker": null
     },
