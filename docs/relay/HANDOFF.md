@@ -12,9 +12,9 @@ The owner asked on 25 December to review all work, fix what needs fixing, merge 
 
 ## How to check it
 
-`windows-tools.yml` runs the tool tests on Windows and drives every tool page of the packaged application with real files. [The first complete pass](https://github.com/iegy/modocs/actions/runs/51726942270) covers the state before the preview packaging changes; use the newest run for current results. `windows-shell.yml` is the full Office regression suite. [It passed completely on 667541f](https://github.com/iegy/modocs/actions/runs/51734704730), including Setup and Portable verification that had been blocked since 5 December. The scanner button came after that run and has only its no-device path checked.
+`windows-tools.yml` runs the tool tests on Windows and drives every tool page of the packaged application with real files. [The first complete pass](https://github.com/iegy/modocs/actions/runs/51726942270) covers the state before the preview packaging changes; use the newest run for current results. `windows-shell.yml` is the full Office regression suite. It passed completely [on 054fc64](https://github.com/iegy/modocs/actions/runs/51749980382) and [on d9d17f9](https://github.com/iegy/modocs/actions/runs/51750745229). [The preview packages](https://github.com/iegy/modocs/actions/runs/51750797210) of d9d17f9 passed as Setup and as Portable. The scanner button has only its no-device path checked.
 
-The Office suite then failed in two later runs without an Office change. Three separate causes were found and fixed:
+Before that, the Office suite failed in two runs without an Office change. Three separate causes were found and fixed:
 
 - Keeping an earlier version opened the saved file without delete sharing, so an immediate second save could not replace it. `open_shared` in `tool_vault.py` now allows the replacement, with a Windows test.
 - LibreOffice can miss the wake-up for `waitUntilAllIdlesDispatched` when it is called from a UNO thread. Its main thread stays in `GetMessage` until any window message arrives. `engine_idle.settle` sends an empty message while it waits. Use it for every idle wait.
