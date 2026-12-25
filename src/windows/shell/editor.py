@@ -214,7 +214,7 @@ def writer_picture(doc, request, provider):
 
 def slide_picture(doc, request, provider):
     graphic, pixels = staged_picture(request, provider)
-    page = doc.CurrentController.CurrentPage
+    page = current_slide(doc)
     if page.Width <= 0 or page.Height <= 0:
         raise ValueError("Slide has no picture area")
     scale = min(2540.0 / 96, page.Width * .8 / pixels.Width, page.Height * .8 / pixels.Height)
@@ -296,9 +296,15 @@ def format_selection(frame, transformer, dispatcher, commands, action=None):
     return {"dispatched": True}
 
 
+def current_slide(doc):
+    """The method takes the engine's global lock first. Reading the CurrentPage property takes
+    the controller's own lock first, and deadlocks with a slide change on the main thread."""
+    return doc.CurrentController.getCurrentPage()
+
+
 def add_notes(doc, text, title, dispatcher, toolkit):
     controller = doc.CurrentController
-    page = controller.CurrentPage
+    page = current_slide(doc)
     notes = notes_shape(page)
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     if notes is None or notes.String or not text.strip() or len(text) > 4096:
@@ -805,7 +811,7 @@ class Editor:
                 elif cmd == "slide_format_state":
                     if ENABLED:
                         trace("slide-menu", tab=tab, pages=doc.DrawPages.Count,
-                              page=getattr(doc.CurrentController.CurrentPage, "Number", None),
+                              page=getattr(current_slide(doc), "Number", None),
                               duplicate=result["states"]["duplicate_slide"]["enabled"],
                               redo=result["states"]["redo"]["enabled"],
                               layout=result["states"]["slide_title_layout"]["enabled"],
@@ -813,7 +819,7 @@ class Editor:
                     normal = result["states"]["normal_slides"]["checked"] is True
                     result["states"]["slide_picture"] = {
                         "enabled": ext != ".ppt" and normal, "checked": None}
-                    notes = notes_shape(doc.CurrentController.CurrentPage) if normal else None
+                    notes = notes_shape(current_slide(doc)) if normal else None
                     result["states"]["slide_add_notes"] = {"enabled": notes is not None and not notes.String, "checked": None}
                 return result
             if cmd == "calc_format" and req["action"] == "column_chart":
