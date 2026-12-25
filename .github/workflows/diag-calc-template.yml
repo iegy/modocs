@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        settings: [all, none, infobar, locale]
+        settings: [no-file, no-seed, no-file-no-seed]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -29,11 +29,8 @@ jobs:
         run: |
           $app = "$env:RUNNER_TEMP/MoDocs"
           $source = Get-Content src/windows/shell/office_profile.py -Raw
-          switch ('${{ matrix.settings }}') {
-            'none' { $source = $source.Replace("def write_settings(", "SETTINGS = ()`n`n`ndef write_settings(") }
-            'infobar' { $source = $source.Replace("def write_settings(", "SETTINGS = SETTINGS[:4]`n`n`ndef write_settings(") }
-            'locale' { $source = $source.Replace("def write_settings(", "SETTINGS = SETTINGS[4:]`n`n`ndef write_settings(") }
-          }
+          if ('${{ matrix.settings }}' -match 'no-file') { $source = $source.Replace("        write_settings(profile)", "        pass") }
+          if ('${{ matrix.settings }}' -match 'no-seed') { $source = $source.Replace("    seed = Path(__file__).parent / \"office-cache\"", "    return profile") }
           Set-Content "$env:RUNNER_TEMP/office_profile.py" $source -NoNewline
           $python = (Get-ChildItem "$app/runtime/program" -Directory -Filter 'python-core-*')[0].FullName
           $env:PYTHONHOME = $python
@@ -45,7 +42,7 @@ jobs:
           $hash = (Get-FileHash $target).Hash.ToLowerInvariant()
           (Get-Content $list) | ForEach-Object { if ($_.EndsWith('office_profile.pyc')) { $hash + $_.Substring(64) } else { $_ } } | Set-Content $list
           Select-String 'office_profile' $list
-          foreach ($n in 1..6) {
+          foreach ($n in 1..3) {
             $folder = "$env:RUNNER_TEMP/evidence/$n"; $clock = [Diagnostics.Stopwatch]::StartNew(); $result = 'PASS'
             try { ./src/windows/shell/test/workspace/run.ps1 -App $app -Evidence $folder -SheetsOnly *> "$env:RUNNER_TEMP/out.txt" } catch { $result = "FAIL $_" }
             $why = Select-String -Path "$folder/sheets-error.log" -Pattern 'Exception:' -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Line
