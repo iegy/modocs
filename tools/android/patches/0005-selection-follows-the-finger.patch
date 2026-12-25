@@ -1,8 +1,25 @@
+diff --git a/browser/src/app/TextSelectionMiddleware.ts b/browser/src/app/TextSelectionMiddleware.ts
+index 981cfab..c2efe43 100644
+--- a/browser/src/app/TextSelectionMiddleware.ts
++++ b/browser/src/app/TextSelectionMiddleware.ts
+@@ -103,6 +103,12 @@ class TextSelections {
+ 
+ 		if (this.startRectangle === null || this.endRectangle === null) return;
+ 
++		// MoDocs: the handles are placed again when the finger lifts.
++		if (this.start.isHeld() || this.end.isHeld()) {
++			app.sectionContainer.requestReDraw();
++			return;
++		}
++
+ 		var startPos = { x: this.startRectangle.pX1, y: this.startRectangle.pY2 };
+ 		var endPos = { x: this.endRectangle.pX1, y: this.endRectangle.pY2 };
+ 
 diff --git a/browser/src/canvas/sections/TextSelectionHandleSection.ts b/browser/src/canvas/sections/TextSelectionHandleSection.ts
-index e3f5e9f..e34c1a6 100644
+index e3f5e9f..efaada5 100644
 --- a/browser/src/canvas/sections/TextSelectionHandleSection.ts
 +++ b/browser/src/canvas/sections/TextSelectionHandleSection.ts
-@@ -17,7 +17,28 @@ class TextSelectionHandle extends HTMLObjectSection {
+@@ -17,7 +17,32 @@ class TextSelectionHandle extends HTMLObjectSection {
  		super(sectionName, objectWidth, objectHeight, documentPosition, extraClass, showSection);
  	}
  
@@ -13,6 +30,10 @@ index e3f5e9f..e34c1a6 100644
 +	setPosition(x: number, y: number) {
 +		// While the finger holds the handle, answers from the core must not pull it away.
 +		if (!this.dragging) super.setPosition(x, y);
++	}
++
++	isHeld(): boolean {
++		return this.dragging;
 +	}
 +
 +	private select(point: cool.SimplePoint) {
@@ -31,7 +52,7 @@ index e3f5e9f..e34c1a6 100644
  		const candidateX = Math.round((this.myTopLeft[0] + point.pX) / app.dpiScale);
  		const candidateY = Math.round((this.myTopLeft[1] + point.pY) / app.dpiScale);
  
-@@ -42,6 +63,7 @@ class TextSelectionHandle extends HTMLObjectSection {
+@@ -42,6 +67,7 @@ class TextSelectionHandle extends HTMLObjectSection {
  	}
  
  	onDragEnd(point: cool.SimplePoint) {

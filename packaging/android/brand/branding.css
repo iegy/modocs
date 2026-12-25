@@ -14,3 +14,10 @@
 	--color-primary-darker: #c6f3eb;
 	--color-primary-lighter: #2d6f66;
 }
+#modocs-bar { position: fixed; z-index: 1200; left: 50%; transform: translateX(-50%); display: none; gap: 2px; padding: 5px; max-width: calc(100vw - 12px); border-radius: 16px; background: #121e50; box-shadow: 0 8px 26px #0b153f66; transition: opacity 0.12s; }
+#modocs-bar.shown { display: flex; }
+#modocs-bar.away { opacity: 0; pointer-events: none; }
+#modocs-bar button, #modocs-bar button:hover, #modocs-bar button:focus { min-width: 46px; height: 50px; padding: 0 4px; margin: 0; border: 0; border-radius: 12px; background: none !important; color: #fff !important; display: grid; align-content: center; justify-items: center; gap: 1px; font: 12px system-ui, sans-serif; }
+#modocs-bar button[hidden] { display: none; }
+#modocs-bar button:active { background: #2f4bc0 !important; }
+#modocs-bar b { font-size: 17px; line-height: 1.2; color: #77dccb; }
