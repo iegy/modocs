@@ -46,6 +46,9 @@ public static class TimeoutWindow {
     }
     Get-Content "$Evidence\gui.log","$Evidence\error.log"
     if ($proc.ExitCode -ne 0) { throw "GUI smoke failed ($($proc.ExitCode))" }
+    # A service that is cut off while the window closes, such as the one keeping a version, leaves an error just before the end.
+    $ending = Get-ChildItem "$env:LOCALAPPDATA/MoDocs/Diagnostics" -Filter *.log | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content -Tail 2
+    if ($ending -match ' error ') { throw "An error was recorded while closing: $ending" }
 } finally { $env:MODOCS_GUI_DIAGNOSTICS = $priorTrace
     # Windows can hold a program for a moment after it ends.
     foreach ($try in 1..20) { try { Remove-Item -LiteralPath $test; break } catch { if ($try -eq 20) { throw }; Start-Sleep -Milliseconds 500 } }

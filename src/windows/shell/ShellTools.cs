@@ -129,14 +129,16 @@ internal sealed partial class Shell : IToolHost
         return true;
     }
 
-    // Time Machine: every completed save adds an encrypted local version.
-    async void KeepVersion(string path) {
+    // Time Machine: every completed save adds an encrypted local version. Closing waits for it.
+    Task keeping = Task.FromResult(0);
+    void KeepVersion(string path) { keeping = Task.WhenAll(keeping, AddVersion(path)); }
+    async Task AddVersion(string path) {
         if (WorkspaceSettings.Read("Versions", "on") != "on") return;
         bool idle = !toolClient.Started;
         try { await toolClient.Api("versions.add", new { path }); }
         catch (ToolFailure ex) { if (!closing) message.Text = arabic ? ex.Arabic : ex.English; }
         catch (IOException ex) { RecordError(ex); }
-        catch (ObjectDisposedException) { return; }
+        catch (InvalidOperationException ex) { RecordError(ex); return; }
         if (lowMemory && idle && !tabs.Pages.Any(t => t.Page != null)) toolClient.Rest();
     }
 

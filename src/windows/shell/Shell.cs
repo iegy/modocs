@@ -796,7 +796,7 @@ internal sealed partial class Shell : Form
             }
             // Every document is closed by now. A background service that will not stop must not keep the window open.
             trimTimer.Dispose();
-            foreach (var stop in new Func<Task>[] { StopExport, () => TrimIdle(true), () => Task.Run((Action)exports.Dispose), () => Task.Run((Action)toolClient.Dispose) })
+            foreach (var stop in new Func<Task>[] { () => Task.WhenAny(keeping, Task.Delay(15000)), StopExport, () => TrimIdle(true), () => Task.Run((Action)exports.Dispose), () => Task.Run((Action)toolClient.Dispose) })
                 try { await stop(); } catch (Exception ex) { RecordError(ex); }
             recoveryTimer.Dispose();
             if(workspace!=null) SaveWorkspace(workspace);
