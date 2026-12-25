@@ -393,6 +393,13 @@ class Pictures(ToolCase):
 
 @unittest.skipUnless(shutil.which("tesseract"), "Tesseract is not installed")
 class Recognition(ToolCase):
+    def test_arabic_lines_with_many_dots_are_kept(self):
+        page = self.dir / "arabic.png"
+        shutil.copy(ROOT / "tests/fixtures/scan-arabic.png", page)
+        text = self.run_tool("scan.text", page).read_text(encoding="utf-8-sig")
+        for word in ("الرحمن", "المبيعات", "الفواتير", "التسليم"):
+            self.assertIn(word, text)
+
     def test_arabic_and_english_scan_becomes_searchable(self):
         source = self.text_pdf(["Invoice number 4471 for the company", "هذا المستند مكتوب باللغة العربية", "وتم المسح الضوئي بنجاح"])
         import tool_pdf
