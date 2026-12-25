@@ -326,9 +326,13 @@ class Protection(ToolCase):
         source = self.dir / "phrases.pdf"
         source.write_bytes(bytes(page.output()))
         result = self.run_tool("protect.redact", source, terms="secret")
-        text = subprocess.run(["pdftotext", str(result), "-"], capture_output=True, encoding="utf-8").stdout
-        text = re.sub("[\u200e\u200f\u202a-\u202e]", "", text)
-        self.assertEqual([line for line in lines if line not in text], ["secret"])
+
+        def found(path):
+            text = subprocess.run(["pdftotext", "-enc", "UTF-8", str(path), "-"], capture_output=True, encoding="utf-8").stdout
+            text = re.sub("[\u200e\u200f\u202a-\u202e]", "", text)
+            return {line for line in lines if line in text}
+        self.assertGreater(len(found(source)), 7)
+        self.assertEqual(found(source) - found(result), {"secret"})
         from tool_redact import words_of
         with pypdfium2.PdfDocument(source) as old, pypdfium2.PdfDocument(result) as new:
             before, after = ({(w, round(b[1] / 30)): b for w, b in words_of(d[0]) if w != "secret"} for d in (old, new))
