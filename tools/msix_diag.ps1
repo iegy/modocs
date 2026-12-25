@@ -19,7 +19,7 @@ $trial = {
     foreach ($case in @(@('outside',$false), @('inside',$true))) {
         [IO.File]::WriteAllText("C:\t\$($case[0]).py", $probe.Replace('OUT', "$($case[0]).txt"))
         [IO.File]::WriteAllText("C:\t\$($case[0]).cmd", "@set PYTHONHOME=$coreHome`r`n@set PATH=$app\runtime\program;%PATH%`r`n@set PYTHONPATH=$app\toolbox`r`n`"$python`" -B -s C:\t\$($case[0]).py > C:\t\$($case[0]).log 2>&1`r`n@echo exit %errorlevel% >> C:\t\$($case[0]).log`r`n")
-        if ($case[1]) { Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId MoDocs -Command cmd.exe -Args "/c C:\t\$($case[0]).cmd" -PreventBreakaway } else { cmd /c "C:\t\$($case[0]).cmd" }
+        if ($case[1]) { Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId MoDocs -Command C:\Windows\System32\cmd.exe -Args "/c C:\t\$($case[0]).cmd" -PreventBreakaway } else { cmd /c "C:\t\$($case[0]).cmd" }
         Start-Sleep 12
         "== $($case[0])"; Get-Content "C:\t\$($case[0]).log", "C:\t\$($case[0]).txt" -ErrorAction SilentlyContinue
     }
@@ -33,6 +33,9 @@ class P { static void Main() { var log = new StreamWriter(@"C:\t\bridge.txt") { 
  catch (Exception e) { log.WriteLine(e); } } }
 "@)
     & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /out:C:\t\app.exe C:\t\app.cs
+    [IO.File]::WriteAllText('C:\t\bridge.cmd', "C:\t\app.exe > C:\t\bridge.log 2>&1`r`n")
+    Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId MoDocs -Command C:\Windows\System32\cmd.exe -Args "/c C:\t\bridge.cmd" -PreventBreakaway
+    Start-Sleep 30; '== bridge'; Get-Content C:\t\bridge.log, C:\t\bridge.txt -ErrorAction SilentlyContinue
     Get-ChildItem "$app\*.sha256" | ForEach-Object { $list = $_; $bad = 0; $base = $app; switch ($_.BaseName) { 'controller' { $base = "$app\controller" } 'toolbox' { $base = "$app\toolbox" } }
         foreach ($line in Get-Content $list) { $path = Join-Path $base $line.Substring(66); if (!(Test-Path -LiteralPath $path)) { if ($bad++ -lt 8) { "MISSING $($list.Name): $($line.Substring(66))" } } elseif ((Get-FileHash -LiteralPath $path).Hash -ne $line.Substring(0,64)) { if ($bad++ -lt 8) { "CHANGED $($list.Name): $($line.Substring(66))" } } }
         "$($list.Name): $bad bad" }
