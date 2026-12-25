@@ -16,7 +16,7 @@ if ($TemplateOnly) {
     $start.Environment['PATH'] = "$program;$env:PATH"
     foreach ($check in 'frame_close_test.py', 'arabic_default_test.py') {
         $start.ArgumentList.Clear()
-        foreach ($arg in '-B','-s',"$PSScriptRoot/$check",(Join-Path $App 'controller'),$program) { $start.ArgumentList.Add($arg) }
+        foreach ($arg in '-B','-s',"$PSScriptRoot/$check",(Join-Path $App 'controller')) { $start.ArgumentList.Add($arg) }
         $guards = [Diagnostics.Process]::Start($start)
         try {
             if (!$guards.WaitForExit(90000)) { $guards.Kill($true); throw "$check timed out" }
