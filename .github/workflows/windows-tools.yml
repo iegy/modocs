@@ -86,6 +86,7 @@ jobs:
       - name: Use every tool page with real files
         run: ./src/windows/shell/test/tools/run.ps1 -App "$env:RUNNER_TEMP/r05/MoDocs" -Evidence "$env:RUNNER_TEMP/evidence"
       - name: Keep the application for the acceptance runs
+        if: always()
         run: 7z a -tzip -mx1 -bso0 "$env:RUNNER_TEMP/app.zip" "$env:RUNNER_TEMP/r05/MoDocs"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:

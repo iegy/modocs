@@ -150,13 +150,15 @@ static partial class ToolsSmoke
         var failed = new List<string>();
         foreach (var scenario in scenarios) {
             Console.WriteLine("=== " + scenario.Key);
+            bool bad = false;
             try { await scenario.Value(); Console.WriteLine("PASS  " + scenario.Key); }
             catch (Exception ex) {
-                failed.Add(scenario.Key); Console.WriteLine("FAILED  " + scenario.Key + ": " + ex);
+                bad = true; failed.Add(scenario.Key); Console.WriteLine("FAILED  " + scenario.Key + ": " + ex);
                 Shot("failure-" + scenario.Key.Substring(0, 2).Trim());
-                foreach (var form in Application.OpenForms.Cast<Form>().Where(f => f != shell).ToList()) form.Close();
-                for (int i = 0; i < 12 && shell.Current != null; i++) { using (new Answer(null, 7)) if (!await shell.CloseDocument(shell.Current)) break; }
             }
+            if (!bad) continue;
+            foreach (var form in Application.OpenForms.Cast<Form>().Where(f => f != shell).ToList()) form.Close();
+            for (int i = 0; i < 12 && shell.Current != null; i++) { using (new Answer(null, 7)) if (!await shell.CloseDocument(shell.Current)) break; }
         }
         File.WriteAllLines(Path.Combine(evidence, "timings.txt"), timings);
         if (failed.Count > 0) throw new Exception("Failed: " + String.Join(", ", failed));
