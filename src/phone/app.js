@@ -1,0 +1,71 @@
+import * as engine from './engine.js';
+import { host } from './host.js';
+import { openPdf } from './pages.js';
+import { card, choose, offer, toolScreen } from './tools.js';
+import { badge, busy, el, extension, fileBadge, head, icon, keep, kept, kind, lang, own, round, show, shut, t, toast, told } from './ui.js';
+
+const office = ['docx', 'doc', 'odt', 'rtf', 'xlsx', 'xls', 'ods', 'csv', 'pptx', 'ppt', 'odp'];
+const start = ['pdf.merge', 'pdf.images_to_pdf', 'pdf.compress', 'protect.lock', 'image.compress', 'pdf.watermark'];
+let manifest;
+const tools = async () => manifest ??= await busy(t('تجهيز الأدوات', 'Getting ready'), engine.start, engine);
+const guard = f => (...a) => Promise.resolve(f(...a)).catch(e => { if (e.message !== 'stopped') { console.error(e); toast(told(e)); } });
+
+function dress() {
+  document.documentElement.lang = lang(); document.dir = lang() === 'ar' ? 'rtl' : 'ltr';
+  const dark = kept('dark') ?? 'auto', on = dark === 'on' || dark === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.toggleAttribute('data-dark', on); document.documentElement.dataset.palette = kept('palette') ?? 'ocean'; host.look(on, lang())?.catch(() => { });
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', dress);
+
+async function open(file) {
+  if (office.includes(extension(file.name)) && file.uri) return host.open(file.uri);
+  const found = await tools();
+  if (kind(file.name) === 'pdf') return openPdf(file, found);
+  return offer(found, file);
+}
+
+async function home() {
+  const start_ = (kept('used') ?? '').split(',').filter(Boolean), recent = await host.recent().catch(() => []);
+  const quick = el('div.tools');
+  const fresh = (what, name, label, tint) => el('button.card', { onclick: guard(() => host.create(what).catch(e => { if (e.message !== 'browser') throw e; toast(t('إنشاء المستندات يعمل داخل تطبيق الموبايل.', 'New documents are made in the phone application.')); })) }, badge(name, tint), label);
+  show([el('header.head', {}, el('div.brand', {}, el('span', {}, 'MoDocs'), el('img', { src: 'icon.png', alt: '' }))),
+    el('button.open', { 'data-action': 'open', onclick: guard(async () => { const [file] = await choose({ accept: ['*'], any: true }); if (file) await open(file); }) }, icon('folder'), el('span', { style: 'opacity:1' }, el('b', {}, t('افتح ملف', 'Open a file')), el('span', {}, t('وورد، إكسل، باوربوينت، PDF، صور', 'Word, Excel, PowerPoint, PDF, pictures')))),
+    el('div.trio', {}, fresh('docx', 'doc', t('مستند جديد', 'New document'), 'word'), fresh('xlsx', 'sheet', t('جدول جديد', 'New sheet'), 'sheet'), fresh('pptx', 'slide', t('عرض جديد', 'New slides'), 'slide')),
+    el('h2', {}, t('أدوات سريعة', 'Quick tools'), el('button', { onclick: () => { location.hash = '#tools'; } }, t('كل الأدوات', 'All tools'))), quick,
+    host.native && el('h2', {}, t('آخر الملفات', 'Recent files')), host.native && (recent.length ? recent.map(f => el('div.row', {}, fileBadge(f.name), el('button.grow', { onclick: guard(() => open({ ...f, bytes: async () => new Uint8Array(await (await fetch(f.url)).arrayBuffer()) })) }, el('b', {}, f.name)), round('share', t('مشاركة', 'Share'), guard(() => host.share([f.uri]))), round('close', t('شيله من القائمة', 'Remove from the list'), guard(async () => { await host.forget(f.uri); home(); })))) : el('p.empty', {}, t('الملفات التي تفتحها ستظهر هنا.', 'Files you open appear here.')))]);
+  engine.start().then(m => { manifest = m; const by = Object.fromEntries(m.tools.map(x => [x.key, x])); quick.replaceChildren(...[...new Set([...start_, ...start])].map(k => by[k]).filter(Boolean).slice(0, 6).map(card)); }).catch(() => quick.replaceChildren(el('p.empty', { style: 'grid-column:1/-1' }, t('الأدوات لم تعمل على هذا الجهاز. حدّث Android System WebView من متجر Play.', 'The tools did not start on this phone. Update Android System WebView from the Play Store.'))));
+}
+
+async function all() {
+  const { categories, tools: list } = await tools(), box = el('div');
+  const draw = (find = '') => { const near = s => s.toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي'); box.replaceChildren(...categories.flatMap(c => { const some = list.filter(x => x.category === c.key && near([x.ar, x.en, x.hint_ar, x.hint_en].join(' ')).includes(near(find))); return some.length ? [el('h2', {}, own(c)), el('div.tools', {}, some.map(card))] : []; })); };
+  show([el('header.head', {}, el('h1', {}, t('الأدوات', 'Tools'))), el('input.search', { type: 'search', placeholder: t('ابحث: دمج، ضغط، علامة مائية', 'Search: merge, compress, watermark'), 'aria-label': t('بحث', 'Search'), oninput: e => draw(e.target.value) }), box]); draw();
+}
+
+function settings() {
+  const pick = (key, now, options) => el('div.chips', {}, options.map(([v, l]) => el('button', { 'aria-pressed': String(v === now), onclick: () => { keep(key, v); dress(); bar(); settings(); } }, l)));
+  show([el('header.head', {}, el('h1', {}, t('الإعدادات', 'Settings'))),
+    el('div.field', {}, el('span.label', {}, 'اللغة · Language'), pick('lang', lang(), [['ar', 'العربية'], ['en', 'English']])),
+    el('div.field', {}, el('span.label', {}, t('الإضاءة', 'Brightness')), pick('dark', kept('dark') ?? 'auto', [['auto', t('حسب الموبايل', 'Like the phone')], ['off', t('فاتح', 'Light')], ['on', t('داكن', 'Dark')]])),
+    el('div.field', {}, el('span.label', {}, t('اللون', 'Colour')), pick('palette', kept('palette') ?? 'ocean', [['ocean', t('محيط', 'Ocean')], ['violet', t('بنفسجي', 'Violet')], ['amber', t('كهرمان', 'Amber')], ['graphite', t('رمادي', 'Graphite')]])),
+    el('div.report', {}, t('كل شيء يعمل على موبايلك بدون إنترنت. ملفاتك لا تُرسل إلى أي مكان.', 'Everything runs on your phone without the internet. Your files are not sent anywhere.')),
+    el('p.hint', { style: 'text-align:center' }, 'MoDocs · ', el('a', { href: 'https://iegy.net', target: '_blank', rel: 'noopener', style: 'color:inherit' }, 'Mohammed Hussein | iegy.net'))]);
+}
+
+function bar() {
+  const at = location.hash.slice(1).split('/')[0] || 'home';
+  document.getElementById('bar').replaceChildren(...[['home', 'home', t('الرئيسية', 'Home')], ['tools', 'tools', t('الأدوات', 'Tools')], ['settings', 'settings', t('الإعدادات', 'Settings')]].map(([key, i, l]) => el('button', { 'aria-current': key === at || key === 'tools' && at === 'tool' ? 'page' : null, onclick: () => { location.hash === '#' + key ? route() : location.hash = '#' + key; } }, icon(i), l)));
+}
+const route = guard(async () => {
+  shut(); bar(); const [page, key] = location.hash.slice(1).split('/');
+  if (page === 'tools') return all();
+  if (page === 'settings') return settings();
+  if (page === 'tool') { const tool = (await tools()).tools.find(x => x.key === key); if (tool) return toolScreen(tool); }
+  return home();
+});
+addEventListener('hashchange', route);
+// The phone's own Back button: close what is on top first. False lets the phone leave the application.
+window.phoneBack = () => { if (shut()) return true; if (document.querySelector('[data-grid=pages], .stage')) { window.leavePdf(); return true; } if (!['', '#home'].includes(location.hash)) { location.hash = '#home'; return true; } if (document.querySelector('.done')) { route(); return true; } return false; };
+window.phoneOpen = guard(async () => { for (const file of (await host.given()).slice(0, 1)) await open(file); });
+
+dress(); await route(); window.phoneOpen();

@@ -1,0 +1,45 @@
+// The phone itself: choosing, saving, opening and sharing files. In a plain browser the same calls use what a browser has.
+const native = window.MoDocsPhone;
+const waiting = new Map();
+let next = 0;
+window.fromPhone = (id, value, failure) => { const { done, fail } = waiting.get(id) ?? {}; waiting.delete(id); failure ? fail?.(new Error(failure)) : done?.(value); };
+const ask = (action, args = {}) => new Promise((done, fail) => { const id = ++next; waiting.set(id, { done, fail }); native.call(id, action, JSON.stringify(args)); });
+
+const fetched = async url => { const reply = await fetch(url); if (!reply.ok) throw new Error(url); return new Uint8Array(await reply.arrayBuffer()); };
+const incoming = item => ({ ...item, bytes: () => fetched(item.url) });
+
+function base64(bytes) {
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(text);
+}
+
+const browser = {
+  pick: ({ accept, many }) => new Promise(done => {
+    const input = Object.assign(document.createElement('input'), { type: 'file', multiple: !!many, accept: accept?.includes('*') ? '' : accept?.join(',') ?? '' });
+    input.onchange = () => done([...input.files].map(f => ({ name: f.name, size: f.size, uri: '', bytes: async () => new Uint8Array(await f.arrayBuffer()) })));
+    input.oncancel = () => done([]);
+    input.dataset.testid = 'file'; input.hidden = true; document.body.append(input); input.click(); setTimeout(() => input.remove(), 60000);
+  }),
+  save: async (name, bytes) => { const url = URL.createObjectURL(new Blob([bytes])); Object.assign(document.createElement('a'), { href: url, download: name }).click(); setTimeout(() => URL.revokeObjectURL(url), 30000); return { uri: '', name }; },
+};
+
+export const host = {
+  native: !!native,
+  vibrate(ms) { try { native ? native.vibrate(ms) : navigator.vibrate?.(ms); } catch { } },
+  pick: async options => native ? (await ask('pick', options)).map(incoming) : browser.pick(options),
+  // A result goes to Downloads/MoDocs in pieces, because the bridge carries text only.
+  async save(name, bytes, folder = '') {
+    if (!native) return browser.save(name, bytes);
+    const { ticket } = await ask('saveStart', { name, folder });
+    for (let at = 0; at < bytes.length; at += 768 * 1024) await ask('savePart', { ticket, data: base64(bytes.subarray(at, at + 768 * 1024)) });
+    return ask('saveEnd', { ticket });
+  },
+  open: uri => native ? ask('open', { uri }) : Promise.reject(new Error('browser')),
+  share: uris => native ? ask('share', { uris }) : Promise.reject(new Error('browser')),
+  create: kind => native ? ask('create', { kind }) : Promise.reject(new Error('browser')),
+  recent: async () => native ? ask('recent') : [],
+  forget: uri => native ? ask('forget', { uri }) : Promise.resolve(),
+  given: async () => native ? (await ask('given')).map(incoming) : [],
+  look: (dark, lang) => native && ask('look', { dark, lang }),
+};
