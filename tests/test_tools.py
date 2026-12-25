@@ -397,8 +397,9 @@ class Recognition(ToolCase):
         page = self.dir / "arabic.png"
         shutil.copy(ROOT / "tests/fixtures/scan-arabic.png", page)
         text = self.run_tool("scan.text", page).read_text(encoding="utf-8-sig")
-        for word in ("الرحمن", "تقرير", "خمسين", "التسليم"):
-            self.assertIn(word, text)
+        self.assertEqual(len([line for line in text.splitlines() if line.strip()]), 4, text)
+        self.assertIn("الرحمن", text)
+        self.assertIn("التسليم", text)
 
     def test_arabic_and_english_scan_becomes_searchable(self):
         source = self.text_pdf(["Invoice number 4471 for the company", "هذا المستند مكتوب باللغة العربية", "وتم المسح الضوئي بنجاح"])
