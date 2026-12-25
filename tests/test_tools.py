@@ -270,6 +270,27 @@ class PdfEditing(ToolCase):
             self.assertIn("محمد حسين", plain(poppler(path)))
 
 
+@unittest.skipUnless(shutil.which("soffice"), "needs the office engine")
+class OfficeGroups(ToolCase):
+    def test_a_group_starts_the_engine_once_and_a_bad_file_stays_alone(self):
+        """Each document keeps its own content, and the broken one is the only failure."""
+        import tool_office
+        from unittest import mock
+        sources = []
+        for number in range(6):
+            sources.append(self.dir / f"ملف {number}.txt")
+            sources[-1].write_text(f"document number {number}00{number}", encoding="utf-8")
+        broken = self.dir / "broken.docx"
+        broken.write_bytes(b"PK not a document")
+        with mock.patch.object(tool_office, "launch", wraps=tool_office.launch) as launch:
+            records = self.kit.run("convert.office_pdf", [str(f) for f in (*sources[:3], broken, *sources[3:])], str(self.dir / "out"), {}, None, "skip")
+        self.assertEqual([r["ok"] for r in records], [True] * 3 + [False] + [True] * 3)
+        for number, record in enumerate(r for r in records if r["ok"]):
+            self.assertIn(f"{number}00{number}", plain(poppler(record["output"])))
+        self.assertEqual(launch.call_count, 1)
+        self.assertEqual(tool_office.ready, {})
+
+
 class Protection(ToolCase):
     def test_redaction_removes_words_everywhere(self):
         source = self.text_pdf(["Contract for Omar Hassan today", "العقد مع عمر حسن في القاهرة", "Total 4500"], info={"/Author": "Omar Hassan"})
