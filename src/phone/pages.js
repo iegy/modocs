@@ -3,7 +3,7 @@ import { movable, sortable } from './drag.js';
 import * as engine from './engine.js';
 import { host } from './host.js';
 import { choose, finish, offer } from './tools.js';
-import { ask, busy, el, icon, keep, kept, num, round, sheet, show, t, toast, told, write } from './ui.js';
+import { ask, busy, el, go as goTo, icon, keep, kept, num, round, sheet, show, t, toast, told, write } from './ui.js';
 
 const inks = ['#1E50A2', '#000000', '#D6336C', '#0B7A4B'];
 
@@ -22,7 +22,7 @@ export async function openPdf(file, manifest) {
       }
     }
   }
-  const first = await busy(t('فتح الملف', 'Opening'), begin, engine); if (!first) { history.back(); return; }
+  const first = await busy(t('فتح الملف', 'Opening'), begin, engine); if (!first) return goTo('#home');
   trail = [{ path: first.path, pages: first.pages }];
 
   // Every change makes a new private revision, so undo is a step back along the trail.
@@ -35,7 +35,7 @@ export async function openPdf(file, manifest) {
   const dirty = () => at !== clean;
   const save = guard(async () => {
     const name = file.name.replace(/\.pdf$/i, '') + t(' - معدّل', ' - edited') + '.pdf', bytes = await engine.read(now().path);
-    const done = await host.save(name, bytes); clean = at; finish({ title: t('اتحفظ', 'Saved'), saved: [{ ...done, name, size: bytes.length }] });
+    const done = await host.save(name, bytes); clean = at; finish({ title: t('اتحفظ', 'Saved'), saved: [{ name, ...done, size: bytes.length }] });
   });
   const leave = () => { closed = true; };
   addEventListener('beforeunload', e => { if (!closed && dirty()) e.preventDefault(); });
@@ -43,7 +43,7 @@ export async function openPdf(file, manifest) {
   // Page overview ------------------------------------------------------------
   let grid, kit, seen;
   function overview() {
-    closed = false; grid = el('div.pages', { 'data-grid': 'pages' }); order = [...Array(now().pages).keys()]; picked.clear();
+    closed = false; window.leavePdf = back; grid = el('div.pages', { 'data-grid': 'pages' }); order = [...Array(now().pages).keys()]; picked.clear();
     const act = (name, label, run, always) => el('button', { 'data-act': name, 'data-need': always ? null : 'pick', onclick: guard(run) }, icon(name), label);
     kit = el('div.kit', { role: 'toolbar' }, act('sign', t('توقيع', 'Sign'), () => page(0, 'sign'), true), act('edit', t('كتابة ورسم', 'Mark up'), () => page([...picked][0] ?? 0), true), act('turn', t('تدوير', 'Rotate'), () => alter('rotate', { pages: chosen(), angle: 90 })),
       act('trash', t('حذف', 'Delete'), remove), act('copy', t('استخراج', 'Extract'), extract), act('plus', t('زود صفحات', 'Add'), insert, true), act('undo', t('تراجع', 'Undo'), async () => { if (at) { at--; overview(); } }, true), act('more', t('أدوات تانية', 'More tools'), async () => offer(manifest, { name: file.name, size: 0, bytes: () => engine.read(now().path) }), true));
@@ -51,9 +51,8 @@ export async function openPdf(file, manifest) {
     tiles(); need();
     sortable(grid, guard(async (from, to) => { const next = order.map((_, i) => i); next.splice(to, 0, ...next.splice(from, 1)); await change('order', { pages: next }, t('ترتيب الصفحات', 'Ordering pages')); label(); }));
   }
-  const head_ = (title, ...more) => el('header.head', {}, round('back', t('رجوع', 'Back'), back), el('h1', { dir: 'auto', style: 'font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, title), ...more);
-  async function back() { if (dirty() && !await ask(t('في تعديلات لم تُحفظ', 'You have unsaved changes'), t('لو خرجت دلوقتي هتضيع.', 'They are lost if you leave now.'), t('اخرج من غير حفظ', 'Leave without saving'), true)) return; closed = true; location.hash = '#home'; }
-  window.leavePdf = back;
+  const head_ = (title, ...more) => el('header.head', {}, round('back', t('رجوع', 'Back'), () => window.leavePdf()), el('h1', { dir: 'auto', style: 'font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, title), ...more);
+  async function back() { if (dirty() && !await ask(t('في تعديلات لم تُحفظ', 'You have unsaved changes'), t('لو خرجت دلوقتي هتضيع.', 'They are lost if you leave now.'), t('اخرج من غير حفظ', 'Leave without saving'), true)) return; closed = true; goTo('#home'); }
   const all = () => [...grid.children];
   const chosen = () => all().flatMap((tile, i) => picked.has(tile) ? [i] : []);
   const label = () => all().forEach((tile, i) => { tile.lastChild.textContent = num(i + 1); });
@@ -89,9 +88,9 @@ export async function openPdf(file, manifest) {
     const modes = { sign: ['sign', t('توقيع', 'Sign')], text: ['text', t('نص', 'Text')], picture: ['picture', t('صورة', 'Picture')], mark: ['mark', t('تظليل', 'Highlight')], pen: ['pen', t('قلم', 'Pen')], shape: ['shape', t('شكل', 'Shape')], note: ['note', t('ملاحظة', 'Note')], edit: ['edit', t('تعديل سطر', 'Edit line')], black: ['black', t('طمس', 'Black out')] };
     const buttons = Object.entries(modes).map(([key, [i, l]]) => el('button', { 'data-mode': key, 'aria-pressed': 'false', onclick: guard(() => use(key)) }, icon(i), l));
     const count = el('span'), turnTo = by => guard(async () => { if (index + by < 0 || index + by >= now().pages) return; quit(); index += by; await draw(); });
-    show([head_(file.name, round('undo', t('تراجع', 'Undo'), guard(async () => { quit(); if (at) { at--; index = Math.min(index, now().pages - 1); await draw(); } })), round('check', t('خلصت الصفحة', 'Done with this page'), overview)),
-      el('div.kit', { role: 'toolbar' }, buttons), tip, hold, el('div.turn', {}, round('back', t('السابقة', 'Previous'), turnTo(-1)), count, el('button.round', { 'aria-label': t('التالية', 'Next'), onclick: turnTo(1) }, (i => { i.style.transform = document.dir === 'rtl' ? '' : 'scaleX(-1)'; return i; })(icon('back')))), colors, foot], leave);
-    closed = false;
+    show([head_(file.name, round('undo', t('تراجع', 'Undo'), guard(async () => { quit(); if (at) { at--; index = Math.min(index, now().pages - 1); await draw(); } })), round('save', t('حفظ', 'Save'), save)),
+      el('div.kit', { role: 'toolbar' }, buttons), tip, colors, hold, el('div.turn', {}, round('back', t('السابقة', 'Previous'), turnTo(-1)), count, el('button.round', { 'aria-label': t('التالية', 'Next'), onclick: turnTo(1) }, (i => { i.style.transform = document.dir === 'rtl' ? '' : 'scaleX(-1)'; return i; })(icon('back')))), foot], leave);
+    closed = false; window.leavePdf = () => { quit(); overview(); };
 
     async function draw() {
       const width = Math.min(document.getElementById('view').clientWidth - 32, 900), ratio = Math.min(2.5, devicePixelRatio || 1);
@@ -125,7 +124,7 @@ export async function openPdf(file, manifest) {
         confirm(t('ثبّته هنا', 'Set it here'), set('picture', () => ({ ...spot(), file: path, signature: !!drawn.photo })));
       } else if (key === 'text') {
         const words = await write(t('اكتب النص', 'Write the text'), { long: true }); if (!words?.trim()) return quit();
-        const size = 16, p = el('p', { dir: 'auto' }, words), node = el('div.piece', { 'data-text': '1' }, p); let base;
+        const size = 20, p = el('p', { dir: 'auto' }, words), node = el('div.piece', { 'data-text': '1' }, p); let base;
         const fit = () => { p.style.fontSize = size * scale() * (base ? node.offsetWidth / base : 1) + 'px'; }; p.style.color = color; p.style.fontSize = size * scale() + 'px'; stage.append(node); base = Math.min(stage.clientWidth * .95, node.offsetWidth + 2); node.remove(); drop(node, base, 40, { changed: fit });
         confirm(t('ثبّته هنا', 'Set it here'), set('text', () => ({ x: spot().x, y: spot().y, text: words, size: Math.round(size * piece.offsetWidth / base * 10) / 10, color })));
         colors.replaceChildren(palette(() => { p.style.color = color; }));

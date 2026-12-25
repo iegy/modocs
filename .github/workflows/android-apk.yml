@@ -2,8 +2,8 @@ name: Android application
 # Builds the MoDocs application from an engine that android-engine.yml has already built.
 on:
   push:
-    branches: ['feature/r06-android-**']
-    paths: ['.github/workflows/android-apk.yml', 'tools/android/**', 'packaging/android/**']
+    branches: ['feature/r06-android-**', 'feature/r21-phone-**']
+    paths: ['.github/workflows/android-apk.yml', 'tools/android/**', 'packaging/android/**', 'src/phone/**', 'src/android/**', 'src/tools/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,8 +22,26 @@ jobs:
           persist-credentials: false
       - id: read
         run: echo "engines=$(jq -c 'to_entries | map({abi:.key, run:.value, distro:({"arm64-v8a":"CPAndroidAarch64","x86_64":"CPAndroidX86_64"}[.key])})' packaging/android/engine.json)" >> "$GITHUB_OUTPUT"
+  phone:
+    name: Tools for the phone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+      - run: bash tools/android/pikepdf-wasm.sh wheel
+      - run: bash tools/android/phone-tools.sh wheel phone
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: phone-tools
+          path: phone
+          retention-days: 30
   build:
-    needs: plan
+    needs: [plan, phone]
     name: ${{ matrix.abi }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -82,9 +100,13 @@ jobs:
           tar --zstd -xf "$RUNNER_TEMP/engine.tar.zst" --anchored --exclude='config_*' --exclude='workdir/UnpackedTarball' --exclude=include
           sha256sum android/jniLibs/${{ matrix.abi }}/liblo-native-code.so | tee "$EVIDENCE/engine.sha256"
           rm "$RUNNER_TEMP/engine.tar.zst"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: phone-tools
+          path: ${{ runner.temp }}/phone
       - name: Build the application
         working-directory: collabora
-        run: bash "$GITHUB_WORKSPACE/tools/android/build-app.sh" "${{ matrix.abi }}" "$EVIDENCE"
+        run: bash "$GITHUB_WORKSPACE/tools/android/build-app.sh" "${{ matrix.abi }}" "$EVIDENCE" "$RUNNER_TEMP/phone"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:

@@ -1,0 +1,112 @@
+[
+ {
+  "file": "asn1crypto-1.5.1-py2.py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/c9/7f/09065fd9e27da0eda08b4d6897f1c13535066174cc023af248fc2a8d5e5a/asn1crypto-1.5.1-py2.py3-none-any.whl",
+  "sha256": "db4e40728b728508912cbb3d44f19ce188f218e9eba635821bb4b68564f8fd67"
+ },
+ {
+  "file": "attrs-26.1.0-py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/64/b4/17d4b0b2a2dc85a6df63d1157e028ed19f90d4cd97c36717afef2bc2f395/attrs-26.1.0-py3-none-any.whl",
+  "sha256": "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309"
+ },
+ {
+  "file": "certifi-2026.11.20-py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl",
+  "sha256": "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f"
+ },
+ {
+  "file": "cffi-2.0.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/cffi-2.0.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "sha256": "9ae1a61096321cef7248e02293f42d000fa87b73a3e795705a2444290590459d"
+ },
+ {
+  "file": "cryptography-47.0.0-cp314-abi3-pyemscripten_2026_0_wasm32.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/cryptography-47.0.0-cp314-abi3-pyemscripten_2026_0_wasm32.whl",
+  "sha256": "0b41491ced2cf85046559cac2502e875492cbef6d332addafa680e41be27f0ad"
+ },
+ {
+  "file": "fonttools-4.62.1-py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/fonttools-4.62.1-py3-none-any.whl",
+  "sha256": "0d1516e073fd0a8d8e6d9af46417b6a26209a42518024a18f7085e72d2599605"
+ },
+ {
+  "file": "fpdf2-2.9.0-py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/2f/b0/f0e770163d0e635c81e8ba117686e31c6b172715e1185ff00ea2eb0b2f3d/fpdf2-2.9.0-py3-none-any.whl",
+  "sha256": "e57f9eb183a61bbfc1a16ccb3eb68654f9ef3de0d9a78e37015a0df2eb29ab89"
+ },
+ {
+  "file": "lxml-6.1.3-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/lxml-6.1.3-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "sha256": "6a0b98f57a538cb6af4868c3499efec2bb52f7ed59fed94b7fbf195d6e40281f"
+ },
+ {
+  "file": "olefile-0.47-py2.py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/17/d3/b64c356a907242d719fc668b71befd73324e47ab46c8ebbbede252c154b2/olefile-0.47-py2.py3-none-any.whl",
+  "sha256": "543c7da2a7adadf21214938bb79c83ea12b473a4b6ee4ad4bf854e7715e13d1f"
+ },
+ {
+  "file": "oscrypto-1.3.0-py2.py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/01/7c/fa07d3da2b6253eb8474be16eab2eadf670460e364ccc895ca7ff388ee30/oscrypto-1.3.0-py2.py3-none-any.whl",
+  "sha256": "2b2f1d2d42ec152ca90ccb5682f3e051fb55986e1b170ebde472b133713e7085"
+ },
+ {
+  "file": "packaging-26.4-py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl",
+  "sha256": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2"
+ },
+ {
+  "file": "pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "sha256": "e29838b7a756e4ee0f27a9cfa9a387ee0dfa2e9dd44be2dd595130b9f9d93ac3"
+ },
+ {
+  "file": "pycparser-3.12-py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl",
+  "sha256": "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e"
+ },
+ {
+  "file": "pyhanko-0.38.2-py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/7b/7f/01b57148a40097e5845bf71d46297295391fe19c7a4a5b1382eaa5eeba1f/pyhanko-0.38.2-py3-none-any.whl",
+  "sha256": "041051105ddf3ace6571605ddccae0f3e444a6e99f0bd54ec88281684282ad41"
+ },
+ {
+  "file": "pyhanko_certvalidator-0.33.2-py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/6d/2d/a7b368b5b9ae0955e58f24b8568073640e3522514e7ff761bc3f5660177c/pyhanko_certvalidator-0.33.2-py3-none-any.whl",
+  "sha256": "4d6ab085499257241dc7a963b04a9db39cee31f19b7bac3a06ead26e815b1e20"
+ },
+ {
+  "file": "pypdfium2-5.16.0-py3-none-pyemscripten_2026_0_wasm32.whl",
+  "url": "https://files.pythonhosted.org/packages/1d/a4/8a0ccd459e52e9544ecda1c889ef2c92df4ad027bbfbd33f055d0e299b48/pypdfium2-5.16.0-py3-none-pyemscripten_2026_0_wasm32.whl",
+  "sha256": "e330a6681cb0720e765df376dd734e5840e29d84af826cfae19384c089e68fa6"
+ },
+ {
+  "file": "segno-1.6.6-py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/d6/02/12c73fd423eb9577b97fc1924966b929eff7074ae6b2e15dd3d30cb9e4ae/segno-1.6.6-py3-none-any.whl",
+  "sha256": "28c7d081ed0cf935e0411293a465efd4d500704072cdb039778a2ab8736190c7"
+ },
+ {
+  "file": "six-1.17.0-py2.py3-none-any.whl",
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/six-1.17.0-py2.py3-none-any.whl",
+  "sha256": "228c50f73aa7addf2c2ccf2979c256802a59ab69cad8152b31b9443cc8140f42"
+ },
+ {
+  "file": "tzdata-2026.6-py2.py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/0a/66/9a06c2227fedfd4919f0eaaa8b94377d9730882a7e4f95823c9a331ab5e1/tzdata-2026.6-py2.py3-none-any.whl",
+  "sha256": "0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec"
+ },
+ {
+  "file": "tzlocal-5.4.5-py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/7b/c1/9be4e1a8a30db8729a86628073910e56f85aaf8a659e053f376a2e6ea5a8/tzlocal-5.4.5-py3-none-any.whl",
+  "sha256": "ecab534f6d65d9deb4c4ea52c121ab6dd5958e9b878e71dcb102578269752454"
+ },
+ {
+  "file": "uharfbuzz-0.57.0-cp311-abi3-pyemscripten_2026_0_wasm32.whl",
+  "url": "https://files.pythonhosted.org/packages/56/87/e6798208c005e89035950f6e878076557d1702946174085ea0637e07008c/uharfbuzz-0.57.0-cp311-abi3-pyemscripten_2026_0_wasm32.whl",
+  "sha256": "430b78efc0cff3365461ff79e0d0a944cda17253171d5a4f8cf4615ebde08541"
+ },
+ {
+  "file": "uritools-7.0.3-py3-none-any.whl",
+  "url": "https://files.pythonhosted.org/packages/3b/2f/82884e030326b0ecef245b693532569ac19f01023d7612d8063226cd96ba/uritools-7.0.3-py3-none-any.whl",
+  "sha256": "d65981a3fd2e18972a67324834d7e8a013d5998835210b9d06355d6f987f58ce"
+ }
+]

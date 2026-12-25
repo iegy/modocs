@@ -33,13 +33,13 @@ export const host = {
     if (!native) return browser.save(name, bytes);
     const { ticket } = await ask('saveStart', { name, folder });
     for (let at = 0; at < bytes.length; at += 768 * 1024) await ask('savePart', { ticket, data: base64(bytes.subarray(at, at + 768 * 1024)) });
-    return ask('saveEnd', { ticket });
+    return incoming(await ask('saveEnd', { ticket }));
   },
   open: uri => native ? ask('open', { uri }) : Promise.reject(new Error('browser')),
   share: uris => native ? ask('share', { uris }) : Promise.reject(new Error('browser')),
-  create: kind => native ? ask('create', { kind }) : Promise.reject(new Error('browser')),
-  recent: async () => native ? ask('recent') : [],
+  create: (kind, name) => native ? ask('create', { kind, name }) : Promise.reject(new Error('browser')),
+  recent: async () => native ? (await ask('recent')).map(incoming) : [],
   forget: uri => native ? ask('forget', { uri }) : Promise.resolve(),
   given: async () => native ? (await ask('given')).map(incoming) : [],
-  look: (dark, lang) => native && ask('look', { dark, lang }),
+  look: (dark, lang, back) => native && ask('look', { dark, lang, back }),
 };

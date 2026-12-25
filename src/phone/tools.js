@@ -2,7 +2,7 @@
 import { sortable } from './drag.js';
 import * as engine from './engine.js';
 import { host } from './host.js';
-import { badge, busy, el, extension, fileBadge, head, icon, keep, kept, num, own, round, sheet, show, size, t, toast, told } from './ui.js';
+import { badge, busy, el, extension, fileBadge, go, head, icon, keep, kept, num, own, round, sheet, show, size, t, toast, told } from './ui.js';
 
 const looks = {
   'pdf.merge': 'join', 'pdf.split': 'split', 'pdf.extract': 'tools', 'pdf.delete': 'trash', 'pdf.rotate': 'turn', 'pdf.images_to_pdf': 'picture', 'pdf.to_images': 'picture', 'pdf.to_text': 'text', 'pdf.extract_images': 'picture', 'pdf.compress': 'shrink',
@@ -11,7 +11,7 @@ const looks = {
 };
 export const tint = { pdf: 'pdf', convert: 'word', image: 'picture', scan: 'sheet', archive: 'slide', protect: 'brand', file: 'slide' };
 export const look = tool => badge(looks[tool.key] ?? { pdf: 'pdf', convert: 'convert', image: 'picture', scan: 'scan', archive: 'archive', protect: 'shield', file: 'file' }[tool.category], tint[tool.category]);
-export const card = tool => el('button.card', { 'data-tool': tool.key, onclick: () => { location.hash = '#tool/' + tool.key; } }, look(tool), el('span', {}, own(tool)));
+export const card = tool => el('button.card', { 'data-tool': tool.key, onclick: () => go('#tool/' + tool.key) }, look(tool), el('span', {}, own(tool)));
 export const fits = (tool, name) => tool.inputs.includes('*') || tool.inputs.includes('.' + extension(name));
 const heavy = 200 * 1048576;
 
@@ -115,17 +115,17 @@ async function work(tool, files, values) {
 async function results(tool, records) {
   const made = records.flatMap(r => r.files ?? []), failed = records.filter(r => !r.ok), reports = records.filter(r => r.report), several = made.length > 1 && tool.mode === 'folder';
   const folder = several ? made[0].path.split('/').at(-2) : '', saved = [];
-  const store = async () => { for (const file of made) { const bytes = await engine.read(file.path); saved.push({ ...await host.save(file.name, bytes, folder), name: file.name, size: file.size }); } };
+  const store = async () => { for (const file of made) { const bytes = await engine.read(file.path); saved.push({ ...await host.save(file.name, bytes, folder), size: file.size }); } };
   if (host.native && made.length) await busy(t('حفظ النتيجة', 'Saving'), store, engine);
   finish({ title: made.length ? t('تم', 'Done') : t('النتيجة', 'Result'), saved: host.native ? saved : made, reports, failed, notes: records.map(r => r.note).filter(Boolean), store: !host.native && store });
 }
 
 export function finish({ title, saved, reports = [], failed = [], notes = [], store }) {
   const rows = saved.slice(0, 60).map(file => el('div.row', { 'data-result': file.name }, fileBadge(file.name), el('span.grow', {}, el('b', {}, file.name), el('small', {}, size(file.size))),
-    file.uri && round('share', t('مشاركة', 'Share'), () => host.share([file.uri])), file.uri && round('eye', t('فتح', 'Open'), () => host.open(file.uri).catch(() => toast(t('لا يوجد تطبيق يفتح هذا النوع.', 'No application opens this type.'))))));
+    file.uri && round('share', t('مشاركة', 'Share'), () => host.share([file.uri])), file.uri && round('eye', t('فتح', 'Open'), () => document.dispatchEvent(new CustomEvent('open-result', { detail: file })))));
   show([head(''), el('div.done', {}, icon('done'), el('h1', {}, title), saved.length > 0 && host.native && el('p.hint', { style: 'margin:0' }, t('اتحفظ في التنزيلات، مجلد MoDocs. ملفك الأصلي كما هو.', 'Saved in Downloads, in the MoDocs folder. Your original file is unchanged.'))),
     ...notes.map(n => el('div.report', { 'data-result': 'note' }, own(n))), ...reports.map(r => report(r.report)), ...failed.map(r => el('div.report', { style: 'color:var(--danger)', 'data-result': 'error' }, own(r))), ...rows,
-    el('div.go', {}, saved.length > 1 && host.native && el('button.main.plain', { onclick: () => host.share(saved.map(f => f.uri)) }, icon('share'), t('مشاركة الكل', 'Share all')), store && el('button.main.plain', { 'data-action': 'save', onclick: store }, icon('save'), t('حفظ', 'Save')), el('button.main', { onclick: () => { location.hash = '#home'; } }, t('الرئيسية', 'Home')))]);
+    el('div.go', {}, saved.length > 1 && host.native && el('button.main.plain', { onclick: () => host.share(saved.map(f => f.uri)) }, icon('share'), t('مشاركة الكل', 'Share all')), store && el('button.main.plain', { 'data-action': 'save', onclick: store }, icon('save'), t('حفظ', 'Save')), el('button.main', { 'data-action': 'home', onclick: () => go('#home') }, t('الرئيسية', 'Home')))]);
 }
 
 const report = value => el('div.report', { 'data-result': 'report' }, (value.rows ?? []).map(row => el(`p.${row.level}`, { dir: 'auto' }, own(row))));

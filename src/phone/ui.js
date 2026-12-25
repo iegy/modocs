@@ -2,7 +2,9 @@
 const saved = key => { try { return localStorage.getItem('modocs.' + key); } catch { return null; } };
 export const keep = (key, value) => { try { value == null ? localStorage.removeItem('modocs.' + key) : localStorage.setItem('modocs.' + key, value); } catch { } };
 export const kept = saved;
-export const lang = () => saved('lang') ?? 'ar';
+// Arabic for a phone set to Arabic, or one in an Arab country whose menus are in another language.
+const arabic = navigator.languages.some(l => l.startsWith('ar')) || /Cairo|Riyadh|Dubai|Kuwait|Qatar|Bahrain|Muscat|Aden|Baghdad|Amman|Beirut|Damascus|Gaza|Hebron|Khartoum|Tripoli|Tunis|Algiers|Casablanca|Nouakchott|Mogadishu|Djibouti/.test(Intl.DateTimeFormat().resolvedOptions().timeZone);
+export const lang = () => saved('lang') ?? (arabic ? 'ar' : 'en');
 export const t = (ar, en) => lang() === 'ar' ? ar : en;
 export const own = thing => thing[lang()];
 export const num = n => Number(n).toLocaleString(lang() === 'ar' ? 'ar-EG' : 'en');
@@ -45,7 +47,9 @@ export const round = (name, label, onclick) => el('button.round', { 'aria-label'
 const view = document.getElementById('view');
 let leave;
 export function show(nodes, onleave) { leave?.(); leave = onleave; view.replaceChildren(...nodes.flat().filter(Boolean)); view.scrollTop = 0; view.focus({ preventScroll: true }); }
-export const head = (title, ...more) => el('header.head', {}, round('back', t('رجوع', 'Back'), () => history.back()), el('h1', {}, title), ...more);
+// Going to the screen that is already open draws it again.
+export const go = to => { location.hash === to ? dispatchEvent(new HashChangeEvent('hashchange')) : location.hash = to; };
+export const head = (title, ...more) => el('header.head', {}, round('back', t('رجوع', 'Back'), () => window.phoneBack()), el('h1', {}, title), ...more);
 
 const layer = document.getElementById('layer');
 let closer;

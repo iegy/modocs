@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Builds the MoDocs Android application in a pinned upstream checkout whose engine is already built.
-# Usage: build-app.sh ABI EVIDENCE   (run from the upstream checkout)
+# Usage: build-app.sh ABI EVIDENCE PHONE   (run from the upstream checkout; PHONE is the folder phone-tools.sh made)
 set -euo pipefail
-abi=$1 evidence=$2
+abi=$1 evidence=$2 phone=$(cd "$3" && pwd)
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 export CONFIG_SHELL=/bin/bash
 for change in "$repo"/tools/android/patches/*.patch; do git apply --verbose "$change"; done
+cp -r "$repo/src/android/java/." android/app/src/main/java/
+mkdir -p android/app/src/main/assets; cp -r "$phone" android/app/src/main/assets/phone
 ./autogen.sh > "$evidence/app-autogen.log" 2>&1
 ./configure --enable-androidapp --with-lo-builddir="$PWD/engine" --with-android-abi="$abi" \
   --with-app-name=MoDocs --with-app-package-name=net.iegy.modocs --with-app-branding="$repo/packaging/android/brand" \
