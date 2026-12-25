@@ -48,7 +48,7 @@ except BaseException as error: print("END", repr(error), file=stacks, flush=True
         [IO.File]::WriteAllText("C:\t\$case.cmd", $common + "@echo %time% > C:\t\$case.log`r`n@(" + $cases[$case].Replace('CASE', $case) + ") > C:\t\$case.out 2>> C:\t\$case.log`r`n@echo exit %errorlevel% %time% >> C:\t\$case.log`r`n")
         Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId MoDocs -Command C:\Windows\System32\cmd.exe -Args "/c C:\t\$case.cmd" -PreventBreakaway
         $clock = [Diagnostics.Stopwatch]::StartNew()
-        while ($clock.Elapsed.TotalSeconds -lt 45 -and (Get-Content "C:\t\$case.log" -Raw -ErrorAction SilentlyContinue) -notmatch 'exit') { Start-Sleep 1 }
+        while ($clock.Elapsed.TotalSeconds -lt 60 -and (Get-Content "C:\t\$case.log" -Raw -ErrorAction SilentlyContinue) -notmatch 'exit') { Start-Sleep 1 }
         "== $case after $([int]$clock.Elapsed.TotalSeconds)s"; Get-Content "C:\t\$case.log" -ErrorAction SilentlyContinue; (Get-Content "C:\t\$case.out" -Raw -ErrorAction SilentlyContinue) -replace '(?s)^(.{160}).*$', 'ANSWER $1'; Get-Content "C:\t\$case-stack.txt" -ErrorAction SilentlyContinue | Select-Object -First 60
         foreach ($stuck in Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'python.exe' -and $_.ExecutablePath -like '*WindowsApps*' }) {
             "STUCK $($stuck.ProcessId) $($stuck.CommandLine)"
