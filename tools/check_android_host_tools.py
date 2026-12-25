@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check where an ARM64 Android Collabora build looks for its Linux tools."""
+"""Check where a 64-bit Android Collabora build looks for its Linux tools."""
 
 import argparse
 import os
@@ -22,9 +22,9 @@ def read_config(path):
 def check(engine, config_only, repair_known_paths=False):
     host = read_config(engine / "config_host.mk")
     build = read_config(engine / "config_build.mk")
-    if (host["OS"], host["CPUNAME"], host["CROSS_COMPILING"], build["OS"],
-            build["CROSS_COMPILING"]) != ("ANDROID", "AARCH64", "TRUE", "LINUX", ""):
-        raise ValueError("Expected Android ARM64 target and native Linux build configurations")
+    if host["CPUNAME"] not in ("AARCH64", "X86_64") or (host["OS"], host["CROSS_COMPILING"], build["OS"],
+            build["CROSS_COMPILING"]) != ("ANDROID", "TRUE", "LINUX", ""):
+        raise ValueError("Expected 64-bit Android target and native Linux build configurations")
 
     problems = []
     replacements = {}

@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-app-${{ github.ref }}
+  group: android-app-${{ github.sha }}
   cancel-in-progress: false
 jobs:
   build:
