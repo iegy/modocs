@@ -4,6 +4,7 @@ on:
     branches: ['diag/msix-**']
 permissions:
   contents: read
+  actions: read
 jobs:
   diagnose:
     runs-on: windows-2025
@@ -17,7 +18,7 @@ jobs:
           python-version: '3.13'
       - name: Package the published preview and trace the engine
         env:
-          _NT_SYMBOL_PATH: srv*C:\symbols*https://dev-downloads.libreoffice.org/symstore/symbols*https://msdl.microsoft.com/download/symbols
+          GH_TOKEN: ${{ github.token }}
         run: ./tools/msix_diag.ps1
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
