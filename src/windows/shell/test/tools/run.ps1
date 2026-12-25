@@ -5,7 +5,7 @@ $App = [IO.Path]::GetFullPath($App); $Evidence = [IO.Path]::GetFullPath($Evidenc
 $repo = (Resolve-Path "$PSScriptRoot/../../../../..").Path
 New-Item -ItemType Directory -Force $Evidence | Out-Null
 $test = Join-Path $App 'MoDocs.GuiSmoke.exe'
-& "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /platform:x64 /codepage:65001 /target:exe "/out:$test" "/r:$App/MoDocs.exe" "/r:$App/Microsoft.Web.WebView2.Core.dll" "/r:$App/Microsoft.Web.WebView2.WinForms.dll" /r:System.Drawing.dll /r:System.Windows.Forms.dll "$PSScriptRoot/ToolsSmoke.cs"
+& "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /platform:x64 /codepage:65001 /target:exe "/out:$test" "/r:$App/MoDocs.exe" "/r:$App/Microsoft.Web.WebView2.Core.dll" "/r:$App/Microsoft.Web.WebView2.WinForms.dll" /r:System.Drawing.dll /r:System.Windows.Forms.dll "$PSScriptRoot\ToolsSmoke.cs"
 try {
     $env:MODOCS_TOOLS_TRACE = '1'
     $proc = Start-Process $test -ArgumentList "`"$repo/tests/fixtures`" `"$Evidence`"" -PassThru -NoNewWindow -RedirectStandardOutput "$Evidence/tools.log" -RedirectStandardError "$Evidence/error.log"

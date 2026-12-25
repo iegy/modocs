@@ -490,6 +490,7 @@ internal sealed partial class Shell
         recover.Click+=async delegate { await RestoreCopy(); };
         utilities.Controls.Add(recover);
         HomeCommand(utilities,"convert",L("Convert external file…"));
+        HomeCommand(utilities,"help",L("Help"));
         var about=HomeButton(L("About MoDocs"),false);
         about.Name="about";
         about.Click+=delegate { ShowAbout(); };
@@ -780,6 +781,7 @@ internal sealed partial class Shell
         if(fileTools.Available) items.Add(new KeyValuePair<string,string>("fileTools",fileTools.Text));
         items.Add(new KeyValuePair<string,string>("settings",settingsLink.Text));
         items.Add(new KeyValuePair<string,string>("home",homeLink.Text));
+        items.Add(new KeyValuePair<string,string>("help",L("Help")));
         if (home.Visible) items.Add(new KeyValuePair<string,string>("findFile",L("Find a local file")));
         if (!home.Visible && Current!=null && (!Current.Busy || Current.Opening))
             items.Add(new KeyValuePair<string,string>("close",TabLabel("closeTab")));

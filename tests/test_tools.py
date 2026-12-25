@@ -37,8 +37,22 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def installed(name):
+    """Poppler itself. Git for Windows carries an older xpdf pdftotext that drops Arabic."""
+    return shutil.which(name) and b"poppler" in subprocess.run([name, "-v"], capture_output=True).stderr.lower()
+
+
+def picture(path, dpi):
+    if installed("pdftoppm"):
+        return subprocess.run(["pdftoppm", "-r", str(dpi), "-png", str(path)], capture_output=True, check=True).stdout
+    data = io.BytesIO()
+    with pypdfium2.PdfDocument(str(path)) as document:
+        document[0].render(scale=dpi / 72).to_pil().save(data, "PNG")
+    return data.getvalue()
+
+
 def poppler(path, *more):
-    if not shutil.which("pdftotext"):  # Windows runners: PDFium instead of an independent reader.
+    if not installed("pdftotext"):  # Windows runners: PDFium instead of an independent reader.
         with pypdfium2.PdfDocument(str(path)) as document:
             return "\f".join(page.get_textpage().get_text_range() for page in document)
     return subprocess.run(["pdftotext", *more, str(path), "-"], capture_output=True, check=True).stdout.decode()
@@ -164,8 +178,9 @@ class PdfPages(ToolCase):
         self.refused("pdf.watermark", PDF, text="")
 
     def pixels(self, path):
-        return subprocess.run(["pdftoppm", "-r", "50", "-png", str(path)], capture_output=True, check=True).stdout
+        return picture(path, 50)
 
+    @unittest.skipUnless(installed("pdftotext"), "needs Poppler's word boxes")
     def test_rotated_page_keeps_upright_numbers(self):
         turned = self.run_tool("pdf.rotate", self.text_pdf(["x"]), angle="90")
         numbered = self.run_tool("pdf.number", turned, format="TOPMARK", place="top")
@@ -279,7 +294,7 @@ class Protection(ToolCase):
         path = self.api("pdf.begin", path=str(self.text_pdf(["HIDDEN VALUE"])), session=str(self.dir))["path"]
         done = self.api("pdf.apply", path=path, session=str(self.dir), action="redact", args=dict(areas={"0": [[50, 50, 300, 40]]}))
         self.assertNotIn("HIDDEN", poppler(done["path"]))
-        shot = subprocess.run(["pdftoppm", "-r", "72", "-png", done["path"]], capture_output=True).stdout
+        shot = picture(done["path"], 72)
         self.assertLess(max(Image.open(io.BytesIO(shot)).convert("RGB").getpixel((200, 70))), 12)
 
     def test_password(self):
@@ -818,7 +833,7 @@ class OfficeConversion(ToolCase):
 class Service(unittest.TestCase):
     def test_protocol(self):
         with tempfile.TemporaryDirectory() as session:
-            environment = dict(os.environ, PYTHONPATH=os.pathsep.join(sys.path[:4]))
+            environment = dict(os.environ, PYTHONPATH=os.pathsep.join([str(ROOT / p) for p in ("src/windows/shell", "src/windows/office", "src/foundation")] + [os.environ.get("PYTHONPATH", "")]))
             process = subprocess.Popen([sys.executable, str(ROOT / "src/tools/tool_service.py"), session, session], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=environment)
 
             def ask(**message):

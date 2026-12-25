@@ -714,6 +714,7 @@ internal sealed partial class Shell : Form
                 break;
             case "home": homeSelected = true; NewHome(); break;
             case "tools": ShowToolPage("toolbox", null); break;
+            case "help": OpenHelp(); break;
             case "fileTools":
                 if (tab != null && tab.Page == null && tab.FilePath != null) ShowToolPage("toolbox", new[] { tab.FilePath });
                 break;
@@ -732,6 +733,10 @@ internal sealed partial class Shell : Form
     {
         if(keyData==(Keys.Control | Keys.H) && CanUseWriterTools(Current)) {
             BeginInvoke((Action)(async delegate {await Command("writerSearch");}));
+            return true;
+        }
+        if(keyData==Keys.F1) {
+            BeginInvoke((Action)(async delegate {await Command("help");}));
             return true;
         }
         if(keyData==(Keys.Control | Keys.F7) && CanUseWriterTools(Current)) {

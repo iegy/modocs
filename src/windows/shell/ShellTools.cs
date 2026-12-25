@@ -48,6 +48,12 @@ internal sealed partial class Shell : IToolHost
         WorkspaceText.Describe(fileTools, L("Convert, protect, compare or send the saved file"));
     }
 
+    void OpenHelp() {
+        string page = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, arabic ? "help-ar.html" : "help-en.html");
+        try { Process.Start(new ProcessStartInfo(page) { UseShellExecute = true }); }
+        catch (System.ComponentModel.Win32Exception) { message.Text = L("Could not open the default browser."); }
+    }
+
     ToolPage CreateToolPage(string name, string[] files) {
         switch (name) {
             case "vault": return new VaultPage(this, files);

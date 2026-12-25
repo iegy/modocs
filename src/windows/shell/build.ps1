@@ -25,6 +25,9 @@ curl.exe --fail --location --silent --show-error --max-time 120 --output $oleWhe
 if ((Get-FileHash $oleWheel).Hash -ne '543c7da2a7adadf21214938bb79c83ea12b473a4b6ee4ad4bf854e7715e13d1f') { throw 'Unexpected olefile wheel digest' }
 Expand-Archive $oleWheel "$app/controller"
 Copy-Item "$PSScriptRoot\shared_office.py","$PSScriptRoot\office_profile.py","$PSScriptRoot\pdf_view.py","$PSScriptRoot\editor_trace.py","$PSScriptRoot\arabic_tools.py","$PSScriptRoot\slide_arabic.py","$PSScriptRoot\calc_pivot.py","$PSScriptRoot\calc_table.py","$PSScriptRoot\binary_sheet.py","$PSScriptRoot\binary_slides.py","$PSScriptRoot\delimited.py","$PSScriptRoot\editor.py","$PSScriptRoot\export_service.py","$repo\src\windows\office\adapter.py","$repo\src\foundation\office_queue.py","$PSScriptRoot\session_files.py","$PSScriptRoot\writer_input.py","$repo\src\windows\office\worker.py","$repo\src\foundation\office_input.py" "$app\controller\"
+# The same page under two names opens in the interface language.
+Copy-Item "$repo\website\help.html" "$app\help-en.html"
+Copy-Item "$repo\website\help.html" "$app\help-ar.html"
 Copy-Item "$repo\LICENSE","$PSScriptRoot\NOTICE.txt","$PSScriptRoot\QUICKSTART.txt" $app
 
 if ($VerifiedPortable) {

@@ -12,6 +12,7 @@ internal static class WorkspaceText
         { "All pages ({0})", "كل الصفحات ({0})" },
         { "Copies", "عدد النسخ" },
         { "For example 3-7 or 2,5-7", "مثال: 3-7 أو 2,5-7" },
+        { "Help", "المساعدة" },
         { "Only these pages", "هذه الصفحات فقط" },
         { "Print", "طباعة" },
         { "Printer", "الطابعة" },
