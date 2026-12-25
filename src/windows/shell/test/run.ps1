@@ -46,4 +46,7 @@ public static class TimeoutWindow {
     }
     Get-Content "$Evidence\gui.log","$Evidence\error.log"
     if ($proc.ExitCode -ne 0) { throw "GUI smoke failed ($($proc.ExitCode))" }
-} finally { $env:MODOCS_GUI_DIAGNOSTICS = $priorTrace; Remove-Item -LiteralPath $test }
+} finally { $env:MODOCS_GUI_DIAGNOSTICS = $priorTrace
+    # Windows can hold a program for a moment after it ends.
+    foreach ($try in 1..20) { try { Remove-Item -LiteralPath $test; break } catch { if ($try -eq 20) { throw }; Start-Sleep -Milliseconds 500 } }
+}

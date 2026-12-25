@@ -200,6 +200,11 @@ class Guest(BaseHTTPRequestHandler):
         return guest
 
     def trusted(self):
+        # A phone keeps its connection open. Closing the room on the PC must end that too.
+        if self.room.closed:
+            self.close_connection = True
+            self.reply(410, {"error": "closed"})
+            return False
         origin = self.headers.get("Origin")
         host = urlsplit(self.room.url).netloc
         if self.headers.get("Host") != host or (origin and urlsplit(origin).netloc != host):

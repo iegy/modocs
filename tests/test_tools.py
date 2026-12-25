@@ -793,6 +793,24 @@ class Drop(ToolCase):
         received = list((self.dir / "in").iterdir())
         self.assertEqual([(p.parent, digest(p)) for p in received], [(self.dir / "in", done["sha256"])])
 
+    def test_an_open_connection_ends_with_the_room(self):
+        import http.client
+        cookie = self.pair(self.state["pin"])[2]["Set-Cookie"].split(";")[0]
+        self.api("drop.allow", id=self.api("drop.status")["guests"][0]["id"])
+        host = self.state["url"].split("/")[2]
+        phone = http.client.HTTPSConnection(host, context=self.context, timeout=10)
+        self.addCleanup(phone.close)
+        def ask(path):
+            phone.request("GET", path, headers=dict(Cookie=cookie))
+            reply = phone.getresponse()
+            return reply.status, reply.read()
+        self.assertEqual(ask("/state")[0], 200)
+        self.api("drop.stop")
+        try:
+            self.assertEqual(ask("/state")[0], 410)
+        except (OSError, http.client.HTTPException):
+            pass  # cut off is fine too
+
     def test_wrong_codes_close_the_room(self):
         for _ in range(5):
             self.assertEqual(self.pair("000000x")[0], 403)
