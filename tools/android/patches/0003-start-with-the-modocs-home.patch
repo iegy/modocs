@@ -1,78 +1,24 @@
-diff --git a/android/app/build.gradle b/android/app/build.gradle
-index 7a9dc5f..a547215 100644
---- a/android/app/build.gradle
-+++ b/android/app/build.gradle
-@@ -82,6 +82,7 @@ dependencies {
-     implementation 'androidx.recyclerview:recyclerview:1.4.0'
-     implementation 'com.google.android.material:material:1.13.0'
- 
-+    implementation 'androidx.webkit:webkit:1.14.0'
-     implementation 'androidx.preference:preference:1.2.1'
-     implementation project(path: ':lib')
- 
 diff --git a/android/app/src/main/AndroidManifest.xml b/android/app/src/main/AndroidManifest.xml
-index 04da460..ba1b353 100644
+index ba1b353..06b9fa6 100644
 --- a/android/app/src/main/AndroidManifest.xml
 +++ b/android/app/src/main/AndroidManifest.xml
-@@ -21,6 +21,7 @@
-         android:icon="${appIcon}"
-         android:label="@string/app_name"
-         android:supportsRtl="true"
-+        android:largeHeap="true"
-         android:theme="@style/LibreOfficeTheme">
+@@ -26,6 +26,7 @@
          <!-- SlideShow Activity -->
          <activity
-@@ -28,10 +29,12 @@
+             android:name="org.libreoffice.androidlib.SlideShowActivity"
++            android:process=":editor"
              android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
              android:screenOrientation="sensorLandscape"/>
  
--        <!-- Document Browser Activity -->
-+        <!-- MoDocs: the home screen, the tools and the PDF pages -->
-         <activity
--            android:name=".ui.LibreOfficeUIActivity"
--            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
-+            android:name="net.iegy.modocs.HomeActivity"
-+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|locale|layoutDirection|density|fontScale"
-+            android:launchMode="singleTask"
-+            android:windowSoftInputMode="adjustResize"
-             android:exported="true">
-             <intent-filter>
-                 <action android:name="android.intent.action.MAIN" />
-@@ -39,13 +42,26 @@
-             </intent-filter>
-             <intent-filter>
-                 <action android:name="android.intent.action.VIEW" />
--                <action android:name="android.intent.action.EDIT" />
--                <action android:name="android.intent.action.PICK" />
--
-                 <category android:name="android.intent.category.DEFAULT" />
-+                <data android:scheme="content" />
-+                <data android:mimeType="application/pdf" />
-+            </intent-filter>
-+            <intent-filter>
-+                <action android:name="android.intent.action.SEND" />
-+                <action android:name="android.intent.action.SEND_MULTIPLE" />
-+                <category android:name="android.intent.category.DEFAULT" />
-+                <data android:mimeType="application/pdf" />
-+                <data android:mimeType="image/*" />
-             </intent-filter>
+@@ -62,9 +63,10 @@
+             android:exported="false">
          </activity>
  
-+        <!-- Document Browser Activity -->
-+        <activity
-+            android:name=".ui.LibreOfficeUIActivity"
-+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
-+            android:exported="false">
-+        </activity>
-+
-         <!-- The main document editing Activity -->
+-        <!-- The main document editing Activity -->
++        <!-- The main document editing Activity. Closing a document ends its process, so the home screen has another one. -->
          <activity
              android:name="org.libreoffice.androidlib.LOActivity"
-@@ -129,7 +145,6 @@
-                 <data android:mimeType="image/x-svm" />
-                 <data android:mimeType="image/x-wmf" />
-                 <data android:mimeType="image/svg+xml" />
--                <data android:mimeType="application/pdf" />
-             </intent-filter>
-             <!-- HACK to support ODF files on Chrome OS, inspired by
-                  https://stackoverflow.com/questions/1733195/android-intent-filter-for-a-particular-file-extension
++            android:process=":editor"
+             android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+             android:launchMode="singleTask"
+             android:exported="true">

@@ -11,7 +11,7 @@ mkdir -p android/app/src/main/assets; cp -r "$phone" android/app/src/main/assets
 ./autogen.sh > "$evidence/app-autogen.log" 2>&1
 ./configure --enable-androidapp --with-lo-builddir="$PWD/engine" --with-android-abi="$abi" \
   --with-app-name=MoDocs --with-app-package-name=net.iegy.modocs --with-app-branding="$repo/packaging/android/brand" \
-  --with-android-package-versioncode=0.8.0-82 --with-vendor='Mohammed Hussein | iegy.net' --with-info-url=https://iegy.net/modocs/ \
+  --with-android-package-versioncode=0.8.0-83 --with-vendor='Mohammed Hussein | iegy.net' --with-info-url=https://iegy.net/modocs/ \
   > "$evidence/app-configure.log" 2>&1 || { tail -40 "$evidence/app-configure.log"; exit 1; }
 make -j"$(nproc)" > "$evidence/app-make.log" 2>&1 || { grep -nE 'rror|\*\*\*' "$evidence/app-make.log" | tail -40; tail -40 "$evidence/app-make.log"; exit 1; }
 cd android

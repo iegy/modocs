@@ -11,8 +11,9 @@ const say = (good, what) => { const line = `${good ? 'ok' : 'FAIL'}  ${kind}: ${
 let page;
 for (let n = 0; n < 40 && !page; n++) {
   try {
-    const socket = run('shell', 'cat', '/proc/net/unix').match(/@(webview_devtools_remote_\d+)/)?.[1];
-    if (socket) { run('forward', 'tcp:9333', `localabstract:${socket}`); page = (await (await fetch('http://127.0.0.1:9333/json')).json()).find(p => p.url.includes('cool.html')); }
+    for (const [, socket] of run('shell', 'cat', '/proc/net/unix').matchAll(/@(webview_devtools_remote_\d+)/g)) {
+      run('forward', 'tcp:9333', `localabstract:${socket}`); page ??= (await (await fetch('http://127.0.0.1:9333/json')).json()).find(p => p.url.includes('cool.html')); if (page) break;
+    }
   } catch { }
   if (!page) await wait(1500);
 }
