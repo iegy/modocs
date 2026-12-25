@@ -79,7 +79,8 @@ class ToolCase(unittest.TestCase):
         cls.home.cleanup()
 
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
+        # MODOCS_TEST_DIR puts the documents on another drive than the temporary folder, as on many PCs.
+        self.temp = tempfile.TemporaryDirectory(dir=os.environ.get("MODOCS_TEST_DIR"))
         self.dir = Path(self.temp.name)
         self.addCleanup(self.temp.cleanup)
 
@@ -291,6 +292,23 @@ class Protection(ToolCase):
             self.assertEqual(sum(1 for o in check.objects if isinstance(o, pikepdf.Dictionary) and o.get("/Type") == "/Page"), 1)
         self.refused("protect.redact", source, terms="absentword")
 
+    @unittest.skipUnless(shutil.which("pdftotext"), "needs Poppler")
+    def test_text_left_after_redaction_keeps_its_spaces(self):
+        """Another reader finds whole phrases on a page that lost one of its lines."""
+        from tool_overlay import FONT, sheet
+        page, y, lines = sheet(400, 300), 20, ["Changed by MoDocs", "Go to Mona", "Rescue line 1", "سطر رقم من التقرير", "secret"]
+        for line in lines:
+            page.set_font(FONT, size=14)
+            page.set_xy(20, y)
+            page.cell(300, 20, line)
+            y += 30
+        source = self.dir / "phrases.pdf"
+        source.write_bytes(bytes(page.output()))
+        result = self.run_tool("protect.redact", source, terms="secret")
+        text = subprocess.run(["pdftotext", str(result), "-"], capture_output=True, encoding="utf-8").stdout
+        text = re.sub("[\u200e\u200f\u202a-\u202e]", "", text)
+        self.assertEqual([line for line in lines if line not in text], ["secret"])
+
     def test_redacted_area_is_black_pixels(self):
         path = self.api("pdf.begin", path=str(self.text_pdf(["HIDDEN VALUE"])), session=str(self.dir))["path"]
         done = self.api("pdf.apply", path=path, session=str(self.dir), action="redact", args=dict(areas={"0": [[50, 50, 300, 40]]}))
@@ -392,6 +410,14 @@ class Pictures(ToolCase):
 
 @unittest.skipUnless(shutil.which("tesseract"), "Tesseract is not installed")
 class Recognition(ToolCase):
+    def test_arabic_lines_with_many_dots_are_kept(self):
+        page = self.dir / "arabic.png"
+        shutil.copy(ROOT / "tests/fixtures/scan-arabic.png", page)
+        text = self.run_tool("scan.text", page).read_text(encoding="utf-8-sig")
+        self.assertEqual(len([line for line in text.splitlines() if line.strip()]), 4, text)
+        self.assertIn("الرحمن", text)
+        self.assertIn("التسليم", text)
+
     def test_arabic_and_english_scan_becomes_searchable(self):
         source = self.text_pdf(["Invoice number 4471 for the company", "هذا المستند مكتوب باللغة العربية", "وتم المسح الضوئي بنجاح"])
         import tool_pdf
@@ -489,6 +515,19 @@ class Rescue(ToolCase):
         data = PDF.read_bytes()
         (self.dir / "cut.pdf").write_bytes(data[:data.rfind(b"xref")])
         out = self.run_tool("file.rescue", self.dir / "cut.pdf")
+        self.assertIn("MoDocs PDF", poppler(next(out.glob("*.pdf"))))
+
+    def test_modern_pdf_that_was_cut_short(self):
+        import pikepdf
+        whole = self.dir / "whole.pdf"
+        with pikepdf.open(PDF) as document:
+            document.save(whole, object_stream_mode=pikepdf.ObjectStreamMode.generate)
+        data = whole.read_bytes()
+        (self.dir / "cut.pdf").write_bytes(data[:data.rfind(b"/Type /XRef") - 30])
+        out = self.run_tool("file.rescue", self.dir / "cut.pdf")
+        self.assertIn("MoDocs PDF", poppler(next(out.glob("*.pdf"))))
+        (self.dir / "pages.pdf").write_bytes(re.sub(rb"/Type\s*/Catalog", b"/Type /Cxxxlog", PDF.read_bytes()[:PDF.read_bytes().rfind(b"xref")]))
+        out = self.run_tool("file.rescue", self.dir / "pages.pdf")
         self.assertIn("MoDocs PDF", poppler(next(out.glob("*.pdf"))))
 
     def test_hopeless_file_is_reported(self):
@@ -778,6 +817,24 @@ class Drop(ToolCase):
         self.assertEqual(done["sha256"], hashlib.sha256(data).hexdigest())
         received = list((self.dir / "in").iterdir())
         self.assertEqual([(p.parent, digest(p)) for p in received], [(self.dir / "in", done["sha256"])])
+
+    def test_an_open_connection_ends_with_the_room(self):
+        import http.client
+        cookie = self.pair(self.state["pin"])[2]["Set-Cookie"].split(";")[0]
+        self.api("drop.allow", id=self.api("drop.status")["guests"][0]["id"])
+        host = self.state["url"].split("/")[2]
+        phone = http.client.HTTPSConnection(host, context=self.context, timeout=10)
+        self.addCleanup(phone.close)
+        def ask(path):
+            phone.request("GET", path, headers=dict(Cookie=cookie))
+            reply = phone.getresponse()
+            return reply.status, reply.read()
+        self.assertEqual(ask("/state")[0], 200)
+        self.api("drop.stop")
+        try:
+            self.assertEqual(ask("/state")[0], 410)
+        except (OSError, http.client.HTTPException):
+            pass  # cut off is fine too
 
     def test_wrong_codes_close_the_room(self):
         for _ in range(5):

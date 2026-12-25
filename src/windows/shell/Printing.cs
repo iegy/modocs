@@ -197,9 +197,7 @@ internal sealed partial class Shell
             var finished = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             tab.PrintFinished = finished.Task;
             tab.PrintCancel = cancel;
-            tab.Busy = true;
-            tab.Surface.Enabled = false;
-            RefreshUI();
+            await HoldInput(tab);
             try {
                 folder = EditorBridge.PrivateFolder("modocs-print-");
                 string path = Path.Combine(folder, "print.pdf");

@@ -27,6 +27,8 @@ def recognise(job, image, language, kinds, work, dpi=300):
     data = str(Path(folder) / "tessdata") if folder else os.environ.get("MODOCS_TESSDATA")
     extra = ["--tessdata-dir", data] if data else []
     process = subprocess.Popen([command(), str(source), str(Path(work) / "out"), *extra, "-l", language, "--dpi", str(dpi),
+                                # Its noise filter takes the dots of an Arabic line for dirt and drops the whole line.
+                                "-c", "textord_noise_rejrows=0",
                                 *[part for kind in kinds for part in ("-c", f"tessedit_create_{kind}=1")]],
                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=environment,
                                **({"creationflags": 0x08000000} if os.name == "nt" else {}))

@@ -56,7 +56,7 @@ jobs:
           cp /usr/share/tesseract-ocr/*/tessdata/pdf.ttf "$RUNNER_TEMP/tessdata/"
           sed 's/ --hash.*//' src/tools/requirements-windows.txt > "$RUNNER_TEMP/requirements.txt"
           python -m pip install --quiet --no-deps -r "$RUNNER_TEMP/requirements.txt"
-          MODOCS_TESSDATA="$RUNNER_TEMP/tessdata" python -m unittest -v tests.test_tools
+          MODOCS_TEST_DIR=/dev/shm MODOCS_TESSDATA="$RUNNER_TEMP/tessdata" python -m unittest -v tests.test_tools
       - name: Mo Drop in a phone-sized browser
         env:
           MODOCS_PHONE_SHOTS: ${{ runner.temp }}/phone

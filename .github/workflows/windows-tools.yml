@@ -56,6 +56,8 @@ jobs:
           $env:PYTHONPATH = "$PWD/src/tools;$box;$PWD/src/windows/shell;$PWD/src/windows/office;$PWD/src/foundation"
           $env:PATH = "$box/7zip;$box/tesseract;$env:PATH"
           $env:MODOCS_TESSDATA = "$box/tesseract/tessdata"
+          $env:MODOCS_TEST_DIR = $env:RUNNER_TEMP   # another drive than the temporary folder
+          "Documents on $((Resolve-Path $env:RUNNER_TEMP).Drive), temporary files on $((Resolve-Path $env:TEMP).Drive)"
           python -m unittest -v tests.test_tools
   app:
     needs: tools
@@ -89,6 +91,7 @@ jobs:
         if: always()
         run: 7z a -tzip -mx1 -bso0 "$env:RUNNER_TEMP/app.zip" "$env:RUNNER_TEMP/r05/MoDocs"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
         with:
           name: application
           path: ${{ runner.temp }}/app.zip
@@ -134,7 +137,7 @@ jobs:
           path: ${{ runner.temp }}
       - run: 7z x -bso0 "-o$env:RUNNER_TEMP" "$env:RUNNER_TEMP/app.zip"
       - name: Use the ten features
-        run: ./src/windows/shell/test/tools/run.ps1 -App "$env:RUNNER_TEMP/MoDocs" -Evidence "$env:RUNNER_TEMP/evidence" -Scenario signature -Language ${{ matrix.language }} -Palette ${{ matrix.palette }} -Theme ${{ matrix.theme }} -Minutes 40
+        run: ./src/windows/shell/test/tools/run.ps1 -App "$env:RUNNER_TEMP/MoDocs" -Evidence "$env:RUNNER_TEMP/evidence" -Scenario signature -Language ${{ matrix.language }} -Palette ${{ matrix.palette }} -Theme ${{ matrix.theme }} -Minutes 30
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:
@@ -165,4 +168,56 @@ jobs:
         with:
           name: tool-performance
           path: ${{ runner.temp }}/evidence
+          retention-days: 30
+  verify:
+    needs: signature
+    if: ${{ !cancelled() }}
+    name: Results read by other programs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: signature-*
+          path: results
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils qpdf 7zip
+          python3 tests/verify_signature.py results/*
+  store:
+    needs: app
+    if: ${{ !cancelled() }}
+    name: Store package
+    runs-on: windows-2025
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: application
+          path: ${{ runner.temp }}
+      - run: 7z x -bso0 "-o$env:RUNNER_TEMP" "$env:RUNNER_TEMP/app.zip"
+      - name: Package, use, upgrade, certify and uninstall
+        run: ./src/windows/shell/store.ps1 -App "$env:RUNNER_TEMP/MoDocs" -Out "$env:RUNNER_TEMP/store"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: store-evidence
+          path: |
+            ${{ runner.temp }}/store/evidence
+            ${{ runner.temp }}/store/kit/reports
+          retention-days: 30
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: MoDocs-Microsoft-Store-Kit
+          path: ${{ runner.temp }}/store/MoDocs-Microsoft-Store-Kit.zip
+          compression-level: 0
           retention-days: 30

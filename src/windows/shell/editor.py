@@ -445,6 +445,7 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
         self.tab = tab
         self.generation = 0
         self.saved = 0
+        self.changed = time.monotonic() - 60
         self.published = None
         self.shortcuts = {
             uno.getConstantByName("com.sun.star.awt.Key." + key): command
@@ -468,6 +469,7 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
     def modified(self, event):
         was_clean = self.generation == self.saved
         self.generation += 1
+        self.changed = time.monotonic()
         if was_clean:
             send(event="changed", tab=self.tab)
 
@@ -521,6 +523,20 @@ class Editor:
 
     def service(self, name):
         return self.context.ServiceManager.createInstanceWithContext(name, self.context)
+
+    def arabic_by_default(self, wanted):
+        """Read right-to-left text without a stated language as Arabic instead of Hindi, so it is not marked as misspelled.
+
+        Not for spreadsheets: loading the Arabic dictionary keeps the engine busy after the sheet's view exists.
+        Calc then runs a half-second timer before the sheet is active and crashes (ScInputHandler::DelayTimer, 26.8.3).
+        """
+        provider = self.service("com.sun.star.configuration.ConfigurationProvider")
+        config = provider.createInstanceWithArguments("com.sun.star.configuration.ConfigurationUpdateAccess",
+                                                      (prop("nodepath", "/org.openoffice.Office.Linguistic/General"),))
+        value = "ar-EG" if wanted else ""
+        if config.DefaultLocale_CTL != value:
+            config.DefaultLocale_CTL = value
+            config.commitChanges()
 
     def open(self, req):
         opened = time.monotonic()
@@ -581,6 +597,7 @@ class Editor:
                 options += (prop("FilterName", FORMATS[ext]), prop("FilterOptions", "UTF8"),)
             elif ext in (".xls", ".ods", ".odt", ".rtf", ".doc", ".odp", ".ppt") and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]),)
+            self.arabic_by_default(ext not in (".xlsx", ".xls", ".ods"))
             load_start = time.monotonic()
             doc = frame.loadComponentFromURL(url, "_self", 0, options)
             prepare_start = time.monotonic()
@@ -860,6 +877,16 @@ class Editor:
             # exposes the Locale-based interface directly.
             checker = self.service("org.openoffice.lingu.MySpellSpellChecker")
             return {"state": "dictionary"} if checker is None else writer_spell(doc, checker)
+        elif cmd == "settle":
+            settle(self.toolkit)
+            # Letters typed a moment ago can still wait in the window's queue behind the engine's idle work,
+            # for example while it loads a dictionary. Wait until the text stops changing.
+            quiet, limit = 0, time.monotonic() + 3
+            while quiet < 2 and time.monotonic() - events.changed < 2 and time.monotonic() < limit:
+                before = events.generation
+                time.sleep(0.05)
+                settle(self.toolkit)
+                quiet = quiet + 1 if events.generation == before else 0
         elif cmd == "dirty":
             settle(self.toolkit)
             model("dirty-query")

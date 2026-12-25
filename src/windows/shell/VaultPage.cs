@@ -71,6 +71,8 @@ internal sealed class VaultPage : ToolPage
         if (!open) { BuildUnlock(page); return; }
         page.Controls.Add(Text(T("Files here are encrypted on this PC. The vault locks itself after five minutes without use, and when you close this tab.",
             "الملفات هنا مشفّرة على هذا الجهاز. تُقفل الخزنة تلقائيًا بعد خمس دقائق بدون استخدام، وعند إغلاق هذا التبويب.")));
+        if (Program.FromStore) page.Controls.Add(Text(T("Windows deletes this app's private data, including the vault, when MoDocs is uninstalled. Save copies outside first.",
+            "يحذف ويندوز بيانات التطبيق الخاصة، ومنها الخزنة، عند إزالة MoDocs. احفظ نسخًا خارج الخزنة أولًا.")));
         var list = List(300, T("Name", "الاسم"), 70, T("Size", "الحجم"), 30);
         list.Name = "vaultFiles"; list.AccessibleName = T("Files in the vault", "الملفات داخل الخزنة");
         foreach (var item in items) list.Items.Add(new ListViewItem(new[] { item.Text("name"), Size(item.Number("size"), host.Arabic) }) { Tag = item });

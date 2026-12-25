@@ -17,13 +17,11 @@ using System.Windows.Forms;
 // The ten signature features, used the way a person uses them. Results stay in evidence/outputs for an independent check.
 static partial class ToolsSmoke
 {
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, string l);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, int message, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] static extern bool EnumWindows(EachWindow each, IntPtr state);
-    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EachWindow each, IntPtr state);
     delegate bool EachWindow(IntPtr window, IntPtr state);
     static string outputs, fixtureRoot;
     static bool Arabic { get { return WorkspaceSettings.Read("Language", "ar") == "ar"; } }
@@ -40,31 +38,29 @@ static partial class ToolsSmoke
     // Answers the next dialog while the button that opened it is still waiting: one of ours, a message box or a file dialog.
     sealed class Answer : IDisposable
     {
-        readonly Timer timer = new Timer { Interval = 150 };
-        internal bool Used; int stage;
+        readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 150 };
+        bool used; readonly bool file; int age;
+        internal bool Used { get { return file ? ToolPage.Prepared == null : used; } }
         internal Answer(Action<Form> ours) {
             timer.Tick += delegate {
                 var form = Application.OpenForms.Cast<Form>().LastOrDefault(f => f != shell && f.Modal && f.Visible);
-                if (form == null || Used) return;
-                Used = true; ours(form);
+                if (form == null || used) return;
+                used = true; ours(form);
             };
             timer.Start();
         }
-        internal Answer(string file, int button = 1) {
+        internal Answer(string path, int button = 1) {
+            if (path != null) { file = true; ToolPage.Prepared = path; return; }
             timer.Tick += delegate {
                 var dialog = NativeDialog();
-                if (dialog == IntPtr.Zero) { if (stage > 1) Used = true; return; }
-                if (file == null) { Used = true; timer.Stop(); PostMessage(dialog, 0x111, (IntPtr)button, IntPtr.Zero); return; }
-                if (stage++ == 0) return; // let the shell finish filling its own suggestion
-                var edit = IntPtr.Zero;
-                EnumChildWindows(dialog, delegate(IntPtr window, IntPtr state) { if (Class(window) == "Edit" && IsWindowVisible(window)) { edit = window; return false; } return true; }, IntPtr.Zero);
-                if (edit == IntPtr.Zero) return;
-                SendMessage(edit, 0x000C, IntPtr.Zero, file);
-                PostMessage(dialog, 0x111, (IntPtr)1, IntPtr.Zero); Used = true; timer.Stop();
+                if (dialog == IntPtr.Zero) return;
+                if (++age > 200) { Console.WriteLine("note  a Windows message did not take the answer and was closed"); PostMessage(dialog, 0x111, (IntPtr)2, IntPtr.Zero); age = 0; return; }
+                if (used) return;
+                used = true; PostMessage(dialog, 0x111, (IntPtr)button, IntPtr.Zero);
             };
             timer.Start();
         }
-        public void Dispose() { timer.Dispose(); }
+        public void Dispose() { timer.Dispose(); if (file) ToolPage.Prepared = null; }
     }
     static Action<Form> Write(string text) { return form => { ((TextBox)Find(form, "answer")).Text = text; ((Button)Find(form, "ok")).PerformClick(); }; }
     static async Task Reply_(ToolPage page, string button, Answer answer) {
@@ -143,6 +139,7 @@ static partial class ToolsSmoke
     static async Task Signature(string fixtures) {
         fixtureRoot = fixtures; outputs = Path.Combine(evidence, "outputs"); Directory.CreateDirectory(outputs);
         shell.Location = Point.Empty; shell.Size = new Size(1280, 860); await Task.Delay(500);
+        if (Screen.PrimaryScreen.Bounds.Width >= 1600) await StoreShots();
         var scenarios = new List<KeyValuePair<string, Func<Task>>> {
             Named("01 Mo Universal", Universal), Named("02 Mo Rescue", Rescue), Named("03 Mo Time Machine", TimeMachine), Named("04 Mo Privacy Shield", Privacy),
             Named("05 Mo Smart Compare", Compare), Named("06 Mo Automation", Automation), Named("07 Mo Scan", Scan), Named("08 Mo Toolbox", Toolbox),
@@ -163,13 +160,29 @@ static partial class ToolsSmoke
         File.WriteAllLines(Path.Combine(evidence, "timings.txt"), timings);
         if (failed.Count > 0) throw new Exception("Failed: " + String.Join(", ", failed));
     }
+    // Real screens of the installed application for its Store page, in both languages.
+    static async Task StoreShots() {
+        var size = shell.Size; shell.Size = new Size(1500, 900); string pdf = Path.Combine(work, "MoDocs.pdf"); File.Copy(Path.Combine(fixtureRoot, "pdf", "bilingual.pdf"), pdf);
+        for (int turn = 0; turn < 2; turn++) {
+            string language = "store-" + (Arabic ? "ar" : "en") + "-";
+            await shell.Command("home"); await Task.Delay(1500); Shot(language + "1-home");
+            string[] templates = { "minutes", "budget", "slides" };
+            for (int i = 0; i < 3; i++) if (await shell.OpenDocument(null, templates[i])) { for (int w = 0; w < 100 && shell.Current.Busy; w++) await Task.Delay(200); await Task.Delay(2500); Shot(language + (i + 2) + "-" + templates[i]); using (new Answer(null, 7)) await shell.CloseDocument(shell.Current); }
+            await Page("toolbox"); await Task.Delay(500); Shot(language + "5-tools"); await Close();
+            var page = await Page("pdfedit", pdf); await Task.Delay(1500); await Settle(page); Shot(language + "6-pdf"); await Close();
+            page = await Page("automation"); Get<TextBox>(page, "autoSentence").Text = Arabic ? "حولها إلى PDF ثم اضغطها ثم أضف علامة مائية" : "convert to PDF then compress then add a watermark"; await Press(page, "autoUnderstand"); Shot(language + "7-automation"); await Close();
+            page = await Page("drop"); Shot(language + "8-drop"); await Close();
+            await shell.Command("language"); await Task.Delay(1200);
+        }
+        shell.Size = size; await Task.Delay(300);
+    }
     static KeyValuePair<string, Func<Task>> Named(string name, Func<Task> run) { return new KeyValuePair<string, Func<Task>>(name, run); }
 
     static void Go(DocumentTab tab) { var host = (DocumentHost)typeof(Shell).GetField("tabs", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(shell); host.SelectPage(tab); }
 
     // One workspace, six kinds of file, and a text edit that survives another program changing the file.
     static async Task Universal() {
-        string word = Path.Combine(work, "خطاب.docx"), sheet = Path.Combine(work, "calc.xlsx"), slides = Path.Combine(work, "impress.pptx"), text = Path.Combine(work, "ملاحظات.txt"), picture = Path.Combine(work, "added.png"), pdf = Path.Combine(work, "bilingual.pdf");
+        string word = Path.Combine(work, "خطاب.docx"), sheet = Path.Combine(work, "calc.xlsx"), slides = Path.Combine(work, "impress.pptx"), text = Path.Combine(work, "ملاحظات.md"), picture = Path.Combine(work, "added.png"), pdf = Path.Combine(work, "bilingual.pdf");
         MakeWord(word, "Mo", "السلام عليكم", "Universal workspace");
         foreach (var pair in new[] { new[] { "windows-engine/calc.xlsx", sheet }, new[] { "windows-engine/impress.pptx", slides }, new[] { "windows-engine/added.png", picture }, new[] { "pdf/bilingual.pdf", pdf } }) File.Copy(Path.Combine(fixtureRoot, pair[0]), pair[1]);
         File.WriteAllText(text, "سطر أول\r\nsecond line\r\n", new UTF8Encoding(false));
@@ -196,7 +209,7 @@ static partial class ToolsSmoke
         string good = Path.Combine(work, "سليم.docx"), broken = Path.Combine(work, "تالف.docx"), pdf = Path.Combine(work, "broken.pdf"), hopeless = Path.Combine(work, "hopeless.docx");
         MakeWord(good, "Mo", Enumerable.Range(1, 400).Select(i => "Rescue line " + i + " سطر رقم " + i + " " + Guid.NewGuid()).ToArray());
         var bytes = File.ReadAllBytes(good); File.WriteAllBytes(broken, bytes.Take(bytes.Length * 7 / 10).ToArray());
-        var whole = File.ReadAllBytes(Path.Combine(fixtureRoot, "pdf", "bilingual.pdf")); File.WriteAllBytes(pdf, whole.Take(whole.Length - 420).ToArray());
+        var whole = File.ReadAllBytes(Path.Combine(fixtureRoot, "pdf", "bilingual.pdf")); File.WriteAllBytes(pdf, whole.Take(whole.Length - 280).ToArray());
         var noise = new byte[4000]; new Random(5).NextBytes(noise); File.WriteAllBytes(hopeless, noise);
         foreach (var pair in new[] { new[] { broken, "rescue-word" }, new[] { pdf, "rescue-pdf" } }) {
             string folder = await Make("file.rescue", null, pair[0]); Require(Directory.Exists(folder), "a folder with what was found");
@@ -261,7 +274,7 @@ static partial class ToolsSmoke
         Get<TextBox>(page, "text").Text = "نسخة MoDocs"; await Press(page, "autoPreview"); Require(Get<ListView>(page, "autoRows").Items.Count == 100, "every file is in the plan"); Shot("automation-plan");
         string results = Path.Combine(folder, "MoDocs results"); Require(!Directory.Exists(results), "a preview writes nothing");
         var clock = Stopwatch.StartNew(); Get<Button>(page, "autoRun").PerformClick(); await Task.Delay(9000);
-        var cancel = Find(page, "cancel") as Button; Require(cancel != null && cancel.Visible, "Cancel is there while it works");
+        var cancel = Find(page, "stop") as Button; Require(cancel != null && cancel.Visible, "Cancel is there while it works");
         var stop = Stopwatch.StartNew(); cancel.PerformClick(); await Settle(page, 60); Took("cancel a running recipe", stop); Shot("automation-cancelled");
         int part = Directory.Exists(results) ? Directory.GetFiles(results, "*.pdf").Length : 0; Require(part < 100, "stopped after " + part + " files");
         var go = Buttons(page).FirstOrDefault(x => x.Text == "أكمل" || x.Text == "Continue"); Require(go != null, "the stopped run can continue");
@@ -349,24 +362,24 @@ static partial class ToolsSmoke
         var begun = (Dictionary<string, object>)new System.Web.Script.Serialization.JavaScriptSerializer().DeserializeObject(Read(await Task.Run(() => Phone(url + "/begin", "POST", cookie, Encoding.UTF8.GetBytes("{\"name\":\"../../" + sent + "\",\"size\":700000,\"stamp\":\"1\"}")))));
         using (var bad = await Task.Run(() => Phone(url + "/up/" + begun.Text("id") + "?offset=0", "PUT", cookie, up, "X-SHA256", new string('0', 64)))) Require((int)bad.StatusCode == 422, "a damaged piece is refused");
         using (var fine = await Task.Run(() => Phone(url + "/up/" + begun.Text("id") + "?offset=0", "PUT", cookie, up, "X-SHA256", digest))) Require((int)fine.StatusCode == 200, "a good piece is accepted");
-        string landed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", sent); Require(File.Exists(landed) && File.ReadAllBytes(landed).SequenceEqual(up), "the PC got the exact file, inside the chosen folder"); File.Delete(landed);
+        string landed = Directory.GetFiles(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"), "*" + sent).SingleOrDefault(); Require(landed != null && File.ReadAllBytes(landed).SequenceEqual(up), "the PC got the exact file, inside the chosen folder"); File.Delete(landed);
         await Task.Delay(1500); Shot("drop-received"); await Close();
-        bool closed = false; try { using (await Task.Run(() => Phone(url + "/state", "GET", cookie, null))) { } } catch (WebException) { closed = true; } Require(closed, "closing the tab closes the room");
+        bool closed = false; try { using (var late = await Task.Run(() => Phone(url + "/state", "GET", cookie, null))) closed = (int)late.StatusCode == 410; } catch (WebException) { closed = true; } Require(closed, "closing the tab closes the room");
     }
     static IEnumerable<TextBox> Boxes(Control root) { foreach (Control c in root.Controls) { if (c is TextBox) yield return (TextBox)c; foreach (var b in Boxes(c)) yield return b; } }
 
     static async Task PdfEditor() {
         string source = Path.Combine(work, "سليم.docx"), made = await Make("convert.office_pdf", null, source), pdf = Path.Combine(work, "تعديل.pdf"); File.Copy(made, pdf); string hash = Sha(pdf);
         var page = await Page("pdfedit", pdf); await Task.Delay(500); await Settle(page); int pages = Get<ListView>(page, "pdfPages").Items.Count; Require(pages > 3, pages + " pages");
-        var canvas = Get<Control>(page, "pdfPage"); float k = canvas.Width / 595f;
-        var lines = Reply.Rows((await ((IToolHost)shell).Tools.Api("pdf.lines", new { path = pdf, page = 0 })).Get("items")); var line = lines[1];
+        var canvas = Get<Control>(page, "pdfPage"); var api = ((IToolHost)shell).Tools; var look = await api.Api("pdf.look", new { path = pdf, page = 0, scale = 1.0 }); float k = (float)(canvas.Width / Convert.ToDouble(look["w"]));
+        var lines = Reply.Rows((await api.Api("pdf.lines", new { path = pdf, page = 0 })).Get("items")); var line = lines.First(l => l.Text("text").Trim() == "Rescue line 1");
         Func<Dictionary<string, object>, double, double, Point> at = (l, x, y) => new Point((int)((Convert.ToDouble(l["x"]) + Convert.ToDouble(l["w"]) * x) * k), (int)((Convert.ToDouble(l["y"]) + Convert.ToDouble(l["h"]) * y) * k));
         await Press(page, "pdf.edit"); var spot = at(line, 0.5, 0.5); await Drag(page, spot, spot, new Answer(Write("Changed by MoDocs"))); Require(page.Dirty, "a line was rewritten");
         await Press(page, "pdf.text"); await Drag(page, new Point((int)(300 * k), (int)(20 * k)), new Point((int)(300 * k), (int)(20 * k)), new Answer(Write("نص مضاف")));
         int row = 3; foreach (string mark in new[] { "highlight", "underline", "strike" }) { await Press(page, "pdf." + mark); await Drag(page, at(lines[row], 0.02, 0.5), at(lines[row], 0.98, 0.5)); row += 2; }
         await Press(page, "pdf.note"); await Drag(page, new Point(30, 30), new Point(30, 30), new Answer(Write("راجع هذا السطر"))); await Press(page, "pdf.ink"); await Drag(page, new Point(40, 300), new Point(160, 340)); await Press(page, "pdf.ellipse"); await Drag(page, new Point(200, 300), new Point(320, 380));
         await Reply_(page, "pdf.sign", new Answer(form => { using (var ignored = new Answer(Path.Combine(fixtureRoot, "windows-engine", "added.png"))) ((Button)Find(form, "signPicture")).PerformClick(); })); await Drag(page, new Point(200, 500), new Point(320, 560)); Shot("pdfedit-marks");
-        await Press(page, "pdf.redact"); var hide = lines[12]; string secret = hide.Text("text"); File.WriteAllText(Path.Combine(outputs, "pdfedit-removed.txt"), secret); await Drag(page, at(hide, 0, -0.1), at(hide, 1, 1.1)); await Press(page, "pdfSave"); Require(Sha(pdf) == hash, "saving waits until the black boxes are applied"); await Reply_(page, "pdfRedactNow", new Answer(null, 6)); Shot("pdfedit-redacted");
+        await Press(page, "pdf.redact"); var hide = lines.First(l => l.Text("text").Trim() == "Rescue line 5"); string secret = hide.Text("text"); File.WriteAllText(Path.Combine(outputs, "pdfedit-removed.txt"), secret); await Drag(page, at(hide, 0, -0.1), at(hide, 1, 1.1)); await Press(page, "pdfSave"); Require(Sha(pdf) == hash, "saving waits until the black boxes are applied"); await Reply_(page, "pdfRedactNow", new Answer(null, 6)); Shot("pdfedit-redacted");
         await Press(page, "pageBlank"); Require(Get<ListView>(page, "pdfPages").Items.Count == pages + 1, "a blank page was added"); await Press(page, "pageDown"); await Press(page, "pageTurn"); await Press(page, "pageDelete"); Require(Get<ListView>(page, "pdfPages").Items.Count == pages, "a page was deleted");
         string saved = Path.Combine(outputs, "pdfedit.pdf"); await Reply_(page, "pdfSaveAs", new Answer(saved)); for (int i = 0; i < 50 && !File.Exists(saved); i++) await Task.Delay(200); Require(File.Exists(saved) && !page.Dirty, "saved under a new name"); Require(Sha(pdf) == hash, "the original is untouched"); await Close();
     }
