@@ -687,7 +687,7 @@
       "acceptance": "Actual Android device evidence for every advertised feature, verified artifacts, release approval and truthful capability matrix.",
       "status": "in_progress",
       "evidence": [
-        "Twelve representative tools, the vault, PDF pages and touch editing pass on the emulator: https://github.com/iegy/modocs/actions/runs/51835576811. Real devices, release signing and the missing tools listed in docs/relay/R21-ANDROID.md remain."
+        "Thirteen representative tools, text recognition, the vault, compare, earlier versions, TMO Studio, PDF pages and touch editing pass on the emulator: https://github.com/iegy/modocs/actions/runs/51852191360. A Mo Drop room hosted by the phone and a copy of a borrowed document pass there too: https://github.com/iegy/modocs/actions/runs/51857855642. Real devices, release signing and the missing tools listed in docs/relay/R21-ANDROID.md remain."
       ],
       "blocker": null
     },

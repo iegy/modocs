@@ -23,7 +23,7 @@ Branch `feature/r21-phone-tools`. Evidence: the runs of `android-apk.yml` on tha
 
 ## Tests
 
-`tools/android/emulator-test.sh` installs the application on Android 16 and uses it with real touches: page dragging, signing, saving, twelve tools, the vault, Word to PDF, word selection three ways, pulling a selection handle, and moving a picture.
+`room-test.sh` runs in every build. `tools/android/emulator-test.sh` installs the application on Android 16 and uses it with real touches: page dragging, signing, saving, thirteen tools, text recognition, the vault, compare, earlier versions, a Mo Drop room joined from outside the emulator, a TMO Studio document, Word to PDF, word selection three ways, pulling a selection handle, moving a picture, and editing a copy of a document lent for reading only. Any crash in the system log fails the run.
 
 ## Not on the phone yet
 
