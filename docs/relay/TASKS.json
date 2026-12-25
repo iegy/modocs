@@ -585,7 +585,7 @@
       "status": "in_progress",
       "evidence": [
         "Owner approved Mo Archive as the seventh dedicated editor in R15 with Mo Toolbox integration. Scope recorded during R07.2; implementation and verification remain pending.",
-        "Text encodings, archives with 7-Zip 26.06 including size, name and link checks, rescue of damaged files, and TMO 1.0.3 built from its pinned commit with TMO Studio in a workspace tab. EPUB reading and a dedicated text editor page are implemented in the service only."
+        "Text encodings, archives with 7-Zip 26.06 including size, name and link checks, rescue of damaged files, and TMO 1.0.3 built from its pinned commit with TMO Studio in a workspace tab. Text, EPUB and archive files open in their own pages."
       ],
       "blocker": null
     },

@@ -101,6 +101,9 @@ internal sealed class ToolboxPage : ToolPage
     static readonly string[,] Pages = {
         { "pdfedit", "Edit a PDF", "تعديل PDF", "Move pages, highlight, write, sign and fill forms.", "ترتيب الصفحات والتظليل والكتابة والتوقيع وملء النماذج.", ".pdf" },
         { "studio", "TMO Studio", "TMO Studio", "Write and edit TMO documents, the open Arabic-first format.", "اكتب وعدّل مستندات TMO، الصيغة المفتوحة التي تبدأ بالعربية.", ".tmo" },
+        { "archive", "Mo Archive", "أرشيف مو", "Look inside ZIP, 7Z, RAR and ISO, open one file or change it.", "تصفح ZIP و7Z وRAR وISO، وافتح ملفًا منه أو عدّله.", ".zip .7z .rar .tar .gz .tgz .xz .bz2 .cab .iso" },
+        { "text", "Text files", "الملفات النصية", "Edit text, Markdown, HTML, JSON and XML in any encoding.", "تعديل النص وماركداون وHTML وJSON وXML بأي ترميز.", ".txt .md .markdown .html .htm .json .xml .log .ini .css .js .yml .yaml .srt" },
+        { "book", "Read a book", "قراءة كتاب", "EPUB books with contents and larger text.", "كتب EPUB مع الفهرس وتكبير النص.", ".epub" },
         { "automation", "Mo Automation", "أتمتة مو", "Several steps on many files with one press.", "عدة خطوات على ملفات كثيرة بضغطة واحدة.", "" },
         { "vault", "Mo Vault", "خزنة مو", "Keep private files encrypted on this PC.", "احفظ ملفاتك الخاصة مشفّرة على هذا الجهاز.", "" },
         { "drop", "Mo Drop", "مو دروب", "Send and receive files with a phone over Wi‑Fi.", "إرسال واستقبال الملفات مع الهاتف عبر الواي فاي.", "" },
@@ -125,7 +128,7 @@ internal sealed class ToolboxPage : ToolPage
         for (int i = 0; i < Pages.GetLength(0); i++) {
             string name = Pages[i, 0], kind = Pages[i, 5];
             if (!matches(Pages[i, 1] + " " + Pages[i, 2] + " " + Pages[i, 3] + " " + Pages[i, 4])) continue;
-            if (kind != "" && files.Count > 0 && files.Any(f => Path.GetExtension(f).ToLowerInvariant() != kind)) continue;
+            if (kind != "" && files.Count > 0 && files.Any(f => !kind.Split(' ').Contains(Path.GetExtension(f).ToLowerInvariant()))) continue;
             var card = new ToolCard(host, host.Arabic ? Pages[i, 2] : Pages[i, 1], host.Arabic ? Pages[i, 4] : Pages[i, 3], host.Accent, size) { Name = "page." + name };
             card.Click += delegate { host.ShowPage(name, files.ToArray()); };
             pages.Controls.Add(card);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -71,6 +72,38 @@ static class ToolsSmoke
     }
     static string Status(ToolPage page) { return String.Join(" | ", page.Controls.Cast<Control>().SelectMany(c => c.Controls.Cast<Control>()).OfType<Label>().Select(l => l.Text)); }
 
+    static void Put(ZipArchive zip, string name, string text) { using (var writer = new StreamWriter(zip.CreateEntry(name).Open())) writer.Write(text); }
+
+    static async Task CheckReaders(string pdf) {
+        string note = Path.Combine(work, "ملاحظات.md");
+        File.WriteAllText(note, "# تقرير الشهر\r\n\r\nنص **مهم**.\r\n");
+        Require(await shell.OpenDocument(note), "Markdown opens"); await Settle(shell.Current.Page);
+        var text = shell.Current.Page;
+        Get<TextBox>(text, "textEditor").AppendText("\r\n- بند جديد");
+        await Press(text, "textPreview"); await Settle(text); Shot("text-preview");
+        Require(Get<RichTextBox>(text, "textRich").Text.Contains("بند جديد"), "preview shows the edit");
+        await Press(text, "textSave");
+        Require(File.ReadAllText(note).EndsWith("- بند جديد") && File.Exists(note + ".previous") && !text.Dirty, "text saved with the earlier version beside it");
+        await Close();
+        string pack = Path.Combine(work, "حزمة.zip");
+        using (var zip = ZipFile.Open(pack, ZipArchiveMode.Create)) { zip.CreateEntryFromFile(note, "a/ملاحظات.md"); zip.CreateEntryFromFile(pdf, "report.pdf"); }
+        Require(await shell.OpenDocument(pack), "archive opens"); await Settle(shell.Current.Page);
+        var archive = (ArchivePage)shell.Current.Page;
+        var list = Get<ListView>(archive, "archiveFiles"); Require(list.Items.Count == 2, "archive lists its files"); Shot("archive");
+        list.Items.Cast<ListViewItem>().Single(i => (string)i.Tag == "report.pdf").Selected = true;
+        await archive.Peek(); await Task.Delay(500);
+        Require(shell.Current.PdfView != null, "a file inside the archive opens in a tab"); await Close(); await Close();
+        string book = Path.Combine(work, "حكاية.epub");
+        using (var zip = ZipFile.Open(book, ZipArchiveMode.Create)) {
+            Put(zip, "META-INF/container.xml", "<container xmlns='urn:oasis:names:tc:opendocument:xmlns:container'><rootfiles><rootfile full-path='O/p.opf'/></rootfiles></container>");
+            Put(zip, "O/p.opf", "<package xmlns='http://www.idpf.org/2007/opf' xmlns:dc='http://purl.org/dc/elements/1.1/'><metadata><dc:title>حكاية قصيرة</dc:title><dc:creator>كاتب</dc:creator></metadata><manifest><item id='a' href='a.xhtml' media-type='application/xhtml+xml'/><item id='b' href='b.xhtml' media-type='application/xhtml+xml'/></manifest><spine page-progression-direction='rtl'><itemref idref='a'/><itemref idref='b'/></spine></package>");
+            foreach (string part in new[] { "a", "b" }) Put(zip, "O/" + part + ".xhtml", "<html xmlns='http://www.w3.org/1999/xhtml'><body><h1>الفصل " + (part == "a" ? "الأول" : "الثاني") + "</h1><p>كان يا ما كان، في قديم الزمان، حكاية قصيرة للاختبار.</p></body></html>");
+        }
+        Require(await shell.OpenDocument(book), "book opens"); var reader = shell.Current.Page; await Settle(reader); await Settle(reader);
+        await Press(reader, "bookNext"); Shot("book");
+        Require(Get<RichTextBox>(reader, "bookText").Text.Contains("الفصل الثاني"), "second chapter shown"); await Close();
+    }
+
     static async Task CheckPrintedPages(string first, string second, string third) {
         Func<string, string> parse = text => { var pages = PageChoice.Parse(text, 9); return pages == null ? "refused" : String.Join(" ", pages); };
         Require(parse("3-7") == "2 3 4 5 6" && parse("2,5-7") == "1 4 5 6" && parse("٢، ٥-٧") == "1 4 5 6" && parse("4") == "3", "page ranges");
@@ -123,6 +156,7 @@ static class ToolsSmoke
         Require(File.Exists(await Tool("scan.searchable", null, picture)), "OCR made a searchable PDF");
 
         await CheckPrintedPages(made, pdf, Path.Combine(fixtures, "pdf", "bilingual.pdf"));
+        await CheckReaders(pdf);
         var edit = await Page("pdfedit", pdf);
         await Task.Delay(500); await Settle(edit); Shot("pdfedit-ar");
         await Press(edit, "pdf.rectangle");

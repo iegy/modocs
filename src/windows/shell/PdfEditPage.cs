@@ -155,16 +155,7 @@ internal sealed class PdfEditPage : ToolPage
         scroll.Resize += delegate { Center(); };
         split.Controls.Add(scroll, 1, 0);
         stack.Controls.Add(split);
-        Action fit = delegate {
-            if (split.IsDisposed) return;
-            int height = Math.Max(Px(220), body.ClientSize.Height - top.Height - kit.Height - body.Padding.Vertical - Px(24));
-            if (split.Height != height) { split.Height = height; stack.PerformLayout(); }
-        };
-        // The rows above wrap when the window narrows, so measure after each layout has settled.
-        EventHandler sized = delegate { if (IsHandleCreated) BeginInvoke(fit); };
-        body.SizeChanged += sized; top.SizeChanged += sized; kit.SizeChanged += sized;
-        split.Disposed += delegate { body.SizeChanged -= sized; };
-        fit(); sized(null, null);
+        FillHeight(stack, split, Center, top, kit);
         Center();
     }
 

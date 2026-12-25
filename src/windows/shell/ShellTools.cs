@@ -25,7 +25,10 @@ internal sealed partial class Shell : IToolHost
     Color IToolHost.Outline { get { return OutlineSurface; } }
     Color IToolHost.Selection { get { return highContrast ? SystemColors.Window : theme.Selection(dark); } }
     ToolClient IToolHost.Tools { get { return toolClient; } }
-    bool IToolHost.CanOpen(string path) { return DocumentTypes.Contains(Path.GetExtension(path).ToLowerInvariant()); }
+    bool IToolHost.CanOpen(string path) {
+        string kind = Path.GetExtension(path).ToLowerInvariant();
+        return DocumentTypes.Contains(kind) || TextPage.Kinds.Contains(kind) || ArchivePage.Kinds.Contains(kind) || kind == ".epub";
+    }
     async Task IToolHost.OpenFile(string path) { await OpenDocument(path); }
     void IToolHost.ShowPage(string name, string[] files) { ShowToolPage(name, files); }
     void IToolHost.Reveal(string path) {
@@ -64,6 +67,9 @@ internal sealed partial class Shell : IToolHost
             case "find": return new FindPage(this);
             case "automation": return new AutomationPage(this, files);
             case "pdfedit": return new PdfEditPage(this, files.FirstOrDefault());
+            case "text": return new TextPage(this, files.FirstOrDefault());
+            case "book": return new BookPage(this, files.FirstOrDefault());
+            case "archive": return new ArchivePage(this, files.FirstOrDefault());
             case "studio": return new TmoStudio(this, files);
             case "toolbox": return new ToolboxPage(this, files);
             default: return new ToolboxPage(this, files, name);
@@ -72,7 +78,7 @@ internal sealed partial class Shell : IToolHost
 
     internal DocumentTab ShowToolPage(string name, string[] files) {
         files = files ?? new string[0];
-        var open = name == "pdfedit" ? null : tabs.Pages.FirstOrDefault(t => t.Page != null && t.PageName == name);
+        var open = new[] { "pdfedit", "text", "book", "archive" }.Contains(name) ? null : tabs.Pages.FirstOrDefault(t => t.Page != null && t.PageName == name);
         if (open != null) {
             homeSelected = false;
             tabs.SelectPage(open);
@@ -108,12 +114,14 @@ internal sealed partial class Shell : IToolHost
         return true;
     }
 
-    // Files that have no editor still open somewhere useful: the tools that accept them.
+    // Text, books and archives have their own pages. Other pictures go to the tools that accept them.
     bool OfferTools(string path) {
         string kind = Path.GetExtension(path).ToLowerInvariant();
-        if (!new[] { ".zip", ".7z", ".rar", ".tar", ".gz", ".tgz", ".xz", ".bz2", ".cab", ".iso", ".md", ".markdown", ".html", ".htm", ".json", ".xml", ".log", ".ini",
-            ".webp", ".tif", ".tiff", ".bmp", ".gif" }.Contains(kind)) return false;
-        ShowToolPage("toolbox", new[] { path });
+        string page = ArchivePage.Kinds.Contains(kind) ? "archive" : TextPage.Kinds.Contains(kind) ? "text" : kind == ".epub" ? "book" :
+            new[] { ".webp", ".tif", ".tiff", ".bmp", ".gif" }.Contains(kind) ? "toolbox" : null;
+        if (page == null) return false;
+        Remember(path);
+        ShowToolPage(page, new[] { path });
         return true;
     }
 

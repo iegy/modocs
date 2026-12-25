@@ -136,6 +136,22 @@ internal abstract class ToolPage : Panel
         return row;
     }
 
+    // Gives one control all the height the rows above it leave free. The page itself does not scroll.
+    protected void FillHeight(TableLayoutPanel stack, Control main, Action after, params Control[] above) {
+        Action fit = delegate {
+            if (main.IsDisposed) return;
+            int height = Math.Max(Px(220), body.ClientSize.Height - above.Sum(c => c.Height + c.Margin.Vertical) - body.Padding.Vertical - Px(10));
+            if (main.Height != height) { main.Height = height; stack.PerformLayout(); }
+            if (after != null) after();
+        };
+        // The rows above wrap when the window narrows, so measure after each layout has settled.
+        EventHandler sized = delegate { if (IsHandleCreated) BeginInvoke(fit); };
+        body.SizeChanged += sized;
+        foreach (var row in above) row.SizeChanged += sized;
+        main.Disposed += delegate { body.SizeChanged -= sized; };
+        fit(); sized(null, null);
+    }
+
     protected Label Text(string text, float size = 0, bool bold = false, Color? color = null) {
         var label = new WrapLabel { Text = text, Dock = DockStyle.Top, Margin = new Padding(3, 3, 3, 3), UseMnemonic = false,
             ForeColor = color ?? host.Ink, TextAlign = ContentAlignment.MiddleLeft }; // Windows mirrors this for Arabic.
