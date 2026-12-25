@@ -1,0 +1,41 @@
+diff --git a/browser/src/canvas/sections/TextSelectionHandleSection.ts b/browser/src/canvas/sections/TextSelectionHandleSection.ts
+index e3f5e9f..e34c1a6 100644
+--- a/browser/src/canvas/sections/TextSelectionHandleSection.ts
++++ b/browser/src/canvas/sections/TextSelectionHandleSection.ts
+@@ -17,7 +17,28 @@ class TextSelectionHandle extends HTMLObjectSection {
+ 		super(sectionName, objectWidth, objectHeight, documentPosition, extraClass, showSection);
+ 	}
+ 
++	// MoDocs: the selection follows the finger instead of waiting for it to lift.
++	private dragging: boolean = false;
++	private lastSent: number = 0;
++
++	setPosition(x: number, y: number) {
++		// While the finger holds the handle, answers from the core must not pull it away.
++		if (!this.dragging) super.setPosition(x, y);
++	}
++
++	private select(point: cool.SimplePoint) {
++		const type = this.name === 'selection_start_handle' ? 'start' : 'end';
++		const x = this.position[0] + point.pX + (type === 'start' ? 30 / app.dpiScale : 0);
++		const y = this.position[1] + point.pY;
++		app.map._docLayer._postSelectTextEvent(type, Math.round(x * app.pixelsToTwips), Math.round(y * app.pixelsToTwips));
++	}
++
+ 	onDrag(point: cool.SimplePoint) {
++		this.dragging = true;
++		if (Date.now() - this.lastSent > 90 && !app.map._docLayer.isCalc()) {
++			this.lastSent = Date.now();
++			this.select(point);
++		}
+ 		const candidateX = Math.round((this.myTopLeft[0] + point.pX) / app.dpiScale);
+ 		const candidateY = Math.round((this.myTopLeft[1] + point.pY) / app.dpiScale);
+ 
+@@ -42,6 +63,7 @@ class TextSelectionHandle extends HTMLObjectSection {
+ 	}
+ 
+ 	onDragEnd(point: cool.SimplePoint) {
++		this.dragging = false;
+ 		let x = this.position[0] + point.pX;
+ 		const y = this.position[1] + point.pY;
+ 		this.setPosition(x, y);

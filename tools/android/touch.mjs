@@ -59,5 +59,14 @@ for (const [name, gesture] of [
   await clear(); const before = await selected(); await js(`modocsSeen.length = 0`); await gesture(); await wait(2500);
   const after = await selected(); shot(name); say(before === false && after === true, `${name} selects a word (before ${before}, after ${after})`); console.log('events', await js(`modocsSeen.join(' ')`));
 }
+// Dragging: the end of a selection, then the picture.
+const drag = async (a, b, steps = 14) => { await touch('touchStart', ...a); await wait(120); for (let i = 1; i <= steps; i++) { await touch('touchMove', a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps); await wait(30); } };
+const place = q => js(`(e => { const r = e?.getBoundingClientRect(); return r?.width ? [r.x + r.width / 2, r.y + r.height / 2] : null; })(document.querySelector('${q}'))`);
+const width = () => js(`(a => { const s = TextSelections.getStartRectangle(), e = TextSelections.getEndRectangle(); return [s?.x1, s?.y1, e?.x1, e?.y1]; })()`);
+await clear(); await tap(x, y, 900); await wait(2000); const end = await place('.text-selection-handle-end'), was = await width(); console.log('handle', end, was);
+if (end) { await drag(end, [end[0] + 110, end[1] - 4]); shot('handle-moving'); console.log('while moving', await width()); await touch('touchEnd'); await wait(2000); const now = await width(); shot('handle-moved'); say(String(was) !== String(now), `pulling the end handle selects more (${was} -> ${now})`); }
+await clear(); const c = JSON.parse(await state()).canvas, picture = [c[0] + 160, c[1] + 270]; await tap(...picture); await wait(2500); shot('picture');
+const frame = () => js(`(r => r ? [Math.round(r.pX1), Math.round(r.pY1), Math.round(r.pWidth)] : null)(app.definitions.graphicSelection.rectangle)`); const first = await frame(); console.log('picture at', first);
+if (first) { await drag(picture, [picture[0] + 70, picture[1] + 60]); shot('picture-moving'); await touch('touchEnd'); await wait(2500); const then = await frame(); shot('picture-moved'); say(then && String(then) !== String(first), `a picture moves with the finger (${first} -> ${then})`); }
 if (errors.length) console.log('page errors', errors.slice(0, 5));
 ws.close(); process.exit(failed ? 1 : 0);
