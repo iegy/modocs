@@ -74,7 +74,11 @@ var brandCloudProviders = [];
 		// The bar steps aside while a handle is pulled, and returns where the selection ends up.
 		document.addEventListener('touchmove', function () { if (bar) bar.classList.add('away'); }, { passive: true, capture: true });
 		document.addEventListener('touchend', function () { if (bar) setTimeout(function () { place(); bar.classList.remove('away'); }, 300); }, { passive: true, capture: true });
-		if (window.mode.isSmallScreenDevice() && map._docLayer.isWriter()) fit(map);
+		if (window.mode.isSmallScreenDevice() && map._docLayer.isWriter()) {
+			fit(map);
+			// Starting to edit puts the zoom back, and the keyboard changes the space.
+			window.app.events.on('updatepermission', function (e) { if (e.detail.perm === 'edit') setTimeout(function () { fit(map); }, 900); });
+		}
 	}
 	ready();
 })();

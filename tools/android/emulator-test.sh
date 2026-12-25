@@ -47,7 +47,7 @@ for kind in docx xlsx pptx; do
   echo "$kind is content://media/external/file/$id"
   sh_ am start -W -n "$package/org.libreoffice.androidlib.LOActivity" -a android.intent.action.VIEW -d "content://media/external/file/$id" -t "${types[$kind]}" --grant-read-uri-permission --grant-write-uri-permission | grep -E "Status|Error"
   sleep 8
-  sh_ pidof "$package" > /dev/null && say ok "$kind stays open" || say FAIL "$kind stays open"
+  sh_ pidof "$package:editor" > /dev/null && say ok "$kind stays open" || say FAIL "$kind stays open"
   timeout 300 node "$repo/tools/android/touch.mjs" "$adb" "$package" "$kind" "$evidence" || failed=1
 done
 "$adb" logcat -d > "$evidence/logcat.txt"
