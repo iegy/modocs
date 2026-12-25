@@ -522,6 +522,20 @@ class Editor:
     def service(self, name):
         return self.context.ServiceManager.createInstanceWithContext(name, self.context)
 
+    def arabic_by_default(self, wanted):
+        """Read right-to-left text without a stated language as Arabic instead of Hindi, so it is not marked as misspelled.
+
+        Not for spreadsheets: loading the Arabic dictionary keeps the engine busy after the sheet's view exists.
+        Calc then runs a half-second timer before the sheet is active and crashes (ScInputHandler::DelayTimer, 26.8.3).
+        """
+        provider = self.service("com.sun.star.configuration.ConfigurationProvider")
+        config = provider.createInstanceWithArguments("com.sun.star.configuration.ConfigurationUpdateAccess",
+                                                      (prop("nodepath", "/org.openoffice.Office.Linguistic/General"),))
+        value = "ar-EG" if wanted else ""
+        if config.DefaultLocale_CTL != value:
+            config.DefaultLocale_CTL = value
+            config.commitChanges()
+
     def open(self, req):
         opened = time.monotonic()
         tab = req["tab"]
@@ -581,6 +595,7 @@ class Editor:
                 options += (prop("FilterName", FORMATS[ext]), prop("FilterOptions", "UTF8"),)
             elif ext in (".xls", ".ods", ".odt", ".rtf", ".doc", ".odp", ".ppt") and req.get("path"):
                 options += (prop("FilterName", FORMATS[ext]),)
+            self.arabic_by_default(ext not in (".xlsx", ".xls", ".ods"))
             load_start = time.monotonic()
             doc = frame.loadComponentFromURL(url, "_self", 0, options)
             prepare_start = time.monotonic()

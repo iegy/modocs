@@ -13,13 +13,11 @@ def copy_bundled_extensions(source, destination):
 
 # Starting values of a private profile. MoDocs refuses files with macros, so the engine's macro notice
 # only alarmed people whose files have none. Its own campaign notices do not belong in this window.
-# Arabic text without a stated language was treated as Hindi and marked as misspelled.
 SETTINGS = (
     ("/org.openoffice.Office.UI.Infobar/Enabled", "MacrosDisabled", "false"),
     ("/org.openoffice.Office.UI.Infobar/Enabled", "Donate", "false"),
     ("/org.openoffice.Office.UI.Infobar/Enabled", "GetInvolved", "false"),
     ("/org.openoffice.Office.UI.Infobar/Enabled", "WhatsNew", "false"),
-    ("/org.openoffice.Office.Linguistic/General", "DefaultLocale_CTL", "ar-EG"),
 )
 
 

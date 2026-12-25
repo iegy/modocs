@@ -14,14 +14,15 @@ if ($TemplateOnly) {
     $start.Environment['UNO_PATH'] = $program
     $start.Environment['URE_BOOTSTRAP'] = "vnd.sun.star.pathname:$(Join-Path $program 'fundamental.ini')"
     $start.Environment['PATH'] = "$program;$env:PATH"
-    foreach ($arg in '-B','-s',"$PSScriptRoot/frame_close_test.py",(Join-Path $App 'controller')) {
-        $start.ArgumentList.Add($arg)
+    foreach ($check in 'frame_close_test.py', 'arabic_default_test.py') {
+        $start.ArgumentList.Clear()
+        foreach ($arg in '-B','-s',"$PSScriptRoot/$check",(Join-Path $App 'controller'),$program) { $start.ArgumentList.Add($arg) }
+        $guards = [Diagnostics.Process]::Start($start)
+        try {
+            if (!$guards.WaitForExit(90000)) { $guards.Kill($true); throw "$check timed out" }
+            if ($guards.ExitCode -ne 0) { throw "$check failed ($($guards.ExitCode))" }
+        } finally { $guards.Dispose() }
     }
-    $guards = [Diagnostics.Process]::Start($start)
-    try {
-        if (!$guards.WaitForExit(30000)) { $guards.Kill($true); throw 'Frame close guard tests timed out' }
-        if ($guards.ExitCode -ne 0) { throw "Frame close guard tests failed ($($guards.ExitCode))" }
-    } finally { $guards.Dispose() }
 }
 $runner = Join-Path $App 'MoDocs.GuiSmoke.exe'
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
