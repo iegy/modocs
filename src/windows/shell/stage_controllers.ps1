@@ -28,9 +28,6 @@ try {
     & $python -B -s "$PSScriptRoot/stage_writer_arabic.py" $arabicRegistry
     Write-Host "Localized Arabic Office registry SHA-256 $((Get-FileHash -LiteralPath $arabicRegistry).Hash)"
     & $python -B -s "$PSScriptRoot/stage_office_cache.py" $program (Join-Path $controller 'office-cache')
-    # Help pages of the dictionaries. MoDocs does not show them, and their names are too long for the folder
-    # of a Store package or a deep folder: Windows stops at 260 characters.
-    Get-ChildItem (Join-Path $controller 'office-cache') -Recurse -File -Filter *.xhp | Remove-Item
     foreach ($file in $files) {
         & $python -B -s -c 'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[1]+"c", dfile=sys.argv[2], doraise=True)' $file.FullName $file.Name
         if (!(Test-Path -LiteralPath ($file.FullName + 'c'))) { throw 'Missing compiled controller' }
