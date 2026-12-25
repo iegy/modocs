@@ -207,8 +207,8 @@ internal static class WorkspaceSmoke
             Require(card.CanSelect && card.AccessibilityObject.Name == card.Text &&
                 card.AccessibilityObject.Role == AccessibleRole.PushButton, "Keyboard-accessible template button " + card.Text);
         var editors=Children(shell).OfType<DashboardButton>().Where(card=>card.Visible && !(card is TemplateButton)).ToArray();
-        Require(editors.Length==6 && editors.All(card=>card.CanSelect && card.AccessibilityObject.Name==card.Text),
-            "Dashboard exposes six real editor routes with keyboard-accessible names");
+        Require(editors.Length==7 && editors.All(card=>card.CanSelect && card.AccessibilityObject.Name==card.Text),
+            "Dashboard exposes seven real editor routes with keyboard-accessible names");
         Require(Item(shell, arabic ? "بحث عن أداة" : "Find a tool").AccessibilityObject.Name.Length > 0, "Accessible command finder");
     }
 
@@ -1375,11 +1375,20 @@ internal static class WorkspaceSmoke
         },"The actual file name field owns the keyboard");
         picture=Path.GetFullPath(picture);
         Require(File.Exists(picture),"The synthetic PNG exists at the full local path");
-        Key(Keys.A,true);
-        await NativeKeyboard.TypeText(picture,10);
-        var filenameText=new System.Text.StringBuilder(picture.Length+16);
-        GetWindowText(filename,filenameText,filenameText.Capacity);
-        Require(filenameText.ToString()==picture,"The native picker contains the full typed PNG path");
+        // The field's own suggestions can lag behind fast typing on a busy runner. Read it until it settles, then retype.
+        string typed=null;
+        for(int attempt=0;attempt<4 && typed!=picture;attempt++) {
+            Key(Keys.A,true);
+            await NativeKeyboard.TypeText(picture,10+attempt*15);
+            for(int wait=0;wait<20 && typed!=picture;wait++) {
+                await Task.Delay(100);
+                var filenameText=new System.Text.StringBuilder(1024);
+                GetWindowText(filename,filenameText,filenameText.Capacity);
+                typed=filenameText.ToString();
+            }
+            if(typed!=picture) Console.WriteLine("Picker held \""+typed+"\" instead of \""+picture+"\" on attempt "+(attempt+1));
+        }
+        Require(typed==picture,"The native picker contains the full typed PNG path");
         Capture(shell,evidence,capture+"-picker-ready");
         var open=GetDlgItem(picker,1);
         WindowRect button=default(WindowRect);
