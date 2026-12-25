@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        settings: [neither, no-file, infobar, locale, after, before]
+        settings: [final-a, final-b, final-c]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -69,7 +69,12 @@ jobs:
           $key = "HKLM:/SOFTWARE/Microsoft/Windows/Windows Error Reporting/LocalDumps/soffice.bin"
           New-Item $key -Force | Out-Null
           Set-ItemProperty $key DumpFolder $dumps.FullName; Set-ItemProperty $key DumpType 2 -Type DWord
-          foreach ($n in 1..6) {
+          $env:PATH = "$program;$path"; $env:PYTHONHOME = $core; $env:PYTHONPATH = $program; $env:UNO_PATH = $program
+          $env:URE_BOOTSTRAP = "vnd.sun.star.pathname:$(Join-Path $program 'fundamental.ini')"
+          & "$core/bin/python.exe" -B -s src/windows/shell/test/workspace/arabic_default_test.py $controller $program
+          "LOCALE $LASTEXITCODE"
+          $env:PATH = $path; Remove-Item Env:PYTHONHOME, Env:PYTHONPATH, Env:UNO_PATH, Env:URE_BOOTSTRAP
+          foreach ($n in 1..8) {
             $folder = "$env:RUNNER_TEMP/evidence/$n"; $clock = [Diagnostics.Stopwatch]::StartNew(); $result = 'PASS'
             try { ./src/windows/shell/test/workspace/run.ps1 -App $app -Evidence $folder -SheetsOnly *> "$env:RUNNER_TEMP/out.txt" } catch { $result = "FAIL $_" }
             $why = Select-String -Path "$folder/sheets-error.log" -Pattern 'Exception:' -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Line
