@@ -9,7 +9,7 @@ from worker import contain_process_tree  # noqa: E402
 
 contain_process_tree()
 with TemporaryDirectory(prefix="modocs-locale-", ignore_cleanup_errors=True) as folder:
-    program = Path(sys.argv[2]).resolve()
+    program = Path(sys.argv[1]).resolve().parent / "runtime" / "program"
     engine = Editor(program, Path(folder).resolve())
 
     def language(url, wanted):

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap6="http://schemas.microsoft.com/appx/manifest/uap/windows10/6"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-         IgnorableNamespaces="uap rescap">
+         IgnorableNamespaces="uap uap6 rescap">
   <Identity Name="@IDENTITY_NAME@" Publisher="@PUBLISHER@" Version="@VERSION@" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>MoDocs</DisplayName>
@@ -60,6 +61,15 @@
       </Extensions>
     </Application>
   </Applications>
+  <Extensions>
+    <!-- Windows does not look in PATH for the libraries of a packaged program. The engine's Python needs these. -->
+    <uap6:Extension Category="windows.loaderSearchPathOverride">
+      <uap6:LoaderSearchPathOverride>
+        <uap6:LoaderSearchPathEntry FolderPath="" />
+        <uap6:LoaderSearchPathEntry FolderPath="runtime\program" />
+      </uap6:LoaderSearchPathOverride>
+    </uap6:Extension>
+  </Extensions>
   <Capabilities>
     <!-- runFullTrust is required for a desktop (Win32) engine; certification justification goes in the Store Kit. -->
     <rescap:Capability Name="runFullTrust" />
