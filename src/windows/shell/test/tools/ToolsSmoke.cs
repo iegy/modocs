@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 // Drives the packaged application's own tool pages with real files and saves what a person would see.
-static class ToolsSmoke
+static partial class ToolsSmoke
 {
     static string evidence, work;
     static Shell shell;
@@ -228,13 +228,14 @@ static class ToolsSmoke
     [STAThread] static int Main(string[] args) {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        evidence = args[1]; work = Path.Combine(Path.GetTempPath(), "modocs-smoke-" + Process.GetCurrentProcess().Id);
+        evidence = Path.GetFullPath(args[1]); work = Path.Combine(Path.GetTempPath(), "modocs-smoke-" + Process.GetCurrentProcess().Id);
         Directory.CreateDirectory(evidence); Directory.CreateDirectory(work);
-        WorkspaceSettings.Write("Language", "ar"); WorkspaceSettings.Write("Theme", "light"); WorkspaceSettings.Write("ThemePalette", args.Length > 2 ? args[2] : "ocean");
+        string scenario = args.Length > 2 ? args[2] : "pages";
+        WorkspaceSettings.Write("Language", args.Length > 3 ? args[3] : "ar"); WorkspaceSettings.Write("Theme", args.Length > 5 ? args[5] : "light"); WorkspaceSettings.Write("ThemePalette", args.Length > 4 ? args[4] : "ocean");
         int result = 1;
         shell = new Shell();
         shell.Shown += async delegate {
-            try { await Run(args[0]); result = 0; Console.WriteLine("ALL PASSED"); }
+            try { if (scenario == "signature") await Signature(args[0]); else await Run(args[0]); result = 0; Console.WriteLine("ALL PASSED"); }
             catch (Exception ex) { Console.WriteLine(ex); Shot("failure"); Environment.Exit(1); }
             shell.Close();
         };
