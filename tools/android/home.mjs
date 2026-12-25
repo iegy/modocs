@@ -53,17 +53,20 @@ const tools = await js(`(async () => {
   await go('versions', async () => { const path = '/docs/test/ملف.pdf'; await E.putAt(path, new TextEncoder().encode('%PDF-1.4 نسخة')); await E.api('versions.add', { path }); const r = await E.api('versions.list', { path }); if (!r.items.length) throw new Error('none'); });
   return JSON.stringify(out); })()`);
 try { for (const [good, name, time, note] of JSON.parse(tools)) say(good, `${name} in ${time} ms ${good ? '' : note}`); } catch { say(false, 'the tools run: ' + tools); }
-// Mo Drop: the phone opens a room; a guest, here the emulator's own curl, joins it over the network address, takes a file and leaves one.
-if (/curl/.test(run('shell', 'which curl || true'))) {
-  await js(`location.hash = '#home'`); await wait(800); await tap('[data-go=drop]'); await tap('[data-action=start]'); const code = await middle('[data-code]'); await wait(800); shot('drop'); say(code, 'a Mo Drop room opens');
-  const [url, pin] = JSON.parse(await js(`JSON.stringify([document.querySelector('[data-url]').dataset.url, document.querySelector('[data-pin]').dataset.pin])`));
-  const curl = text => run('shell', `cd /data/local/tmp && curl -sk -m 20 -b jar -c jar -w ' %{http_code}' ${text}`).trim();
-  say(/ 401$/.test(curl(`${url}state`)), 'a stranger sees nothing'); say(/ 200$/.test(curl(`-X POST --data '{"proof":"${pin}"}' ${url}pair`)), 'the number lets a guest ask');
-  say(/ 403$/.test(curl(`${url}state`)), 'the guest waits for the person'); await tap('[data-action=allow]'); await wait(1500); say(/ 200$/.test(curl(`${url}state`)), 'the guest is let in');
-  const sent = 'Mo Drop on Android', sum = (await import('node:crypto')).createHash('sha256').update(sent).digest('hex'), begun = curl(`-X POST --data '{"name":"from-guest.txt","size":${sent.length}}' ${url}begin`);
-  const id = begun.match(/"id":\s*"([0-9a-f]+)"/)?.[1]; const kept = curl(`-X PUT -H 'X-SHA256: ${sum}' --data '${sent}' '${url}up/${id}?offset=0'`);
-  say(kept.includes(sum), 'a file arrives and matches'); await middle('[data-received]'); shot('drop-live'); say(run('shell', "cat '/sdcard/Download/MoDocs/Mo Drop/from-guest.txt'") === sent, 'it is in Downloads');
-  await tap('[data-action=stop]'); await js(`document.querySelector('.sheet .main:last-child').click()`); await wait(1500); let shut = false; try { curl(`${url}`); } catch { shut = true; } say(shut, 'the room is closed'); run('shell', 'rm -f /data/local/tmp/jar');
+// Mo Drop: the phone opens a room. The guest is this computer: the emulator leads one of its ports to the phone's own network address.
+await js(`location.hash = '#home'`); await wait(800); await tap('[data-go=drop]'); await middle('[data-action=start]');
+await js(`[...document.querySelectorAll('.chips button')].find(b => b.textContent === '10.0.2.15')?.click()`); await tap('[data-action=start]'); const code = await middle('[data-code]'); await wait(800); shot('drop'); say(code, 'a Mo Drop room opens');
+if (code) {
+  const [url, pin] = JSON.parse(await js(`JSON.stringify([document.querySelector('[data-url]').dataset.url, document.querySelector('[data-pin]').dataset.pin])`)), port = new URL(url).port; let cookie = '';
+  console.log(url, run('emu', 'redir', 'add', `tcp:9555:${port}`).trim());
+  const { request } = await import('node:https'), { createHash } = await import('node:crypto'), sha = x => createHash('sha256').update(x).digest('hex');
+  const guest = (method, path, body, headers = {}) => new Promise(done => { const r = request({ host: '127.0.0.1', port: 9555, method, path, rejectUnauthorized: false, agent: false, timeout: 20000, headers: { Host: new URL(url).host, Cookie: cookie, ...(body ? { 'Content-Length': Buffer.byteLength(body) } : {}), ...headers } }, a => { const parts = []; a.on('data', d => parts.push(d)); a.on('end', () => { cookie = a.headers['set-cookie']?.[0].split(';')[0] ?? cookie; done([a.statusCode, Buffer.concat(parts).toString()]); }); }); r.on('timeout', () => r.destroy()); r.on('error', e => done([0, e.message])); r.end(body); });
+  const page = await guest('GET', '/'); say(page[0] === 200 && page[1].includes('drop.js'), `the guest's page loads (${page[0]} ${page[0] ? '' : page[1]})`);
+  say((await guest('GET', '/state'))[0] === 401, 'a stranger sees nothing'); say((await guest('POST', '/pair', JSON.stringify({ proof: pin })))[0] === 200, 'the number lets a guest ask');
+  say((await guest('GET', '/state'))[0] === 403, 'the guest waits for the person'); await tap('[data-action=allow]'); await wait(1500); say((await guest('GET', '/state'))[0] === 200, 'the guest is let in');
+  const sent = 'Mo Drop على أندرويد', begun = JSON.parse((await guest('POST', '/begin', JSON.stringify({ name: 'from-guest.txt', size: Buffer.byteLength(sent) })))[1]), put = await guest('PUT', `/up/${begun.id}?offset=0`, sent, { 'X-SHA256': sha(sent) });
+  say(put[1].includes(sha(sent)), 'a file arrives and matches'); await middle('[data-received]'); shot('drop-live'); say(run('shell', "cat '/sdcard/Download/MoDocs/Mo Drop/from-guest.txt'") === sent, 'it is in Downloads');
+  await tap('[data-action=stop]'); await js(`document.querySelector('.sheet .main:last-child').click()`); await wait(1500); say((await guest('GET', '/'))[0] === 0, 'the room is closed'); run('emu', 'redir', 'del', 'tcp:9555');
 }
 // TMO Studio: a document is written, laid out and saved.
 await js(`location.hash = '#studio'`); const inside = `document.querySelector('[data-studio]').contentWindow`; let ready = false;
