@@ -1,7 +1,7 @@
 // Uses the MoDocs home screen and tools on the emulator with real touches.
 // Usage: node home.mjs ADB PACKAGE EVIDENCE   (a PDF was just opened with the application)
 import { execFileSync } from 'node:child_process';
-import { writeFileSync, appendFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 const [adb, pack, evidence] = process.argv.slice(2);
 const run = (...a) => execFileSync(adb, a, { timeout: 30000 }).toString(), wait = ms => new Promise(done => setTimeout(done, ms));
 let failed = false;
@@ -81,7 +81,10 @@ await wait(2500); await js(`(() => { const d = ${inside}.document, box = d.getEl
 await wait(3500); shot('studio'); await js(`${inside}.document.getElementById('saveBtn').click()`); await wait(3000);
 const studio = run('shell', 'ls -la /sdcard/Download/MoDocs').split('\n').filter(l => /\.tmo$/.test(l.trim())); console.log(studio.join(' ')); say(ready && studio.length > 0, 'TMO Studio writes and saves a document');
 // Word to PDF: the application leaves this page for its document engine and comes back with the file.
-const converted = await js(`(async () => { const { host } = await import('./host.js'); const r = await (await fetch('./index.html')).ok; const made = await host.convert(${JSON.stringify(process.env.WORD_URI ?? '')}, 'pdf', 'محضر.pdf'); const b = await made.bytes(); return made.name + ' ' + b.length + ' ' + String.fromCharCode(...b.slice(0, 5)); })()`);
+const word = readFileSync(new URL('../../tests/fixtures/windows-engine/writer.docx', import.meta.url)).toString('base64');
+const converted = await js(`(async () => { const { host } = await import('./host.js'); const file = await host.save('كلمة.docx', Uint8Array.from(atob('${word}'), c => c.charCodeAt(0))); const made = await host.convert(file.uri, 'pdf', 'محضر.pdf'); const b = await made.bytes(); return made.name + ' ' + b.length + ' ' + String.fromCharCode(...b.slice(0, 5)); })()`);
 say(/%PDF-/.test(converted), `a Word file becomes a PDF (${converted})`); shot('converted');
+const lost = await js(`(async () => { const { host } = await import('./host.js'); try { await host.convert('content://media/external/file/999999', 'pdf', 'x.pdf'); return 'converted'; } catch (e) { return 'told ' + e.message; } })()`);
+say(/^told/.test(lost), `a file out of reach is a message, not a crash (${lost})`);
 if (problems.length) console.log('problems', problems.slice(0, 8));
 ws.close(); process.exit(failed ? 1 : 0);

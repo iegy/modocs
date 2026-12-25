@@ -521,7 +521,10 @@ public class HomeActivity extends AppCompatActivity {
         File target = new File(folder, name.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", "_"));
         Intent intent = new Intent(Intent.ACTION_VIEW, uri).setClass(this, LOActivity.class).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 .putExtra(LOActivity.CONVERT_TO, format).putExtra(LOActivity.CONVERT_FILE, target.getPath());
-        runOnUiThread(() -> { converting = id; converted = target; left = false; startActivity(intent); });
+        runOnUiThread(() -> {
+            // A file chosen long ago can be out of reach by now. That is an answer, not a crash.
+            try { startActivity(intent); converting = id; converted = target; left = false; } catch (SecurityException e) { reply(id, null, "convert: no access"); }
+        });
     }
 
     @Override

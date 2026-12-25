@@ -33,7 +33,7 @@ sh_ am start -W -n "$package/net.iegy.modocs.HomeActivity" -a android.intent.act
 timeout 60 "$adb" push "$repo/tests/fixtures/windows-engine/writer.docx" /sdcard/Download/word.docx > /dev/null
 sh_ content call --uri content://media/external/file --method scan_file --arg /storage/emulated/0/Download/word.docx > /dev/null; sleep 2
 word=$(sh_ content query --uri content://media/external/file --projection _id --where "\"_display_name='word.docx'\"" | grep -oE '_id=[0-9]+' | tail -1 | cut -d= -f2)
-WORD_URI="content://media/external/file/$word" timeout 600 node "$repo/tools/android/home.mjs" "$adb" "$package" "$evidence" || failed=1
+timeout 600 node "$repo/tools/android/home.mjs" "$adb" "$package" "$evidence" || failed=1
 mkdir -p "$evidence/results"; timeout 60 "$adb" pull /sdcard/Download/MoDocs "$evidence/results/" > /dev/null 2>&1
 declare -A types=([docx]=application/vnd.openxmlformats-officedocument.wordprocessingml.document [xlsx]=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet [pptx]=application/vnd.openxmlformats-officedocument.presentationml.presentation)
 declare -A files=([docx]=windows-engine/writer.docx [xlsx]=windows-engine/calc.xlsx [pptx]=windows-engine/impress.pptx)
@@ -64,6 +64,6 @@ if [ -n "$at" ]; then
   sh_ ls /sdcard/Documents/MoDocs | grep -q docx && sh_ pidof "$package:editor" > /dev/null && say ok "a borrowed document is copied and opened" || say FAIL "a borrowed document is copied and opened"
 else say FAIL "a copy is offered for a borrowed document"; fi
 "$adb" logcat -d > "$evidence/logcat.txt"
-grep -E "FATAL|Fatal signal|AndroidRuntime: " "$evidence/logcat.txt" | head -20
+if grep -q "FATAL EXCEPTION\|Fatal signal.*modocs" "$evidence/logcat.txt"; then say FAIL "nothing crashed"; grep -A12 "FATAL EXCEPTION\|Fatal signal" "$evidence/logcat.txt" | head -40; else say ok "nothing crashed"; fi
 timeout 20 "$adb" emu kill > /dev/null 2>&1
 exit $failed
