@@ -97,7 +97,19 @@ export function toolScreen(tool, given = []) {
   show([head(own(tool)), el('p.hint', { style: 'margin:-6px 4px 14px' }, t(tool.hint_ar, tool.hint_en)), list, hint, pick, body, el('div.go', {}, go)]); draw(); engine.start().catch(() => { });
 }
 
+// The application opens each document in its engine, one after the other, and comes back here with the new files.
+async function convert(tool, files, values) {
+  const format = tool.key === 'convert.office_pdf' ? 'pdf' : values.format, made = [], failed = [];
+  for (const file of files) {
+    const name = file.name.replace(/\.[^.]+$/, '') + '.' + format;
+    try { const bytes = await (await host.convert(file.uri, format, name)).bytes(); made.push({ name, ...await host.save(name, bytes), size: bytes.length }); }
+    catch (error) { console.error(error); failed.push({ ar: `تعذر تحويل ${file.name}.`, en: `${file.name} could not be converted.` }); }
+  }
+  finish({ title: made.length ? t('تم', 'Done') : t('لم يكتمل', 'Not finished'), saved: made, failed });
+}
+
 async function work(tool, files, values) {
+  if (engine.byApplication(tool.key)) return convert(tool, files, values);
   const paths = [], extra = [], params = { ...values };
   try {
     const records = await busy(own(tool), async () => {

@@ -81,10 +81,11 @@ asyncio.run = finish
 os.environ["LOCALAPPDATA"] = "/keep"  # where the vault and the earlier versions live
 HOME = Path("/work")
 SESSION = HOME / "session"
+# The two Office conversions are described here and done by the application's document engine.
 # These need an engine that is not in the phone application yet, so the screen does not offer them.
-ABSENT = ("convert.office_pdf", "convert.office", "convert.pdf_word", "convert.pdf_excel", "convert.to_tmo", "convert.tmo_pdf",
+ABSENT = ("convert.pdf_word", "convert.pdf_excel", "convert.to_tmo", "convert.tmo_pdf",
           "convert.tmo_word", "protect.tmo_lock", "file.backup")
-MODULES = ("tool_pdf", "tool_pdf_edit", "tool_redact", "tool_text", "tool_image", "tool_scan", "tool_protect", "tool_rescue", "tool_files",
+MODULES = ("tool_pdf", "tool_pdf_edit", "tool_redact", "tool_text", "tool_image", "tool_scan", "tool_protect", "tool_rescue", "tool_office", "tool_files",
            "tool_archive", "tool_vault", "automation")
 tell = None  # set by the page: tell(fraction, note)
 

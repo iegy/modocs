@@ -1,5 +1,7 @@
 // Calls into the worker that holds the tools.
+import { host } from './host.js';
 import { lang } from './ui.js';
+export const byApplication = key => key === 'convert.office_pdf' || key === 'convert.office';
 let worker, next = 0, open, ready;
 const watchers = new Set();
 export const watch = f => { watchers.add(f); return () => watchers.delete(f); };
@@ -12,7 +14,8 @@ function begin() {
     data.failure ? fail?.(new Error(data.failure)) : done?.(data.value);
   };
   worker.onerror = event => { for (const { fail } of open.values()) fail(new Error(event.message ?? 'worker')); open.clear(); ready = null; };
-  ready = send('ready');
+  // A plain browser has no document engine for these two.
+  ready = send('ready').then(m => ({ ...m, tools: m.tools.filter(x => host.native || !byApplication(x.key)) }));
 }
 const send = (action, extra, transfer = []) => new Promise((done, fail) => { const id = ++next; open.set(id, { done, fail }); worker.postMessage({ id, action, ...extra }, transfer); });
 export const start = () => { if (!ready) begin(); return ready; };

@@ -37,6 +37,7 @@ export const host = {
     return incoming(await ask('saveEnd', { ticket }));
   },
   open: uri => native ? ask('open', { uri }) : Promise.reject(new Error('browser')),
+  convert: async (uri, format, name) => incoming(await ask('convert', { uri, format, name })),
   share: uris => native ? ask('share', { uris }) : Promise.reject(new Error('browser')),
   create: (kind, name) => native ? ask('create', { kind, name }) : Promise.reject(new Error('browser')),
   recent: async () => native ? (await ask('recent')).map(incoming) : [],

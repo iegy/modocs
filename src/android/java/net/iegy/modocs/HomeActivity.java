@@ -83,7 +83,9 @@ public class HomeActivity extends AppCompatActivity {
     private WebView web;
     private FrameLayout root;
     private int picking = -1, tickets;
-    private boolean remember;
+    private boolean remember, left;
+    private int converting = -1;
+    private File converted;
     private Uri photo;
     private CountDownLatch storage;
 
@@ -163,6 +165,7 @@ public class HomeActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        finishConversion();
         web.evaluateJavascript("window.phoneShown && phoneShown()", null);
     }
 
@@ -217,6 +220,7 @@ public class HomeActivity extends AppCompatActivity {
                 case "savePart": savings.get(args.getInt("ticket")).stream.write(Base64.decode(args.getString("data"), Base64.DEFAULT)); return true;
                 case "saveEnd": return saveEnd(args.getInt("ticket"));
                 case "open": open(Uri.parse(args.getString("uri"))); return true;
+                case "convert": convert(id, Uri.parse(args.getString("uri")), args.getString("format"), args.getString("name")); return this;
                 case "share": share(args.getJSONArray("uris")); return true;
                 case "create": return create(args.getString("kind"), args.getString("name"));
                 case "recent": return recent();
@@ -409,6 +413,36 @@ public class HomeActivity extends AppCompatActivity {
         Intent intent = new Intent(office ? Intent.ACTION_EDIT : Intent.ACTION_VIEW).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         if (office) { intent.setData(uri).setClass(this, LOActivity.class); keep(uri.toString(), name); } else intent.setDataAndType(uri, type(name));
         startActivity(intent);
+    }
+
+    /** The document engine opens the file, writes the new kind and closes. Its answer is the file itself. */
+    private void convert(int id, Uri uri, String format, String name) throws IOException {
+        if (!format.matches("[a-z]{3,4}")) throw new IllegalArgumentException(format);
+        File folder = new File(getCacheDir(), "converted/" + System.nanoTime());
+        if (!folder.mkdirs()) throw new IOException("No place for the new file");
+        File target = new File(folder, name.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", "_"));
+        Intent intent = new Intent(Intent.ACTION_VIEW, uri).setClass(this, LOActivity.class).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .putExtra(LOActivity.CONVERT_TO, format).putExtra(LOActivity.CONVERT_FILE, target.getPath());
+        runOnUiThread(() -> { converting = id; converted = target; left = false; startActivity(intent); });
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        left = true;
+    }
+
+    private void finishConversion() {
+        if (converting < 0 || !left) return;
+        final int id = converting;
+        final File file = converted;
+        converting = -1;
+        work.execute(() -> {
+            try {
+                if (!file.isFile()) throw new IOException("not converted");
+                reply(id, describe(FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", file)), null);
+            } catch (Exception e) { reply(id, null, "convert: " + e.getMessage()); }
+        });
     }
 
     private void share(JSONArray list) throws JSONException {
