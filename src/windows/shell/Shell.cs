@@ -296,7 +296,7 @@ internal sealed partial class Shell : Form
     async Task<bool> OpenDocumentCore(string path, string template)
     {
         if (closing) return false;
-        if (tabs.Pages.Count >= 5) { message.Text = L("Close a tab to open another."); return false; }
+        if (Full(tabs.Pages.Count(t => t.Page == null), 5)) { message.Text = L("Close a tab to open another."); return false; }
         string ext = path == null ? NewDocumentExtension(template) : Path.GetExtension(path).ToLowerInvariant();
         if (ext == ".dotx") ext = ".docx";
         else if (ext == ".ott") ext = ".odt";

@@ -24,6 +24,8 @@ static partial class ToolsSmoke
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] static extern bool EnumWindows(EachWindow each, IntPtr state);
     [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EachWindow each, IntPtr state);
+    [DllImport("user32.dll")] static extern bool IsChild(IntPtr parent, IntPtr window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, StringBuilder l);
     delegate bool EachWindow(IntPtr window, IntPtr state);
     static string outputs, fixtureRoot;
     static bool Arabic { get { return WorkspaceSettings.Read("Language", "ar") == "ar"; } }
@@ -41,7 +43,7 @@ static partial class ToolsSmoke
     sealed class Answer : IDisposable
     {
         readonly Timer timer = new Timer { Interval = 150 };
-        internal bool Used; int stage;
+        internal bool Used; int stage, age;
         internal Answer(Action<Form> ours) {
             timer.Tick += delegate {
                 var form = Application.OpenForms.Cast<Form>().LastOrDefault(f => f != shell && f.Modal && f.Visible);
@@ -53,14 +55,18 @@ static partial class ToolsSmoke
         internal Answer(string file, int button = 1) {
             timer.Tick += delegate {
                 var dialog = NativeDialog();
-                if (dialog == IntPtr.Zero) { if (stage > 1) Used = true; return; }
-                if (file == null) { Used = true; timer.Stop(); PostMessage(dialog, 0x111, (IntPtr)button, IntPtr.Zero); return; }
+                if (dialog == IntPtr.Zero) return;
+                if (++age > 200) { Console.WriteLine("note  a Windows dialog did not take the answer and was closed"); PostMessage(dialog, 0x111, (IntPtr)2, IntPtr.Zero); age = 0; return; }
+                if (Used) return;
+                if (file == null) { Used = true; PostMessage(dialog, 0x111, (IntPtr)button, IntPtr.Zero); return; }
                 if (stage++ == 0) return; // let the shell finish filling its own suggestion
-                var edit = IntPtr.Zero;
-                EnumChildWindows(dialog, delegate(IntPtr window, IntPtr state) { if (Class(window) == "Edit" && IsWindowVisible(window)) { edit = window; return false; } return true; }, IntPtr.Zero);
-                if (edit == IntPtr.Zero) return;
+                // Windows gives the file name box the keyboard; its other boxes are the address and the search.
+                var edit = NativeKeyboard.FocusedWindow();
+                if (!IsChild(dialog, edit) || Class(edit) != "Edit") { if (stage < 40) return; Console.WriteLine("note  the file name box is " + Class(edit)); }
                 SendMessage(edit, 0x000C, IntPtr.Zero, file);
-                PostMessage(dialog, 0x111, (IntPtr)1, IntPtr.Zero); Used = true; timer.Stop();
+                var now = new StringBuilder(1024); SendMessage(edit, 0x000D, (IntPtr)1024, now);
+                if (now.ToString() != file) return;
+                PostMessage(dialog, 0x111, (IntPtr)1, IntPtr.Zero); Used = true;
             };
             timer.Start();
         }
@@ -213,7 +219,7 @@ static partial class ToolsSmoke
         string good = Path.Combine(work, "سليم.docx"), broken = Path.Combine(work, "تالف.docx"), pdf = Path.Combine(work, "broken.pdf"), hopeless = Path.Combine(work, "hopeless.docx");
         MakeWord(good, "Mo", Enumerable.Range(1, 400).Select(i => "Rescue line " + i + " سطر رقم " + i + " " + Guid.NewGuid()).ToArray());
         var bytes = File.ReadAllBytes(good); File.WriteAllBytes(broken, bytes.Take(bytes.Length * 7 / 10).ToArray());
-        var whole = File.ReadAllBytes(Path.Combine(fixtureRoot, "pdf", "bilingual.pdf")); File.WriteAllBytes(pdf, whole.Take(whole.Length - 420).ToArray());
+        var whole = File.ReadAllBytes(Path.Combine(fixtureRoot, "pdf", "bilingual.pdf")); File.WriteAllBytes(pdf, whole.Take(whole.Length - 280).ToArray());
         var noise = new byte[4000]; new Random(5).NextBytes(noise); File.WriteAllBytes(hopeless, noise);
         foreach (var pair in new[] { new[] { broken, "rescue-word" }, new[] { pdf, "rescue-pdf" } }) {
             string folder = await Make("file.rescue", null, pair[0]); Require(Directory.Exists(folder), "a folder with what was found");
@@ -278,7 +284,7 @@ static partial class ToolsSmoke
         Get<TextBox>(page, "text").Text = "نسخة MoDocs"; await Press(page, "autoPreview"); Require(Get<ListView>(page, "autoRows").Items.Count == 100, "every file is in the plan"); Shot("automation-plan");
         string results = Path.Combine(folder, "MoDocs results"); Require(!Directory.Exists(results), "a preview writes nothing");
         var clock = Stopwatch.StartNew(); Get<Button>(page, "autoRun").PerformClick(); await Task.Delay(9000);
-        var cancel = Find(page, "cancel") as Button; Require(cancel != null && cancel.Visible, "Cancel is there while it works");
+        var cancel = Find(page, "stop") as Button; Require(cancel != null && cancel.Visible, "Cancel is there while it works");
         var stop = Stopwatch.StartNew(); cancel.PerformClick(); await Settle(page, 60); Took("cancel a running recipe", stop); Shot("automation-cancelled");
         int part = Directory.Exists(results) ? Directory.GetFiles(results, "*.pdf").Length : 0; Require(part < 100, "stopped after " + part + " files");
         var go = Buttons(page).FirstOrDefault(x => x.Text == "أكمل" || x.Text == "Continue"); Require(go != null, "the stopped run can continue");

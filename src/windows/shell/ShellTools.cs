@@ -76,6 +76,9 @@ internal sealed partial class Shell : IToolHost
         }
     }
 
+    // Documents use the engine's memory, so five at a time. Tool, text and book pages are light.
+    bool Full(int documents, int limit) { return documents >= limit || tabs.Pages.Count >= 10; }
+
     internal DocumentTab ShowToolPage(string name, string[] files) {
         files = files ?? new string[0];
         var open = new[] { "pdfedit", "text", "book", "archive" }.Contains(name) ? null : tabs.Pages.FirstOrDefault(t => t.Page != null && t.PageName == name);
@@ -86,7 +89,7 @@ internal sealed partial class Shell : IToolHost
             RefreshUI();
             return open;
         }
-        if (tabs.Pages.Count >= 5) { message.Text = L("Close a tab to open another."); return null; }
+        if (Full(0, 1)) { message.Text = L("Close a tab to open another."); return null; }
         var page = CreateToolPage(name, files);
         var tab = new DocumentTab { Id = ++sequence, Extension = ".tools", ReadOnly = true, Page = page, PageName = name, Title = page.Title };
         page.AllowDrop = true;
