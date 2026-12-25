@@ -12,13 +12,13 @@ The owner asked on 25 December to review all work, fix what needs fixing, merge 
 
 ## How to check it
 
-`windows-tools.yml` runs the tool tests on Windows and drives every tool page of the packaged application with real files. [The first complete pass](https://github.com/iegy/modocs/actions/runs/51726942270) covers the state before the preview packaging changes; use the newest run for current results. `windows-shell.yml` is the full Office regression suite.
+`windows-tools.yml` runs the tool tests on Windows and drives every tool page of the packaged application with real files. [The first complete pass](https://github.com/iegy/modocs/actions/runs/51726942270) covers the state before the preview packaging changes; use the newest run for current results. `windows-shell.yml` is the full Office regression suite. [It passed completely on 667541f](https://github.com/iegy/modocs/actions/runs/51734704730), including Setup and Portable verification that had been blocked since 5 December. The scanner button came after that run and has only its no-device path checked.
 
 Windows findings that were fixed on the way: Git for Windows carries an xpdf `pdftotext` that drops Arabic, `csc` needs backslashes, and WinForms mirrors label alignment in Arabic where Mono does not.
 
 ## Next
 
-1. Pass the full `windows-shell.yml` suite on the pull request.
+1. Owner: review and merge [PR #21](https://github.com/iegy/modocs/pull/21).
 2. Owner: try the preview on Windows 10 or 11, print chosen pages on a real printer, and pair a phone with Mo Drop.
 3. Remaining work: a check with a real scanner, saving from TMO Studio in the native test, and R17 performance.
 4. The website is in `website/` and mirrored to `gh-pages`. GitHub Pages still serves the old README from main until the owner selects `gh-pages` under Settings, Pages.
