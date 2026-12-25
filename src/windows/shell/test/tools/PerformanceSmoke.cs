@@ -84,6 +84,10 @@ static partial class ToolsSmoke
         string small = Path.Combine(fixtures, "pdf", "bilingual.pdf"), text = Path.Combine(work, "note.txt"); File.WriteAllText(text, "one\r\n");
         string[] names = { "toolbox", "pdfedit", "text", "vault", "versions", "compare", "automation", "rename", "find", "archive" };
         Func<Task> round = async delegate { foreach (string name in names) { await Quick(name, name == "pdfedit" ? new[] { small } : name == "text" || name == "versions" ? new[] { text } : new string[0]); await shell.CloseDocument(shell.Current); } };
+        foreach (string name in names) {
+            string[] with = name == "pdfedit" ? new[] { small } : name == "text" || name == "versions" ? new[] { text } : new string[0];
+            using (new Pulse("opening and closing " + name)) for (int i = 0; i < 5; i++) { await Quick(name, with); await Task.Delay(60); await shell.CloseDocument(shell.Current); await Task.Delay(60); }
+        }
         for (int i = 0; i < 5; i++) await round();
         double first = Memory("after 50 pages opened and closed"); int gdi, user; using (var own = Process.GetCurrentProcess()) { gdi = GetGuiResources(own.Handle, 0); user = GetGuiResources(own.Handle, 1); }
         int minutes = Convert.ToInt32(Environment.GetEnvironmentVariable("MODOCS_SOAK_MINUTES") ?? "10"), rounds = 0; clock = Stopwatch.StartNew();

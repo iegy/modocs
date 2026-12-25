@@ -491,6 +491,19 @@ class Rescue(ToolCase):
         out = self.run_tool("file.rescue", self.dir / "cut.pdf")
         self.assertIn("MoDocs PDF", poppler(next(out.glob("*.pdf"))))
 
+    def test_modern_pdf_that_was_cut_short(self):
+        import pikepdf
+        whole = self.dir / "whole.pdf"
+        with pikepdf.open(PDF) as document:
+            document.save(whole, object_stream_mode=pikepdf.ObjectStreamMode.generate)
+        data = whole.read_bytes()
+        (self.dir / "cut.pdf").write_bytes(data[:data.rfind(b"/Type /XRef") - 30])
+        out = self.run_tool("file.rescue", self.dir / "cut.pdf")
+        self.assertIn("MoDocs PDF", poppler(next(out.glob("*.pdf"))))
+        (self.dir / "pages.pdf").write_bytes(re.sub(rb"/Type\s*/Catalog", b"/Type /Cxxxlog", PDF.read_bytes()[:PDF.read_bytes().rfind(b"xref")]))
+        out = self.run_tool("file.rescue", self.dir / "pages.pdf")
+        self.assertIn("MoDocs PDF", poppler(next(out.glob("*.pdf"))))
+
     def test_hopeless_file_is_reported(self):
         (self.dir / "noise.pdf").write_bytes(os.urandom(5000))
         self.refused("file.rescue", self.dir / "noise.pdf")

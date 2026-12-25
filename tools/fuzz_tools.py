@@ -97,7 +97,7 @@ def worker(folder, seed, until, line):
             data = damage(source.read_bytes(), dice)
             path.write_bytes(data)
             names = {p["name"]: GIVEN[p["name"]] for p in tool["params"] if p["name"] in GIVEN}
-            if any(p["type"] == "file" and p["required"] for p in tool["params"]):
+            if any(p["type"] == "file" and p.get("required") for p in tool["params"]):
                 continue
             line.send(("start", tool["key"], str(path), time.time()))
             problem = ""

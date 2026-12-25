@@ -233,11 +233,13 @@ static partial class ToolsSmoke
         string scenario = args.Length > 2 ? args[2] : "pages";
         WorkspaceSettings.Write("Language", args.Length > 3 ? args[3] : "ar"); WorkspaceSettings.Write("Theme", args.Length > 5 ? args[5] : "light"); WorkspaceSettings.Write("ThemePalette", args.Length > 4 ? args[4] : "ocean");
         int result = 1;
+        // Inside a Store package nobody reads the console, so the caller names a log file.
+        if (args.Length > 6) Console.SetOut(new StreamWriter(args[6], false, new System.Text.UTF8Encoding(false)) { AutoFlush = true });
         shell = new Shell();
         shell.Shown += async delegate {
             try { if (scenario == "signature") await Signature(args[0]); else if (scenario == "performance") await Performance(args[0]); else await Run(args[0]); result = 0; Console.WriteLine("ALL PASSED"); }
-            catch (Exception ex) { Console.WriteLine(ex); Shot("failure"); Environment.Exit(1); }
-            shell.Close();
+            catch (Exception ex) { Console.WriteLine(ex); Shot("failure"); Console.WriteLine("FINISHED"); Environment.Exit(1); }
+            Console.WriteLine("FINISHED"); shell.Close();
         };
         Application.Run(shell);
         return result;
