@@ -43,21 +43,52 @@ HOME = Path("/work")
 SESSION = HOME / "session"
 # These need an engine that is not in the phone application yet, so the screen does not offer them.
 ABSENT = ("convert.office_pdf", "convert.office", "convert.pdf_word", "convert.pdf_excel", "convert.to_tmo", "convert.tmo_pdf",
-          "convert.tmo_word", "protect.tmo_lock", "scan.searchable", "scan.text", "archive.extract", "archive.create", "archive.test",
-          "file.backup")
+          "convert.tmo_word", "protect.tmo_lock", "file.backup")
 MODULES = ("tool_pdf", "tool_pdf_edit", "tool_redact", "tool_text", "tool_image", "tool_scan", "tool_protect", "tool_rescue", "tool_files",
-           "tool_vault", "automation")
+           "tool_archive", "tool_vault", "automation")
 tell = None  # set by the page: tell(fraction, note)
 
 
-def start(progress):
-    global tell, toolkit
+def recognise(job, image, language, kinds, work, dpi=300):
+    """The same recognition as on a computer, by the same engine built for a browser."""
+    import io
+    import pyodide.ffi
+    data = io.BytesIO()
+    image.save(data, "PNG", compress_level=1)
+    try:
+        found = engines.recognise(pyodide.ffi.to_js(data.getbuffer()), language, dpi, "pdf" in kinds)
+    except pyodide.ffi.JsException:
+        raise toolkit.ToolError("Text recognition could not read this page.", "تعذر التعرف على النص في هذه الصفحة.") from None
+    (Path(work) / "out.txt").write_text(found.text, encoding="utf-8")
+    if "pdf" in kinds:
+        (Path(work) / "out.pdf").write_bytes(found.pdf.to_bytes())
+
+
+def seven(job, arguments, password=None, cwd=None, output=None, timeout=3600):
+    """The same 7-Zip commands. The engine works on copies of the files it is given."""
+    import re
+    import pyodide.ffi
+    lend = [a for a in (a.removeprefix("-i@") for a in arguments) if a.startswith("/") and os.path.exists(a)]
+    found = engines.archive(files, pyodide.ffi.to_js([arguments[0], "-sccUTF-8", "-bd", "-y", *arguments[1:]]), password or "", str(cwd or HOME), pyodide.ffi.to_js(lend))
+    if found.code not in (0, 1):
+        if re.search(r"Wrong password|Enter password|encrypted archive", found.text, re.I):
+            raise toolkit.ToolError("This archive is locked. Write the correct password." if not password else "The password is not correct.",
+                                    "الأرشيف مقفول. اكتب كلمة السر الصحيحة." if not password else "كلمة السر غير صحيحة.")
+        raise toolkit.ToolError("The archive is damaged or its type is not supported.", "الأرشيف تالف أو نوعه غير مدعوم.")
+    return found.text
+
+
+def start(progress, helpers=None, storage=None):
+    global tell, toolkit, engines, files
+    engines, files = helpers, storage
     tell = progress
     SESSION.mkdir(parents=True, exist_ok=True)
     import toolkit as kit
     toolkit = kit
     for name in MODULES:
         __import__(name)
+    if engines:
+        sys.modules["tool_scan"].recognise, sys.modules["tool_archive"].seven = recognise, seven
     found = toolkit.manifest()
     found["tools"] = [tool for tool in found["tools"] if tool["key"] not in ABSENT]
     return json.dumps(found, ensure_ascii=False)

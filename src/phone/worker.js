@@ -1,5 +1,6 @@
 // The tools run here, beside the page, so the screen never freezes.
 import { loadPyodide } from './python/pyodide.mjs';
+import * as engines from './engines.js';
 
 let py, phone;
 const say = (stage, extra) => postMessage({ stage, ...extra });
@@ -17,17 +18,20 @@ async function start() {
   py.runPython('import sys; sys.path[:0] = ["/tools"]');
   phone = py.pyimport('phone');
   say('start', { fraction: 0.8 });
-  return JSON.parse(phone.start((fraction, note) => say('work', { fraction, note })));
+  return JSON.parse(phone.start((fraction, note) => say('work', { fraction, note }), engines, py.FS));
 }
 
 const ready = start();
 ready.catch(() => { });
 
+// The larger engines are loaded the first time a tool needs one.
+const prepare = (name, params, files = 1) => /^scan\.(searchable|text)/.test(name) ? engines.prepareScan(params?.language || 'ara+eng') : /^archive\./.test(name) ? engines.prepareArchive(4 * files + 2) : null;
+
 const actions = {
   ready: () => ready,
   put({ name, bytes }) { const path = phone.place(name); py.FS.writeFile(path, bytes); return path; },
-  run: request => JSON.parse(phone.run(JSON.stringify(request))),
-  call: request => JSON.parse(phone.call(JSON.stringify(request))),
+  async run(request) { await prepare(request.tool, request.params, request.inputs.length); return JSON.parse(phone.run(JSON.stringify(request))); },
+  async call(request) { await prepare(request.name, request.args); return JSON.parse(phone.call(JSON.stringify(request))); },
   read: ({ path }) => py.FS.readFile(path),
   forget({ path }) { phone.forget(path); },
 };
