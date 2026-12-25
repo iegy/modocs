@@ -770,6 +770,14 @@ internal sealed partial class Shell : Form
         return base.ProcessCmdKey(ref msg, keyData);
     }
 
+    async Task StopExport()
+    {
+        if (exportResult == null) return;
+        Task<string> end = exportResult.Task;
+        await exports.Call(new { cmd = "cancel" });
+        await end;
+    }
+
     async void OnClosing(object sender, FormClosingEventArgs e)
     {
         if (finished) return;
@@ -786,15 +794,10 @@ internal sealed partial class Shell : Form
                 await tab.WhenIdle;
                 if (!tab.IsDisposed && !await CloseDocument(tab)) return;
             }
-            if (exportResult != null) {
-                Task<string> end = exportResult.Task;
-                await exports.Call(new { cmd = "cancel" });
-                await end;
-            }
+            // Every document is closed by now. A background service that will not stop must not keep the window open.
             trimTimer.Dispose();
-            await TrimIdle(true);
-            await Task.Run((Action)exports.Dispose);
-            await Task.Run((Action)toolClient.Dispose);
+            foreach (var stop in new Func<Task>[] { StopExport, () => TrimIdle(true), () => Task.Run((Action)exports.Dispose), () => Task.Run((Action)toolClient.Dispose) })
+                try { await stop(); } catch (Exception ex) { RecordError(ex); }
             recoveryTimer.Dispose();
             if(workspace!=null) SaveWorkspace(workspace);
             journal.Dispose();
