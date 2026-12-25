@@ -409,6 +409,16 @@ internal sealed partial class Shell : Form
         catch (Exception ex) { Error(ex); }
     }
 
+    // Letters typed a moment ago may still be on their way to a busy engine. Disabling its window first would drop them.
+    async Task HoldInput(DocumentTab tab)
+    {
+        tab.Busy = true;
+        try { await tab.Editor.Call(new { cmd = "settle", tab = tab.Id }); }
+        catch (Exception ex) { RecordError(ex); } // the command that follows reports a lost engine
+        tab.Surface.Enabled = false;
+        RefreshUI();
+    }
+
     internal Task<bool> SaveDocument(DocumentTab tab, string destination, string mode = "save") {
         return journal.Track("save", () => SaveDocumentCore(tab, destination, mode));
     }
@@ -416,9 +426,7 @@ internal sealed partial class Shell : Form
     async Task<bool> SaveDocumentCore(DocumentTab tab, string destination, string mode)
     {
         if (tab == null || tab.Busy || tab.ReadOnly) return false;
-        tab.Busy = true;
-        tab.Surface.Enabled = false;
-        RefreshUI();
+        await HoldInput(tab);
         try
         {
             await tab.Editor.Call(new { cmd = mode, tab = tab.Id, path = destination });
@@ -492,9 +500,7 @@ internal sealed partial class Shell : Form
             RemoveTab(tab);
             return true;
         }
-        tab.Busy = true;
-        tab.Surface.Enabled = false;
-        RefreshUI();
+        await HoldInput(tab);
         try
         {
             bool dirty = false;
@@ -581,9 +587,7 @@ internal sealed partial class Shell : Form
     async Task<bool> ExportDocumentCore(DocumentTab tab, string path,bool delimited)
     {
         if (tab == null || tab.ReadOnly || tab.Busy) return false;
-        tab.Busy = true;
-        tab.Surface.Enabled = false;
-        RefreshUI();
+        await HoldInput(tab);
         try {
             await tab.Editor.Call(new { cmd = delimited ? "export_delimited" : "export_pdf", tab = tab.Id, path });
             return true;
