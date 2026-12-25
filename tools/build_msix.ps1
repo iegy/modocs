@@ -66,11 +66,10 @@ try {
     }
     if (-not (Test-Path $marker)) { throw "packaged app did not write its marker at $marker" }
   }
-  if ($TestLaunch) { & $TestLaunch $pkg $launch } else { & $launch }
-  Get-Content $marker
+  if ($TestLaunch) { & $TestLaunch $pkg $launch } else { & $launch; Get-Content $marker }
 }
 finally {
-  Remove-AppxPackage -Package $pkg.PackageFullName
+  Get-AppxPackage -Name $cfg.identityName | Remove-AppxPackage
 }
 if (Get-AppxPackage -Name $cfg.identityName) { throw "uninstall failed" }
 Write-Host "install + launch + per-user data + uninstall: OK (TEST package)"

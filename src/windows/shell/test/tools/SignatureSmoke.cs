@@ -143,6 +143,7 @@ static partial class ToolsSmoke
     static async Task Signature(string fixtures) {
         fixtureRoot = fixtures; outputs = Path.Combine(evidence, "outputs"); Directory.CreateDirectory(outputs);
         shell.Location = Point.Empty; shell.Size = new Size(1280, 860); await Task.Delay(500);
+        if (Screen.PrimaryScreen.Bounds.Width >= 1600) await StoreShots();
         var scenarios = new List<KeyValuePair<string, Func<Task>>> {
             Named("01 Mo Universal", Universal), Named("02 Mo Rescue", Rescue), Named("03 Mo Time Machine", TimeMachine), Named("04 Mo Privacy Shield", Privacy),
             Named("05 Mo Smart Compare", Compare), Named("06 Mo Automation", Automation), Named("07 Mo Scan", Scan), Named("08 Mo Toolbox", Toolbox),
@@ -162,6 +163,22 @@ static partial class ToolsSmoke
         }
         File.WriteAllLines(Path.Combine(evidence, "timings.txt"), timings);
         if (failed.Count > 0) throw new Exception("Failed: " + String.Join(", ", failed));
+    }
+    // Real screens of the installed application for its Store page, in both languages.
+    static async Task StoreShots() {
+        var size = shell.Size; shell.Size = new Size(1500, 900); string pdf = Path.Combine(work, "MoDocs.pdf"); File.Copy(Path.Combine(fixtureRoot, "pdf", "bilingual.pdf"), pdf);
+        for (int turn = 0; turn < 2; turn++) {
+            string language = "store-" + (Arabic ? "ar" : "en") + "-";
+            await shell.Command("home"); await Task.Delay(1500); Shot(language + "1-home");
+            string[] templates = { "minutes", "budget", "slides" };
+            for (int i = 0; i < 3; i++) if (await shell.OpenDocument(null, templates[i])) { for (int w = 0; w < 100 && shell.Current.Busy; w++) await Task.Delay(200); await Task.Delay(2500); Shot(language + (i + 2) + "-" + templates[i]); using (new Answer(null, 7)) await shell.CloseDocument(shell.Current); }
+            await Page("toolbox"); await Task.Delay(500); Shot(language + "5-tools"); await Close();
+            var page = await Page("pdfedit", pdf); await Task.Delay(1500); await Settle(page); Shot(language + "6-pdf"); await Close();
+            page = await Page("automation"); Get<TextBox>(page, "autoSentence").Text = Arabic ? "حولها إلى PDF ثم اضغطها ثم أضف علامة مائية" : "convert to PDF then compress then add a watermark"; await Press(page, "autoUnderstand"); Shot(language + "7-automation"); await Close();
+            page = await Page("drop"); Shot(language + "8-drop"); await Close();
+            await shell.Command("language"); await Task.Delay(1200);
+        }
+        shell.Size = size; await Task.Delay(300);
     }
     static KeyValuePair<string, Func<Task>> Named(string name, Func<Task> run) { return new KeyValuePair<string, Func<Task>>(name, run); }
 

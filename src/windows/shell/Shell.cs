@@ -808,6 +808,12 @@ internal sealed partial class Shell : Form
 
 internal static class Program
 {
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern int GetCurrentPackageFullName(ref int length, System.Text.StringBuilder name);
+    // 15700: this process has no package identity.
+    internal static readonly bool FromStore = Packaged();
+    static bool Packaged() { int length = 0; return GetCurrentPackageFullName(ref length, null) != 15700; }
+
     [STAThread] static void Main(string[] args)
     {
         Application.EnableVisualStyles();
