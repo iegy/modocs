@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        settings: [all, no-file, empty, infobar, locale]
+        settings: [all]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -52,19 +52,23 @@ jobs:
           Remove-Item Env:PYTHONHOME
           $root = (Get-Item $controller).FullName
           Get-ChildItem $root -Recurse -File | Sort-Object FullName | ForEach-Object { "$((Get-FileHash $_).Hash.ToLowerInvariant())  $($_.FullName.Substring($root.Length + 1))" } | Set-Content "$app/controller.sha256"
-          foreach ($n in 1..5) {
+          $dumps = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/dumps"
+          $key = "HKLM:/SOFTWARE/Microsoft/Windows/Windows Error Reporting/LocalDumps/soffice.bin"
+          New-Item $key -Force | Out-Null
+          Set-ItemProperty $key DumpFolder $dumps.FullName; Set-ItemProperty $key DumpType 2 -Type DWord
+          foreach ($n in 1..2) {
             $folder = "$env:RUNNER_TEMP/evidence/$n"; $clock = [Diagnostics.Stopwatch]::StartNew(); $result = 'PASS'
             try { ./src/windows/shell/test/workspace/run.ps1 -App $app -Evidence $folder -SheetsOnly *> "$env:RUNNER_TEMP/out.txt" } catch { $result = "FAIL $_" }
             $why = Select-String -Path "$folder/sheets-error.log" -Pattern 'Exception:' -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Line
             $native = Get-Content "$folder/native-error.log" -ErrorAction SilentlyContinue
             Write-Output "RESULT ${{ matrix.settings }} $n $result $([int]$clock.Elapsed.TotalSeconds)s $why $native"
           }
-          Start-Sleep 5
-          $cdb = "${env:ProgramFiles(x86)}/Windows Kits/10/Debuggers/x64/cdb.exe"; Test-Path $cdb
-          foreach ($dump in Get-ChildItem $dumps -Filter 'soffice*' | Select-Object -First 0) {
-            Write-Output "DUMP $dump $($dump.Length)"
-            & $cdb -z $dump.FullName -c '.ecxr; .exr -1; kn 60; !analyze -v; q' | Select-Object -First 220
-          }
+          Start-Sleep 20
+          $cdb = "${env:ProgramFiles(x86)}/Windows Kits/10/Debuggers/x64/cdb.exe"
+          $dump = Get-ChildItem $dumps | Select-Object -First 1
+          "DUMP $dump $($dump.Length)"
+          $symbols = "srv*C:/sym*https://dev-downloads.libreoffice.org/symstore/symbols;srv*C:/sym*https://msdl.microsoft.com/download/symbols"
+          & $cdb -z $dump.FullName -y $symbols -lines -c '.symopt+0x10; .reload /f mergedlo.dll; .reload /f sclo.dll; lm m mergedlo; lm m sclo; kn 60; ~*kn 40; q' | Select-Object -First 700
           exit 0
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
