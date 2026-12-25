@@ -13,13 +13,13 @@ if (!$OnTestDesktop) {
     $env:PATH = "$app/runtime/program;$env:PATH"
     $list = Join-Path $app 'controller.sha256'
     $lines = Get-Content -LiteralPath $list
-    foreach ($name in 'editor','editor_trace') {
+    foreach ($name in 'editor','editor_trace','engine_idle','slide_arabic') {
         $target = Join-Path $app "controller/${name}.pyc"
         $env:PYTHONHOME = Split-Path (Split-Path $python)
         & $python -B -s -c "import py_compile,sys;py_compile.compile(sys.argv[1],sys.argv[2],sys.argv[3],True,-1,py_compile.PycInvalidationMode.UNCHECKED_HASH)" "$shell/$name.py" $target "$name.py"
         if ($LASTEXITCODE) { throw "Compile failed: $name ($LASTEXITCODE)" }
         $digest = (Get-FileHash -LiteralPath $target).Hash.ToLowerInvariant()
-        $lines = $lines | ForEach-Object { if ($_.Substring(66) -eq "$name.pyc") { "$digest  $name.pyc" } else { $_ } }
+        $lines = @($lines | Where-Object { $_.Substring(66) -ne "$name.pyc" }) + "$digest  $name.pyc"
     }
     $env:PYTHONHOME = $null
     [IO.File]::WriteAllLines($list, [string[]]$lines)
