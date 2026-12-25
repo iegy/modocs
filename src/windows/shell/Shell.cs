@@ -26,6 +26,8 @@ internal sealed class DocumentTab : Panel
     internal System.Diagnostics.Process PrintProcess;
     public PdfViewer PdfView;
     public ImageViewer ImageView;
+    internal ToolPage Page;
+    internal string PageName;
     public bool ReadOnly, Dirty, Opening, CancelOpen, HasSaveTarget, TrackingChanges;
     TaskCompletionSource<bool> operation;
     public Task WhenIdle { get { return operation == null ? Task.FromResult(true) : operation.Task; } }
@@ -273,7 +275,7 @@ internal sealed partial class Shell : Form
         buttons["saveAs"].Enabled = buttons["copy"].Enabled = buttons["save"].Enabled;
         buttons["export"].Enabled = buttons["save"].Enabled && tab.Editor != null && !homeSelected;
         foreach (DocumentTab page in tabs.Pages)
-            page.Text = (page.Dirty ? "* " : "") + page.Title + (page.ReadOnly && page.ImageView == null ? L(" (view)") : "");
+            page.Text = (page.Dirty ? "* " : "") + page.Title + (page.ReadOnly && page.ImageView == null && page.Page == null ? L(" (view)") : "");
         Text = tab == null ? "MoDocs" : tab.Title + " — MoDocs";
         RefreshWorkspace();
         foreach (var button in buttons.Values) WorkspaceText.Describe(button);
@@ -303,8 +305,9 @@ internal sealed partial class Shell : Form
         else if (ext == ".potx") ext = ".pptx";
         else if (ext == ".otp") ext = ".odp";
         if (!WriterFormat(ext) && !CalcFormat(ext) && !PresentationFormat(ext) &&
-            !new[] { ".txt", ".pdf", ".png", ".jpg", ".jpeg" }.Contains(ext))
-        { message.Text = L("Unsupported file type."); return false; }
+            !new[] { ".txt", ".pdf", ".tmo", ".png", ".jpg", ".jpeg" }.Contains(ext))
+        { if (path != null && File.Exists(path) && OfferTools(path)) return true;
+          message.Text = L("Unsupported file type."); return false; }
         if (lowMemory) {
             var memory = OperationJournal.ReadMemory();
             if (memory != null && memory.Available < (192UL << 20)) {
@@ -320,7 +323,7 @@ internal sealed partial class Shell : Form
         bool image = ext == ".png" || ext == ".jpg" || ext == ".jpeg";
 
         var tab = new DocumentTab { Id = ++sequence, Busy = true, Opening = true, Extension = ext, FilePath = path,
-            ReadOnly = new[] { ".pdf", ".jpg", ".jpeg", ".png" }.Contains(ext),
+            ReadOnly = new[] { ".pdf", ".tmo", ".jpg", ".jpeg", ".png" }.Contains(ext),
             Title = path == null ? TemplateLabel(template) : Path.GetFileName(path) };
         homeSelected = false; homeDirty = true;
         tabs.Add(tab); // Selecting the new tab refreshes the workspace.
@@ -331,8 +334,8 @@ internal sealed partial class Shell : Form
         {
             var loading = new Label { Text = L("Loading document…"), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter };
             surface.Controls.Add(loading);
-            if (ext == ".pdf") {
-                tab.PdfView = new PdfViewer(path, arabic);
+            if (ext == ".pdf" || ext == ".tmo") {
+                tab.PdfView = new PdfViewer(ext == ".tmo" ? await ViewTmo(path) : path, arabic);
                 Colorize(tab.PdfView);
                 await tab.PdfView.Render(0, 100);
                 if (tab.CancelOpen) throw new OperationCanceledException();
@@ -385,6 +388,7 @@ internal sealed partial class Shell : Form
             if (path != null) Remember(path);
             return true;
         }
+        catch (ToolFailure ex) { RemoveTab(tab,false); message.Text = arabic ? ex.Arabic : ex.English; return false; }
         catch (Exception ex) { if (!tab.CancelOpen) Error(ex); }
         if (tab.PdfView != null) { await tab.PdfView.Stop(); tab.PdfView.Dispose(); }
         await ReleaseEditor(tab, false);
@@ -421,7 +425,7 @@ internal sealed partial class Shell : Form
             if (mode == "save_copy") return true;
             tab.HasSaveTarget = true;
             tab.Title = Path.GetFileName(destination);
-            tab.FilePath = destination; Remember(destination);
+            tab.FilePath = destination; Remember(destination); KeepVersion(destination);
             return true;
         }
         catch (Exception ex) { Error(ex); return false; }
@@ -470,6 +474,7 @@ internal sealed partial class Shell : Form
             return tab.IsDisposed;
         }
         if (tab == null || tab.Busy) return false;
+        if (tab.Page != null) return await CloseToolPage(tab);
         if (tab.PdfView != null) { tab.Busy = true; await tab.PdfView.Stop(); RemoveTab(tab); return true; }
         if (tab.ImageView != null) {
             if (tab.ImageView.Dirty) {
@@ -608,7 +613,7 @@ internal sealed partial class Shell : Form
     {
         if (closing) return;
         using (var dialog = new OpenFileDialog { Title = L("Open…"), Multiselect = true, Filter = filter ??
-            L("Supported files")+"|*.docx;*.odt;*.rtf;*.doc;*.dotx;*.ott;*.xlsx;*.xltx;*.xls;*.ods;*.ots;*.csv;*.tsv;*.pptx;*.odp;*.ppt;*.potx;*.otp;*.txt;*.pdf;*.png;*.jpg;*.jpeg" })
+            L("Supported files")+"|*.docx;*.odt;*.rtf;*.doc;*.dotx;*.ott;*.xlsx;*.xltx;*.xls;*.ods;*.ots;*.csv;*.tsv;*.pptx;*.odp;*.ppt;*.potx;*.otp;*.txt;*.pdf;*.tmo;*.png;*.jpg;*.jpeg|"+L("All files")+"|*.*" })
             if (dialog.ShowDialog(this)==DialogResult.OK)
                 foreach (string file in dialog.FileNames) await OpenDocument(file);
     }
@@ -708,6 +713,10 @@ internal sealed partial class Shell : Form
                 await FocusTab(Current);
                 break;
             case "home": homeSelected = true; NewHome(); break;
+            case "tools": ShowToolPage("toolbox", null); break;
+            case "fileTools":
+                if (tab != null && tab.Page == null && tab.FilePath != null) ShowToolPage("toolbox", new[] { tab.FilePath });
+                break;
             case "settings": Settings(); break;
             case "search": await FindTool(); break;
             case "star":
@@ -747,10 +756,10 @@ internal sealed partial class Shell : Form
                 return true;
             }
         }
-        var keys = new[] { Keys.N, Keys.O, Keys.S, Keys.W, Keys.Tab, Keys.K, Keys.P };
+        var keys = new[] { Keys.N, Keys.O, Keys.S, Keys.W, Keys.Tab, Keys.K, Keys.P, Keys.T };
         int i = Array.IndexOf(keys, keyData & Keys.KeyCode);
         if ((keyData & Keys.Modifiers) == Keys.Control && i >= 0) {
-            BeginInvoke((Action)(async delegate { await Command(new[] { "new", "open", "save", "close", "next", "search", "print" }[i]); }));
+            BeginInvoke((Action)(async delegate { await Command(new[] { "new", "open", "save", "close", "next", "search", "print", "tools" }[i]); }));
             return true;
         }
         return base.ProcessCmdKey(ref msg, keyData);
@@ -780,6 +789,7 @@ internal sealed partial class Shell : Form
             trimTimer.Dispose();
             await TrimIdle(true);
             await Task.Run((Action)exports.Dispose);
+            await Task.Run((Action)toolClient.Dispose);
             recoveryTimer.Dispose();
             if(workspace!=null) SaveWorkspace(workspace);
             journal.Dispose();

@@ -38,6 +38,9 @@ def digest(path):
 
 
 def poppler(path, *more):
+    if not shutil.which("pdftotext"):  # Windows runners: PDFium instead of an independent reader.
+        with pypdfium2.PdfDocument(str(path)) as document:
+            return "\f".join(page.get_textpage().get_text_range() for page in document)
     return subprocess.run(["pdftotext", *more, str(path), "-"], capture_output=True, check=True).stdout.decode()
 
 
@@ -259,7 +262,13 @@ class Protection(ToolCase):
             self.assertNotIn(gone, text)
         for kept in ("Contract", "4500", "القاهرة"):
             self.assertIn(kept, text)
-        raw = subprocess.run(["qpdf", "--qdf", "--object-streams=disable", str(result), "-"], capture_output=True).stdout
+        if shutil.which("qpdf"):
+            raw = subprocess.run(["qpdf", "--qdf", "--object-streams=disable", str(result), "-"], capture_output=True).stdout
+        else:
+            opened = io.BytesIO()
+            with pikepdf.open(result) as document:
+                document.save(opened, qdf=True, object_stream_mode=pikepdf.ObjectStreamMode.disable)
+            raw = opened.getvalue()
         self.assertNotIn(b"Omar", raw)
         with pikepdf.open(result) as check:
             self.assertFalse("/Info" in check.trailer and "/Author" in check.docinfo)

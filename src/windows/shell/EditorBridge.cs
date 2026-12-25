@@ -15,13 +15,15 @@ internal sealed class EditorBridge : IDisposable
 {
     readonly string root = AppDomain.CurrentDomain.BaseDirectory;
     readonly SemaphoreSlim serial = new SemaphoreSlim(1, 1);
-    readonly JavaScriptSerializer json = new JavaScriptSerializer();
+    readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = Int32.MaxValue };
     Process process;
     internal long IntegrityMilliseconds { get; private set; }
     internal long LaunchMilliseconds { get; private set; }
-    readonly string controller;
+    readonly string controller, folder;
     internal string OfficeLocale { get; private set; }
-    public EditorBridge(string script, string officeLocale = null) { controller = script; OfficeLocale = officeLocale; }
+    public EditorBridge(string script, string officeLocale = null, string scripts = "controller") {
+        controller = script; OfficeLocale = officeLocale; folder = scripts;
+    }
     string session;
     internal string Session { get { return session; } }
     readonly object replies = new object();
@@ -52,12 +54,14 @@ internal sealed class EditorBridge : IDisposable
     public event Action Lost;
     public bool IsDisconnected { get { lock (replies) return disconnected; } }
 
-    static readonly Lazy<bool> integrity = new Lazy<bool>(VerifyControllers);
+    static readonly Lazy<bool> integrity = new Lazy<bool>(delegate { return Verify("controller"); });
+    // The larger tool set is checked on its first use, so Office startup does not pay for it.
+    static readonly Lazy<bool> toolIntegrity = new Lazy<bool>(delegate { return Verify("toolbox"); });
     internal static void CheckIntegrity() { if (!integrity.Value) throw new IOException("ControllerIntegrity"); }
-    static bool VerifyControllers() {
+    static bool Verify(string folder) {
         string root = AppDomain.CurrentDomain.BaseDirectory;
-        foreach (string line in File.ReadLines(Path.Combine(root, "controller.sha256"))) {
-            string file = Path.Combine(root, "controller", line.Substring(66));
+        foreach (string line in File.ReadLines(Path.Combine(root, folder + ".sha256"))) {
+            string file = Path.Combine(root, folder, line.Substring(66));
             using (var input = File.OpenRead(file))
             using (var hash = System.Security.Cryptography.SHA256.Create())
                 if (!String.Equals(BitConverter.ToString(hash.ComputeHash(input)).Replace("-", ""), line.Substring(0, 64), StringComparison.OrdinalIgnoreCase))
@@ -70,6 +74,7 @@ internal sealed class EditorBridge : IDisposable
     {
         var timing = Stopwatch.StartNew();
         CheckIntegrity();
+        if (folder == "toolbox" && !toolIntegrity.Value) throw new IOException("ControllerIntegrity");
         IntegrityMilliseconds = timing.ElapsedMilliseconds;
         timing.Restart();
         string program = Path.Combine(root, "runtime", "program");
@@ -77,7 +82,7 @@ internal sealed class EditorBridge : IDisposable
         if (homes.Length != 1) throw new IOException("Runtime");
         session = PrivateFolder("modocs-edit-");
         var start = new ProcessStartInfo(Path.Combine(homes[0], "bin", "python.exe"));
-        start.Arguments = "-B -s \"" + Path.Combine(root, "controller", controller + "c") +
+        start.Arguments = "-B -s \"" + Path.Combine(root, folder, controller + "c") +
             "\" \"" + program + "\" \"" + session + "\"";
         start.WorkingDirectory = program;
         start.UseShellExecute = false;
@@ -105,7 +110,7 @@ internal sealed class EditorBridge : IDisposable
             {
                 string line = await process.StandardOutput.ReadLineAsync().ConfigureAwait(false);
                 if (line == null) break;
-                var reply = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(line);
+                var reply = new JavaScriptSerializer { MaxJsonLength = Int32.MaxValue }.Deserialize<Dictionary<string, object>>(line);
                 if (reply.ContainsKey("event"))
                 {
                     if (Shortcut != null) Shortcut((string)reply["event"], Convert.ToInt32(reply["tab"]));

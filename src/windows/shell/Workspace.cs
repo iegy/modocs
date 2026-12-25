@@ -273,6 +273,7 @@ internal sealed partial class Shell
         tools.Items.Insert(tools.Items.IndexOf(buttons["language"]),star);
         Bind(homeLink,"home"); Bind(findLink,"search"); Bind(settingsLink,"settings"); Bind(star,"star");
         Bind(homeLanguage,"language");
+        InitTools();
         InitTabs();
         InitWorkspaceView();
         InitWriterTools();
@@ -300,6 +301,7 @@ internal sealed partial class Shell
         WorkspaceIcons.Set(homeLink, WorkspaceIcons.Kind.Home, HeaderInk);
         WorkspaceIcons.Set(findLink, WorkspaceIcons.Kind.Search, HeaderInk);
         WorkspaceIcons.Set(settingsLink, WorkspaceIcons.Kind.Settings, HeaderInk);
+        WorkspaceIcons.Set(toolsLink, WorkspaceIcons.Kind.Tools, HeaderInk);
         WorkspaceIcons.Set(homeLanguage, WorkspaceIcons.Kind.Language, HeaderInk);
     }
 
@@ -323,6 +325,7 @@ internal sealed partial class Shell
         foreach (var page in tabs.Pages) {
             if (page.ImageView != null) Colorize(page.ImageView);
             if (page.PdfView != null) Colorize(page.PdfView);
+            if (page.Page != null) page.Page.Rebuild();
         }
         NewHome();
     }
@@ -365,13 +368,14 @@ internal sealed partial class Shell
         var tab=Current;
         documentState.Available=!showHome && tab!=null;
         documentState.Text=tab==null ? "" : L(tab.Opening ? "Loading document…" : tab.Dirty ? "Unsaved changes" :
-            tab.ReadOnly ? "View only" : "Editable");
-        section.Text=showHome ? L("Workspace") : tab == null ? "" : tab.Extension.Substring(1).ToUpperInvariant();
+            tab.Page!=null ? "Ready" : tab.ReadOnly ? "View only" : "Editable");
+        section.Text=showHome ? L("Workspace") : tab == null ? "" : tab.Page!=null ? L("Mo Tools") : tab.Extension.Substring(1).ToUpperInvariant();
         section.ForeColor=AccentInk(Card);
         tools.AccessibleName=L("Contextual ribbon");
         foreach (string id in new[]{"save","saveAs","copy","print","preview","export"}) buttons[id].Visible=!showHome;
         RefreshWriterTools(tab,showHome);
         RefreshRibbonGroups(tab);
+        RefreshTools(tab,showHome);
         arabicMenu.Visible=!showHome && tab!=null && !tab.ReadOnly;
         arabicMenu.Enabled=tab!=null && !tab.Busy && tab.Editor != null && !tab.Editor.IsDisconnected;
         arabicMenu.AccessibleName=L("Mo Arabic text tools");
@@ -390,6 +394,7 @@ internal sealed partial class Shell
         foreach(var page in tabs.Pages) {
             if(page.ImageView!=null) page.ImageView.SetLanguage(ar);
             if(page.PdfView!=null) page.PdfView.SetLanguage(ar);
+            if(page.Page!=null) { page.Page.Rebuild(); page.Title=page.Page.Title; }
         }
         WorkspaceSettings.Write("Language",ar ? "ar" : "en");
     }
@@ -436,6 +441,8 @@ internal sealed partial class Shell
         var create=HomeCommand(quick,"new",L("Create a document"));
         create.BackColor=SelectionSurface;
         HomeCommand(quick,"open",L("Open…"));
+        var toolbox=HomeCommand(quick,"tools",L("Mo Tools"));
+        toolbox.BackColor=SelectionSurface;
         HomeCommand(quick,"findFile",L("Find a local file"));
         if(tabs.Pages.Count>0) {
             var back=HomeButton(L("Return to document"),false);
@@ -451,6 +458,8 @@ internal sealed partial class Shell
         AddEditorCard(editors,"Mo PDF","PDF",WorkspaceIcons.Kind.Pdf,Color.Firebrick,null,L("PDF files")+"|*.pdf");
         AddEditorCard(editors,"Mo Image","PNG · JPG",WorkspaceIcons.Kind.Image,Color.Teal,null,L("Images")+"|*.png;*.jpg;*.jpeg");
         AddEditorCard(editors,"Mo Text","TXT",WorkspaceIcons.Kind.Document,Color.SlateBlue,"text",null);
+        AddDashboardCard(editors,"TMO Studio",new DashboardButton("TMO Studio","TMO",WorkspaceIcons.Kind.Document,HomeAccent(Color.Teal),Card,Ink,OutlineSurface,SelectionSurface),
+            delegate { ShowToolPage("studio",null); });
 
         var lists=new TableLayoutPanel { AutoSize=true,Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=new Padding(0) };
         lists.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,60));
@@ -767,6 +776,8 @@ internal sealed partial class Shell
     async System.Threading.Tasks.Task FindTool() {
         var items=buttons.Where(x=>x.Value.Available && x.Value.Enabled)
             .Select(x=>new KeyValuePair<string,string>(x.Key,x.Value.Text)).ToList();
+        items.Add(new KeyValuePair<string,string>("tools",toolsLink.Text));
+        if(fileTools.Available) items.Add(new KeyValuePair<string,string>("fileTools",fileTools.Text));
         items.Add(new KeyValuePair<string,string>("settings",settingsLink.Text));
         items.Add(new KeyValuePair<string,string>("home",homeLink.Text));
         if (home.Visible) items.Add(new KeyValuePair<string,string>("findFile",L("Find a local file")));

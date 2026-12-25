@@ -404,14 +404,45 @@ def paragraphs(source):
             root = xml(archive.read("word/document.xml"))
         rows = ["".join(t.text or "" for t in para.iter(word + "t")) for para in root.iter(word + "p")]
         return [" ".join(r.split()) for r in rows if r.strip()]
+    if ext == ".xlsx":
+        return cells(source)
+    if ext not in (".txt", ".md", ".html", ".htm", ".json", ".xml", ".csv", ".tsv", ".log", ".ini"):
+        from tool_files import words
+        return [" ".join(line.split()) for line in words(source).splitlines() if line.strip()]
     from tool_text import decode
     return [line.rstrip() for line in decode(source.read_bytes())[0].splitlines()]
+
+
+def cells(source):
+    """Every filled cell as “Sheet!A1 = value”, with its formula when it has one."""
+    main = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    rows = []
+    with ooxml_parts(source) as archive:
+        names = set(archive.namelist())
+        shared = []
+        if "xl/sharedStrings.xml" in names:
+            shared = ["".join(t.text or "" for t in item.iter(main + "t")) for item in xml(archive.read("xl/sharedStrings.xml")).iter(main + "si")]
+        links = {r.get("Id"): r.get("Target") for r in xml(archive.read("xl/_rels/workbook.xml.rels"))}
+        for sheet in xml(archive.read("xl/workbook.xml")).iter(main + "sheet"):
+            target = links.get(sheet.get("{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"), "")
+            part = target.lstrip("/") if target.startswith("/") else "xl/" + target
+            if part not in names:
+                continue
+            for cell in xml(archive.read(part)).iter(main + "c"):
+                value, formula = cell.findtext(main + "v"), cell.findtext(main + "f")
+                if cell.get("t") == "s" and value:
+                    value = shared[int(value)]
+                elif cell.get("t") == "inlineStr":
+                    value = "".join(t.text or "" for t in cell.iter(main + "t"))
+                if value or formula:
+                    rows.append(f"{sheet.get('name')}!{cell.get('r')} = {value or ''}" + (f"  (={formula})" if formula else ""))
+    return rows
 
 
 @api("compare.run")
 def compare(job, first, second, session, visual=True, **unused):
     """Text changes in order, plus pages whose look changed."""
-    kinds = (".pdf", ".docx", ".txt", ".md", ".html", ".json", ".xml", ".csv")
+    kinds = (".pdf", ".docx", ".xlsx", ".pptx", ".odt", ".odp", ".tmo", ".txt", ".md", ".html", ".htm", ".json", ".xml", ".csv", ".tsv", ".log", ".ini")
     one, two = regular_file(first, kinds), regular_file(second, kinds)
     if one.suffix.lower() != two.suffix.lower():
         raise ToolError("Choose two files of the same type.", "اختر ملفين من نفس النوع.")

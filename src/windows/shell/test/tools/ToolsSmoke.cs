@@ -1,0 +1,182 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+// Drives the packaged application's own tool pages with real files and saves what a person would see.
+static class ToolsSmoke
+{
+    static string evidence, work;
+    static Shell shell;
+    static readonly Stopwatch clock = Stopwatch.StartNew();
+
+    static void Require(bool good, string what) {
+        Console.WriteLine((good ? "ok    " : "FAIL  ") + clock.ElapsedMilliseconds + " ms  " + what);
+        if (!good) { Shot("failure"); throw new Exception(what); }
+    }
+
+    static void Shot(string name) {
+        shell.Activate(); Application.DoEvents();
+        using (var image = new Bitmap(shell.Width, shell.Height))
+        using (var g = Graphics.FromImage(image)) { g.CopyFromScreen(shell.Location, Point.Empty, image.Size); image.Save(Path.Combine(evidence, name + ".png")); }
+    }
+
+    static Control Find(Control root, string name) {
+        if (root.Name == name) return root;
+        foreach (Control child in root.Controls) { var found = Find(child, name); if (found != null) return found; }
+        return null;
+    }
+    static T Get<T>(ToolPage page, string name) where T : Control {
+        var control = Find(page, name) as T;
+        Require(control != null, "control " + name);
+        return control;
+    }
+    static async Task Settle(ToolPage page, int limit = 90) {
+        await Task.Delay(250);
+        for (int i = 0; i < limit * 10 && page.Working; i++) await Task.Delay(100);
+        Require(!page.Working, page.GetType().Name + " settled");
+        await Task.Delay(200);
+    }
+    static async Task Press(ToolPage page, string name) { Get<Button>(page, name).PerformClick(); await Settle(page); }
+    static async Task Drag(ToolPage page, Point from, Point to) {
+        var canvas = Get<Control>(page, "pdfPage");
+        Action<string, Point> send = (method, at) => canvas.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(canvas, new object[] { new MouseEventArgs(MouseButtons.Left, 1, at.X, at.Y, 0) });
+        send("OnMouseDown", from); send("OnMouseMove", to); send("OnMouseUp", to);
+        await Settle(page);
+    }
+    static async Task<ToolPage> Page(string name, params string[] files) {
+        var tab = shell.ShowToolPage(name, files);
+        Require(tab != null, "open " + name);
+        await Settle(tab.Page);
+        return tab.Page;
+    }
+    static async Task Close() { var tab = shell.Current; Require(await shell.CloseDocument(tab), "close " + tab.Title); }
+
+    static async Task<string> Tool(string key, Dictionary<string, string> values, params string[] files) {
+        var page = (ToolboxPage)await Page(key, files);
+        if (values != null) foreach (var pair in values) Get<TextBox>(page, pair.Key).Text = pair.Value;
+        await page.Run();
+        await Task.Delay(150);
+        var results = page.Results;
+        Require(results != null && results.Count > 0 && results.All(r => r.Flag("ok")), key + ": " + (results == null ? Status(page) : String.Join("; ", results.Select(r => r.Text("en")))));
+        Shot("tool-" + key);
+        string output = results[0].Text("output");
+        await Close();
+        return output;
+    }
+    static string Status(ToolPage page) { return String.Join(" | ", page.Controls.Cast<Control>().SelectMany(c => c.Controls.Cast<Control>()).OfType<Label>().Select(l => l.Text)); }
+
+    static async Task Run(string fixtures) {
+        string pdf = Path.Combine(work, "report one.pdf"), word = Path.Combine(work, "عقد.docx"), tmo = Path.Combine(work, "تقرير.tmo");
+        File.Copy(Directory.GetFiles(Path.Combine(fixtures, "windows-engine"), "*.docx")[0], word);
+        File.Copy(Path.Combine(fixtures, "report-ar.tmo"), tmo);
+
+        await shell.Command("home"); await Task.Delay(800); Shot("home-ar");
+        var start = Stopwatch.StartNew();
+        var box = await Page("toolbox");
+        Console.WriteLine("first tool page ready in " + start.ElapsedMilliseconds + " ms");
+        Shot("toolbox-ar");
+        await shell.Command("language"); await Task.Delay(600); Shot("toolbox-en");
+        await shell.Command("language"); await Task.Delay(300);
+        await Close();
+
+        string made = await Tool("convert.office_pdf", null, word);
+        Require(File.ReadAllBytes(made).Take(4).SequenceEqual(new byte[] { 0x25, 0x50, 0x44, 0x46 }), "Word became a PDF");
+        File.Copy(made, pdf);
+        Require(File.Exists(await Tool("pdf.merge", null, pdf, made)), "merged file");
+        string locked = await Tool("protect.lock", new Dictionary<string, string> { { "password", "كلمة سر 9" }, { "repeat", "كلمة سر 9" } }, pdf);
+        Require(File.Exists(locked), "locked file");
+        Require(File.Exists(await Tool("convert.tmo_pdf", null, tmo)), "TMO to PDF");
+        Require(File.Exists(await Tool("convert.to_tmo", null, word)), "Word to TMO");
+        string zip = await Tool("archive.create", null, word, pdf);
+        Require(File.Exists(zip), "ZIP made");
+        Require(Directory.Exists(await Tool("archive.extract", null, zip)), "ZIP opened");
+        string pictures = await Tool("pdf.to_images", null, pdf);
+        string picture = Directory.GetFiles(pictures)[0];
+        Require(File.Exists(await Tool("scan.searchable", null, picture)), "OCR made a searchable PDF");
+
+        var edit = await Page("pdfedit", pdf);
+        await Task.Delay(500); await Settle(edit); Shot("pdfedit-ar");
+        await Press(edit, "pdf.rectangle");
+        await Drag(edit, new Point(80, 120), new Point(260, 220));
+        Require(edit.Dirty, "drawing marks the page as changed");
+        Shot("pdfedit-box");
+        await Press(edit, "pdfUndo"); Require(!edit.Dirty, "undo returns to the saved state");
+        await Press(edit, "pdfRedo"); Require(edit.Dirty, "redo");
+        var before = File.ReadAllBytes(pdf);
+        await Press(edit, "pdfSave");
+        Require(!edit.Dirty && !File.ReadAllBytes(pdf).SequenceEqual(before), "saved in place");
+        Require(File.ReadAllBytes(Path.Combine(work, "report one.previous.pdf")).SequenceEqual(before), "earlier version kept beside it");
+        await Close();
+
+        var vault = await Page("vault", word);
+        Get<TextBox>(vault, "vaultNew").Text = Get<TextBox>(vault, "vaultRepeat").Text = "secret-كلمة-1";
+        await Press(vault, "vaultCreate"); Shot("vault-recovery");
+        await Press(vault, "vaultSaved"); await Settle(vault);
+        Require(Get<ListView>(vault, "vaultFiles").Items.Count == 1, "file is in the vault");
+        Shot("vault-open");
+        await Press(vault, "vaultLock"); Shot("vault-locked");
+        Get<TextBox>(vault, "vaultPasswordField").Text = "wrong-password";
+        await Press(vault, "vaultUnlock");
+        Require(Find(vault, "vaultFiles") == null, "a wrong password does not open it");
+        await Close();
+
+        var drop = await Page("drop", pdf);
+        Get<Button>(drop, "dropStart").PerformClick(); await Settle(drop);
+        Require(Find(drop, "dropCode") != null, "Mo Drop room is open");
+        Shot("drop"); await Close();
+
+        var versions = await Page("versions", word);
+        await Press(versions, "versionsAdd");
+        Require(Get<ListView>(versions, "versions").Items.Count >= 1, "a version is kept"); Shot("versions"); await Close();
+
+        string older = Path.Combine(work, "a.txt"), newer = Path.Combine(work, "b.txt");
+        File.WriteAllText(older, "السعر ألف جنيه\nالتسليم يوم الأحد\n"); File.WriteAllText(newer, "السعر ألفا جنيه\nالتسليم يوم الأحد القادم\n");
+        var compare = await Page("compare", older, newer);
+        await Press(compare, "compareRun"); Require(Find(compare, "compareText") != null, "differences shown"); Shot("compare"); await Close();
+
+        var auto = await Page("automation", word);
+        await Press(auto, "ready.contract"); await Press(auto, "autoRun"); Shot("automation");
+        Require(Directory.GetFiles(Path.Combine(work, "MoDocs results"), "*.pdf").Length == 1, "recipe finished"); await Close();
+
+        Require(await shell.OpenDocument(tmo), "TMO opens in the native viewer"); await Task.Delay(700); Shot("tmo-viewer"); await Close();
+        var studio = (TmoStudio)await Page("studio", tmo);
+        for (int i = 0; i < 300 && studio.Core == null; i++) await Task.Delay(100);
+        if (studio.Core == null) Console.WriteLine("note  WebView2 is not available on this machine: " + Status(studio));
+        else {
+            string pages = "0";
+            for (int i = 0; i < 300; i++) { await Task.Delay(100); pages = await studio.Core.ExecuteScriptAsync("document.readyState==='complete'&&document.querySelectorAll('canvas,svg').length"); if (pages != "false" && pages != "0" && i > 40) break; }
+            Shot("studio-view");
+            Require(await studio.Core.ExecuteScriptAsync("typeof window.__TAURI__.core.invoke") == "\"function\"", "Studio host functions");
+            Require(await studio.Core.ExecuteScriptAsync("document.body.innerText.length>20") == "true", "Studio shows the document page");
+            await studio.Core.ExecuteScriptAsync("fetch('https://example.com/').then(r=>window.net=r.status,()=>window.net='blocked')");
+            await Task.Delay(1500);
+            string net = await studio.Core.ExecuteScriptAsync("String(window.net)");
+            Require(net == "\"403\"" || net == "\"blocked\"", "Studio cannot reach the network (" + net + ")");
+            studio.Core.Navigate("https://studio.modocs.invalid/create.html"); await Task.Delay(6000); Shot("studio-create");
+        }
+        await Close();
+    }
+
+    [STAThread] static int Main(string[] args) {
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        evidence = args[1]; work = Path.Combine(Path.GetTempPath(), "modocs-smoke-" + Process.GetCurrentProcess().Id);
+        Directory.CreateDirectory(evidence); Directory.CreateDirectory(work);
+        WorkspaceSettings.Write("Language", "ar"); WorkspaceSettings.Write("Theme", "light"); WorkspaceSettings.Write("ThemePalette", args.Length > 2 ? args[2] : "ocean");
+        int result = 1;
+        shell = new Shell();
+        shell.Shown += async delegate {
+            try { await Run(args[0]); result = 0; Console.WriteLine("ALL PASSED"); }
+            catch (Exception ex) { Console.WriteLine(ex); Shot("failure"); Environment.Exit(1); }
+            shell.Close();
+        };
+        Application.Run(shell);
+        return result;
+    }
+}

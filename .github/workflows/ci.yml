@@ -34,3 +34,25 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash tools/publish_results.sh ci "${{ steps.run.outcome }}" ci.log
+  tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Tool tests with independent readers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils qpdf 7zip tesseract-ocr libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui
+          mkdir "$RUNNER_TEMP/tessdata"
+          for language in ara eng; do
+            curl --fail --location --silent --output "$RUNNER_TEMP/tessdata/$language.traineddata" "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/e12c65a915945e4c28e237a9b52bc4a8f39a0cec/$language.traineddata"
+          done
+          cp /usr/share/tesseract-ocr/*/tessdata/pdf.ttf "$RUNNER_TEMP/tessdata/"
+          sed 's/ --hash.*//' src/tools/requirements-windows.txt > "$RUNNER_TEMP/requirements.txt"
+          python -m pip install --quiet --no-deps -r "$RUNNER_TEMP/requirements.txt"
+          MODOCS_TESSDATA="$RUNNER_TEMP/tessdata" python -m unittest -v tests.test_tools

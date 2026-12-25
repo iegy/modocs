@@ -312,7 +312,7 @@ def words(path):
         from toolkit import bounded_zip
         with bounded_zip(path) as archive:
             names = [n for n in archive.namelist() if re.fullmatch(r"(word/document|xl/sharedStrings|ppt/slides/slide\d+|content)\.xml|.*\.x?html", n)][:400]
-            return " ".join(re.sub(r"<[^>]+>", " ", archive.read(n).decode("utf-8", "replace")) for n in names)
+            return " ".join(re.sub(r"<[^>]+>", " ", re.sub(r"</(?:a:p|w:p|text:p|si|p|div|h\d|li)>", "\n", archive.read(n).decode("utf-8", "replace"))) for n in names)
     from tool_text import decode
     return decode(path.read_bytes())[0]
 

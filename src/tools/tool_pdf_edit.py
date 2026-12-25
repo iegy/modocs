@@ -83,6 +83,39 @@ def publish(job, path, target, replace="", **unused_):
         stage.unlink(missing_ok=True)
 
 
+@api("pdf.look")
+def look(job, path, session, page=0, scale=1.0, **unused_):
+    """One page as a picture, with its size in points for placing edits."""
+    with pdfium_open(regular_file(path)) as document:
+        sheet = document[page]
+        w, h = sheet.get_size()
+        scale = max(0.1, min(4.0, scale, (30_000_000 / (w * h)) ** 0.5))
+        target = Path(session) / "look.bmp"
+        sheet.render(scale=scale).to_pil().convert("RGB").save(target)
+        return dict(file=str(target), w=w, h=h, pages=len(document))
+
+
+@api("pdf.select")
+def select(job, path, page, x1, y1, x2, y2, **unused_):
+    """The text between two points, as one rectangle per line."""
+    with pdfium_open(regular_file(path)) as document:
+        sheet = document[page]
+        w, h = sheet.get_size()
+        box, turn = sheet.get_cropbox(), sheet.get_rotation()
+        if turn:
+            raise ToolError("Turn the page upright before marking its text.", "اعدل اتجاه الصفحة أولًا قبل تظليل النص.")
+        view = sheet.get_textpage()
+        ends = [view.get_index(box[0] + x, box[3] - y, 3000, 40) for x, y in ((x1, y1), (x2, y2))]
+        if None in ends:
+            return dict(rects=[], text="")
+        first, last = min(ends), max(ends)
+        rects = []
+        for index in range(view.count_rects(first, last - first + 1)):
+            left, bottom, right, top = view.get_rect(index)
+            rects.append([left - box[0], box[3] - top, right - left, top - bottom])
+        return dict(rects=rects, text=view.get_text_range(first, last - first + 1))
+
+
 # Pages -----------------------------------------------------------------
 
 @edit("order")
