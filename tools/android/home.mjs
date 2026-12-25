@@ -8,10 +8,11 @@ let failed = false;
 const say = (good, what) => { const line = `${good ? 'ok' : 'FAIL'}  phone: ${what}`; console.log(line); appendFileSync(`${evidence}/result.txt`, line + '\n'); failed ||= !good; };
 let page;
 for (let n = 0; n < 40 && !page; n++) {
-  try {
-    const socket = run('shell', 'cat', '/proc/net/unix').match(/@(webview_devtools_remote_\d+)/)?.[1];
-    if (socket) { run('forward', 'tcp:9334', `localabstract:${socket}`); page = (await (await fetch('http://127.0.0.1:9334/json')).json()).find(p => p.url.includes('/assets/phone/')); }
-  } catch { }
+  // A closed application can leave its name in the list for a while, so ask each one.
+  for (const [, socket] of run('shell', 'cat', '/proc/net/unix').matchAll(/@(webview_devtools_remote_\d+)/g)) {
+    try { run('forward', 'tcp:9334', `localabstract:${socket}`); page = (await (await fetch('http://127.0.0.1:9334/json', { signal: AbortSignal.timeout(5000) })).json()).find(p => p.url.includes('/assets/phone/')); } catch { }
+    if (page) break;
+  }
   if (!page) await wait(1500);
 }
 const shot = name => writeFileSync(`${evidence}/phone-${name}.png`, execFileSync(adb, ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }));
