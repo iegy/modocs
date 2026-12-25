@@ -1,0 +1,30 @@
+# R21 — Android application
+
+Branch `feature/r21-phone-tools`. Evidence: the runs of `android-apk.yml` on that branch.
+
+## Parts
+
+- **Documents**: the Collabora Online Android application, tag `co-26.04-2026-10-13`, built from source with the patches in `tools/android/patches/`. The engine itself is built once by `android-engine.yml`; `packaging/android/engine.json` names the runs whose artifacts are used.
+- **Home, tools and PDF pages**: `src/phone/`, plain HTML and JavaScript inside the application. `HomeActivity.java` serves them from the package and gives them the phone's files. No page can reach a network address.
+- **Tools**: the same files as on Windows (`src/tools/`), run by Pyodide in a worker. `src/phone/python/phone.py` supplies what a phone lacks. Screens are generated from the tools' own declarations.
+- **Other engines**: Tesseract and 7-Zip built for browsers, loaded when a tool first needs them. pikepdf has no ready build for this Python, so `pikepdf-wasm.sh` builds it from source.
+
+## Things that are easy to get wrong
+
+- Closing a document ends the engine's whole process. The editor therefore has a process of its own (`:editor`) and its own browser data folder.
+- The editor opens `content://` addresses only.
+- Python in a browser has one thread. Threads run their work at once, and `asyncio.run` uses a small loop of its own.
+- One archive engine runs one command, so several stand ready before Python is called.
+- A touch that opens a sheet is followed by a click on whatever is now under the finger. `sheet()` ignores the first 400 ms.
+
+## Tests
+
+`tools/android/emulator-test.sh` installs the application on Android 16 and uses it with real touches: page dragging, signing, saving, twelve tools, the vault, Word to PDF, word selection three ways, pulling a selection handle, and moving a picture.
+
+## Not on the phone yet
+
+PDF to Word and Excel, TMO documents, automation recipes, folder backup, and hosting a Mo Drop room. A PC's Mo Drop room already works from the phone's browser.
+
+## Open
+
+Real phones and tablets, a release signing key held by the owner, Google Play preparation, and the store decision about the all-files permission that the upstream application requests.

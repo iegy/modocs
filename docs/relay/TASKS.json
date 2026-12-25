@@ -67,13 +67,14 @@
       ],
       "work": "Prove embedded offline DOCX, XLSX, PPTX open-edit-save-reopen on ARM64. Investigate missing host tools via targeted tests or a legal alternative. Avoid identical full-build retries.",
       "acceptance": "Real build and round-trip tests on Android device/emulator, artifact, logs, license evidence.",
-      "status": "blocked",
+      "status": "done",
       "evidence": [
         "Draft PR #10: https://github.com/iegy/modocs/pull/10",
         "Preserved Android handoff: https://github.com/iegy/modocs/tree/0b5e92a9797e89d969015722d492cde197667a73",
-        "Native gate passed: https://github.com/iegy/modocs/actions/runs/47047908172 ; full engine run pending at transition: https://github.com/iegy/modocs/actions/runs/47045504188"
+        "Native gate passed: https://github.com/iegy/modocs/actions/runs/47047908172 ; full engine run pending at transition: https://github.com/iegy/modocs/actions/runs/47045504188",
+        "Reactivated by the owner on 24 December. Engine built from source for arm64-v8a (run 51784275167) and x86_64 (run 51787856810); documents open and edit on an Android 16 emulator: https://github.com/iegy/modocs/actions/runs/51835576811"
       ],
-      "blocker": "Owner-approved Android deferral until Windows release acceptance; do not resume without owner approval. Existing run 47045504188 remains untouched. No Android round-trip acceptance."
+      "blocker": null
     },
     {
       "id": "R04",
@@ -129,9 +130,11 @@
       ],
       "work": "Build Android shell with SAF, file intents, tabs, permission handling, lifecycle, tablet/DeX and safe save.",
       "acceptance": "Test APK, installation and actual opening/editing evidence.",
-      "status": "blocked",
-      "evidence": [],
-      "blocker": "Android shell deferred by owner until Windows release, Android engine proof and explicit reactivation."
+      "status": "in_progress",
+      "evidence": [
+        "Installable application with its own home, file access through the system chooser, recent files, sharing and Downloads/MoDocs. The owner opened, edited and saved a Word file on his phone with the first build. See docs/relay/R21-ANDROID.md."
+      ],
+      "blocker": null
     },
     {
       "id": "R07",
@@ -682,9 +685,11 @@
       ],
       "work": "Port and test the full agreed feature scope on Android, including SAF, tablet/DeX, Arabic/English, offline engine, all formats and tools; APK/AAB, signing, SBOM/source/notices, real device install/update/uninstall, F-Droid/Google Play preparation and owner approval. Port the ten signature features with separate Android acceptance and platform-specific performance budgets.",
       "acceptance": "Actual Android device evidence for every advertised feature, verified artifacts, release approval and truthful capability matrix.",
-      "status": "blocked",
-      "evidence": [],
-      "blocker": "Deferred by owner; requires Android engine and shell acceptance and explicit reactivation."
+      "status": "in_progress",
+      "evidence": [
+        "Twelve representative tools, the vault, PDF pages and touch editing pass on the emulator: https://github.com/iegy/modocs/actions/runs/51835576811. Real devices, release signing and the missing tools listed in docs/relay/R21-ANDROID.md remain."
+      ],
+      "blocker": null
     },
     {
       "id": "R22",

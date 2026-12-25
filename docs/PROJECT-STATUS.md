@@ -24,4 +24,5 @@ Preview: `0.8.0-beta.1`, for testing only. `0.8.0-beta.2` is being prepared.
 - Editing text in rotated PDF pages, and moving text to a new line.
 - Performance on reference Windows hardware (R17).
 - Code signing. No certificate exists.
-- Android and Microsoft Store. The owner deferred both until the Windows version is accepted. The recorded Android engine failure came from build-tool paths pointing at the target folder instead of the host folder.
+- Android: a test application exists, see [R21](relay/R21-ANDROID.md). It has not been accepted on real phones and has no release key.
+- Microsoft Store: the package is tested in CI. Submission is the owner's.
