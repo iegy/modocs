@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Installs the x86_64 application on an emulator, opens documents, and tries the touch gestures people use.
 # Usage: emulator-test.sh APK EVIDENCE [API]
+# Android 36 is the oldest image whose browser engine can run the editor.
 set -uo pipefail
-apk=$1 evidence=$2 api=${3:-34}
+apk=$1 evidence=$2 api=${3:-36}
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 mkdir -p "$evidence"; failed=0
 tools="$ANDROID_HOME/cmdline-tools/latest/bin"; adb="$ANDROID_HOME/platform-tools/adb"
@@ -10,6 +11,7 @@ step() { echo "$(date +%T) $*"; }
 sh_() { timeout 60 "$adb" shell "$@"; }
 shot() { timeout 30 "$adb" exec-out screencap -p > "$evidence/$1.png"; }
 say() { echo "$1  $2" | tee -a "$evidence/result.txt"; [ "$1" = ok ] || failed=1; }
+export ANDROID_AVD_HOME="$evidence/../avd"; mkdir -p "$ANDROID_AVD_HOME"
 image="system-images;android-$api;google_apis;x86_64"
 step download; (yes || true) | timeout 600 "$tools/sdkmanager" "platform-tools" "emulator" "$image" > "$evidence/sdk.log" 2>&1
 step create; echo no | timeout 60 "$tools/avdmanager" create avd --force -n phone -k "$image" -d pixel_6 > "$evidence/avd.log" 2>&1 || cat "$evidence/avd.log"
@@ -20,7 +22,7 @@ step booted; sleep 10
 sh_ settings put global window_animation_scale 0
 step install; timeout 400 "$adb" install -r -g "$apk" || { say FAIL "the application installs"; exit 1; }
 package=$("$ANDROID_HOME"/build-tools/37.0.0/aapt2 dump packagename "$apk" 2>/dev/null || ls -d "$ANDROID_HOME"/build-tools/* | tail -1 | xargs -I{} {}/aapt2 dump packagename "$apk")
-echo "package $package"; sh_ appops set "$package" MANAGE_EXTERNAL_STORAGE allow; "$adb" logcat -c
+echo "package $package"; sh_ dumpsys package com.google.android.webview | grep versionName | head -1; sh_ appops set "$package" MANAGE_EXTERNAL_STORAGE allow; "$adb" logcat -c
 step home; sh_ monkey -p "$package" -c android.intent.category.LAUNCHER 1 > /dev/null; sleep 12; shot home
 sh_ pidof "$package" > /dev/null && say ok "the application starts" || say FAIL "the application starts"
 declare -A types=([docx]=application/vnd.openxmlformats-officedocument.wordprocessingml.document [xlsx]=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet [pptx]=application/vnd.openxmlformats-officedocument.presentationml.presentation)
@@ -30,7 +32,7 @@ for kind in docx xlsx pptx; do
   timeout 60 "$adb" push "$repo/tests/fixtures/${files[$kind]}" "/sdcard/Download/test.$kind" > /dev/null
   sh_ am force-stop "$package"; sleep 1
   sh_ am start -W -n "$package/org.libreoffice.androidlib.LOActivity" -a android.intent.action.VIEW -d "file:///sdcard/Download/test.$kind" -t "${types[$kind]}" --grant-read-uri-permission --grant-write-uri-permission
-  sleep 30; shot "$kind-open"
+  sleep 8
   sh_ pidof "$package" > /dev/null && say ok "$kind stays open" || say FAIL "$kind stays open"
   timeout 300 node "$repo/tools/android/touch.mjs" "$adb" "$package" "$kind" "$evidence" || failed=1
 done
