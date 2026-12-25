@@ -10,6 +10,7 @@ step() { echo "$(date +%T) $*"; }
 sh_() { timeout 60 "$adb" shell "$@"; }
 shot() { timeout 30 "$adb" exec-out screencap -p > "$evidence/$1.png"; }
 say() { echo "$1  $2" | tee -a "$evidence/result.txt"; [ "$1" = ok ] || failed=1; }
+export ANDROID_AVD_HOME="$evidence/../avd"; mkdir -p "$ANDROID_AVD_HOME"
 image="system-images;android-$api;google_apis;x86_64"
 step download; (yes || true) | timeout 600 "$tools/sdkmanager" "platform-tools" "emulator" "$image" > "$evidence/sdk.log" 2>&1
 step create; echo no | timeout 60 "$tools/avdmanager" create avd --force -n phone -k "$image" -d pixel_6 > "$evidence/avd.log" 2>&1 || cat "$evidence/avd.log"
