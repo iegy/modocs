@@ -5,6 +5,7 @@ set -euo pipefail
 abi=$1 evidence=$2
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 export CONFIG_SHELL=/bin/bash
+for change in "$repo"/tools/android/patches/*.patch; do git apply --verbose "$change"; done
 ./autogen.sh > "$evidence/app-autogen.log" 2>&1
 ./configure --enable-androidapp --with-lo-builddir="$PWD/engine" --with-android-abi="$abi" \
   --with-app-name=MoDocs --with-app-package-name=net.iegy.modocs --with-app-branding="$repo/packaging/android/brand" \

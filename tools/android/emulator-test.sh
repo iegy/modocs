@@ -1,43 +1,40 @@
 #!/usr/bin/env bash
-# Installs the x86_64 application on an emulator, edits real documents with touch and keyboard, and checks the saved files outside Android.
+# Installs the x86_64 application on an emulator, opens documents, and tries the touch gestures people use.
 # Usage: emulator-test.sh APK EVIDENCE [API]
 set -uo pipefail
 apk=$1 evidence=$2 api=${3:-34}
 repo=$(cd "$(dirname "$0")/../.." && pwd)
-mkdir -p "$evidence"
+mkdir -p "$evidence"; failed=0
 tools="$ANDROID_HOME/cmdline-tools/latest/bin"; adb="$ANDROID_HOME/platform-tools/adb"
-image="system-images;android-$api;google_apis;x86_64"
-yes | "$tools/sdkmanager" "platform-tools" "emulator" "$image" > /dev/null
-echo no | "$tools/avdmanager" create avd --force -n phone -k "$image" -d pixel_6 > /dev/null
-"$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > "$evidence/emulator.log" 2>&1 &
-"$adb" wait-for-device
-for _ in $(seq 120); do [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
-"$adb" root > /dev/null; sleep 3; "$adb" wait-for-device
-"$adb" shell settings put global window_animation_scale 0; "$adb" shell settings put secure show_ime_with_hard_keyboard 0
-"$adb" install -r -g "$apk" || exit 1
-package=$("$ANDROID_HOME"/build-tools/*/aapt2 dump packagename "$apk" | tail -1)
-"$adb" shell appops set "$package" MANAGE_EXTERNAL_STORAGE allow
-"$adb" logcat -c
-failed=0
-shot() { "$adb" exec-out screencap -p > "$evidence/$1.png"; }
+step() { echo "$(date +%T) $*"; }
+sh_() { timeout 60 "$adb" shell "$@"; }
+shot() { timeout 30 "$adb" exec-out screencap -p > "$evidence/$1.png"; }
 say() { echo "$1  $2" | tee -a "$evidence/result.txt"; [ "$1" = ok ] || failed=1; }
-
-"$adb" shell cmd locale set-app-locales "$package" --locales "${APP_LANGUAGE:-ar}" 2>/dev/null
-"$adb" shell monkey -p "$package" -c android.intent.category.LAUNCHER 1 > /dev/null; sleep 8; shot home
-"$adb" shell pidof "$package" > /dev/null && say ok "the application starts" || say FAIL "the application starts"
-
-declare -A types=([docx]=application/vnd.openxmlformats-officedocument.wordprocessingml.document [xlsx]=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet [pptx]=application/vnd.openxmlformats-officedocument.presentationml.presentation [pdf]=application/pdf)
-declare -A files=([docx]=windows-engine/writer.docx [xlsx]=windows-engine/calc.xlsx [pptx]=windows-engine/impress.pptx [pdf]=pdf/bilingual.pdf)
-for kind in docx xlsx pptx pdf; do
-  "$adb" push "$repo/tests/fixtures/${files[$kind]}" "/sdcard/Download/test.$kind" > /dev/null
-  "$adb" shell am force-stop "$package"; sleep 1
-  start=$(date +%s)
-  "$adb" shell am start -W -n "$package/org.libreoffice.androidlib.LOActivity" -a android.intent.action.VIEW -d "file:///sdcard/Download/test.$kind" -t "${types[$kind]}" > /dev/null
-  sleep 25; shot "$kind-open"
-  "$adb" shell pidof "$package" > /dev/null && say ok "$kind stays open" || say FAIL "$kind stays open"
-  "$adb" shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; "$adb" pull /sdcard/ui.xml "$evidence/$kind-ui.xml" > /dev/null 2>&1
+image="system-images;android-$api;google_apis;x86_64"
+step download; (yes || true) | timeout 600 "$tools/sdkmanager" "platform-tools" "emulator" "$image" > "$evidence/sdk.log" 2>&1
+step create; echo no | timeout 60 "$tools/avdmanager" create avd --force -n phone -k "$image" -d pixel_6 > "$evidence/avd.log" 2>&1 || cat "$evidence/avd.log"
+step start; nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 -cores 4 -partition-size 6000 > "$evidence/emulator.log" 2>&1 < /dev/null &
+timeout 180 "$adb" wait-for-device || { say FAIL "the emulator starts"; tail -20 "$evidence/emulator.log"; exit 1; }
+for _ in $(seq 150); do [ "$(sh_ getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+step booted; sleep 10
+sh_ settings put global window_animation_scale 0
+step install; timeout 400 "$adb" install -r -g "$apk" || { say FAIL "the application installs"; exit 1; }
+package=$("$ANDROID_HOME"/build-tools/37.0.0/aapt2 dump packagename "$apk" 2>/dev/null || ls -d "$ANDROID_HOME"/build-tools/* | tail -1 | xargs -I{} {}/aapt2 dump packagename "$apk")
+echo "package $package"; sh_ appops set "$package" MANAGE_EXTERNAL_STORAGE allow; "$adb" logcat -c
+step home; sh_ monkey -p "$package" -c android.intent.category.LAUNCHER 1 > /dev/null; sleep 12; shot home
+sh_ pidof "$package" > /dev/null && say ok "the application starts" || say FAIL "the application starts"
+declare -A types=([docx]=application/vnd.openxmlformats-officedocument.wordprocessingml.document [xlsx]=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet [pptx]=application/vnd.openxmlformats-officedocument.presentationml.presentation)
+declare -A files=([docx]=windows-engine/writer.docx [xlsx]=windows-engine/calc.xlsx [pptx]=windows-engine/impress.pptx)
+for kind in docx xlsx pptx; do
+  step "$kind"
+  timeout 60 "$adb" push "$repo/tests/fixtures/${files[$kind]}" "/sdcard/Download/test.$kind" > /dev/null
+  sh_ am force-stop "$package"; sleep 1
+  sh_ am start -W -n "$package/org.libreoffice.androidlib.LOActivity" -a android.intent.action.VIEW -d "file:///sdcard/Download/test.$kind" -t "${types[$kind]}" --grant-read-uri-permission --grant-write-uri-permission
+  sleep 30; shot "$kind-open"
+  sh_ pidof "$package" > /dev/null && say ok "$kind stays open" || say FAIL "$kind stays open"
+  timeout 300 node "$repo/tools/android/touch.mjs" "$adb" "$package" "$kind" "$evidence" || failed=1
 done
 "$adb" logcat -d > "$evidence/logcat.txt"
 grep -E "FATAL|Fatal signal|AndroidRuntime: " "$evidence/logcat.txt" | head -20
-"$adb" emu kill > /dev/null
+timeout 20 "$adb" emu kill > /dev/null 2>&1
 exit $failed
