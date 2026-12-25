@@ -1,5 +1,5 @@
 diff --git a/android/lib/src/main/java/org/libreoffice/androidlib/LOActivity.java b/android/lib/src/main/java/org/libreoffice/androidlib/LOActivity.java
-index 2522bbb..f7194c6 100644
+index a4b4fc4..f7194c6 100644
 --- a/android/lib/src/main/java/org/libreoffice/androidlib/LOActivity.java
 +++ b/android/lib/src/main/java/org/libreoffice/androidlib/LOActivity.java
 @@ -343,6 +343,11 @@ public class LOActivity extends AppCompatActivity {
@@ -14,12 +14,48 @@ index 2522bbb..f7194c6 100644
          super.onCreate(savedInstanceState);
          this.savedInstanceState = savedInstanceState;
          getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-@@ -1229,6 +1234,8 @@ public class LOActivity extends AppCompatActivity {
-     public static final String CONVERT_TO = "net.iegy.modocs.CONVERT_TO";
-     public static final String CONVERT_FILE = "net.iegy.modocs.CONVERT_FILE";
+@@ -449,7 +454,7 @@ public class LOActivity extends AppCompatActivity {
+                     if (mResolvedFile == null) {
+                         isDocEditable = false;
+                         Log.d(TAG, "Disabled editing: Read-only");
+-                        if (!canAllFilesAccessHelp())
++                        if (!canAllFilesAccessHelp() && !getIntent().hasExtra(CONVERT_TO))
+                             showReadOnlyToast();
+                     } else {
+                         Log.i(TAG, "Editing enabled, saving back to " + mResolvedFile);
+@@ -1225,6 +1230,24 @@ public class LOActivity extends AppCompatActivity {
+         return null;
+     }
  
++    /** MoDocs: open a document only to make another kind of file from it. */
++    public static final String CONVERT_TO = "net.iegy.modocs.CONVERT_TO";
++    public static final String CONVERT_FILE = "net.iegy.modocs.CONVERT_FILE";
++
 +    private static boolean editorDataChosen = false;
 +
-     private void convertAndLeave() {
-         String format = getIntent().getStringExtra(CONVERT_TO);
-         File target = new File(getIntent().getStringExtra(CONVERT_FILE));
++    private void convertAndLeave() {
++        String format = getIntent().getStringExtra(CONVERT_TO);
++        File target = new File(getIntent().getStringExtra(CONVERT_FILE));
++        getIntent().removeExtra(CONVERT_TO);
++        File stage = new File(target.getPath() + ".part." + format);
++        saveAs(stage.toURI().toString(), format, null);
++        // The home screen looks for this name, so it appears only when the file is whole.
++        if (stage.length() > 0 && !stage.renameTo(target))
++            Log.e(TAG, "The converted file could not be named");
++        finishWithProgress();
++    }
++
+     /** Show the Saving progress and finish the app. */
+     private void finishWithProgress() {
+         if (!documentLoaded) {
+@@ -1565,6 +1588,10 @@ public class LOActivity extends AppCompatActivity {
+                 return false;
+             }
+             case "hideProgressbar": {
++                if (getIntent().hasExtra(CONVERT_TO)) {
++                    getMainHandler().post(this::convertAndLeave);
++                    return false;
++                }
+                 if (mProgressDialog != null)
+                     mProgressDialog.dismiss();
+                 runOnUiThread(new Runnable() {
