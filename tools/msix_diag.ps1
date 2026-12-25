@@ -30,18 +30,31 @@ try: runpy.run_path(script, run_name="__main__")
 except BaseException as error: print("END", repr(error), file=stacks, flush=True); raise
 '@
     [IO.File]::WriteAllText('C:\t\probe.py', $probe)
-    foreach ($case in 'outside', 'inside', 'inside-breakaway') {
+    $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+    $common = "@set PYTHONHOME=$coreHome`r`n@set PATH=$app\runtime\program;%PATH%`r`n@set PYTHONPATH=$app\runtime\program`r`n@set UNO_PATH=$app\runtime\program`r`n@set PYTHONIOENCODING=utf-8`r`n"
+    [IO.File]::WriteAllText('C:\t\hello.py', "import sys, time`nprint('hello', sys.argv[1:], flush=True)`n")
+    [IO.File]::WriteAllText('C:\t\in.txt', "{`"cmd`":`"manifest`"}`n")
+    $service = "C:\t\probe.py CASE `"$app\toolbox\tool_service.pyc`" `"$app\runtime\program`" C:\t\CASE-session"
+    $cases = [ordered]@{
+        hello = "`"$python`" -B -s C:\t\hello.py plain"
+        hellofile = "`"$python`" -B -s C:\t\hello.py file < C:\t\in.txt"
+        hellopipe = "type C:\t\in.txt | `"$python`" -B -s C:\t\hello.py pipe"
+        hellocd = "cd /d `"$app\runtime\program`" && `"$python`" -B -s C:\t\hello.py cd < C:\t\in.txt"
+        servicefile = "`"$python`" -B -s $service < C:\t\in.txt"
+        servicecd = "cd /d `"$app\runtime\program`" && `"$python`" -B -s $service < C:\t\in.txt"
+    }
+    foreach ($case in $cases.Keys) {
         New-Item -ItemType Directory -Force "C:\t\$case-session" | Out-Null
-        [IO.File]::WriteAllText("C:\t\$case.in", "{`"cmd`":`"manifest`"}`n")
-        [IO.File]::WriteAllText("C:\t\$case.cmd", "@set PYTHONHOME=$coreHome`r`n@set PATH=$app\runtime\program;%PATH%`r`n@set PYTHONPATH=$app\runtime\program`r`n@set UNO_PATH=$app\runtime\program`r`n@set PYTHONIOENCODING=utf-8`r`n@cd /d $app\runtime\program`r`n@echo %time% >> C:\t\$case.log`r`n@(type C:\t\$case.in & ping -n 60 127.0.0.1 > nul) | `"$python`" -B -s C:\t\probe.py $case `"$app\toolbox\tool_service.pyc`" `"$app\runtime\program`" C:\t\$case-session > C:\t\$case.out 2>> C:\t\$case.log`r`n@echo exit %errorlevel% %time% >> C:\t\$case.log`r`n")
-        switch ($case) {
-            'outside' { Start-Process cmd "/c C:\t\$case.cmd" }
-            'inside' { Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId MoDocs -Command C:\Windows\System32\cmd.exe -Args "/c C:\t\$case.cmd" -PreventBreakaway }
-            default { Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId MoDocs -Command C:\Windows\System32\cmd.exe -Args "/c C:\t\$case.cmd" }
+        [IO.File]::WriteAllText("C:\t\$case.cmd", $common + "@echo %time% > C:\t\$case.log`r`n@(" + $cases[$case].Replace('CASE', $case) + ") > C:\t\$case.out 2>> C:\t\$case.log`r`n@echo exit %errorlevel% %time% >> C:\t\$case.log`r`n")
+        Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId MoDocs -Command C:\Windows\System32\cmd.exe -Args "/c C:\t\$case.cmd" -PreventBreakaway
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        while ($clock.Elapsed.TotalSeconds -lt 45 -and (Get-Content "C:\t\$case.log" -Raw -ErrorAction SilentlyContinue) -notmatch 'exit') { Start-Sleep 1 }
+        "== $case after $([int]$clock.Elapsed.TotalSeconds)s"; Get-Content "C:\t\$case.log" -ErrorAction SilentlyContinue; (Get-Content "C:\t\$case.out" -Raw -ErrorAction SilentlyContinue) -replace '(?s)^(.{160}).*$', 'ANSWER $1'; Get-Content "C:\t\$case-stack.txt" -ErrorAction SilentlyContinue | Select-Object -First 60
+        foreach ($stuck in Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'python.exe' -and $_.ExecutablePath -like '*WindowsApps*' }) {
+            "STUCK $($stuck.ProcessId) $($stuck.CommandLine)"
+            & $cdb -p $stuck.ProcessId -c '~*kn 40; qd' 2>&1 | Where-Object { "$_" -match '^[0-9a-f]{2} |Id:|rror' } | Select-Object -First 60
+            Stop-Process -Id $stuck.ProcessId -Force
         }
-        Start-Sleep 75
-        "== $case"; Get-Content "C:\t\$case.log" -ErrorAction SilentlyContinue; (Get-Content "C:\t\$case.out" -Raw -ErrorAction SilentlyContinue) -replace '(?s)^(.{160}).*$', 'ANSWER $1'; Get-Content "C:\t\$case-stack.txt" -ErrorAction SilentlyContinue | Select-Object -First 90
-        Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force
     }
     Get-MpComputerStatus -ErrorAction SilentlyContinue | Select-Object RealTimeProtectionEnabled, AntivirusEnabled | Out-String
 }
