@@ -139,8 +139,8 @@ def add_hidden(sheet, words, w, h):
     for text, box in words:
         if any(ord(c) not in known for c in text):
             continue
-        size = max(2, (box[3] - box[1]) * 0.7)
-        pdf.set_font(overlay.FONT, size=size)
+        # Letters taller than the ones on the page make the gaps between words look too small to be spaces.
+        pdf.set_font(overlay.FONT, size=max(2, (box[3] - box[1]) / 1.76))
         width = pdf.get_string_width(text)
         if width <= 0:
             continue

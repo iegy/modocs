@@ -292,6 +292,23 @@ class Protection(ToolCase):
             self.assertEqual(sum(1 for o in check.objects if isinstance(o, pikepdf.Dictionary) and o.get("/Type") == "/Page"), 1)
         self.refused("protect.redact", source, terms="absentword")
 
+    @unittest.skipUnless(shutil.which("pdftotext"), "needs Poppler")
+    def test_text_left_after_redaction_keeps_its_spaces(self):
+        """Another reader finds whole phrases on a page that lost one of its lines."""
+        from tool_overlay import FONT, sheet
+        page, y, lines = sheet(400, 300), 20, ["Changed by MoDocs", "Go to Mona", "Rescue line 1", "سطر رقم من التقرير", "secret"]
+        for line in lines:
+            page.set_font(FONT, size=14)
+            page.set_xy(20, y)
+            page.cell(300, 20, line)
+            y += 30
+        source = self.dir / "phrases.pdf"
+        source.write_bytes(bytes(page.output()))
+        result = self.run_tool("protect.redact", source, terms="secret")
+        text = subprocess.run(["pdftotext", str(result), "-"], capture_output=True, encoding="utf-8").stdout
+        text = re.sub("[\u200e\u200f\u202a-\u202e]", "", text)
+        self.assertEqual([line for line in lines if line not in text], ["secret"])
+
     def test_redacted_area_is_black_pixels(self):
         path = self.api("pdf.begin", path=str(self.text_pdf(["HIDDEN VALUE"])), session=str(self.dir))["path"]
         done = self.api("pdf.apply", path=path, session=str(self.dir), action="redact", args=dict(areas={"0": [[50, 50, 300, 40]]}))
