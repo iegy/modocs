@@ -89,6 +89,7 @@ jobs:
         if: always()
         run: 7z a -tzip -mx1 -bso0 "$env:RUNNER_TEMP/app.zip" "$env:RUNNER_TEMP/r05/MoDocs"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
         with:
           name: application
           path: ${{ runner.temp }}/app.zip
@@ -166,3 +167,21 @@ jobs:
           name: tool-performance
           path: ${{ runner.temp }}/evidence
           retention-days: 30
+  verify:
+    needs: signature
+    if: ${{ !cancelled() }}
+    name: Results read by other programs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: signature-*
+          path: results
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils qpdf 7zip
+          python3 tests/verify_signature.py results/*
