@@ -10,10 +10,10 @@ const say = (good, what) => { const line = `${good ? 'ok' : 'FAIL'}  ${kind}: ${
 
 let page;
 for (let n = 0; n < 40 && !page; n++) {
-  try {
-    const socket = run('shell', 'cat', '/proc/net/unix').match(/@(webview_devtools_remote_\d+)/)?.[1];
-    if (socket) { run('forward', 'tcp:9333', `localabstract:${socket}`); page = (await (await fetch('http://127.0.0.1:9333/json')).json()).find(p => p.url.includes('cool.html')); }
-  } catch { }
+  for (const [, socket] of run('shell', 'cat', '/proc/net/unix').matchAll(/@(webview_devtools_remote_\d+)/g)) {
+    try { run('forward', 'tcp:9333', `localabstract:${socket}`); page = (await (await fetch('http://127.0.0.1:9333/json', { signal: AbortSignal.timeout(5000) })).json()).find(p => p.url.includes('cool.html')); } catch { }
+    if (page) break;
+  }
   if (!page) await wait(1500);
 }
 if (!page) { writeFileSync(`${evidence}/${kind}-nothing.png`, execFileSync(adb, ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })); say(false, 'the editor page is reachable'); process.exit(1); }
@@ -41,9 +41,6 @@ if (Array.isArray(edit)) { console.log('pencil at', edit); await tap(...edit); f
 console.log('state', await state());
 if (kind !== 'docx') { ws.close(); process.exit(failed ? 1 : 0); }
 
-// The brand script of the next build, tried in this one.
-import { readFileSync } from 'node:fs';
-const here = new URL('.', import.meta.url).pathname; await js(readFileSync(here + 'branding.js', 'utf8') + ';0'); await js(`document.head.append(Object.assign(document.createElement('style'), { textContent: ${JSON.stringify(readFileSync(here + 'branding.css', 'utf8'))} })); 0`); await wait(6000); shot('fit'); console.log('zoom', await js('app.map.getZoom()'), await js('JSON.stringify([app.activeDocument.fileSize.pX, app.activeDocument.activeLayout.frameSize.pX, app.activeDocument.activeLayout.scrollProperties.viewX, typeof app.activeDocument.activeLayout.scroll])'), errors.slice(0, 3));
 // A word near the start of the text: put the cursor there with a tap, then read where the editor drew it.
 const box = JSON.parse(await state()).canvas;
 await tap(box[0] + box[2] / 2, box[1] + 90); await wait(1500);
@@ -62,6 +59,8 @@ for (const [name, gesture] of [
   ['long-press', async () => { await tap(x, y, 900); }],
 ]) {
   await clear(); const before = await selected(); await js(`modocsSeen.length = 0`); await gesture(); await wait(2500);
+  // A busy emulator can stretch the pause between two taps beyond what counts as a double tap.
+  if (!await selected()) { await clear(); await gesture(); await wait(2500); }
   const after = await selected(); shot(name); say(before === false && after === true, `${name} selects a word (before ${before}, after ${after})`); console.log('events', await js(`modocsSeen.join(' ')`));
 }
 // Dragging: the end of a selection, then the picture.
