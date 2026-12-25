@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360"><title>MoDocs wordmark</title><g transform="translate(40 40) scale(.55)"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#233C9C"/><stop offset="1" stop-color="#121E50"/></linearGradient></defs>
+<rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)"/>
+<path d="M148 88H292L368 164V392Q368 416 344 416H148Q124 416 124 392V112Q124 88 148 88Z" fill="#F5F8FF"/>
+<path d="M292 88V144Q292 164 312 164H368Z" fill="#77DCCB"/>
+<path d="M169 307V219L246 282L323 219V307" fill="none" stroke="#233C9C" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M172 350H320" stroke="#77DCCB" stroke-width="12" stroke-linecap="round"/>
+</g><text x="355" y="190" font-family="DejaVu Sans, sans-serif" font-size="112" font-weight="700" letter-spacing="-5" fill="#121E50">Mo<tspan fill="#233C9C">Docs</tspan></text><text x="363" y="244" font-family="DejaVu Sans, sans-serif" font-size="26" letter-spacing="2" fill="#495775">OPEN. EDIT. CREATE.</text></svg>
