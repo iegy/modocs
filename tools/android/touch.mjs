@@ -41,6 +41,9 @@ if (Array.isArray(edit)) { console.log('pencil at', edit); await tap(...edit); f
 console.log('state', await state());
 if (kind !== 'docx') { ws.close(); process.exit(failed ? 1 : 0); }
 
+// The brand script of the next build, tried in this one.
+import { readFileSync } from 'node:fs';
+const here = new URL('.', import.meta.url).pathname; await js(readFileSync(here + 'branding.js', 'utf8') + ';0'); await js(`document.head.append(Object.assign(document.createElement('style'), { textContent: ${JSON.stringify(readFileSync(here + 'branding.css', 'utf8'))} })); 0`); await wait(6000); shot('fit'); console.log('zoom', await js('app.map.getZoom()'));
 // A word near the start of the text: put the cursor there with a tap, then read where the editor drew it.
 const box = JSON.parse(await state()).canvas;
 await tap(box[0] + box[2] / 2, box[1] + 90); await wait(1500);
@@ -49,9 +52,11 @@ const spot = JSON.parse(await js(`(() => { const p = app.sectionContainer.getSec
 console.log('cursor', spot); shot('cursor');
 const x = box[0] + Math.min(box[2] - 20, Math.max(20, (spot?.x ?? box[2] / 2) + 18)), y = box[1] + (spot?.y ?? 90) - 8;
 await js(`window.modocsSeen = []; for (const n of ['touchstart', 'touchend', 'click', 'dblclick', 'contextmenu']) document.addEventListener(n, e => modocsSeen.push(n + '@' + Math.round(e.timeStamp)), true)`);
+const place = q => js(`(e => { const r = e?.getBoundingClientRect(); return r?.width ? [r.x + r.width / 2, r.y + r.height / 2] : null; })(document.querySelector('${q}'))`);
 const selected = () => js(`TextSelections.isActive()`);
 
 for (const [name, gesture] of [
+  ['bar', async () => { await tap(x, y, 900); await wait(1500); const b = await place('#modocs-bar button:nth-child(4)'); say(b, 'the bar appears beside the selection'); shot('bar'); if (b) { await tap(...b); await wait(1500); console.log('bold', await js(`app.map['stateChangeHandler'].getItemValue('.uno:Bold')`)); shot('bold'); } }],
   ['quick-double-tap', async () => { await tap(x, y); await wait(90); await tap(x, y); }],
   ['relaxed-double-tap', async () => { await tap(x, y, 80); await wait(220); await tap(x, y, 80); }],
   ['long-press', async () => { await tap(x, y, 900); }],
@@ -61,7 +66,6 @@ for (const [name, gesture] of [
 }
 // Dragging: the end of a selection, then the picture.
 const drag = async (a, b, steps = 14) => { await touch('touchStart', ...a); await wait(120); for (let i = 1; i <= steps; i++) { await touch('touchMove', a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps); await wait(30); } };
-const place = q => js(`(e => { const r = e?.getBoundingClientRect(); return r?.width ? [r.x + r.width / 2, r.y + r.height / 2] : null; })(document.querySelector('${q}'))`);
 const width = () => js(`(a => { const s = TextSelections.getStartRectangle(), e = TextSelections.getEndRectangle(); return [s?.x1, s?.y1, e?.x1, e?.y1]; })()`);
 await clear(); await tap(x, y, 900); await wait(2000); const end = await place('.text-selection-handle-end'), was = await width(); console.log('handle', end, was);
 if (end) { await drag(end, [end[0] + 110, end[1] - 4]); shot('handle-moving'); console.log('while moving', await width()); await touch('touchEnd'); await wait(2000); const now = await width(); shot('handle-moved'); say(String(was) !== String(now), `pulling the end handle selects more (${was} -> ${now})`); }
