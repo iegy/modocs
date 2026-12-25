@@ -10,17 +10,18 @@ if (!$OnTestDesktop) {
     7z x "$Work/packages/MoDocs-portable-x64.zip" "-o$(Join-Path $Work portable)" -bso0 -bsp0
     if ($LASTEXITCODE) { throw 'Portable extraction failed' }
     $python = (Get-ChildItem "$app/runtime/program/python-core-*/bin/python.exe").FullName
+    $env:PATH = "$app/runtime/program;$env:PATH"
     $list = Join-Path $app 'controller.sha256'
     $lines = Get-Content -LiteralPath $list
     foreach ($name in 'editor','editor_trace') {
         $target = Join-Path $app "controller/${name}.pyc"
         $env:PYTHONHOME = Split-Path (Split-Path $python)
         & $python -B -s -c "import py_compile,sys;py_compile.compile(sys.argv[1],sys.argv[2],sys.argv[3],True,-1,py_compile.PycInvalidationMode.UNCHECKED_HASH)" "$shell/$name.py" $target "$name.py"
-        $env:PYTHONHOME = $null
-        if ($LASTEXITCODE) { throw "Compile failed: $name" }
+        if ($LASTEXITCODE) { throw "Compile failed: $name ($LASTEXITCODE)" }
         $digest = (Get-FileHash -LiteralPath $target).Hash.ToLowerInvariant()
         $lines = $lines | ForEach-Object { if ($_.Substring(66) -eq "$name.pyc") { "$digest  $name.pyc" } else { $_ } }
     }
+    $env:PYTHONHOME = $null
     [IO.File]::WriteAllLines($list, [string[]]$lines)
     Add-Type -Path "$shell/test/ClientDesktop.cs"
     $status = [ClientDesktop]::Run((Get-Process -Id $PID).Path, $PSCommandPath, $Work, [bool]$ServerSmoke)
