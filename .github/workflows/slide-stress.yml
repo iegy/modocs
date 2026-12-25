@@ -1,0 +1,40 @@
+name: Slide menu stress
+on:
+  push:
+    branches: ['diag/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  stress:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: MoDocs-R05-x64
+          path: ${{ runner.temp }}/stress/packages
+          github-token: ${{ github.token }}
+          run-id: 51741303434
+      - name: Repeat slide menu commands
+        shell: pwsh
+        env:
+          MODOCS_STRESS_SECONDS: '480'
+          _NT_SYMBOL_PATH: srv*C:\symbols*https://dev-downloads.libreoffice.org/symstore/symbols*https://msdl.microsoft.com/download/symbols
+        run: |
+          $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+          if (Test-Path $cdb) { $env:MODOCS_STRESS_DEBUGGER = $cdb } else { 'No debugger on this runner' }
+          ./src/windows/shell/test/slides/stress.ps1 -ServerSmoke -Work "$env:RUNNER_TEMP/stress"
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: slide-stress-${{ matrix.copy }}
+          path: ${{ runner.temp }}/stress/gui/
+          retention-days: 7

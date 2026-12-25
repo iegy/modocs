@@ -2652,6 +2652,40 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS 100 mixed open/close cycles, cancellation and controller-loss isolation");
     }
 
+    // Repeats the structural commands that rebuild slide thumbnails, one menu opening after another.
+    static async Task StressSlideMenu(Shell shell,string evidence,string fixtures)
+    {
+        string[] steps={"insert_slide","move_slide_up","move_slide_down","delete_slide","duplicate_slide","undo","redo","delete_slide"};
+        string source=Path.GetFullPath(Path.Combine(fixtures,"..","windows-slides","impress.odp"));
+        var clock=Stopwatch.StartNew();
+        int commands=0,rounds=0;
+        var budget=TimeSpan.FromSeconds(Convert.ToInt32(Environment.GetEnvironmentVariable("MODOCS_STRESS_SECONDS") ?? "100"));
+        while(clock.Elapsed<budget) {
+            Require(await shell.OpenDocument(source),"Open the stress presentation");
+            var tab=shell.Current;
+            uint engine;
+            GetWindowThreadProcessId(tab.Child,out engine);
+            for(int cycle=0;cycle<4;cycle++) foreach(string step in steps) {
+                try {await ClickFormattingCommand(shell,tab,"slideFormatting",step);}
+                catch {
+                    Console.WriteLine("STALL command={0} number={1} round={2} engine={3} elapsed={4}",step,commands,rounds,engine,clock.Elapsed);
+                    Capture(shell,evidence,"slide-stall");
+                    string debugger=Environment.GetEnvironmentVariable("MODOCS_STRESS_DEBUGGER");
+                    if(!String.IsNullOrEmpty(debugger)) using(var process=Process.Start(new ProcessStartInfo(debugger,
+                        "-p "+engine+" -pv -logo \""+Path.Combine(evidence,"engine-stacks.txt")+"\" -c \"~*k 60;qd\"") {UseShellExecute=false,CreateNoWindow=true}))
+                        process.WaitForExit(240000);
+                    Environment.Exit(3);
+                }
+                commands++;
+                await tab.Editor.Call(new {cmd="slide_pages",tab=tab.Id});
+            }
+            await shell.SaveDocument(tab,Path.Combine(evidence,"stress-"+rounds+".odp"),"save");
+            await CloseTemplate(shell,tab,"Stress round "+rounds);
+            rounds++;
+        }
+        Console.WriteLine("PASS {0} slide menu commands in {1} rounds",commands,rounds);
+    }
+
     static async Task CheckSlideStructure(Shell shell,string evidence,string fixtures)
     {
         const string marker="Original slide";
@@ -3238,6 +3272,7 @@ internal static class WorkspaceSmoke
                 else if (args[0].StartsWith("slide-case-",StringComparison.Ordinal)) await CheckArabicCloseCase(shell,args[1],args[2],args[0]);
                 else if (args[0] == "slide-arabic" || args[0] == "slide-arabic-pptx")
                     await CheckArabicSlide(shell,args[1],args[2],args[0]=="slide-arabic" ? ".odp" : ".pptx");
+                else if (args[0] == "slide-stress") await StressSlideMenu(shell,args[1],args[2]);
                 else if (args[0] == "slide-close") {
                     await CheckPresentationFormats(shell,args[1],args[2]);
                     await CheckSlideStructure(shell,args[1],args[2]);

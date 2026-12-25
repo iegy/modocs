@@ -53,7 +53,7 @@ from com.sun.star.frame import XStatusListener
 from com.sun.star.lang import DisposedException
 from com.sun.star.util import XModifyListener
 
-from editor_trace import ENABLED, trace
+from editor_trace import ENABLED, stall_report, trace
 from delimited import SEPARATORS, copy_display_values, import_rows
 from calc_table import (edit_table, insert_column_chart, insert_sum_pivot, pivot_source, selected_data,
                         table_selection, table_states)
@@ -1029,7 +1029,8 @@ def main(program, session, requests, started_office, startup_error):
                     raise startup_error
                 editor = Editor(program, session, req.get("shared_pipe"), req.get("ui_language", "en-US"),
                                 started_office if index == 0 else None)
-            info = editor.dispatch(req)
+            with stall_report(req["cmd"]):
+                info = editor.dispatch(req)
             if req["cmd"] == "open" and not fresh:
                 info.update(uno_connect_ms=0, import_ms=0)
             send(ok=True, **info)
