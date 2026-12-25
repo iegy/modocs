@@ -439,7 +439,7 @@
       ],
       "work": "PPTX/ODP/PPT; template opening, slide insertion/duplication/deletion/reordering, themes, layouts, bilingual slide text, images, tables, shapes, transitions, slideshow, presenter notes, undo/redo, protected recovery and PDF/print/preview. Verify Mo Arabic on supported text contexts and record per-format fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Round-trip and render comparisons.",
-      "status": "in_progress",
+      "status": "done",
       "evidence": [
         "Started from owner-verified develop ade10da36921b63dfd7ada75d2a4ff3a83a1bd07 on feature/r10-mo-slides. Native Impress routes admit ODP, instantiate OTP into ODP and POTX into PPTX, create blank ODP, and use the protected save, recovery, live PDF and print paths. Added native-engine fixtures and admission/format checks. Both packaged runs are pending; remaining R10 operations are open.",
         "Draft PR #20. Formats checkpoint d3108f6 passed CI 47425177027; Windows shell 47425176917 and engine-proof run 47425176966. Added bilingual contextual native Slide tools. Pinned Linux Impress 26.8.3.1 verified insertion, moving both ways, deletion, duplication, undo and redo by slide content in PPTX and ODP. Desktop save/reopen and presentation view acceptance remain pending.",
@@ -508,7 +508,8 @@
         "Same-package job 145776814406 sampled the UI waiting in the WinForms exception dialog. Synchronous repaint during ToolStripControlHost unparenting could still access the already-disposed tab icon. Move bitmap ownership and cleanup to the tab header, clear its image before teardown, and retain the Home switch and deferred live mirroring. The fixed packages need their own desktop validation.",
         "Product 4ea15a6 passed all eight language cases in exact-package Windows Server 2025 x64 job 145779885052. Its evidence independently confirms 88 pointer switches, the four formerly stalled Calc closes, eight saved dirty-text copies and eight restarts. Artifact 15946308814 records matching candidate digests for subsequent standalone verification. Native Windows 10 review remains pending.",
         "The full Setup test on the same 4ea15a6 package hashes declined Calc template save in 0 ms before an editor request. Wait for the existing tab-busy state before the save in the verifier, and repeat the full test on unchanged binaries.",
-        "Verifier 729c700 passed the exact-package language rerun 145784807473, the targeted slide, inline-tab and legacy Writer gates. The full Setup suite 145784807471 then timed out on return from an ODP slide show, which blocks standalone verification. Issue comment 7443625008 publishes the shared archive 15946559323 with the matching language-tested Setup and Portable hashes. Native Windows 10 confirmation remains open and PR #20 stays draft."
+        "Verifier 729c700 passed the exact-package language rerun 145784807473, the targeted slide, inline-tab and legacy Writer gates. The full Setup suite 145784807471 then timed out on return from an ODP slide show, which blocks standalone verification. Issue comment 7443625008 publishes the shared archive 15946559323 with the matching language-tested Setup and Portable hashes. Native Windows 10 confirmation remains open and PR #20 stays draft.",
+        "The owner merged PR #20 into develop on 2026-12-05 (27335c7) and asked on 2026-12-25 to review the work and continue. The last full Setup run 47555516861 had stopped when an ODP slide show returned to the editor. The shell now watches the show and restores its window and editor focus afterwards; the full packaged suite confirmed it on 667541f: https://github.com/iegy/modocs/actions/runs/51734704730"
       ],
       "blocker": null
     },
@@ -520,8 +521,10 @@
       ],
       "work": "Choose compatible PDF library; rendering, search, create, merge/split/rotate/reorder/delete/extract pages, annotations and safe save.",
       "acceptance": "Independent PDF checks and malformed input tests on Windows.",
-      "status": "pending",
-      "evidence": [],
+      "status": "in_progress",
+      "evidence": [
+        "Branch feature/r11-r16-tools. 58 tool tests pass on Linux with Poppler and qpdf as independent readers, and on Windows Server 2025 with the staged packages. The packaged application drove its tool pages natively: https://github.com/iegy/modocs/actions/runs/51726942270. PDF merge, split, reorder, rotate, delete, annotations and safe save are implemented on pikepdf/qpdf and PDFium."
+      ],
       "blocker": null
     },
     {
@@ -532,8 +535,10 @@
       ],
       "work": "Forms, signing (distinguish handwritten and digital), password encryption/decryption with correct password, compression, watermark, numbering, extraction, comparison, true redaction, supported original-text edits. Mo Smart Compare: text and visual differences for supported documents/PDF; Mo Privacy Shield: local discovery/review of supported hidden metadata, comments and sensitive text, safe export and verified removal. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md.",
       "acceptance": "Redaction extraction test, signature and encryption tests, fidelity limitations documented.",
-      "status": "pending",
-      "evidence": [],
+      "status": "in_progress",
+      "evidence": [
+        "PDF editor page with revisions, undo/redo, forms, line text editing, signature, redaction with verification, password and certificate tools. Native run covers drawing, undo, redo, save in place and the kept earlier version. https://github.com/iegy/modocs/actions/runs/51726942270"
+      ],
       "blocker": null
     },
     {
@@ -547,9 +552,10 @@
       ],
       "work": "Offline import/export including PDF and supported Office formats, verified conversion matrix and metadata cleaning. Implement Mo Automation — Smart Workflow Engine, one of the ten signature features, with integrated Mo Batch. Provide a bilingual supported-intent assistant, editable recipes and accessible visual workflow authoring with keyboard alternatives, typed chained operations, rules and bounded iteration, explicit parameters, scheduling and opt-in watching, local favorites/history, diagnosis, retry/skip/stop and localized reports. Mo Batch covers bounded rename/organize/deduplicate, resize/watermark, conversion/compression, explicit metadata cleaning and supported extraction with plan preview, original protection, a transactional journal and bounded recovery. Use verified adapter and format pairs only, and add dependent operations as R14–R16 and other prerequisites are verified. Preserve advanced Mo Image: crop, resize, rotate, flip, color, brightness and contrast, bounded undo/redo, conversion and output quality. See MASTER-PLAN.md and FORMAT-MATRIX.md.",
       "acceptance": "Check all three offline authoring modes and actual cross-format image/Office/PDF outputs; verify recipe replay and ambiguity handling, schedule/watch consent and shutdown, Unicode numbering/order and conflicts, duplicate verification, safe atomic publication, pause/resume/cancel, rollback and crash recovery. Test thousands of files with bounded memory and workers. Exercise Arabic/English, keyboard RTL/LTR, four themes and all appearance modes. Verify image output and bounded undo. No arbitrary scripts, accounts, cloud or AI. Full integrated acceptance remains R22.",
-      "status": "pending",
+      "status": "in_progress",
       "evidence": [
-        "Owner approved expanded Mo Automation / Mo Batch and the searchable manual. Scope recorded while R07.3 remains active. https://github.com/iegy/modocs/pull/18#issuecomment-7411401069"
+        "Owner approved expanded Mo Automation / Mo Batch and the searchable manual. Scope recorded while R07.3 remains active. https://github.com/iegy/modocs/pull/18#issuecomment-7411401069",
+        "Conversion through the bundled engine, picture tools, Mo Automation recipes, phrase assistant, resume, watched folders and batch rename with undo. Native run converted Word to PDF and finished a three-step recipe. https://github.com/iegy/modocs/actions/runs/51726942270"
       ],
       "blocker": null
     },
@@ -561,8 +567,10 @@
       ],
       "work": "Windows camera/scanner/import where hardware permits, crop, deskew, enhance, Arabic/English local OCR, searchable PDF and optional languages. Record actual hardware coverage; no cloud. Mo Scan: local Arabic/English OCR with searchable PDF, imports and supported scanner/camera hardware. Expose the verified local OCR/searchable PDF adapter to Mo Automation once the scans and outputs are independently verified.",
       "acceptance": "Real scan fixtures and OCR metrics; no cloud dependency.",
-      "status": "pending",
-      "evidence": [],
+      "status": "in_progress",
+      "evidence": [
+        "Arabic and English recognition with Tesseract 5.5.3 and tessdata_best, straightening and clean-up. Native run made a searchable PDF. Scanning through Windows WIA is written; a real device is open."
+      ],
       "blocker": null
     },
     {
@@ -574,9 +582,10 @@
       ],
       "work": "TXT/Markdown/HTML/JSON/XML editor and safe previews, syntax highlighting, encoding/large file handling; EPUB/XPS reader where feasible, JPG/PNG/TIFF/WEBP image tools. Mo Rescue: read-only inspection and bounded best-effort recovery of recoverable content from damaged office/PDF inputs; never promise arbitrary repair or overwrite originals. Verify Mo Arabic on supported text contexts and record per-format open/create/edit/save/print/export fidelity in FORMAT-MATRIX.md. Mo Archive is the seventh dedicated editor and is available through Mo Toolbox. Create and extract ZIP, 7Z, TAR and GZIP, and browse and extract RAR. Browse container entries without full extraction and open supported documents in workspace tabs using a bounded private staging area. Add, remove, rename and extract selected entries, choose compression levels, and protect archives with passwords and encryption where the format and implementation support these operations. Test integrity and report progress and cancellation. Use lazy, bounded, redistributable offline readers and writers; publish safe archive updates atomically and protect against traversal, malicious links, decompression bombs and resource exhaustion. Arabic/English localization, RTL, all four themes and keyboard accessibility are mandatory. Expose verified Archive steps and the read-only Rescue adapter to Mo Automation when their format and safety gates pass.",
       "acceptance": "Format fixtures, archive traversal/zip bomb tests; no external script execution. Independently verify create/extract round trips for ZIP/7Z/TAR/GZIP, RAR browse/extract, one-entry workspace open, and supported mutations, compression levels and encryption. Exercise wrong passwords, corrupted archives, cancellation and interrupted publication. Verify stable originals, bounded resources, safe output, accessible Arabic/English UI and the actual per-format capability matrix.",
-      "status": "pending",
+      "status": "in_progress",
       "evidence": [
-        "Owner approved Mo Archive as the seventh dedicated editor in R15 with Mo Toolbox integration. Scope recorded during R07.2; implementation and verification remain pending."
+        "Owner approved Mo Archive as the seventh dedicated editor in R15 with Mo Toolbox integration. Scope recorded during R07.2; implementation and verification remain pending.",
+        "Text encodings, archives with 7-Zip 26.06 including size, name and link checks, rescue of damaged files, and TMO 1.0.3 built from its pinned commit with TMO Studio in a workspace tab. Text, EPUB and archive files open in their own pages."
       ],
       "blocker": null
     },
@@ -588,9 +597,10 @@
       ],
       "work": "Authenticated encryption, password/biometric integration where appropriate, auto recovery, version history, backups and local search. Mo Time Machine: local version snapshots, compare and restore copies, storage quotas and retention. Mo Vault: authenticated encryption and auto-lock. Mo Drop — Powered by Jisr: inspect the owner-approved Jisr source revision, protocol, dependencies, key handling and component licenses under ADR 0003. Reuse compatible, verified components wherever practical. Integrate bidirectional private-LAN transfers with the workspace and a phone browser, QR and PIN pairing, temporary expiring rooms, resume, SHA-256 integrity, authenticated confidential transport, progress and cancellation. Require Arabic/English, RTL, all four themes, offline operation and bounded low-memory behavior. Expose verified Mo Vault encrypted backup operations to Mo Automation only after their R16 authorization, security and format gates pass.",
       "acceptance": "Threat model, cryptographic and recovery tests; originals protected. Record Jisr source pin and licensing and verify real offline phone-browser transfer in both directions, QR and PIN pairing, room expiry, resume, exact digest, progress and cancellation, authenticated confidential browser transport and direct workspace workflows. Reject unauthorized requests, mismatched hashes and unsafe destinations. Verify staging cleanup, listener shutdown, bilingual RTL UI, four themes and existing memory budgets. Exercise the integrated workflow again in R22.",
-      "status": "pending",
+      "status": "in_progress",
       "evidence": [
-        "Owner explicitly requires Mo Drop — Powered by Jisr and approved compatible source reuse during R16. Integration and verification remain pending. https://github.com/iegy/Jisr"
+        "Owner explicitly requires Mo Drop — Powered by Jisr and approved compatible source reuse during R16. Integration and verification remain pending. https://github.com/iegy/Jisr",
+        "Vault (Argon2id, AES-256-GCM, recovery key, idle lock), versions sealed with a key protected by Windows, encrypted backup and local search. Mo Drop follows the behaviour described at iegy/jisr 95396ca; that repository has no source, so no Jisr code is reused. TLS, one-time PIN and QR, explicit approval, resume and SHA-256 are tested with an independent client. A real phone is open."
       ],
       "blocker": null
     },
@@ -624,8 +634,10 @@
       ],
       "work": "Build offline Windows x64 EXE installer and portable ZIP with bundled engine, no separate Office installation, real Windows 10/11 install/update/uninstall and interactive tests, SBOM/notices/corresponding source/hashes, signing instructions and owner approval. No Android or MSIX gate, no secrets or paid services. Every signature feature must pass R22; no placeholder features or performance claims without measured Windows client evidence. Verify opt-in Windows file associations and safe identification for evidenced formats. Preserve the Windows user choice.",
       "acceptance": "Verified EXE/portable artifacts, full offline first-run and install/update/uninstall evidence on Windows 10 and 11, actual feature and security tests, source/notices/SBOM, clear signing status; no release until owner approves. Ten signature tools passed with actual outputs, no placeholders; reference performance gates passed.",
-      "status": "pending",
-      "evidence": [],
+      "status": "in_progress",
+      "evidence": [
+        "Setup and Portable 0.8.0-beta.1 with a tag workflow that installs, exercises, uninstalls and publishes them as a prerelease with SHA256SUMS and a CycloneDX list. Production release still needs owner approval and R23."
+      ],
       "blocker": null
     },
     {
@@ -636,9 +648,10 @@
       ],
       "work": "Bilingual GitHub Pages site, Windows screenshots, exact per-format capability matrix, privacy, support, release links, documentation; owner-approved Windows release. Label Android and Store deferred. After feature freeze and actual Windows acceptance, deliver the MoDocs Comprehensive User Manual in Arabic and English. Include tagged searchable PDFs, standalone offline HTML and local full-text search, editable repository source, Help/website links, version/date, exact clickable credit, bookmarks/TOC/index/glossary, real final screenshots and a traceable checklist covering every released command and workflow. Collect evidence in preceding phases.",
       "acceptance": "Live verified site, validated artifacts, final acceptance report and release approval. Verify offline Arabic and English search, selectable and correctly shaped Arabic PDF text with licensed fonts, accessible links and cross-references, RTL, printed/readable layout, capability and command coverage, and examples exercised on the shipped build. Close RC owner findings and rerun impacted and final regressions. Obtain explicit consolidated final owner acceptance before production publication.",
-      "status": "pending",
+      "status": "in_progress",
       "evidence": [
-        "Owner approved expanded Mo Automation / Mo Batch and the searchable manual. Scope recorded while R07.3 remains active. https://github.com/iegy/modocs/pull/18#issuecomment-7411401069"
+        "Owner approved expanded Mo Automation / Mo Batch and the searchable manual. Scope recorded while R07.3 remains active. https://github.com/iegy/modocs/pull/18#issuecomment-7411401069",
+        "Bilingual website and searchable manual generated from the tool declarations, included in the app under F1."
       ],
       "blocker": null
     },

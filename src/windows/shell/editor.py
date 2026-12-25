@@ -53,7 +53,8 @@ from com.sun.star.frame import XStatusListener
 from com.sun.star.lang import DisposedException
 from com.sun.star.util import XModifyListener
 
-from editor_trace import ENABLED, trace
+from engine_idle import settle, track_window
+from editor_trace import ENABLED, stall_report, trace
 from delimited import SEPARATORS, copy_display_values, import_rows
 from calc_table import (edit_table, insert_column_chart, insert_sum_pivot, pivot_source, selected_data,
                         table_selection, table_states)
@@ -213,7 +214,7 @@ def writer_picture(doc, request, provider):
 
 def slide_picture(doc, request, provider):
     graphic, pixels = staged_picture(request, provider)
-    page = doc.CurrentController.CurrentPage
+    page = current_slide(doc)
     if page.Width <= 0 or page.Height <= 0:
         raise ValueError("Slide has no picture area")
     scale = min(2540.0 / 96, page.Width * .8 / pixels.Width, page.Height * .8 / pixels.Height)
@@ -295,9 +296,15 @@ def format_selection(frame, transformer, dispatcher, commands, action=None):
     return {"dispatched": True}
 
 
+def current_slide(doc):
+    """The method takes the engine's global lock first. Reading the CurrentPage property takes
+    the controller's own lock first, and deadlocks with a slide change on the main thread."""
+    return doc.CurrentController.getCurrentPage()
+
+
 def add_notes(doc, text, title, dispatcher, toolkit):
     controller = doc.CurrentController
-    page = controller.CurrentPage
+    page = current_slide(doc)
     notes = notes_shape(page)
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     if notes is None or notes.String or not text.strip() or len(text) > 4096:
@@ -305,8 +312,7 @@ def add_notes(doc, text, title, dispatcher, toolkit):
 
     def dispatch(command):
         dispatcher.executeDispatch(controller.Frame, ".uno:" + command, "_self", 0, (prop("OnMainThread", True),))
-        toolkit.reschedule()
-        toolkit.waitUntilAllIdlesDispatched()
+        settle(toolkit)
 
     notes_page = page.getNotesPage()
     old_order = notes.ZOrder
@@ -583,6 +589,7 @@ class Editor:
             hwnd = int(peer.getWindowHandle(uno.ByteSequence(b""), system))
             if not ctypes.windll.user32.IsChild(ctypes.c_void_p(parent), ctypes.c_void_p(hwnd)):
                 raise RuntimeError("embed")
+            track_window(hwnd)
             frame.LayoutManager.hideElement("private:resource/menubar/menubar")
             frame.LayoutManager.hideElement("private:resource/toolbar/standardbar")
             if not req.get("path"):
@@ -662,8 +669,7 @@ class Editor:
                       modified=bool(doc.isModified()))
         def preserve_dirty_state(was_dirty):
             # The interactive surface is disabled for an explicit copy/export.
-            self.toolkit.reschedule()
-            self.toolkit.waitUntilAllIdlesDispatched()
+            settle(self.toolkit)
             doc.setModified(bool(was_dirty))
             if not was_dirty:
                 events.saved = events.generation
@@ -708,8 +714,7 @@ class Editor:
         elif cmd == "arabic":
             if ext in VIEW_ONLY:
                 raise ValueError("Read-only")
-            self.toolkit.reschedule()
-            self.toolkit.waitUntilAllIdlesDispatched()
+            settle(self.toolkit)
             if req["action"].startswith("cell_") and ext in (".xls", ".xlsx", ".ods"):
                 if req["action"] == "cell_prepare":
                     return prepare_cell(doc, events)
@@ -734,8 +739,7 @@ class Editor:
                 raise ValueError("Expected an editable Writer format")
             if cmd == "writer_insert" and req["kind"] == "contents" and ext not in WRITER_PACKAGE_FORMATS:
                 raise ValueError("Expected a Writer format with table of contents support")
-            self.toolkit.reschedule()
-            self.toolkit.waitUntilAllIdlesDispatched()
+            settle(self.toolkit)
             operations = {"writer_search": writer_search, "writer_insert": writer_insert,
                           "writer_page": writer_page, "writer_style": writer_style}
             return operations[cmd](doc, req)
@@ -755,8 +759,7 @@ class Editor:
             state = {item.Name: item.Value for item in box.getState()}
             return {"focused": state["HasFocus"] == "true", "text": state["Text"]}
         elif cmd == "calc_selection" and ext in (".xlsx", ".ods", ".xls"):
-            self.toolkit.reschedule()
-            self.toolkit.waitUntilAllIdlesDispatched()
+            settle(self.toolkit)
             selected = doc.CurrentSelection
             if hasattr(selected, "getRangeAddress"):
                 area = selected.RangeAddress
@@ -764,8 +767,7 @@ class Editor:
                         "endColumn": area.EndColumn, "endRow": area.EndRow}
             return {"column": -1, "row": -1, "endColumn": -1, "endRow": -1}
         elif cmd == "writer_web_state" and ENABLED and ext in {".docx", ".odt"}:
-            self.toolkit.reschedule()
-            self.toolkit.waitUntilAllIdlesDispatched()
+            settle(self.toolkit)
             cursor = doc.Text.createTextCursor()
             cursor.gotoEnd(False)
             cursor.gotoStartOfParagraph(True)
@@ -776,8 +778,7 @@ class Editor:
             return {"space": text.endswith(" "), "linked": cursor.HyperLinkURL in {
                 "http://www.iegy.net", "http://www.iegy.net/", "https://www.iegy.net", "https://www.iegy.net/"}}
         elif cmd == "slide_pages" and ENABLED and ext in PRESENTATION_FORMATS:
-            self.toolkit.reschedule()
-            self.toolkit.waitUntilAllIdlesDispatched()
+            settle(self.toolkit)
             notes = [notes_shape(page) for page in doc.DrawPages]
             return {"texts": ["\n".join(shape.String for shape in page if hasattr(shape, "getString"))
                               for page in doc.DrawPages],
@@ -798,8 +799,7 @@ class Editor:
                 raise ValueError("Formatting command does not match the active document")
             if doc.isReadonly():
                 raise ValueError("Expected an editable document")
-            self.toolkit.reschedule()
-            self.toolkit.waitUntilAllIdlesDispatched()
+            settle(self.toolkit)
             transformer = self.service("com.sun.star.util.URLTransformer")
             if cmd.endswith("_state"):
                 result = format_selection(frame, transformer, None, commands)
@@ -811,7 +811,7 @@ class Editor:
                 elif cmd == "slide_format_state":
                     if ENABLED:
                         trace("slide-menu", tab=tab, pages=doc.DrawPages.Count,
-                              page=getattr(doc.CurrentController.CurrentPage, "Number", None),
+                              page=getattr(current_slide(doc), "Number", None),
                               duplicate=result["states"]["duplicate_slide"]["enabled"],
                               redo=result["states"]["redo"]["enabled"],
                               layout=result["states"]["slide_title_layout"]["enabled"],
@@ -819,7 +819,7 @@ class Editor:
                     normal = result["states"]["normal_slides"]["checked"] is True
                     result["states"]["slide_picture"] = {
                         "enabled": ext != ".ppt" and normal, "checked": None}
-                    notes = notes_shape(doc.CurrentController.CurrentPage) if normal else None
+                    notes = notes_shape(current_slide(doc)) if normal else None
                     result["states"]["slide_add_notes"] = {"enabled": notes is not None and not notes.String, "checked": None}
                 return result
             if cmd == "calc_format" and req["action"] == "column_chart":
@@ -861,8 +861,7 @@ class Editor:
             checker = self.service("org.openoffice.lingu.MySpellSpellChecker")
             return {"state": "dictionary"} if checker is None else writer_spell(doc, checker)
         elif cmd == "dirty":
-            self.toolkit.reschedule()
-            self.toolkit.waitUntilAllIdlesDispatched()
+            settle(self.toolkit)
             model("dirty-query")
             return {"dirty": events.generation != events.saved or doc.isModified()}
         elif cmd == "recovery":
@@ -882,8 +881,7 @@ class Editor:
             separator = SEPARATORS[target.suffix.lower()]
             if ext not in (".xls", ".xlsx", ".ods"):
                 raise ValueError("Expected a spreadsheet")
-            self.toolkit.reschedule()
-            self.toolkit.waitUntilAllIdlesDispatched()
+            settle(self.toolkit)
             sheet = doc.CurrentController.ActiveSheet
             index = sheet.getCellByPosition(0, 0).CellAddress.Sheet + 1
             widths = events.delimited_widths if events.delimited_page is not None and sheet.DrawPage == events.delimited_page else ()
@@ -913,16 +911,14 @@ class Editor:
                 pdf_filter = "calc_pdf_Export"
             else:
                 pdf_filter = "writer_pdf_Export"
-            self.toolkit.reschedule()
-            self.toolkit.waitUntilAllIdlesDispatched()
+            settle(self.toolkit)
             was_dirty = events.generation != events.saved or doc.isModified()
             options = (prop("FilterName", pdf_filter), prop("Overwrite", False))
             save_copy(req["path"], ".pdf", lambda target: doc.storeToURL(target.as_uri(), options))
             preserve_dirty_state(was_dirty)
         elif cmd in ("save", "save_copy", "update"):
             # Let native keystrokes already delivered to the frame reach the model.
-            self.toolkit.reschedule()
-            self.toolkit.waitUntilAllIdlesDispatched()
+            settle(self.toolkit)
             rich_copy = {".xls": ".xlsx", ".ppt": ".pptx"}.get(ext)
             save_ext = rich_copy if cmd == "save_copy" and Path(req["path"]).suffix.lower() == rich_copy else ext
             options = (prop("FilterName", FORMATS[save_ext]), prop("Overwrite", False))
@@ -948,8 +944,7 @@ class Editor:
             # native input until publication completes. storeToURL can emit
             # modify callbacks while serializing a previously untitled Writer
             # document. Drain these before setting the clean baseline.
-            self.toolkit.reschedule()
-            self.toolkit.waitUntilAllIdlesDispatched()
+            settle(self.toolkit)
             model("store-idles-drained")
             doc.setModified(False)
             # Calc includes embedded chart models when querying the workbook's
@@ -1029,7 +1024,8 @@ def main(program, session, requests, started_office, startup_error):
                     raise startup_error
                 editor = Editor(program, session, req.get("shared_pipe"), req.get("ui_language", "en-US"),
                                 started_office if index == 0 else None)
-            info = editor.dispatch(req)
+            with stall_report(req["cmd"]):
+                info = editor.dispatch(req)
             if req["cmd"] == "open" and not fresh:
                 info.update(uno_connect_ms=0, import_ms=0)
             send(ok=True, **info)

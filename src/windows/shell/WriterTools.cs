@@ -42,6 +42,30 @@ internal sealed partial class Shell
     };
 
     static bool CalcFormat(string extension) { return extension==".xlsx" || extension==".ods" || extension==".xls"; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+
+    // The show belongs to the Office process. When it ends, bring this window and its editor back.
+    async Task ReturnFromSlideShow(DocumentTab tab)
+    {
+        try {
+            for(bool seen=false; !closing && !tab.IsDisposed && tab.Editor!=null && !tab.Editor.IsDisconnected; await Task.Delay(400)) {
+                bool running=(bool)(await tab.Editor.Call(new {cmd="slide_show_running",tab=tab.Id}))["running"];
+                if(running) { seen=true; continue; }
+                if(!seen) return;
+                // Never take the keyboard from a dialog the person has already opened.
+                for(int i=0; i<3 && Current==tab && !homeSelected && !closing && IsWindowEnabled(Handle); i++) {
+                    if(i>0 && GetForegroundWindow()==Handle) return;
+                    Activate();
+                    await FocusTab(tab);
+                    await Task.Delay(150);
+                }
+                return;
+            }
+        }
+        catch(IOException ex) { RecordError(ex); }
+    }
+
     static bool CalcDocument(DocumentTab tab) { return tab!=null && CalcFormat(tab.Extension); }
     static bool PresentationDocument(DocumentTab tab) { return tab!=null && PresentationFormat(tab.Extension); }
 
@@ -196,7 +220,8 @@ internal sealed partial class Shell
                         return;
                     }
                     await ExecuteEditorCommand(tab,new {cmd=commandName,tab=tab.Id,action,undo_label=label,sheet_label=L("Pivot summary")});
-                    if(Current==tab && action!="slide_show" && action!="show_from_slide") await FocusTab(tab);
+                    if(action=="slide_show" || action=="show_from_slide") await ReturnFromSlideShow(tab);
+                    else if(Current==tab) await FocusTab(tab);
                 };
                 commands.Add(action,item);
                 items.Add(item);

@@ -52,7 +52,7 @@ internal sealed class ViewerToolbar : ToolStrip
 // Original MoDocs line icons. Distributed under the repository MPL-2.0 license.
 internal static class WorkspaceIcons
 {
-    internal enum Kind { New, Open, Save, Search, Close, Export, Language, Favorite, Home, Settings, Document, Sheet, Slide, Pdf, Image }
+    internal enum Kind { New, Open, Save, Search, Close, Export, Language, Favorite, Home, Settings, Document, Sheet, Slide, Pdf, Image, Tools }
 
     internal static void Set(ToolStripButton button, Kind kind, Color ink)
     {
@@ -116,6 +116,9 @@ internal static class WorkspaceIcons
             case Kind.Settings:
                 g.DrawLine(p, 5, 3, 5, 17); g.DrawLine(p, 10, 3, 10, 17); g.DrawLine(p, 15, 3, 15, 17);
                 g.DrawLine(p, 3, 7, 7, 7); g.DrawLine(p, 8, 13, 12, 13); g.DrawLine(p, 13, 9, 17, 9);
+                break;
+            case Kind.Tools:
+                g.DrawRectangle(p, 3, 3, 5, 5); g.DrawRectangle(p, 12, 3, 5, 5); g.DrawRectangle(p, 3, 12, 5, 5); g.DrawRectangle(p, 12, 12, 5, 5);
                 break;
             case Kind.Sheet:
                 g.DrawRectangle(p, 3, 3, 14, 14);

@@ -5,6 +5,7 @@ import uno
 from com.sun.star.beans import PropertyValue
 
 from editor_trace import trace
+from engine_idle import settle
 from arabic_tools import CHARACTERS, HARAKAT, cell_range, clearable_runs, clear_marks, grouped
 
 
@@ -121,8 +122,7 @@ def edit_native_text(doc, before, after, changes, dispatcher, toolkit):
     def dispatch(command):
         dispatcher.executeDispatch(frame, ".uno:" + command, "_self", 0,
                                    (PropertyValue("OnMainThread", 0, True, 0),))
-        toolkit.reschedule()
-        toolkit.waitUntilAllIdlesDispatched()
+        settle(toolkit)
 
     try:
         with grouped(doc, title):

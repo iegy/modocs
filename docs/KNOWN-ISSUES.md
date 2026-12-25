@@ -1,5 +1,9 @@
 # Known issues
-- No editor or installer exists yet (see PROJECT-STATUS).
-- CI results cannot be read from the authoring session (GitHub API paths for Actions/Pages are blocked by its proxy).
 
-R07.1: native client acceptance remains open after the owner's Portable freeze. Text search/copy from PDFs depends on the embedded text mapping; the synthetic Arabic subset-font fixture returned incorrect text despite rendering glyphs. Recovery cannot restore changes made after the last successful checkpoint. See docs/relay/R07.1-STABILIZATION.md for verified scope and outstanding checks.
+- Tested on Windows Server 2025 in CI. Real Windows 10 and 11 PCs, printers and phones are not yet covered.
+- Packages are not code-signed, so SmartScreen may warn.
+- PDF text editing changes one line at a time and needs an upright page. A font that lacks a needed letter is replaced.
+- Text search and copy from a PDF depend on the text stored in it. Some Arabic PDFs store wrong text although they look right.
+- Recovery cannot restore changes made after the last successful checkpoint. See [R07.1](relay/R07.1-STABILIZATION.md).
+- ZIP passwords must use English letters, digits and symbols. 7Z accepts Arabic.
+- The phone warns about the Mo Drop certificate because the PC makes it for itself.

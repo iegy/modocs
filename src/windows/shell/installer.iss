@@ -1,7 +1,7 @@
 ﻿[Setup]
 AppId=iegy.MoDocs.R05
 AppName=MoDocs
-AppVersion=0.7.1
+AppVersion=0.8.0-beta.1
 AppPublisherURL=https://iegy.net
 ChangesAssociations=yes
 AppPublisher=Mohammed Hussein | iegy.net
@@ -9,7 +9,13 @@ DefaultDirName={localappdata}\Programs\MoDocs-R05
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 OutputBaseFilename=MoDocs-setup-x64
+#ifdef Release
+Compression=lzma2/normal
+SolidCompression=yes
+LZMANumBlockThreads=4
+#else
 Compression=zip/1
+#endif
 UninstallDisplayIcon={app}\MoDocs.exe
 DisableProgramGroupPage=yes
 
@@ -48,6 +54,7 @@ Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities\FileAssociations"; ValueT
 Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities\FileAssociations"; ValueType: string; ValueName: ".png"; ValueData: "iegy.MoDocs.Document"; Tasks: associations
 Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpg"; ValueData: "iegy.MoDocs.Document"; Tasks: associations
 Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpeg"; ValueData: "iegy.MoDocs.Document"; Tasks: associations
+Root: HKCU; Subkey: "Software\iegy\MoDocs\Capabilities\FileAssociations"; ValueType: string; ValueName: ".tmo"; ValueData: "iegy.MoDocs.Document"; Tasks: associations
 
 [Code]
 procedure OpenPublisher(Sender: TObject);

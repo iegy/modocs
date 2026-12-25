@@ -34,7 +34,11 @@ internal sealed class PdfPrintDocument : PrintDocument {
     IntPtr pdf;
     readonly int pages;
     internal int PageCount { get { return pages; } }
-    int index;
+    int position;
+    // Zero-based pages in print order. Null prints the whole document.
+    internal int[] Selection;
+    int Total { get { return Selection==null ? pages : Selection.Length; } }
+    int Index { get { return Selection==null ? position : Selection[position]; } }
     SizeF source;
 
     internal PdfPrintDocument(string path, string title) {
@@ -76,10 +80,10 @@ internal sealed class PdfPrintDocument : PrintDocument {
         }
     }
 
-    protected override void OnBeginPrint(PrintEventArgs e) { index = 0; base.OnBeginPrint(e); }
+    protected override void OnBeginPrint(PrintEventArgs e) { position = 0; base.OnBeginPrint(e); }
     protected override void OnQueryPageSettings(QueryPageSettingsEventArgs e) {
         double width, height;
-        if (FPDF_GetPageSizeByIndex(pdf,index,out width,out height) == 0 || !(width > 0 && height > 0) || width > 14400 || height > 14400)
+        if (FPDF_GetPageSizeByIndex(pdf,Index,out width,out height) == 0 || !(width > 0 && height > 0) || width > 14400 || height > 14400)
             throw new IOException("PrintPageSize");
         source = new SizeF((float)(width / 72), (float)(height / 72));
         e.PageSettings.Landscape = width > height;
@@ -99,7 +103,7 @@ internal sealed class PdfPrintDocument : PrintDocument {
         bool preview = PrintController.IsPreview;
         double left = (paper.Width / 100.0 - source.Width * scale) / 2 - (preview ? 0 : e.PageSettings.HardMarginX / 100.0);
         double top = (paper.Height / 100.0 - source.Height * scale) / 2 - (preview ? 0 : e.PageSettings.HardMarginY / 100.0);
-        var page = FPDF_LoadPage(pdf, index);
+        var page = FPDF_LoadPage(pdf, Index);
         if (page == IntPtr.Zero) throw new IOException("PrintPage");
         try {
             var dc = e.Graphics.GetHdc();
@@ -108,7 +112,7 @@ internal sealed class PdfPrintDocument : PrintDocument {
                     throw new IOException("PrintRender");
             } finally { e.Graphics.ReleaseHdc(dc); }
         } finally { FPDF_ClosePage(page); }
-        e.HasMorePages = ++index < pages;
+        e.HasMorePages = ++position < Total;
         base.OnPrintPage(e);
     }
     protected override void Dispose(bool disposing) {

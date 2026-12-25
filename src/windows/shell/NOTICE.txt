@@ -1,4 +1,4 @@
-MoDocs Windows shell · R05 test build
+MoDocs for Windows · test build
 Mohammed Hussein | iegy.net · info@iegy.net
 MoDocs source and MPL-2.0 license: https://github.com/iegy/modocs
 This test build uses the Windows .NET Framework 4.8 runtime.
@@ -32,3 +32,20 @@ Binary Word and Excel preflight uses the unmodified olefile 0.47 wheel under its
 license. The distribution includes controller/olefile/LICENSE.txt and the
 upstream wheel metadata. Source and license: https://github.com/decalage2/olefile
 Published source and wheel: https://pypi.org/project/olefile/0.47/
+
+TOOLS
+The toolbox folder holds the MoDocs tool service (MPL-2.0) with unmodified
+third-party packages: pikepdf/qpdf, pypdfium2/PDFium, pyHanko, cryptography,
+fpdf2 (LGPL-3.0), Pillow, lxml, fontTools, uHarfBuzz, segno and their
+dependencies. Each keeps its licence in its .dist-info folder.
+toolbox/7zip is 7-Zip 26.06 (LGPL, unRAR restriction; License.txt).
+Source: https://github.com/ip7z/7zip/releases/tag/26.06
+toolbox/tesseract is Tesseract 5.5.3 (Apache-2.0) with the MinGW libraries of
+its official Windows installer, some under LGPL or GPL. It runs as a separate
+program. Sources: https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.3
+and https://packages.msys2.org/
+studio and toolbox/tmo are TMO 1.0.3, Copyright (c) 2026 Mohammed Hussein,
+Apache-2.0: https://github.com/iegy/tmo
+The WebView2 SDK files are Microsoft's, see WebView2-LICENSE.txt.
+You may replace a library: put your files in toolbox and their SHA-256 values in
+toolbox.sha256. The full table is THIRD-PARTY-LICENSES.md in the source.

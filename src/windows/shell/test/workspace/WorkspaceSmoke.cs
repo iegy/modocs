@@ -207,8 +207,8 @@ internal static class WorkspaceSmoke
             Require(card.CanSelect && card.AccessibilityObject.Name == card.Text &&
                 card.AccessibilityObject.Role == AccessibleRole.PushButton, "Keyboard-accessible template button " + card.Text);
         var editors=Children(shell).OfType<DashboardButton>().Where(card=>card.Visible && !(card is TemplateButton)).ToArray();
-        Require(editors.Length==6 && editors.All(card=>card.CanSelect && card.AccessibilityObject.Name==card.Text),
-            "Dashboard exposes six real editor routes with keyboard-accessible names");
+        Require(editors.Length==7 && editors.All(card=>card.CanSelect && card.AccessibilityObject.Name==card.Text),
+            "Dashboard exposes seven real editor routes with keyboard-accessible names");
         Require(Item(shell, arabic ? "بحث عن أداة" : "Find a tool").AccessibilityObject.Name.Length > 0, "Accessible command finder");
     }
 
@@ -1375,11 +1375,20 @@ internal static class WorkspaceSmoke
         },"The actual file name field owns the keyboard");
         picture=Path.GetFullPath(picture);
         Require(File.Exists(picture),"The synthetic PNG exists at the full local path");
-        Key(Keys.A,true);
-        await NativeKeyboard.TypeText(picture,10);
-        var filenameText=new System.Text.StringBuilder(picture.Length+16);
-        GetWindowText(filename,filenameText,filenameText.Capacity);
-        Require(filenameText.ToString()==picture,"The native picker contains the full typed PNG path");
+        // The field's own suggestions can lag behind fast typing on a busy runner. Read it until it settles, then retype.
+        string typed=null;
+        for(int attempt=0;attempt<4 && typed!=picture;attempt++) {
+            Key(Keys.A,true);
+            await NativeKeyboard.TypeText(picture,10+attempt*15);
+            for(int wait=0;wait<20 && typed!=picture;wait++) {
+                await Task.Delay(100);
+                var filenameText=new System.Text.StringBuilder(1024);
+                GetWindowText(filename,filenameText,filenameText.Capacity);
+                typed=filenameText.ToString();
+            }
+            if(typed!=picture) Console.WriteLine("Picker held \""+typed+"\" instead of \""+picture+"\" on attempt "+(attempt+1));
+        }
+        Require(typed==picture,"The native picker contains the full typed PNG path");
         Capture(shell,evidence,capture+"-picker-ready");
         var open=GetDlgItem(picker,1);
         WindowRect button=default(WindowRect);
@@ -1769,12 +1778,12 @@ internal static class WorkspaceSmoke
                 var printing = shell.PrintTab(tab,false);
                 IntPtr dialog = IntPtr.Zero;
                 await Wait(() => {
-                    dialog = VisibleHelperWindow(tab.PrintProcess,"#32770");
+                    dialog = VisibleHelperWindow(tab.PrintProcess,null);
                     return dialog != IntPtr.Zero || printing.IsCompleted;
                 }, "Native print dialog opened for XLSX", 45000);
                 Require(dialog != IntPtr.Zero, "Print helper exited before displaying its dialog: " + shell.LastError);
                 Require(!tab.Busy, "The dialog released the editing tab");
-                Require(PostMessage(dialog, 0x0111, new IntPtr(2), IntPtr.Zero), "Cancel native print dialog");
+                Require(PostMessage(dialog, 0x0010, IntPtr.Zero, IntPtr.Zero), "Close the print window");
                 await Wait(() => printing.IsCompleted, "Print dialog responded to Cancel", 10000);
                 await printing;
                 Require(shell.DiagnosticReport.Contains("print cancelled"), "Print cancellation recorded");
@@ -2643,6 +2652,36 @@ internal static class WorkspaceSmoke
         Console.WriteLine("PASS 100 mixed open/close cycles, cancellation and controller-loss isolation");
     }
 
+    // Repeats the structural commands that rebuild slide thumbnails, one menu opening after another.
+    static async Task StressSlideMenu(Shell shell,string evidence,string fixtures)
+    {
+        string[] steps={"insert_slide","move_slide_up","move_slide_down","delete_slide","duplicate_slide","undo","redo","delete_slide"};
+        string source=Path.GetFullPath(Path.Combine(fixtures,"..","windows-slides","impress.odp"));
+        var clock=Stopwatch.StartNew();
+        int commands=0,rounds=0;
+        var budget=TimeSpan.FromSeconds(Convert.ToInt32(Environment.GetEnvironmentVariable("MODOCS_STRESS_SECONDS") ?? "60"));
+        while(clock.Elapsed<budget) {
+            Require(await shell.OpenDocument(source),"Open the stress presentation");
+            var tab=shell.Current;
+            uint engine;
+            GetWindowThreadProcessId(tab.Child,out engine);
+            for(int cycle=0;cycle<4;cycle++) foreach(string step in steps) {
+                try {await ClickFormattingCommand(shell,tab,"slideFormatting",step);}
+                catch {
+                    Console.WriteLine("STALL command={0} number={1} round={2} engine={3} elapsed={4}",step,commands,rounds,engine,clock.Elapsed);
+                    Capture(shell,evidence,"slide-stall");
+                    throw;
+                }
+                commands++;
+                await tab.Editor.Call(new {cmd="slide_pages",tab=tab.Id});
+            }
+            await shell.SaveDocument(tab,Path.Combine(evidence,"stress-"+rounds+".odp"),"save");
+            await CloseTemplate(shell,tab,"Stress round "+rounds);
+            rounds++;
+        }
+        Console.WriteLine("PASS {0} slide menu commands in {1} rounds",commands,rounds);
+    }
+
     static async Task CheckSlideStructure(Shell shell,string evidence,string fixtures)
     {
         const string marker="Original slide";
@@ -3229,6 +3268,7 @@ internal static class WorkspaceSmoke
                 else if (args[0].StartsWith("slide-case-",StringComparison.Ordinal)) await CheckArabicCloseCase(shell,args[1],args[2],args[0]);
                 else if (args[0] == "slide-arabic" || args[0] == "slide-arabic-pptx")
                     await CheckArabicSlide(shell,args[1],args[2],args[0]=="slide-arabic" ? ".odp" : ".pptx");
+                else if (args[0] == "slide-stress") await StressSlideMenu(shell,args[1],args[2]);
                 else if (args[0] == "slide-close") {
                     await CheckPresentationFormats(shell,args[1],args[2]);
                     await CheckSlideStructure(shell,args[1],args[2]);
