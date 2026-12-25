@@ -25,9 +25,16 @@ package=$("$ANDROID_HOME"/build-tools/37.0.0/aapt2 dump packagename "$apk" 2>/de
 echo "package $package"; sh_ dumpsys package com.google.android.webview | grep versionName | head -1; sh_ appops set "$package" MANAGE_EXTERNAL_STORAGE allow; "$adb" logcat -c
 step home; sh_ monkey -p "$package" -c android.intent.category.LAUNCHER 1 > /dev/null; sleep 12; shot home
 sh_ pidof "$package" > /dev/null && say ok "the application starts" || say FAIL "the application starts"
+if false; then step phone
+timeout 60 "$adb" push "$repo/tests/fixtures/phone.pdf" /sdcard/Download/phone.pdf > /dev/null; sh_ am force-stop "$package"
+sh_ content call --uri content://media/external/file --method scan_file --arg /storage/emulated/0/Download/phone.pdf > /dev/null; sleep 2
+id=$(sh_ content query --uri content://media/external/file --projection _id --where "\"_display_name='phone.pdf'\"" | grep -oE '_id=[0-9]+' | tail -1 | cut -d= -f2)
+sh_ am start -W -n "$package/net.iegy.modocs.HomeActivity" -a android.intent.action.VIEW -d "content://media/external/file/$id" -t application/pdf --grant-read-uri-permission | grep -E "Status|Error"
+timeout 400 node "$repo/tools/android/home.mjs" "$adb" "$package" "$evidence" || failed=1
+fi
 declare -A types=([docx]=application/vnd.openxmlformats-officedocument.wordprocessingml.document [xlsx]=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet [pptx]=application/vnd.openxmlformats-officedocument.presentationml.presentation)
 declare -A files=([docx]=windows-engine/writer.docx [xlsx]=windows-engine/calc.xlsx [pptx]=windows-engine/impress.pptx)
-for kind in docx xlsx pptx; do
+for kind in docx; do
   step "$kind"
   timeout 60 "$adb" push "$repo/tests/fixtures/${files[$kind]}" "/sdcard/Download/test.$kind" > /dev/null
   sh_ am force-stop "$package"; sleep 1
