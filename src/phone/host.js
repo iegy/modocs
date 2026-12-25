@@ -36,6 +36,13 @@ export const host = {
     for (let at = 0; at < bytes.length; at += 768 * 1024) await ask('savePart', { ticket, data: base64(bytes.subarray(at, at + 768 * 1024)) });
     return incoming(await ask('saveEnd', { ticket }));
   },
+  // Saving once more into a file this application made since it started. The phone refuses any other file.
+  async saveAgain(file, bytes) {
+    if (!native) return browser.save(file.name, bytes);
+    const { ticket } = await ask('saveAgain', { uri: file.uri });
+    for (let at = 0; at < bytes.length; at += 768 * 1024) await ask('savePart', { ticket, data: base64(bytes.subarray(at, at + 768 * 1024)) });
+    return incoming(await ask('saveEnd', { ticket }));
+  },
   open: uri => native ? ask('open', { uri }) : Promise.reject(new Error('browser')),
   convert: async (uri, format, name) => incoming(await ask('convert', { uri, format, name })),
   share: uris => native ? ask('share', { uris }) : Promise.reject(new Error('browser')),

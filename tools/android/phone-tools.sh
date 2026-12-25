@@ -5,6 +5,8 @@ set -euo pipefail
 wheels=$(cd "$1" && pwd); rm -rf "$2"; mkdir -p "$2/python"; out=$(cd "$2" && pwd)
 repo=$(cd "$(dirname "$0")/../.." && pwd); work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 cp "$repo"/src/phone/*.{js,css,html} "$out/"; cp "$repo/brand/generated/web/icon-192.png" "$out/icon.png"; cp "$repo/src/tools/fonts/Amiri-Regular.ttf" "$out/amiri.ttf"
+# TMO Studio learns from the first script of each page that an application holds it.
+cp -r "$wheels/studio" "$out/studio"; sed -i -E 's|^(\s*<meta charset="utf-8">)|\1<script src="../studio-bridge.js"></script>|; /rel="manifest"/d' "$out"/studio/*.html
 # The page a Mo Drop guest sees is the computer's page with the word for the host changed.
 cp -r "$repo/src/tools/drop" "$out/drop"
 sed -i 's/بالكمبيوتر/بالموبايل/g; s/الكمبيوتر/الموبايل/g; s/\b[Yy]our PC/the phone/g; s/\bthe PC\b/the phone/g; s/\bThe PC\b/The phone/g' "$out"/drop/drop.js "$out/drop/index.html"

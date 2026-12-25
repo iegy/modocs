@@ -29,6 +29,18 @@ cd "pikepdf-$pikepdf"; pyodide build . --outdir "$out" > "$work/pikepdf.log" 2>&
 commit=$(grep -oE '[0-9a-f]{40}' "$repo/third_party/tmo/README.md" | head -1)
 git init -q "$work/tmo"; git -C "$work/tmo" fetch -q --depth 1 https://github.com/iegy/tmo "$commit"; git -C "$work/tmo" checkout -q FETCH_HEAD
 unset LDFLAGS SKBUILD_CMAKE_ARGS
+# TMO Studio: its pages and its three engines for a browser, built as on Windows.
+(
+  cd "$work/tmo"; rustup target add wasm32-unknown-unknown > "$work/studio.log" 2>&1
+  cargo install --quiet --locked wasm-bindgen-cli --version "$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')" --root "$work/bindgen" >> "$work/studio.log" 2>&1 || { tail -20 "$work/studio.log"; exit 1; }
+  for part in "pkg" "pkg-create --features create" "pkg-import --features import"; do
+    read -ra words <<< "$part"
+    cargo build --quiet --locked --target wasm32-unknown-unknown -p tmo-wasm --profile wasm "${words[@]:1}"
+    "$work/bindgen/bin/wasm-bindgen" --target web --no-typescript --remove-name-section --remove-producers-section --out-dir "viewer/${words[0]}" target/wasm32-unknown-unknown/wasm/tmo_wasm.wasm
+  done
+  cp fonts/{NotoNaskhArabic,Amiri,NotoKufiArabic,NotoSansArabic}-Regular.ttf LICENSE NOTICE viewer/
+  rm -f viewer/{build.sh,check-i18n.py,sw.js,manifest.webmanifest} viewer/pkg*/.gitignore; cp -r viewer "$out/studio"
+)
 # Its functions are also marked for JavaScript pages. Those marks ask for a loader that Python does not have, so they come off here.
 sed -i -E '/^\s*#\[wasm_bindgen(\([^]]*\))?\]\s*$/d; s/^use wasm_bindgen::prelude::\*;$/pub struct JsError(#[allow(dead_code)] String);\nimpl JsError { pub fn new(text: \&str) -> Self { JsError(text.to_string()) } }/' "$work/tmo/crates/tmo-wasm/src/lib.rs"
 sed -i -E '/^wasm-bindgen\b/d' "$work/tmo/crates/tmo-wasm/Cargo.toml"

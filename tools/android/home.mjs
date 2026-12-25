@@ -65,6 +65,12 @@ if (/curl/.test(run('shell', 'which curl || true'))) {
   say(kept.includes(sum), 'a file arrives and matches'); await middle('[data-received]'); shot('drop-live'); say(run('shell', "cat '/sdcard/Download/MoDocs/Mo Drop/from-guest.txt'") === sent, 'it is in Downloads');
   await tap('[data-action=stop]'); await js(`document.querySelector('.sheet .main:last-child').click()`); await wait(1500); let shut = false; try { curl(`${url}`); } catch { shut = true; } say(shut, 'the room is closed'); run('shell', 'rm -f /data/local/tmp/jar');
 }
+// TMO Studio: a document is written, laid out and saved.
+await js(`location.hash = '#studio'`); const inside = `document.querySelector('[data-studio]').contentWindow`; let ready = false;
+for (let i = 0; i < 40 && !(ready = await js(`!!${inside}?.document.getElementById('wys')?.isContentEditable && ${inside}.document.readyState === 'complete'`) === true); i++) await wait(500);
+await wait(2500); await js(`(() => { const d = ${inside}.document, box = d.getElementById('wys'); box.focus(); d.execCommand('selectAll'); d.execCommand('insertText', false, 'مستند من المحاكي'); d.getElementById('modePreview').click(); })()`);
+await wait(3500); shot('studio'); await js(`${inside}.document.getElementById('saveBtn').click()`); await wait(3000);
+const studio = run('shell', 'ls -la /sdcard/Download/MoDocs').split('\n').filter(l => /\.tmo$/.test(l.trim())); console.log(studio.join(' ')); say(ready && studio.length > 0, 'TMO Studio writes and saves a document');
 // Word to PDF: the application leaves this page for its document engine and comes back with the file.
 const converted = await js(`(async () => { const { host } = await import('./host.js'); const r = await (await fetch('./index.html')).ok; const made = await host.convert(${JSON.stringify(process.env.WORD_URI ?? '')}, 'pdf', 'محضر.pdf'); const b = await made.bytes(); return made.name + ' ' + b.length + ' ' + String.fromCharCode(...b.slice(0, 5)); })()`);
 say(/%PDF-/.test(converted), `a Word file becomes a PDF (${converted})`); shot('converted');

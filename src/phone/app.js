@@ -3,6 +3,7 @@ import { host } from './host.js';
 import { chain, compare, remember, returned, scan, vault, versions } from './extras.js';
 import { openPdf } from './pages.js';
 import { room } from './room.js';
+import { inStudio, leaveStudio, studio } from './studio.js';
 import { card, choose, offer, toolScreen } from './tools.js';
 import { badge, busy, el, extension, fileBadge, go, icon, keep, kept, kind, lang, own, round, sheet, show, shut, t, toast, told, write } from './ui.js';
 
@@ -19,21 +20,13 @@ function dress() {
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', dress);
 
+let opening;
 async function open(file) {
   if (office.includes(extension(file.name)) && file.uri) { const kept_ = remember(file).catch(() => { }); await Promise.race([kept_, new Promise(d => setTimeout(d, 1500))]); return host.open(file.uri); }
+  if (extension(file.name) === 'tmo') { opening = file; return go('#studio'); }
   const found = await tools();
   if (kind(file.name) === 'pdf') return openPdf(file, found);
-  if (extension(file.name) === 'tmo') return openPdf(await tmo(file), found);
   return offer(found, file);
-}
-
-// A TMO document is shown as the pages it makes. Its own file is only read.
-async function tmo(file) {
-  const path = await engine.put(file); let password = '';
-  for (;;) {
-    try { const got = await busy(t('فتح الملف', 'Opening'), () => engine.api('tmo.view', { path, password }), engine), bytes = await engine.read(got.path); return { ...file, name: file.name.replace(/\.tmo$/i, '.pdf'), uri: '', bytes: async () => bytes.slice() }; }
-    catch (error) { if (!error.told || !/كلمة|password/i.test(error.message)) throw error; password = await write(error.message, { hint: t('كلمة السر', 'Password') }); if (password == null) throw new Error('stopped'); }
-  }
 }
 
 async function home() {
@@ -55,7 +48,8 @@ async function home() {
 async function all() {
   const { categories, tools: list } = await tools(), box = el('div');
   const draw = (find = '') => { const near = s => s.toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي'); box.replaceChildren(...categories.flatMap(c => { const some = list.filter(x => x.category === c.key && near([x.ar, x.en, x.hint_ar, x.hint_en].join(' ')).includes(near(find))); return some.length ? [el('h2', {}, own(c)), el('div.tools', {}, some.map(card))] : []; })); };
-  show([el('header.head', {}, el('h1', {}, t('الأدوات', 'Tools'))), el('input.search', { type: 'search', placeholder: t('ابحث: دمج، ضغط، علامة مائية', 'Search: merge, compress, watermark'), 'aria-label': t('بحث', 'Search'), oninput: e => draw(e.target.value) }), el('button.row', { 'data-go': 'steps', onclick: () => go('#steps') }, badge('convert', 'brand'), el('span.grow', {}, el('b', {}, t('خطوات متتالية', 'Steps in a row')), el('small', {}, t('كذا أداة ورا بعض على كل ملفاتك', 'Several tools, one after the other, on all your files')))), box]); draw();
+  show([el('header.head', {}, el('h1', {}, t('الأدوات', 'Tools'))), el('input.search', { type: 'search', placeholder: t('ابحث: دمج، ضغط، علامة مائية', 'Search: merge, compress, watermark'), 'aria-label': t('بحث', 'Search'), oninput: e => draw(e.target.value) }), el('button.row', { 'data-go': 'steps', onclick: () => go('#steps') }, badge('convert', 'brand'), el('span.grow', {}, el('b', {}, t('خطوات متتالية', 'Steps in a row')), el('small', {}, t('كذا أداة ورا بعض على كل ملفاتك', 'Several tools, one after the other, on all your files')))),
+    el('button.row', { 'data-go': 'studio', onclick: () => go('#studio') }, badge('pen', 'picture'), el('span.grow', {}, el('b', {}, 'TMO Studio'), el('small', {}, t('اكتب مستند TMO وشوف صفحاته وأنت بتكتب', 'Write a TMO document and see its pages as you type')))), box]); draw();
 }
 
 function settings() {
@@ -81,6 +75,7 @@ const route = guard(async () => {
   if (page === 'steps') return chain(await tools());
   if (page === 'vault') return vault();
   if (page === 'drop' && host.native) return room();
+  if (page === 'studio') { const file = opening; opening = null; return studio(file); }
   if (page === 'tool') { const tool = (await tools()).tools.find(x => x.key === key); if (tool) return toolScreen(tool); }
   return home();
 });
@@ -89,6 +84,7 @@ addEventListener('hashchange', () => { if (here !== location.hash) { before = he
 // The phone's own Back button: close what is on top first. False lets the phone leave the application.
 window.phoneBack = () => {
   if (shut()) return true;
+  if (inStudio()) { leaveStudio().then(yes => yes && go(before === '#tools' ? '#tools' : '#home')); return true; }
   if (document.querySelector('[data-grid=pages], .stage')) { window.leavePdf(); return true; }
   if (document.querySelector('[data-action=open]')) return false;
   go(location.hash.startsWith('#tool/') && before === '#tools' && !document.querySelector('.done') ? '#tools' : '#home'); return true;

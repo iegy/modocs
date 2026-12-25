@@ -7,6 +7,7 @@ Branch `feature/r21-phone-tools`. Evidence: the runs of `android-apk.yml` on tha
 - **Documents**: the Collabora Online Android application, tag `co-26.04-2026-10-13`, built from source with the patches in `tools/android/patches/`. The engine itself is built once by `android-engine.yml`; `packaging/android/engine.json` names the runs whose artifacts are used.
 - **Home, tools and PDF pages**: `src/phone/`, plain HTML and JavaScript inside the application. `HomeActivity.java` serves them from the package and gives them the phone's files. No page can reach a network address.
 - **Mo Drop**: `DropRoom.java` is the computer's room written again for the phone, with the same requests, limits and guest page. It opens only on a private address of the phone and only while its screen is open. `room-test.sh` builds it for a computer and attacks it: 27 checks.
+- **TMO Studio**: the Studio's own pages and engines from the pinned commit, in a frame. `studio-bridge.js` gives them the host functions the Studio has on a computer; `studio.js` answers.
 - **Tools**: the same files as on Windows (`src/tools/`), run by Pyodide in a worker. `src/phone/python/phone.py` supplies what a phone lacks. Screens are generated from the tools' own declarations.
 - **Other engines**: Tesseract and 7-Zip built for browsers, loaded when a tool first needs them. pikepdf and the TMO engine have no ready build for this Python, so `python-wasm.sh` builds them from source.
 
@@ -24,7 +25,7 @@ Branch `feature/r21-phone-tools`. Evidence: the runs of `android-apk.yml` on tha
 
 ## Not on the phone yet
 
-Watched folders and schedules, creating TMO documents in TMO Studio and folder backup.
+Watched folders and schedules, and folder backup.
 
 ## Open
 

@@ -27,6 +27,8 @@ import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.MimeTypeMap;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -81,7 +83,7 @@ import java.util.concurrent.TimeUnit;
  */
 public class HomeActivity extends AppCompatActivity {
     private static final String TAG = "MoDocs", HOST = "appassets.androidplatform.net", START = "https://" + HOST + "/assets/phone/index.html";
-    private static final int PICK = 1, STORAGE = 2, CAMERA = 3;
+    private static final int PICK = 1, STORAGE = 2, CAMERA = 3, STUDIO = 4;
     private static final List<String> OFFICE = Arrays.asList("docx", "doc", "odt", "rtf", "xlsx", "xls", "ods", "csv", "pptx", "ppt", "odp", "dotx", "xltx", "potx", "ppsx", "ott", "ots", "otp", "xlsm", "docm", "pptm");
 
     private final ExecutorService work = Executors.newSingleThreadExecutor();
@@ -89,6 +91,8 @@ public class HomeActivity extends AppCompatActivity {
     private final List<Uri> shown = new ArrayList<>();
     private final Map<Integer, Saving> savings = new HashMap<>();
     private final List<Uri> given = new ArrayList<>();
+    /** The files this application wrote since it started: the only ones it may write again. */
+    private final List<Uri> made = Collections.synchronizedList(new ArrayList<>());
     private WebView web;
     private FrameLayout root;
     private int picking = -1, tickets;
@@ -96,10 +100,11 @@ public class HomeActivity extends AppCompatActivity {
     private int converting = -1;
     private File converted;
     private Uri photo;
+    private ValueCallback<Uri[]> chooser;
     private CountDownLatch storage;
     private volatile DropRoom room;
 
-    private static class Saving { Uri uri; File file; OutputStream stream; String name; }
+    private static class Saving { Uri uri; File file; OutputStream stream; String name; File draft; }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -133,6 +138,19 @@ public class HomeActivity extends AppCompatActivity {
         settings.setAllowContentAccess(false);
         settings.setTextZoom(100);
         web.addJavascriptInterface(new Phone(), "MoDocsPhone");
+        // TMO Studio chooses its files and asks its questions the way a page in a browser does.
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> answer, FileChooserParams wanted) {
+                if (chooser != null) chooser.onReceiveValue(null);
+                chooser = answer;
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, wanted.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                boolean pictures = wanted.getAcceptTypes().length > 0;
+                for (String type : wanted.getAcceptTypes()) pictures &= type.startsWith("image/");
+                if (pictures) intent.setType("image/*");
+                try { startActivityForResult(intent, STUDIO); return true; } catch (ActivityNotFoundException e) { chooser = null; return false; }
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -228,6 +246,7 @@ public class HomeActivity extends AppCompatActivity {
                 case "pick": pick(id, args); return this;
                 case "camera": camera(id); return this;
                 case "saveStart": return saveStart(args.getString("name"), args.optString("folder"));
+                case "saveAgain": return saveAgain(Uri.parse(args.getString("uri")));
                 case "savePart": savings.get(args.getInt("ticket")).stream.write(Base64.decode(args.getString("data"), Base64.DEFAULT)); return true;
                 case "saveEnd": return saveEnd(args.getInt("ticket"));
                 case "open": open(Uri.parse(args.getString("uri"))); return true;
@@ -342,14 +361,19 @@ public class HomeActivity extends AppCompatActivity {
             });
             return;
         }
-        if (request != PICK || picking < 0) return;
-        final int id = picking;
-        picking = -1;
         final List<Uri> uris = new ArrayList<>();
         if (result == RESULT_OK && data != null) {
             if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
             else if (data.getData() != null) uris.add(data.getData());
         }
+        if (request == STUDIO && chooser != null) {
+            chooser.onReceiveValue(uris.isEmpty() ? null : uris.toArray(new Uri[0]));
+            chooser = null;
+            return;
+        }
+        if (request != PICK || picking < 0) return;
+        final int id = picking;
+        picking = -1;
         final int rights = data == null ? 0 : data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         final boolean keeps = remember;
         work.execute(() -> {
@@ -416,10 +440,29 @@ public class HomeActivity extends AppCompatActivity {
 
     private JSONObject saveEnd(int ticket) throws Exception { return finish(savings.remove(ticket)); }
 
+    /** The new contents wait beside the file until they are complete. */
+    private JSONObject saveAgain(Uri uri) throws Exception {
+        if (!made.contains(uri)) throw new SecurityException("Not a file of this application");
+        Saving saving = new Saving();
+        saving.uri = uri;
+        saving.draft = File.createTempFile("save-", ".part", getCacheDir());
+        saving.stream = new FileOutputStream(saving.draft);
+        savings.put(++tickets, saving);
+        return new JSONObject().put("ticket", tickets);
+    }
+
     private JSONObject finish(Saving saving) throws Exception {
         saving.stream.close();
+        if (saving.draft != null) {
+            try (InputStream in = new FileInputStream(saving.draft); OutputStream out = getContentResolver().openOutputStream(saving.uri, "wt")) {
+                byte[] part = new byte[262144];
+                for (int n; (n = in.read(part)) > 0; ) out.write(part, 0, n);
+            } finally { saving.draft.delete(); }
+            return describe(saving.uri);
+        }
         if (saving.file != null) saving.uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", saving.file);
         else { ContentValues row = new ContentValues(); row.put(MediaStore.MediaColumns.IS_PENDING, 0); getContentResolver().update(saving.uri, row, null, null); }
+        made.add(saving.uri);
         return describe(saving.uri);
     }
 
