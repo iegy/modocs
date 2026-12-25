@@ -22,7 +22,7 @@ step booted; sleep 10
 sh_ settings put global window_animation_scale 0
 step install; timeout 400 "$adb" install -r -g "$apk" || { say FAIL "the application installs"; exit 1; }
 package=$("$ANDROID_HOME"/build-tools/37.0.0/aapt2 dump packagename "$apk" 2>/dev/null || ls -d "$ANDROID_HOME"/build-tools/* | tail -1 | xargs -I{} {}/aapt2 dump packagename "$apk")
-echo "package $package"; sh_ dumpsys package com.google.android.webview | grep versionName | head -1; sh_ appops set "$package" MANAGE_EXTERNAL_STORAGE allow; "$adb" logcat -c
+echo "package $package"; sh_ dumpsys package com.google.android.webview | grep versionName | head -1; "$adb" logcat -c
 step home; sh_ monkey -p "$package" -c android.intent.category.LAUNCHER 1 > /dev/null; sleep 12; shot home
 sh_ pidof "$package" > /dev/null && say ok "the application starts" || say FAIL "the application starts"
 step phone
@@ -50,6 +50,19 @@ for kind in docx xlsx pptx; do
   sh_ pidof "$package:editor" > /dev/null && say ok "$kind stays open" || say FAIL "$kind stays open"
   timeout 300 node "$repo/tools/android/touch.mjs" "$adb" "$package" "$kind" "$evidence" || failed=1
 done
+# A document lent for reading only, as chat applications do: MoDocs offers a copy and opens it for editing.
+step borrowed; sh_ am force-stop "$package"; sleep 1
+sh_ am start -W -n "$package/org.libreoffice.androidlib.LOActivity" -a android.intent.action.VIEW -d "content://media/external/file/$word" -t "${types[docx]}" --grant-read-uri-permission | grep -E "Status|Error"
+at=""
+for _ in $(seq 25); do
+  sh_ uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; at=$(sh_ cat /sdcard/ui.xml | grep -oE 'text="Edit a copy"[^>]*bounds="[^"]*"' | grep -oE '\[[0-9]+,[0-9]+\]' | tr -d '[]' | tr '\n' ' ')
+  [ -n "$at" ] && break; sleep 2
+done
+shot borrowed
+if [ -n "$at" ]; then
+  read -r a b <<< "$at"; sh_ input tap $(((${a%,*} + ${b%,*}) / 2)) $(((${a#*,} + ${b#*,}) / 2)); sleep 15; shot borrowed-copy
+  sh_ ls /sdcard/Documents/MoDocs | grep -q docx && sh_ pidof "$package:editor" > /dev/null && say ok "a borrowed document is copied and opened" || say FAIL "a borrowed document is copied and opened"
+else say FAIL "a copy is offered for a borrowed document"; fi
 "$adb" logcat -d > "$evidence/logcat.txt"
 grep -E "FATAL|Fatal signal|AndroidRuntime: " "$evidence/logcat.txt" | head -20
 timeout 20 "$adb" emu kill > /dev/null 2>&1

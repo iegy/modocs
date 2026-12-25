@@ -11,6 +11,8 @@ Branch `feature/r21-phone-tools`. Evidence: the runs of `android-apk.yml` on tha
 - **Tools**: the same files as on Windows (`src/tools/`), run by Pyodide in a worker. `src/phone/python/phone.py` supplies what a phone lacks. Screens are generated from the tools' own declarations.
 - **Other engines**: Tesseract and 7-Zip built for browsers, loaded when a tool first needs them. pikepdf and the TMO engine have no ready build for this Python, so `python-wasm.sh` builds them from source.
 
+- **Files of others**: the upstream application asks for every file on the phone when a document was lent for reading only. MoDocs removes that permission and offers a copy to edit in Documents/MoDocs.
+
 ## Things that are easy to get wrong
 
 - Closing a document ends the engine's whole process. The editor therefore has a process of its own (`:editor`) and its own browser data folder.
@@ -29,4 +31,4 @@ Watched folders and schedules. Android stops an application that is not on the s
 
 ## Open
 
-Real phones and tablets, a release signing key held by the owner, Google Play preparation, and the store decision about the all-files permission that the upstream application requests.
+Real phones and tablets, a release signing key held by the owner, Google Play preparation.
