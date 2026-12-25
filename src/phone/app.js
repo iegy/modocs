@@ -1,8 +1,9 @@
 import * as engine from './engine.js';
 import { host } from './host.js';
+import { compare, remember, returned, scan, vault, versions } from './extras.js';
 import { openPdf } from './pages.js';
 import { card, choose, offer, toolScreen } from './tools.js';
-import { badge, busy, el, extension, fileBadge, go, icon, keep, kept, kind, lang, own, round, show, shut, t, toast, told, write } from './ui.js';
+import { badge, busy, el, extension, fileBadge, go, icon, keep, kept, kind, lang, own, round, sheet, show, shut, t, toast, told, write } from './ui.js';
 
 const office = ['docx', 'doc', 'odt', 'rtf', 'xlsx', 'xls', 'ods', 'csv', 'pptx', 'ppt', 'odp'];
 const start = ['pdf.merge', 'pdf.images_to_pdf', 'pdf.compress', 'protect.lock', 'image.compress', 'pdf.watermark'];
@@ -18,21 +19,24 @@ function dress() {
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', dress);
 
 async function open(file) {
-  if (office.includes(extension(file.name)) && file.uri) return host.open(file.uri);
+  if (office.includes(extension(file.name)) && file.uri) { const kept_ = remember(file).catch(() => { }); await Promise.race([kept_, new Promise(d => setTimeout(d, 1500))]); return host.open(file.uri); }
   const found = await tools();
   if (kind(file.name) === 'pdf') return openPdf(file, found);
   return offer(found, file);
 }
 
 async function home() {
-  const start_ = (kept('used') ?? '').split(',').filter(Boolean), recent = await host.recent().catch(() => []);
+  const start_ = (kept('used') ?? '').split(',').filter(Boolean), recent = el('div');
   const quick = el('div.tools');
   const fresh = (what, name, label, tint) => el('button.card', { onclick: guard(async () => { const title = await write(t('اسم الملف', 'File name'), { value: label, yes: t('أنشئ', 'Create') }); if (title?.trim()) await host.create(what, title.trim()).catch(e => { if (e.message !== 'browser') throw e; toast(t('إنشاء المستندات يعمل داخل تطبيق الموبايل.', 'New documents are made in the phone application.')); }); }) }, badge(name, tint), label);
   show([el('header.head', {}, el('div.brand', {}, el('span', {}, 'MoDocs'), el('img', { src: 'icon.png', alt: '' }))),
     el('button.open', { 'data-action': 'open', onclick: guard(async () => { const [file] = await choose({ accept: ['*'], any: true }); if (file) await open(file); }) }, icon('folder'), el('span', { style: 'opacity:1' }, el('b', {}, t('افتح ملف', 'Open a file')), el('span', {}, t('وورد، إكسل، باوربوينت، PDF، صور', 'Word, Excel, PowerPoint, PDF, pictures')))),
     el('div.trio', {}, fresh('docx', 'doc', t('مستند جديد', 'New document'), 'word'), fresh('xlsx', 'sheet', t('جدول جديد', 'New sheet'), 'sheet'), fresh('pptx', 'slide', t('عرض جديد', 'New slides'), 'slide')),
+    el('div.trio', {}, el('button.card', { 'data-go': 'scan', onclick: () => go('#scan') }, badge('scan', 'sheet'), t('صوّر مستند', 'Scan')), el('button.card', { 'data-go': 'vault', onclick: () => go('#vault') }, badge('lock', 'brand'), t('الخزنة', 'Vault')), el('button.card', { 'data-go': 'compare', onclick: () => go('#compare') }, badge('copy', 'picture'), t('قارن ملفين', 'Compare'))),
     el('h2', {}, t('أدوات سريعة', 'Quick tools'), el('button', { onclick: () => go('#tools') }, t('كل الأدوات', 'All tools'))), quick,
-    host.native && el('h2', {}, t('آخر الملفات', 'Recent files')), host.native && (recent.length ? recent.map(f => el('div.row', {}, fileBadge(f.name), el('button.grow', { onclick: guard(() => open(f)) }, el('b', {}, f.name)), round('share', t('مشاركة', 'Share'), guard(() => host.share([f.uri]))), round('close', t('شيله من القائمة', 'Remove from the list'), guard(async () => { await host.forget(f.uri); home(); })))) : el('p.empty', {}, t('الملفات التي تفتحها ستظهر هنا.', 'Files you open appear here.')))]);
+    host.native && el('h2', {}, t('آخر الملفات', 'Recent files')), host.native && recent]);
+  const options = f => sheet(f.name, done => [['undo', t('النسخ السابقة', 'Earlier versions'), () => versions(f)], ['share', t('مشاركة', 'Share'), () => host.share([f.uri])], ['close', t('شيله من القائمة', 'Remove from the list'), async () => { await host.forget(f.uri); home(); }]].map(([i, l, f]) => el('button.row', { onclick: () => { done(); guard(f)(); } }, icon(i), el('b', {}, l))));
+  if (host.native) host.recent().then(files => recent.replaceChildren(...(files.length ? files.map(f => el('div.row', {}, fileBadge(f.name), el('button.grow', { onclick: guard(() => open(f)) }, el('b', {}, f.name)), round('more', t('خيارات', 'Options'), () => options(f)))) : [el('p.empty', {}, t('الملفات التي تفتحها ستظهر هنا.', 'Files you open appear here.'))]))).catch(() => { });
   engine.start().then(m => { manifest = m; const by = Object.fromEntries(m.tools.map(x => [x.key, x])); quick.replaceChildren(...[...new Set([...start_, ...start])].map(k => by[k]).filter(Boolean).slice(0, 6).map(card)); }).catch(() => quick.replaceChildren(el('p.empty', { style: 'grid-column:1/-1' }, t('الأدوات لم تعمل على هذا الجهاز. حدّث Android System WebView من متجر Play.', 'The tools did not start on this phone. Update Android System WebView from the Play Store.'))));
 }
 
@@ -60,6 +64,9 @@ const route = guard(async () => {
   shut(); bar(); const [page, key] = location.hash.slice(1).split('/');
   if (page === 'tools') return all();
   if (page === 'settings') return settings();
+  if (page === 'scan') return scan();
+  if (page === 'compare') return compare();
+  if (page === 'vault') return vault();
   if (page === 'tool') { const tool = (await tools()).tools.find(x => x.key === key); if (tool) return toolScreen(tool); }
   return home();
 });
@@ -72,7 +79,7 @@ window.phoneBack = () => {
   if (document.querySelector('[data-action=open]')) return false;
   go(location.hash.startsWith('#tool/') && before === '#tools' && !document.querySelector('.done') ? '#tools' : '#home'); return true;
 };
-window.phoneShown = () => { if (['', '#home'].includes(location.hash) && document.querySelector('[data-action=open]') && !document.querySelector('.sheet')) home(); };
+window.phoneShown = () => { returned(); if (['', '#home'].includes(location.hash) && document.querySelector('[data-action=open]') && !document.querySelector('.sheet')) home(); };
 document.addEventListener('open-result', guard(async ({ detail }) => kind(detail.name) === 'pdf' ? openPdf(detail, await tools()) : host.open(detail.uri).catch(() => toast(t('لا يوجد تطبيق يفتح هذا النوع.', 'No application opens this type.')))));
 window.phoneOpen = guard(async () => { for (const file of (await host.given()).slice(0, 1)) await open(file); });
 

@@ -39,5 +39,15 @@ await tap('[data-action=signed]'); const piece = await middle('.piece'); say(pie
 await tap('[aria-label="حفظ"], [aria-label="Save"]'); const row = await middle('[data-result]'); await wait(1500); shot('saved'); say(row, 'the result is listed');
 const kept = run('shell', 'ls -la /sdcard/Download/MoDocs').trim(); console.log(kept); say(/\.pdf/.test(kept), 'the new PDF is in Downloads/MoDocs');
 await tap('[data-action=home]'); await wait(1500); shot('home'); await js(`location.hash = '#tools'`); await wait(1500); shot('tools');
+// The tools themselves, inside this phone's browser engine: one of each family, and the vault's private storage.
+const tools = await js(`(async () => {
+  const E = await import('./engine.js'), out = [], pdf = () => fetch('/file/0').then(async r => { const b = new Uint8Array(await r.arrayBuffer()); return E.put({ name: 'ملف.pdf', bytes: async () => b }); });
+  const go = async (name, f) => { const t = Date.now(); try { const v = await f(); out.push([true, name, Date.now() - t, String(v ?? '').slice(0, 80)]); } catch (e) { out.push([false, name, Date.now() - t, String(e.message).slice(0, 300)]); } };
+  const run = (tool, params, input) => go(tool, async () => { const r = await E.run(tool, [input ?? await pdf()], params ?? {}); if (!r[0].ok) throw new Error(r[0].en); return r[0].files.map(f => f.size); });
+  for (const [tool, params] of [['pdf.split'], ['pdf.compress'], ['pdf.to_text'], ['pdf.watermark', { text: 'MoDocs نسخة' }], ['pdf.number'], ['protect.redact', { terms: 'السطر' }], ['protect.lock', { password: 'abc12345', repeat: 'abc12345' }], ['protect.clean'], ['file.rescue'], ['archive.create', { format: '7z', password: 'سر 12' }]]) await run(tool, params);
+  await go('scan.text', async () => { const r = await E.run('pdf.to_images', [await pdf()], { pages: '1' }), t = await E.run('scan.text', [r[0].files[0].path], {}); if (!t[0].ok) throw new Error(t[0].en); return new TextDecoder().decode(await E.read(t[0].files[0].path)); });
+  await go('vault', async () => { const s = await E.api('vault.state', {}); if (!s.exists) await E.api('vault.create', { password: 'كلمة سرية 1' }); else await E.api('vault.unlock', { password: 'كلمة سرية 1' }); const r = await E.api('vault.add', { files: [await pdf()] }); await E.api('vault.lock', {}); return r.items.length; });
+  return JSON.stringify(out); })()`);
+try { for (const [good, name, time, note] of JSON.parse(tools)) say(good, `${name} in ${time} ms ${good ? '' : note}`); } catch { say(false, 'the tools run: ' + tools); }
 if (problems.length) console.log('problems', problems.slice(0, 8));
 ws.close(); process.exit(failed ? 1 : 0);

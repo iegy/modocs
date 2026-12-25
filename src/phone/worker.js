@@ -1,6 +1,7 @@
 // The tools run here, beside the page, so the screen never freezes.
 import { loadPyodide } from './python/pyodide.mjs';
 import * as engines from './engines.js';
+import * as keep from './keep.js';
 
 let py, phone;
 const say = (stage, extra) => postMessage({ stage, ...extra });
@@ -25,13 +26,15 @@ const ready = start();
 ready.catch(() => { });
 
 // The larger engines are loaded the first time a tool needs one.
-const prepare = (name, params, files = 1) => /^scan\.(searchable|text)/.test(name) ? engines.prepareScan(params?.language || 'ara+eng') : /^archive\./.test(name) ? engines.prepareArchive(4 * files + 2) : null;
+const lasting = name => /^(vault|versions)\./.test(name);
+const prepare = (name, params, files = 1) => lasting(name) ? keep.load(py.FS, params?.id) : /^scan\.(searchable|text)/.test(name) ? engines.prepareScan(params?.language || 'ara+eng') : /^archive\./.test(name) ? engines.prepareArchive(4 * files + 2) : null;
 
 const actions = {
   ready: () => ready,
   put({ name, bytes }) { const path = phone.place(name); py.FS.writeFile(path, bytes); return path; },
   async run(request) { await prepare(request.tool, request.params, request.inputs.length); return JSON.parse(phone.run(JSON.stringify(request))); },
-  async call(request) { await prepare(request.name, request.args); return JSON.parse(phone.call(JSON.stringify(request))); },
+  async call(request) { await prepare(request.name, request.args); try { return JSON.parse(phone.call(JSON.stringify(request))); } finally { if (lasting(request.name)) await keep.flush(); } },
+  putAt({ path, bytes }) { py.FS.mkdirTree(path.slice(0, path.lastIndexOf('/'))); py.FS.writeFile(path, bytes); },
   read: ({ path }) => py.FS.readFile(path),
   forget({ path }) { phone.forget(path); },
 };

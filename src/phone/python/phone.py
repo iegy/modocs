@@ -3,6 +3,7 @@
 The tools are the same files the Windows application uses. This module supplies what a phone lacks
 and turns each request from the screen into one call.
 """
+import asyncio
 import errno
 import json
 import os
@@ -39,6 +40,45 @@ class Inline(threading.Thread):
 
 threading.Thread = Inline
 
+
+class Loop(asyncio.BaseEventLoop):
+    """Signing is written as coroutines. The page's own loop cannot run them to their end inside a call, so they get a plain one."""
+
+    def __init__(self):
+        super().__init__()
+        self._selector = self
+
+    def select(self, timeout):
+        return []
+
+    def _process_events(self, events):
+        pass
+
+    def _write_to_self(self):
+        pass
+
+    def run_in_executor(self, executor, work, *args):
+        done = self.create_future()
+        try:
+            done.set_result(work(*args))
+        except Exception as error:
+            done.set_exception(error)
+        return done
+
+
+def finish(work, **_):
+    outer, loop = asyncio.events._get_running_loop(), Loop()
+    asyncio.events._set_running_loop(None)
+    try:
+        return loop.run_until_complete(work)
+    finally:
+        loop.close()
+        asyncio.events._set_running_loop(outer)
+
+
+asyncio.run = finish
+
+os.environ["LOCALAPPDATA"] = "/keep"  # where the vault and the earlier versions live
 HOME = Path("/work")
 SESSION = HOME / "session"
 # These need an engine that is not in the phone application yet, so the screen does not offer them.
@@ -146,5 +186,5 @@ def place(name):
 
 def forget(path):
     path = Path(path)
-    if HOME in path.parents:
+    if HOME in path.parents or Path("/docs") in path.parents:
         shutil.rmtree(path, ignore_errors=True) if path.is_dir() else path.unlink(missing_ok=True)

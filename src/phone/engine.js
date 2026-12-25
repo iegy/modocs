@@ -21,6 +21,7 @@ export const cancel = () => { worker?.terminate(); for (const { fail } of open?.
 
 const answer = reply => { if (!reply.ok) throw Object.assign(new Error(reply[lang()]), { told: true }); return reply.value; };
 export async function put(file) { await start(); const bytes = await file.bytes(); return send('put', { name: file.name, bytes }, [bytes.buffer]); }
+export async function putAt(path, bytes) { await start(); return send('putAt', { path, bytes }, [bytes.buffer]); }
 export const run = async (tool, inputs, params) => { await start(); return answer(await send('run', { tool, inputs, params, batch: String(Date.now()) })); };
 export const api = async (name, args) => { await start(); return answer(await send('call', { name, args })); };
 export const read = path => send('read', { path });

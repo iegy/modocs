@@ -28,6 +28,7 @@ export const host = {
   native: !!native,
   vibrate(ms) { try { native ? native.vibrate(ms) : navigator.vibrate?.(ms); } catch { } },
   pick: async options => native ? (await ask('pick', options)).map(incoming) : browser.pick(options),
+  camera: async () => native ? (await ask('camera')).map(incoming) : browser.pick({ accept: ['image/*'], many: true }),
   // A result goes to Downloads/MoDocs in pieces, because the bridge carries text only.
   async save(name, bytes, folder = '') {
     if (!native) return browser.save(name, bytes);

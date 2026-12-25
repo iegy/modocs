@@ -27,7 +27,7 @@ model eng.traineddata "$fast/eng.traineddata" 7d4322bd2a7749724879683fc3912cb542
 model pdf.ttf https://raw.githubusercontent.com/tesseract-ocr/tesseract/5.5.1/tessdata/pdf.ttf c7845420925a23d88ed830a63957b8af85a66a8daf8d9fc90e843673b2ef1a59
 cp "$wheels"/pikepdf-*.whl "$out/python/"
 (cd "$out/python" && python3 -c "import glob,json; json.dump(sorted(glob.glob('*.whl')), open('packages.json', 'w'))")
-mkdir "$work/tools"; cp "$repo"/src/tools/*.py "$work/tools/"; cp -r "$repo/src/tools/fonts" "$repo"/src/phone/python/. "$work/tools/"
+mkdir "$work/tools"; cp "$repo"/src/tools/*.py "$repo"/src/windows/shell/{binary_sheet,delimited,binary_slides,writer_input,pdf_view,session_files}.py "$repo"/src/windows/office/worker.py "$repo"/src/foundation/office_input.py "$work/tools/"; cp -r "$repo/src/tools/fonts" "$repo"/src/phone/python/. "$work/tools/"
 find "$work/tools" -name __pycache__ -prune -exec rm -rf {} +
 (cd "$work/tools" && python3 -m zipfile -c "$out/python/tools.zip" ./*)
 du -sh "$out"

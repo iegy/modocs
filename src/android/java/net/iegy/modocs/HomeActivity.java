@@ -72,7 +72,7 @@ import java.util.concurrent.TimeUnit;
  */
 public class HomeActivity extends AppCompatActivity {
     private static final String TAG = "MoDocs", HOST = "appassets.androidplatform.net", START = "https://" + HOST + "/assets/phone/index.html";
-    private static final int PICK = 1, STORAGE = 2;
+    private static final int PICK = 1, STORAGE = 2, CAMERA = 3;
     private static final List<String> OFFICE = Arrays.asList("docx", "doc", "odt", "rtf", "xlsx", "xls", "ods", "csv", "pptx", "ppt", "odp", "dotx", "xltx", "potx", "ppsx", "ott", "ots", "otp", "xlsm", "docm", "pptm");
 
     private final ExecutorService work = Executors.newSingleThreadExecutor();
@@ -84,6 +84,7 @@ public class HomeActivity extends AppCompatActivity {
     private FrameLayout root;
     private int picking = -1, tickets;
     private boolean remember;
+    private Uri photo;
     private CountDownLatch storage;
 
     private static class Saving { Uri uri; File file; OutputStream stream; String name; }
@@ -211,6 +212,7 @@ public class HomeActivity extends AppCompatActivity {
         private Object answer(int id, String action, JSONObject args) throws Exception {
             switch (action) {
                 case "pick": pick(id, args); return this;
+                case "camera": camera(id); return this;
                 case "saveStart": return saveStart(args.getString("name"), args.optString("folder"));
                 case "savePart": savings.get(args.getInt("ticket")).stream.write(Base64.decode(args.getString("data"), Base64.DEFAULT)); return true;
                 case "saveEnd": return saveEnd(args.getInt("ticket"));
@@ -290,9 +292,34 @@ public class HomeActivity extends AppCompatActivity {
         });
     }
 
+    /** The phone's own camera application takes the picture, so this application needs no camera permission. */
+    private void camera(int id) throws IOException {
+        File folder = new File(getCacheDir(), "camera");
+        if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("No place for the picture");
+        Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", File.createTempFile("page-", ".jpg", folder));
+        Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, uri).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        intent.setClipData(ClipData.newRawUri("", uri));
+        runOnUiThread(() -> {
+            if (picking >= 0) reply(picking, new JSONArray(), null);
+            picking = id;
+            photo = uri;
+            try { startActivityForResult(intent, CAMERA); } catch (ActivityNotFoundException e) { picking = -1; reply(id, null, "camera: none"); }
+        });
+    }
+
     @Override
     public void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == CAMERA && picking >= 0) {
+            final int id = picking;
+            picking = -1;
+            work.execute(() -> {
+                JSONArray files = new JSONArray();
+                try { if (result == RESULT_OK) files.put(describe(photo)); } catch (JSONException e) { Log.w(TAG, "No picture", e); }
+                reply(id, files, null);
+            });
+            return;
+        }
         if (request != PICK || picking < 0) return;
         final int id = picking;
         picking = -1;

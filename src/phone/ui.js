@@ -61,7 +61,9 @@ export function sheet(title, build, { fixed } = {}) {
     closer = answer;
     const done = value => { closer = null; layer.replaceChildren(); answer(value); };
     const box = el('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, title && el('h3', {}, title)); box.append(...[build(done)].flat().filter(Boolean));
-    layer.replaceChildren(el('div.veil', { onclick: event => !fixed && event.target === event.currentTarget && done(null) }, box));
+    // The touch that opened the sheet must not also count as a touch beside it.
+    const born = performance.now();
+    layer.replaceChildren(el('div.veil', { onclick: event => !fixed && performance.now() - born > 400 && event.target === event.currentTarget && done(null) }, box));
   });
 }
 export const ask = (title, text, yes, danger) => sheet(title, done => [el('p', { style: 'margin:0 4px 16px' }, text), el('div.go', {}, el('button.main.plain', { onclick: () => done(false) }, t('إلغاء', 'Cancel')), el(`button.main${danger ? '.danger' : ''}`, { onclick: () => done(true) }, yes))]);
