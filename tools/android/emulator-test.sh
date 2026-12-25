@@ -31,7 +31,11 @@ for kind in docx xlsx pptx; do
   step "$kind"
   timeout 60 "$adb" push "$repo/tests/fixtures/${files[$kind]}" "/sdcard/Download/test.$kind" > /dev/null
   sh_ am force-stop "$package"; sleep 1
-  sh_ am start -W -n "$package/org.libreoffice.androidlib.LOActivity" -a android.intent.action.VIEW -d "file:///sdcard/Download/test.$kind" -t "${types[$kind]}" --grant-read-uri-permission --grant-write-uri-permission
+# The editor opens what the Android file picker hands over, so give it a content address and not a path.
+  sh_ content call --uri content://media/external/file --method scan_file --arg "/storage/emulated/0/Download/test.$kind" > /dev/null; sleep 2
+  id=$(sh_ content query --uri content://media/external/file --projection _id --where "\"_display_name='test.$kind'\"" | grep -oE '_id=[0-9]+' | tail -1 | cut -d= -f2)
+  echo "$kind is content://media/external/file/$id"
+  sh_ am start -W -n "$package/org.libreoffice.androidlib.LOActivity" -a android.intent.action.VIEW -d "content://media/external/file/$id" -t "${types[$kind]}" --grant-read-uri-permission --grant-write-uri-permission | grep -E "Status|Error"
   sleep 8
   sh_ pidof "$package" > /dev/null && say ok "$kind stays open" || say FAIL "$kind stays open"
   timeout 300 node "$repo/tools/android/touch.mjs" "$adb" "$package" "$kind" "$evidence" || failed=1
