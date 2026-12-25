@@ -135,7 +135,7 @@ jobs:
           path: ${{ runner.temp }}
       - run: 7z x -bso0 "-o$env:RUNNER_TEMP" "$env:RUNNER_TEMP/app.zip"
       - name: Use the ten features
-        run: ./src/windows/shell/test/tools/run.ps1 -App "$env:RUNNER_TEMP/MoDocs" -Evidence "$env:RUNNER_TEMP/evidence" -Scenario signature -Language ${{ matrix.language }} -Palette ${{ matrix.palette }} -Theme ${{ matrix.theme }} -Minutes 40
+        run: ./src/windows/shell/test/tools/run.ps1 -App "$env:RUNNER_TEMP/MoDocs" -Evidence "$env:RUNNER_TEMP/evidence" -Scenario signature -Language ${{ matrix.language }} -Palette ${{ matrix.palette }} -Theme ${{ matrix.theme }} -Minutes 30
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:
