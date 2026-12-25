@@ -16,7 +16,7 @@ for (let n = 0; n < 40 && !page; n++) {
   } catch { }
   if (!page) await wait(1500);
 }
-if (!page) { say(false, 'the editor page is reachable'); process.exit(1); }
+if (!page) { writeFileSync(`${evidence}/${kind}-nothing.png`, execFileSync(adb, ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })); say(false, 'the editor page is reachable'); process.exit(1); }
 const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise(done => ws.onopen = done);
 let next = 0; const open = new Map(), errors = [];
 ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { open.get(d.id)?.(d); open.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description?.slice(0, 200)); };
