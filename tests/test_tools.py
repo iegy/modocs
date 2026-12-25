@@ -317,7 +317,7 @@ class Protection(ToolCase):
     def test_text_left_after_redaction_keeps_its_spaces(self):
         """Another reader finds whole phrases on a page that lost one of its lines."""
         from tool_overlay import FONT, sheet
-        page, y, lines = sheet(400, 300), 20, ["Changed by MoDocs", "Go to Mona", "Rescue line 1", "سطر رقم من التقرير", "secret"]
+        page, y, lines = sheet(400, 700), 20, ["Changed by MoDocs", "Go to Mona", "Rescue line 1", "سطر رقم من التقرير", *["السطر من الملف رقم اثنين"] * 7, *[f"Line {n} of the file {n}" for n in range(12, 18)], "secret"]
         for line in lines:
             page.set_font(FONT, size=14)
             page.set_xy(20, y)
@@ -329,6 +329,11 @@ class Protection(ToolCase):
         text = subprocess.run(["pdftotext", str(result), "-"], capture_output=True, encoding="utf-8").stdout
         text = re.sub("[\u200e\u200f\u202a-\u202e]", "", text)
         self.assertEqual([line for line in lines if line not in text], ["secret"])
+        from tool_redact import words_of
+        with pypdfium2.PdfDocument(source) as old, pypdfium2.PdfDocument(result) as new:
+            before, after = ({(w, round(b[1] / 30)): b for w, b in words_of(d[0]) if w != "secret"} for d in (old, new))
+        self.assertEqual(before.keys(), after.keys())
+        self.assertLess(max(abs(before[w][2] - after[w][2]) for w in before), 0.6)  # every word ends where it did
 
     def test_redacted_area_is_black_pixels(self):
         path = self.api("pdf.begin", path=str(self.text_pdf(["HIDDEN VALUE"])), session=str(self.dir))["path"]
