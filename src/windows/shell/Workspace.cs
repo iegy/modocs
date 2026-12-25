@@ -197,6 +197,11 @@ internal sealed class WorkspaceStripRenderer : ToolStripSystemRenderer
             }
         } else base.OnRenderToolStripBackground(e);
     }
+    // The system border is two near-white lines, whatever the theme.
+    protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+    {
+        if(e.ToolStrip is ToolStripDropDown || SystemInformation.HighContrast) base.OnRenderToolStripBorder(e);
+    }
     protected override void OnRenderImageMargin(ToolStripRenderEventArgs e)
     {
         using(var brush=new SolidBrush(menuSurface)) e.Graphics.FillRectangle(brush,e.AffectedBounds);

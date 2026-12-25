@@ -209,6 +209,17 @@ internal abstract class ToolPage : Panel
         var list = new ListView { View = View.Details, FullRowSelect = true, HideSelection = false, Dock = DockStyle.Top, Height = Px(height), BackColor = host.Card,
             ForeColor = host.Ink, BorderStyle = BorderStyle.FixedSingle, RightToLeftLayout = host.Arabic, ShowItemToolTips = true, Margin = new Padding(3), HeaderStyle = ColumnHeaderStyle.Nonclickable };
         for (int i = 0; i < columns.Length; i += 2) list.Columns.Add((string)columns[i], 100);
+        if (host.Card.GetBrightness() < 0.5 && !host.HighContrast) {
+            // Windows always draws a white header.
+            list.OwnerDraw = true;
+            list.DrawItem += delegate(object sender, DrawListViewItemEventArgs e) { e.DrawDefault = true; };
+            list.DrawSubItem += delegate(object sender, DrawListViewSubItemEventArgs e) { e.DrawDefault = true; };
+            list.DrawColumnHeader += delegate(object sender, DrawListViewColumnHeaderEventArgs e) {
+                using (var fill = new SolidBrush(host.Canvas)) e.Graphics.FillRectangle(fill, e.Bounds);
+                using (var pen = new Pen(host.Outline)) e.Graphics.DrawLine(pen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+                TextRenderer.DrawText(e.Graphics, e.Header.Text, list.Font, Rectangle.Inflate(e.Bounds, -6, 0), host.Ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            };
+        }
         Action fit = delegate {
             int room = list.ClientSize.Width - 4;
             for (int i = 0; i < list.Columns.Count; i++) list.Columns[i].Width = Math.Max(40, room * (int)columns[i * 2 + 1] / 100);
