@@ -457,7 +457,7 @@ PHRASES = [  # (pattern, tool, options from the match)
     (r"\btmo\b.{0,12}(to|إلى|الى|ل)\s*pdf", "convert.tmo_pdf", None),
     (r"(to|into|إلى|الى|ل)\s*tmo", "convert.to_tmo", None),
     (r"(convert|turn|save|حو[ّ]?ل|تحويل|word|وورد).{0,24}(to|into|as|إلى|الى|ل)\s*(pdf|بي دي اف)", "convert.office_pdf", None),
-    (r"(merge|join|combine|ادمج|دمج|اجمع|ضم).{0,20}(pdf|ملف|files?|them|بعض)|^(merge|ادمج|دمج)$", "pdf.merge", None),
+    (r"(merge|join|combine|ادمج|دمج|اجمع|ضم).{0,20}(pdf|ملف|files?|them|بعض)|^(merge|(ادمج|دمج|ضم|اجمع)(ها|هم)?)( في ملف واحد| together)?$", "pdf.merge", None),
     (r"(remove|delete|strip|احذف|حذف|امسح|شيل).{0,24}(metadata|hidden|author|بيانات|مخفي|المؤلف|الخصوصية)", "protect.clean", None),
     (r"(watermark|علامة مائية|علامه مائيه)(?:\s*[:\"“«]\s*(?P<text>[^\"”»]+))?", "watermark", None),
     (r"(number|ترقيم|رق[ّ]?م).{0,14}(pages?|الصفحات|صفحات)", "pdf.number", None),

@@ -739,6 +739,7 @@ class Automation(ToolCase):
         self.assertEqual(keys("حوّل إلى PDF ثم احذف البيانات المخفية ثم اضغط"), ["convert.office_pdf", "protect.clean", "pdf.compress"])
         self.assertEqual(keys("صغّر الصور 1600، علامة مائية: اسم المحل، زيب", (".jpg",)), ["image.resize", "image.watermark", "archive.create"])
         self.assertEqual(keys("ادمج ملفات PDF ثم ترقيم الصفحات"), ["pdf.merge", "pdf.number"])
+        self.assertEqual(keys("أضف علامة مائية ثم رقم الصفحات ثم ادمجها"), ["pdf.watermark", "pdf.number", "pdf.merge"])
         self.assertEqual(self.api("auto.understand", text="make coffee")["unknown"], ["make coffee"])
         for lang in ("en", "ar"):
             for phrase in self.api("auto.phrases")[lang]:
