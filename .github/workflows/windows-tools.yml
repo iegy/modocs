@@ -56,6 +56,8 @@ jobs:
           $env:PYTHONPATH = "$PWD/src/tools;$box;$PWD/src/windows/shell;$PWD/src/windows/office;$PWD/src/foundation"
           $env:PATH = "$box/7zip;$box/tesseract;$env:PATH"
           $env:MODOCS_TESSDATA = "$box/tesseract/tessdata"
+          $env:MODOCS_TEST_DIR = $env:RUNNER_TEMP   # another drive than the temporary folder
+          "Documents on $((Resolve-Path $env:RUNNER_TEMP).Drive), temporary files on $((Resolve-Path $env:TEMP).Drive)"
           python -m unittest -v tests.test_tools
   app:
     needs: tools

@@ -183,8 +183,8 @@ internal sealed class AutomationPage : ToolPage
         if (IsDisposed) return;
         if (done) rows = Reply.Rows(report.Get("rows"));
         try { history = Reply.Rows((await host.Tools.Api("auto.history")).Get("items")); } catch (IOException) { } catch (ToolFailure) { }
-        if (!done) return;
         Rebuild();
+        if (!done) return; // stopped: the page now offers to continue
         var trouble = rows.FirstOrDefault(r => r.Text("en") != "");
         Say((trouble == null ? "" : trouble.Label(host.Arabic) + "  ") + T(report.Number("done") + " of " + report.Number("total") + " files finished.", "اكتمل " + report.Number("done") + " من " + report.Number("total") + " ملف."), report.Number("done") < report.Number("total"));
     }

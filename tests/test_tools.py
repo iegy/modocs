@@ -79,7 +79,8 @@ class ToolCase(unittest.TestCase):
         cls.home.cleanup()
 
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
+        # MODOCS_TEST_DIR puts the documents on another drive than the temporary folder, as on many PCs.
+        self.temp = tempfile.TemporaryDirectory(dir=os.environ.get("MODOCS_TEST_DIR"))
         self.dir = Path(self.temp.name)
         self.addCleanup(self.temp.cleanup)
 

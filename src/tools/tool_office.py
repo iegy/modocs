@@ -1,6 +1,7 @@
 """Conversions through the bundled office engine, in a private profile."""
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import time
@@ -63,7 +64,7 @@ def convert(job, source, target, kind, folder, extra=None, timeout=240):
     results = [f for f in output.iterdir() if f.is_file()]
     if len(results) != 1 or not results[0].stat().st_size:
         raise ToolError(f"{source.name} could not be converted to this type.", f"تعذر تحويل {source.name} إلى هذا النوع.")
-    os.replace(results[0], target)
+    shutil.move(results[0], target)  # the document may be on another drive
 
 
 SETTINGS = """<?xml version="1.0" encoding="UTF-8"?>
