@@ -445,6 +445,7 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
         self.tab = tab
         self.generation = 0
         self.saved = 0
+        self.changed = time.monotonic() - 60
         self.published = None
         self.shortcuts = {
             uno.getConstantByName("com.sun.star.awt.Key." + key): command
@@ -468,6 +469,7 @@ class TabEvents(unohelper.Base, XModifyListener, XKeyHandler):
     def modified(self, event):
         was_clean = self.generation == self.saved
         self.generation += 1
+        self.changed = time.monotonic()
         if was_clean:
             send(event="changed", tab=self.tab)
 
@@ -877,6 +879,14 @@ class Editor:
             return {"state": "dictionary"} if checker is None else writer_spell(doc, checker)
         elif cmd == "settle":
             settle(self.toolkit)
+            # Letters typed a moment ago can still wait in the window's queue behind the engine's idle work,
+            # for example while it loads a dictionary. Wait until the text stops changing.
+            quiet, limit = 0, time.monotonic() + 3
+            while quiet < 2 and time.monotonic() - events.changed < 2 and time.monotonic() < limit:
+                before = events.generation
+                time.sleep(0.05)
+                settle(self.toolkit)
+                quiet = quiet + 1 if events.generation == before else 0
         elif cmd == "dirty":
             settle(self.toolkit)
             model("dirty-query")
