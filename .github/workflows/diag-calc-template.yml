@@ -30,7 +30,7 @@ jobs:
           $app = "$env:RUNNER_TEMP/MoDocs"
           $source = Get-Content src/windows/shell/office_profile.py -Raw
           if ('${{ matrix.settings }}' -match 'no-file') { $source = $source.Replace("        write_settings(profile)", "        pass") }
-          if ('${{ matrix.settings }}' -match 'no-seed') { $source = $source.Replace("    seed = Path(__file__).parent / \"office-cache\"", "    return profile") }
+          if ('${{ matrix.settings }}' -match 'no-seed') { $source = $source -replace '(?m)^    seed = .*$', '    return profile' }
           Set-Content "$env:RUNNER_TEMP/office_profile.py" $source -NoNewline
           $python = (Get-ChildItem "$app/runtime/program" -Directory -Filter 'python-core-*')[0].FullName
           $env:PYTHONHOME = $python
