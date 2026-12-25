@@ -25,21 +25,23 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}
       - run: 7z x -bso0 "-o$env:RUNNER_TEMP" "$env:RUNNER_TEMP/app.zip"
-      - name: Put one part of beta 1 back
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Prepare the profile again and open the template
         run: |
-          gh release download v0.8.0-beta.1 -R iegy/modocs -p MoDocs-portable-x64.zip -D "$env:RUNNER_TEMP"
-          7z x -bso0 "-o$env:RUNNER_TEMP/p" "$env:RUNNER_TEMP/MoDocs-portable-x64.zip"
-          $exe = (Get-ChildItem "$env:RUNNER_TEMP/p" -Recurse -Filter MoDocs.exe)[0].DirectoryName
           $app = "$env:RUNNER_TEMP/MoDocs"
-          foreach ($side in $app, $exe) { Get-ChildItem $side | ForEach-Object { "$($_.Name) $(if ($_.PSIsContainer) { $f = Get-ChildItem $_.FullName -Recurse -File; "$($f.Count) files $(($f | Measure-Object Length -Sum).Sum)" } else { $_.Length })" }; '--' }
-          'OLD HELP'; Get-ChildItem "$exe/controller/office-cache" -Recurse -File -Filter *.xhp | ForEach-Object { "XHP $($_.FullName.Substring($exe.Length))" }
-          foreach ($m in Get-ChildItem "$app/runtime/share/extensions" -Recurse -File -Filter manifest.xml) { $hit = Select-String -Path $m.FullName -Pattern 'help'; if ($hit) { "MANIFEST $($m.FullName.Substring($app.Length))"; Get-Content $m.FullName | ForEach-Object { "  $_" } } }
-          Get-ChildItem "$app/runtime/share/extensions" -Recurse -File | Where-Object FullName -match 'help' | ForEach-Object { "SRC $($_.FullName.Substring($app.Length))" }
-          Get-ChildItem "$exe/controller/office-cache" -Recurse -File | ForEach-Object { "SEED $($_.FullName.Substring($exe.Length)) $($_.Length)" }
-          exit 0
-          foreach ($n in 1..3) {
+          $program = "$app/runtime/program"; $controller = "$app/controller"
+          $core = (Get-ChildItem $program -Directory -Filter 'python-core-*')[0].FullName
+          $path = $env:PATH
+          $env:PATH = "$program;$path"; $env:PYTHONHOME = $core; $env:PYTHONPATH = "$program;$controller"; $env:UNO_PATH = $program
+          $env:URE_BOOTSTRAP = "vnd.sun.star.pathname:$(Join-Path $program 'fundamental.ini')"
+          Remove-Item "$controller/office-cache" -Recurse -Force
+          & "$core/bin/python.exe" -B -s src/windows/shell/stage_office_cache.py $program "$controller/office-cache"
+          if ($LASTEXITCODE) { throw 'stage failed' }
+          $env:PATH = $path; Remove-Item Env:PYTHONHOME, Env:PYTHONPATH, Env:UNO_PATH, Env:URE_BOOTSTRAP
+          Get-ChildItem "$controller/office-cache" -Recurse -File | Where-Object FullName -match 'help' | ForEach-Object { "HELP $($_.FullName.Substring($app.Length))" }
+          'LONGEST ' + (Get-ChildItem $controller -Recurse -File | ForEach-Object { $_.FullName.Length - $app.Length - 1 } | Measure-Object -Maximum).Maximum
+          $root = (Get-Item $controller).FullName
+          Get-ChildItem $root -Recurse -File | Sort-Object FullName | ForEach-Object { "$((Get-FileHash $_).Hash.ToLowerInvariant())  $($_.FullName.Substring($root.Length + 1))" } | Set-Content "$app/controller.sha256"
+          foreach ($n in 1..5) {
             $folder = "$env:RUNNER_TEMP/evidence/$n"; $clock = [Diagnostics.Stopwatch]::StartNew(); $result = 'PASS'
             try { ./src/windows/shell/test/workspace/run.ps1 -App $app -Evidence $folder -SheetsOnly *> "$env:RUNNER_TEMP/out.txt" } catch { $result = "FAIL $_" }
             $why = Select-String -Path "$folder/sheets-error.log" -Pattern 'Exception:' -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Line
