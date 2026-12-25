@@ -66,7 +66,7 @@ const width = () => js(`(a => { const s = TextSelections.getStartRectangle(), e 
 await clear(); await tap(x, y, 900); await wait(2000); const end = await place('.text-selection-handle-end'), was = await width(); console.log('handle', end, was);
 if (end) { await drag(end, [end[0] + 110, end[1] - 4]); shot('handle-moving'); console.log('while moving', await width()); await touch('touchEnd'); await wait(2000); const now = await width(); shot('handle-moved'); say(String(was) !== String(now), `pulling the end handle selects more (${was} -> ${now})`); }
 await clear(); const c = JSON.parse(await state()).canvas, picture = [c[0] + 160, c[1] + 270]; await tap(...picture); await wait(2500); shot('picture');
-const frame = () => js(`(r => r ? [Math.round(r.pX1), Math.round(r.pY1), Math.round(r.pWidth)] : null)(GraphicSelection.rectangle)`); const first = await frame(); console.log('picture at', first);
+const frame = () => js(`(r => r ? [Math.round(r.pX1), Math.round(r.pY1), Math.round(r.pWidth)] : null)(app.definitions.graphicSelection.rectangle)`); const first = await frame(); console.log('picture at', first);
 if (first) { await drag(picture, [picture[0] + 70, picture[1] + 60]); shot('picture-moving'); await touch('touchEnd'); await wait(2500); const then = await frame(); shot('picture-moved'); say(then && String(then) !== String(first), `a picture moves with the finger (${first} -> ${then})`); }
 if (errors.length) console.log('page errors', errors.slice(0, 5));
 ws.close(); process.exit(failed ? 1 : 0);
