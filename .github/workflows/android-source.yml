@@ -1,0 +1,22 @@
+name: Android source view
+on:
+  push:
+    branches: ['diag/android-source']
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - run: |
+          git init -q c && git -C c fetch -q --no-tags --depth 1 https://gerrit.collaboraoffice.com/online refs/tags/co-26.04-2026-10-13
+          git -C c checkout -q --detach FETCH_HEAD
+          test "$(git -C c rev-parse HEAD)" = 8a967e9a09d7312ff56384f3e8ea24902dfab160
+          cd c; ls; ls engine | head -80
+          tar czf ../android.tgz --exclude='*.png' android configure.ac autogen.sh Makefile.am COPYING .github engine/android engine/distro-configs engine/README.md browser/Makefile.am $(ls -d README* wasm macos qt ios/README* scripts 2>/dev/null)
+          ls -la ../android.tgz
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: android-source
+          path: android.tgz
