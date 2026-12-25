@@ -347,6 +347,22 @@ def save_records(folder, value):
     write_json(folder / "list.bin", nonce + AESGCM(user_key()).encrypt(nonce, json.dumps(value, ensure_ascii=False).encode(), b"versions"))
 
 
+def open_shared(path):
+    """Read a user's document without stopping another program from replacing it meanwhile."""
+    if os.name != "nt":
+        return open(path, "rb")
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+    create = ctypes.WinDLL("kernel32", use_last_error=True).CreateFileW
+    create.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE)
+    create.restype = wintypes.HANDLE
+    handle = create(str(path), 0x80000000, 1 | 2 | 4, None, 3, 0x08000000, None)  # GENERIC_READ, share all, OPEN_EXISTING
+    if handle == wintypes.HANDLE(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    return os.fdopen(msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY), "rb")
+
+
 @api("versions.add")
 def add_version(job, path, keep=30, quota=1024**3, **unused):
     source = regular_file(path)
@@ -355,17 +371,20 @@ def add_version(job, path, keep=30, quota=1024**3, **unused):
     folder = history(source)
     folder.mkdir(parents=True, exist_ok=True)
     known = records(folder)
-    with open(source, "rb") as data:
-        digest = hashlib.file_digest(data, "sha256").hexdigest()
-    if known["items"] and known["items"][-1]["sha256"] == digest:
-        return dict(added=False)
-    ident = uuid.uuid4().hex
-    with open(source, "rb") as plain, open(folder / ident, "xb") as output:
-        seal(user_key(), plain, output, ident.encode())
-        output.flush()
-        os.fsync(output.fileno())
+    # One handle for both passes: a save may replace the document while it is read here.
+    with open_shared(source) as plain:
+        digest = hashlib.file_digest(plain, "sha256").hexdigest()
+        if known["items"] and known["items"][-1]["sha256"] == digest:
+            return dict(added=False)
+        size = plain.tell()
+        plain.seek(0)
+        ident = uuid.uuid4().hex
+        with open(folder / ident, "xb") as output:
+            seal(user_key(), plain, output, ident.encode())
+            output.flush()
+            os.fsync(output.fileno())
     known["path"] = str(source)
-    known["items"].append(dict(id=ident, time=int(time.time()), size=source.stat().st_size, sha256=digest))
+    known["items"].append(dict(id=ident, time=int(time.time()), size=size, sha256=digest))
     dropped = []
     while len(known["items"]) > keep or (len(known["items"]) > 1 and sum(i["size"] for i in known["items"]) > quota):
         dropped.append(known["items"].pop(0))

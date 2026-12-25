@@ -602,6 +602,20 @@ class VaultAndVersions(ToolCase):
         self.assertEqual((self.dir / "old.txt").read_text(), "two")
         self.assertEqual(path.read_text(), "three")
 
+    @unittest.skipUnless(os.name == "nt", "Windows sharing rules")
+    def test_a_save_can_replace_a_document_while_its_version_is_read(self):
+        import ctypes
+        import tool_vault
+        path, new, kept = self.dir / "doc.txt", self.dir / "new.txt", self.dir / "previous.txt"
+        path.write_text("first")
+        new.write_text("second")
+        with tool_vault.open_shared(path) as reading:
+            replaced = ctypes.WinDLL("kernel32", use_last_error=True).ReplaceFileW(
+                ctypes.c_wchar_p(str(path)), ctypes.c_wchar_p(str(new)), ctypes.c_wchar_p(str(kept)), 0, None, None)
+            self.assertTrue(replaced, ctypes.get_last_error())
+            self.assertEqual(reading.read(), b"first")
+        self.assertEqual((path.read_text(), kept.read_text()), ("second", "first"))
+
 
 class Batch(ToolCase):
     def test_rename_swap_and_undo(self):
