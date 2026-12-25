@@ -42,6 +42,9 @@ internal sealed partial class Shell
     };
 
     static bool CalcFormat(string extension) { return extension==".xlsx" || extension==".ods" || extension==".xls"; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+
     // The show belongs to the Office process. When it ends, bring this window and its editor back.
     async Task ReturnFromSlideShow(DocumentTab tab)
     {
@@ -50,7 +53,9 @@ internal sealed partial class Shell
                 bool running=(bool)(await tab.Editor.Call(new {cmd="slide_show_running",tab=tab.Id}))["running"];
                 if(running) { seen=true; continue; }
                 if(!seen) return;
-                for(int i=0; i<3 && Current==tab && !homeSelected && !closing; i++) {
+                // Never take the keyboard from a dialog the person has already opened.
+                for(int i=0; i<3 && Current==tab && !homeSelected && !closing && IsWindowEnabled(Handle); i++) {
+                    if(i>0 && GetForegroundWindow()==Handle) return;
                     Activate();
                     await FocusTab(tab);
                     await Task.Delay(150);
