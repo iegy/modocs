@@ -1,0 +1,29 @@
+name: Conversion speed diagnosis
+on:
+  push:
+    branches: ['diag/convert-speed']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  time:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: application
+          run-id: 51819332692
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}
+      - run: 7z x -bso0 "-o$env:RUNNER_TEMP" "$env:RUNNER_TEMP/app.zip"
+      - name: Time the same document in several ways
+        run: |
+          $app = "$env:RUNNER_TEMP/MoDocs"
+          Get-ChildItem $app | Select-Object -First 20 Name
+          Get-ChildItem "$app/controller" | Select-Object -First 40 Name
+          Copy-Item tests/fixtures/windows-engine/writer.docx "$env:RUNNER_TEMP/a.docx"
+          python .github/speed.py $app "$env:RUNNER_TEMP/a.docx"
