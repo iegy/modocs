@@ -14,4 +14,6 @@ This is the project's own review of 25 December 2026, not an independent audit.
 | Changed program files | Controllers and tools are checked against digest lists before use. This finds damage, not an attacker who can write to the folder. | start-up |
 | TMO Studio | Only installed files load; every other address, permission and new window is refused | native smoke |
 
-Open: independent review, code signing, fuzzing of the tool inputs.
+Damaged and random inputs were tried against the tools on 25 December; they are refused with a message. Pillow stays at the pinned version. CVE-2026-137940 concerns `ImageMath`, which MoDocs does not use.
+
+Open: independent review and code signing.
