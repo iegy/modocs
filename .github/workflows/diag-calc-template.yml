@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        settings: [controller, runtime, shell, toolbox]
+        settings: [clean-source]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -34,20 +34,11 @@ jobs:
           $exe = (Get-ChildItem "$env:RUNNER_TEMP/p" -Recurse -Filter MoDocs.exe)[0].DirectoryName
           $app = "$env:RUNNER_TEMP/MoDocs"
           foreach ($side in $app, $exe) { Get-ChildItem $side | ForEach-Object { "$($_.Name) $(if ($_.PSIsContainer) { $f = Get-ChildItem $_.FullName -Recurse -File; "$($f.Count) files $(($f | Measure-Object Length -Sum).Sum)" } else { $_.Length })" }; '--' }
-          $index = { param($root) $h = @{}; Get-ChildItem "$root/runtime", "$root/controller" -Recurse -File | ForEach-Object { $h[$_.FullName.Substring($root.Length)] = $_.Length }; $h }
-          $new = & $index $app; $old = & $index $exe
-          @($new.Keys + $old.Keys | Sort-Object -Unique | Where-Object { $new[$_] -ne $old[$_] }) | Select-Object -First 60 | ForEach-Object { "DIFF $_ new=$($new[$_]) old=$($old[$_])" }
-          $parts = @{ controller = 'controller', 'controller.sha256'; runtime = @('runtime'); shell = @('MoDocs.exe'); toolbox = 'toolbox', 'toolbox.sha256' }['${{ matrix.settings }}']
-          foreach ($part in $parts) { Remove-Item "$app/$part" -Recurse -Force; Move-Item "$exe/$part" "$app/$part" }
-      - name: Open the template again and again
-        run: |
-          $app = "$env:RUNNER_TEMP/MoDocs"
-          $dumps = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/dumps"
-          foreach ($name in 'soffice.bin', 'MoDocs.GuiSmoke.exe') {
-            $key = "HKLM:/SOFTWARE/Microsoft/Windows/Windows Error Reporting/LocalDumps/$name"
-            New-Item $key -Force | Out-Null
-            Set-ItemProperty $key DumpFolder $dumps.FullName; Set-ItemProperty $key DumpType 1 -Type DWord
-          }
+          'OLD HELP'; Get-ChildItem "$exe/controller/office-cache" -Recurse -File -Filter *.xhp | ForEach-Object { "XHP $($_.FullName.Substring($exe.Length))" }
+          foreach ($m in Get-ChildItem "$app/runtime/share/extensions" -Recurse -File -Filter manifest.xml) { $hit = Select-String -Path $m.FullName -Pattern 'help'; if ($hit) { "MANIFEST $($m.FullName.Substring($app.Length))"; Get-Content $m.FullName | ForEach-Object { "  $_" } } }
+          Get-ChildItem "$app/runtime/share/extensions" -Recurse -File | Where-Object FullName -match 'help' | ForEach-Object { "SRC $($_.FullName.Substring($app.Length))" }
+          Get-ChildItem "$exe/controller/office-cache" -Recurse -File | ForEach-Object { "SEED $($_.FullName.Substring($exe.Length)) $($_.Length)" }
+          exit 0
           foreach ($n in 1..3) {
             $folder = "$env:RUNNER_TEMP/evidence/$n"; $clock = [Diagnostics.Stopwatch]::StartNew(); $result = 'PASS'
             try { ./src/windows/shell/test/workspace/run.ps1 -App $app -Evidence $folder -SheetsOnly *> "$env:RUNNER_TEMP/out.txt" } catch { $result = "FAIL $_" }
