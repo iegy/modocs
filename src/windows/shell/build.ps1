@@ -45,7 +45,7 @@ if ($VerifiedPortable) {
     return
 }
 $msi = Join-Path $Work 'LibreOffice_26.8.3_Win_x86-64.msi'
-curl.exe --fail --location --silent --show-error --max-time 300 --output $msi "https://download.documentfoundation.org/libreoffice/stable/26.8.3/win/x86_64/LibreOffice_26.8.3_Win_x86-64.msi"
+curl.exe --fail --location --silent --show-error --retry 8 --retry-delay 10 --retry-all-errors --continue-at - --max-time 1200 --output $msi "https://download.documentfoundation.org/libreoffice/stable/26.8.3/win/x86_64/LibreOffice_26.8.3_Win_x86-64.msi"
 if ((Get-FileHash $msi).Hash -ne '0e6918c273eabbdbbd800ee0dacbbf130a14c13c2e4cec861b06dd59e015bf94') { throw 'Unexpected MSI digest' }
 $sig = Get-AuthenticodeSignature $msi
 if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'The Document Foundation') { throw 'Unexpected MSI signer' }
