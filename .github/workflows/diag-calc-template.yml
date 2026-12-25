@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        settings: [clean-source]
+        settings: [all, no-file, empty, infobar, locale]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -39,6 +39,17 @@ jobs:
           $env:PATH = $path; Remove-Item Env:PYTHONHOME, Env:PYTHONPATH, Env:UNO_PATH, Env:URE_BOOTSTRAP
           Get-ChildItem "$controller/office-cache" -Recurse -File | Where-Object FullName -match 'help' | ForEach-Object { "HELP $($_.FullName.Substring($app.Length))" }
           'LONGEST ' + (Get-ChildItem $controller -Recurse -File | ForEach-Object { $_.FullName.Length - $app.Length - 1 } | Measure-Object -Maximum).Maximum
+          $source = Get-Content src/windows/shell/office_profile.py -Raw
+          switch ('${{ matrix.settings }}') {
+            'no-file' { $source = $source.Replace("        write_settings(profile)", "        pass") }
+            'empty' { $source = $source.Replace("def write_settings(", "SETTINGS = ()`n`n`ndef write_settings(") }
+            'infobar' { $source = $source.Replace("def write_settings(", "SETTINGS = SETTINGS[:4]`n`n`ndef write_settings(") }
+            'locale' { $source = $source.Replace("def write_settings(", "SETTINGS = SETTINGS[4:]`n`n`ndef write_settings(") }
+          }
+          Set-Content "$env:RUNNER_TEMP/office_profile.py" $source -NoNewline
+          $env:PYTHONHOME = $core
+          & "$core/bin/python.exe" -B -s -c 'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[2], dfile="office_profile.py", doraise=True)' "$env:RUNNER_TEMP/office_profile.py" "$controller/office_profile.pyc"
+          Remove-Item Env:PYTHONHOME
           $root = (Get-Item $controller).FullName
           Get-ChildItem $root -Recurse -File | Sort-Object FullName | ForEach-Object { "$((Get-FileHash $_).Hash.ToLowerInvariant())  $($_.FullName.Substring($root.Length + 1))" } | Set-Content "$app/controller.sha256"
           foreach ($n in 1..5) {
