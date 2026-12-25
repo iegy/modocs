@@ -22,13 +22,18 @@ jobs:
           foreach ($file in 'src/windows/shell/installer.iss', 'src/windows/shell/OperationJournal.cs') {
             if (!(Select-String -LiteralPath $file -SimpleMatch $version -Quiet)) { throw "$file does not say $version" }
           }
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - name: Reuse pinned downloads and the TMO build
+        id: pinned
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: ${{ runner.temp }}/tmo
-          key: tmo-${{ hashFiles('src/windows/shell/stage_tmo.ps1') }}
+          path: |
+            ${{ runner.temp }}/tmo
+            ${{ runner.temp }}/downloads
+          key: tools-${{ hashFiles('src/windows/shell/stage_tmo.ps1', 'src/windows/shell/stage_tools.ps1') }}
       - name: Build
         env:
           MODOCS_TMO: ${{ runner.temp }}/tmo
+          MODOCS_DOWNLOADS: ${{ runner.temp }}/downloads
         run: ./src/windows/shell/build.ps1 -Work "$env:RUNNER_TEMP/r05"
       - name: Package
         run: ./src/windows/shell/package.ps1 -Work "$env:RUNNER_TEMP/r05" -Release

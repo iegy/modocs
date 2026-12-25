@@ -3,12 +3,12 @@ param([Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Repo, [
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $box = Join-Path $App 'toolbox'
-$cache = Join-Path $Work 'downloads'
+$cache = $env:MODOCS_DOWNLOADS ? $env:MODOCS_DOWNLOADS : (Join-Path $Work 'downloads')
 New-Item -ItemType Directory -Force $box, $cache | Out-Null
 
 function Get-Pinned([string]$Url, [string]$Name, [string]$Sha256) {
     $file = Join-Path $cache $Name
-    if (!(Test-Path $file)) { curl.exe --fail --location --silent --show-error --retry 3 --max-time 300 --output $file $Url }
+    if (!(Test-Path $file)) { curl.exe --fail --location --silent --show-error --retry 8 --retry-delay 10 --retry-all-errors --max-time 600 --output "$file.part" $Url; Move-Item "$file.part" $file }
     $found = (Get-FileHash $file).Hash
     if ($found -ne $Sha256) { throw "Unexpected digest for ${Name}: $found" }
     return $file
