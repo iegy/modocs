@@ -83,7 +83,7 @@ HOME = Path("/work")
 SESSION = HOME / "session"
 # The two Office conversions are described here and done by the application's document engine.
 # These need an engine that is not in the phone application yet, so the screen does not offer them.
-ABSENT = ("convert.pdf_word", "convert.pdf_excel", "convert.to_tmo", "convert.tmo_pdf",
+ABSENT = ("convert.to_tmo", "convert.tmo_pdf",
           "convert.tmo_word", "protect.tmo_lock", "file.backup")
 MODULES = ("tool_pdf", "tool_pdf_edit", "tool_redact", "tool_text", "tool_image", "tool_scan", "tool_protect", "tool_rescue", "tool_office", "tool_files",
            "tool_archive", "tool_vault", "automation")
@@ -119,6 +119,14 @@ def seven(job, arguments, password=None, cwd=None, output=None, timeout=3600):
     return found.text
 
 
+def convert(job, source, target, kind, folder, extra=None, timeout=0):
+    """PDF to Word ends here with a page of simple text. Everything else goes to the application's document engine."""
+    import small_docx
+    if source.suffix != ".html" or not kind.startswith("docx"):
+        raise toolkit.ToolError("This conversion is not on the phone yet.", "هذا التحويل غير متاح على الموبايل حتى الآن.")
+    small_docx.write(source.read_text(encoding="utf-8"), target)
+
+
 def start(progress, helpers=None, storage=None):
     global tell, toolkit, engines, files
     engines, files = helpers, storage
@@ -128,6 +136,7 @@ def start(progress, helpers=None, storage=None):
     toolkit = kit
     for name in MODULES:
         __import__(name)
+    sys.modules["tool_office"].convert = convert
     if engines:
         sys.modules["tool_scan"].recognise, sys.modules["tool_archive"].seven = recognise, seven
     found = toolkit.manifest()

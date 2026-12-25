@@ -6,7 +6,7 @@ import { badge, busy, el, extension, fileBadge, go, head, icon, keep, kept, num,
 
 const looks = {
   'pdf.merge': 'join', 'pdf.split': 'split', 'pdf.extract': 'tools', 'pdf.delete': 'trash', 'pdf.rotate': 'turn', 'pdf.images_to_pdf': 'picture', 'pdf.to_images': 'picture', 'pdf.to_text': 'text', 'pdf.extract_images': 'picture', 'pdf.compress': 'shrink',
-  'pdf.watermark': 'drop', 'pdf.number': 'number', 'pdf.insert': 'blank', 'convert.encoding': 'text', 'image.convert': 'convert', 'image.resize': 'shrink', 'image.compress': 'shrink', 'image.enhance': 'eye', 'image.watermark': 'drop', 'scan.clean': 'scan',
+  'pdf.watermark': 'drop', 'pdf.number': 'number', 'pdf.insert': 'blank', 'convert.encoding': 'text', 'convert.office_pdf': 'pdf', 'convert.pdf_word': 'doc', 'convert.pdf_excel': 'sheet', 'image.convert': 'convert', 'image.resize': 'shrink', 'image.compress': 'shrink', 'image.enhance': 'eye', 'image.watermark': 'drop', 'scan.clean': 'scan',
   'protect.redact': 'black', 'protect.lock': 'lock', 'protect.unlock': 'lock', 'protect.sign': 'sign', 'protect.signatures': 'shield', 'protect.inspect': 'eye', 'protect.clean': 'shield', 'file.rescue': 'file',
 };
 export const tint = { pdf: 'pdf', convert: 'word', image: 'picture', scan: 'sheet', archive: 'slide', protect: 'brand', file: 'slide' };
