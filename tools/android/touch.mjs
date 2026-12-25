@@ -29,7 +29,8 @@ await call('Runtime.enable');
 
 const state = () => js(`JSON.stringify({ permission: app.map._permission, small: window.mode.isSmallScreenDevice(), tablet: window.mode.isTablet(), desktop: window.mode.isDesktop(), touch: window.touch.currentlyUsingTouchscreen(), size: [innerWidth, innerHeight],
   cursor: app.file.textCursor.visible, selection: typeof TextSelections === 'undefined' ? null : TextSelections.isActive(), canvas: (r => [r.x, r.y, r.width, r.height])(document.getElementById('document-canvas').getBoundingClientRect()) })`);
-const clear = async () => { await js(`app.map._docLayer._postKeyboardEvent('input', 0, 1027); app.map._docLayer._postKeyboardEvent('up', 0, 1027)`); await wait(700); };
+// A single tap in the empty bottom of the page clears a selection.
+const clear = async () => { const c = JSON.parse(await state()).canvas; await tap(c[0] + c[2] / 2, c[1] + c[3] - 60); await wait(1500); };
 let loaded = false;
 for (let n = 0; n < 60 && !loaded; n++) { loaded = await js(`!!(window.app && app.map && app.map._docLoaded && app.activeDocument)`) === true; if (!loaded) await wait(1000); }
 await wait(12000); shot('open'); say(loaded, 'the document appears');
@@ -47,6 +48,7 @@ await js(`app.map._docLayer._postKeyboardEvent('input', 0, 1028 | 0x2000); app.m
 const spot = JSON.parse(await js(`(() => { const p = app.sectionContainer.getSectionWithName(app.CSections.MouseControl.name).getCursorCanvasPosition(); return JSON.stringify(p); })()`) ?? 'null');
 console.log('cursor', spot); shot('cursor');
 const x = box[0] + Math.min(box[2] - 20, Math.max(20, (spot?.x ?? box[2] / 2) + 18)), y = box[1] + (spot?.y ?? 90) - 8;
+await js(`window.modocsSeen = []; for (const n of ['touchstart', 'touchend', 'click', 'dblclick', 'contextmenu']) document.addEventListener(n, e => modocsSeen.push(n + '@' + Math.round(e.timeStamp)), true)`);
 const selected = () => js(`TextSelections.isActive()`);
 
 for (const [name, gesture] of [
@@ -54,8 +56,8 @@ for (const [name, gesture] of [
   ['relaxed-double-tap', async () => { await tap(x, y, 80); await wait(220); await tap(x, y, 80); }],
   ['long-press', async () => { await tap(x, y, 900); }],
 ]) {
-  await clear(); const before = await selected(); await gesture(); await wait(2500);
-  const after = await selected(); shot(name); say(before === false && after === true, `${name} selects a word (before ${before}, after ${after})`);
+  await clear(); const before = await selected(); await js(`modocsSeen.length = 0`); await gesture(); await wait(2500);
+  const after = await selected(); shot(name); say(before === false && after === true, `${name} selects a word (before ${before}, after ${after})`); console.log('events', await js(`modocsSeen.join(' ')`));
 }
 if (errors.length) console.log('page errors', errors.slice(0, 5));
 ws.close(); process.exit(failed ? 1 : 0);
