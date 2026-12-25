@@ -6,7 +6,7 @@ var brandCloudProviders = [];
 
 /* On a phone: the words fill the screen when a document opens, and a selection brings the few buttons people need next to it. */
 (function () {
-	var bar, timer;
+	var bar, timer, follow;
 	var arabic = /[?&]lang=ar/.test(location.search);
 	var word = function (ar, en) { return arabic ? ar : en; };
 	var send = function (command) { if (!(window.app.map._clip && window.app.map._clip.filterExecCopyPaste(command))) window.app.map.sendUnoCommand(command); };
@@ -43,7 +43,7 @@ var brandCloudProviders = [];
 	}
 
 	function changed(e) {
-		clearTimeout(timer);
+		clearTimeout(timer); clearInterval(follow);
 		if (!bar) build();
 		var on = e.active && window.touch.currentlyUsingTouchscreen() && !window.app.map._docLayer.isCalc();
 		if (!on) { bar.classList.remove('shown'); return; }
@@ -51,6 +51,8 @@ var brandCloudProviders = [];
 			var edit = window.app.map.isEditMode();
 			bar.querySelectorAll('[data-edit=true]').forEach(function (b) { b.hidden = !edit; });
 			bar.classList.add('shown'); place();
+			// The handles settle a moment later, and the page may scroll under the bar.
+			follow = setInterval(place, 300);
 		}, 250);
 	}
 
