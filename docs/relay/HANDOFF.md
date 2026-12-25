@@ -14,6 +14,14 @@ The owner asked on 25 December to review all work, fix what needs fixing, merge 
 
 `windows-tools.yml` runs the tool tests on Windows and drives every tool page of the packaged application with real files. [The first complete pass](https://github.com/iegy/modocs/actions/runs/51726942270) covers the state before the preview packaging changes; use the newest run for current results. `windows-shell.yml` is the full Office regression suite. [It passed completely on 667541f](https://github.com/iegy/modocs/actions/runs/51734704730), including Setup and Portable verification that had been blocked since 5 December. The scanner button came after that run and has only its no-device path checked.
 
+The Office suite then failed in two later runs without an Office change. Three separate causes were found and fixed:
+
+- Keeping an earlier version opened the saved file without delete sharing, so an immediate second save could not replace it. `open_shared` in `tool_vault.py` now allows the replacement, with a Windows test.
+- LibreOffice can miss the wake-up for `waitUntilAllIdlesDispatched` when it is called from a UNO thread. Its main thread stays in `GetMessage` until any window message arrives. `engine_idle.settle` sends an empty message while it waits. Use it for every idle wait.
+- Reading `CurrentPage` as a property takes the controller's lock before the global lock, and deadlocks with a slide change. Use `current_slide`, which calls the method.
+
+The evidence is a loop of slide menu commands on the branch `diag/slide-menu-stall`, with native stacks from the debugger at each stall. [Before](https://github.com/iegy/modocs/actions/runs/51746182067), all three machines stalled within 210 to 412 commands. [With the first engine fix](https://github.com/iegy/modocs/actions/runs/51747411493), one stall remained in about 7,470 commands. [With both](https://github.com/iegy/modocs/actions/runs/51748686093), five machines finished 18,720 commands without a stall. A shorter loop, `slide-stress`, now runs in the presentation test, and a request that waits longer than five seconds is written to `engine-stall.txt`. The same symptom, a disabled Undo or Redo in the slide menu, was seen on R10 in early December.
+
 Windows findings that were fixed on the way: Git for Windows carries an xpdf `pdftotext` that drops Arabic, `csc` needs backslashes, and WinForms mirrors label alignment in Arabic where Mono does not.
 
 ## Next
