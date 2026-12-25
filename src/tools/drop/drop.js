@@ -37,20 +37,21 @@ async function pair(proof) {
 }
 $("go").onclick = () => pair($("pin").value.trim().replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 $("pin").onkeydown = (e) => { if (e.key === "Enter") $("go").click(); };
+let missed = 0;
 async function refresh() {
   try {
     const r = await fetch("/state");
     if (!r.ok) throw 0;
     const s = await r.json(), key = lang + JSON.stringify(s.files);
-    note("");
+    note(""); missed = 0;
     if (key !== shown) { shown = key; list(s.files); }
-  } catch { note(t("closed")); }
+  } catch { note(t(++missed < 6 ? "retry" : "closed")); }
 }
 setInterval(() => { if (paired && !document.hidden) refresh(); }, 3000);
 function row(name, detail) {
   const e = document.createElement("div"); e.className = "item";
   const d = document.createElement("div"), b = document.createElement("strong"), s = document.createElement("small");
-  b.textContent = name; b.dir = "auto"; s.textContent = detail; d.append(b, s); e.append(d);
+  const own = document.createElement("bdi"); own.textContent = name; b.append(own); s.textContent = detail; d.append(b, s); e.append(d);
   return { e, d, s };
 }
 function list(files) {
