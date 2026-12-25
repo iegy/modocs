@@ -13,21 +13,29 @@ Copy-Item "$root\tests\fixtures\windows-engine\writer.docx" C:\t\in.docx
 icacls C:\t /grant 'Everyone:(OI)(CI)F' | Out-Null; icacls C:\dumps /grant 'Everyone:(OI)(CI)F' | Out-Null
 $trial = {
     param($pkg, $launch)
-    $program = Join-Path $pkg.InstallLocation 'runtime\program'
-    "Installed at $($pkg.InstallLocation)"
-    foreach ($case in @(@('plain','soffice.bin',''), @('named','soffice.exe',''))) {
-        $out = "C:\t\$($case[0])"; New-Item -ItemType Directory -Force $out | Out-Null
-        $line = "-env:UserInstallation=file:///C:/t/profile-$($case[0]) --headless --norestore --convert-to pdf --outdir $out C:\t\in.docx"
-        Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId MoDocs -Command "$program\$($case[1])" -Args $line -PreventBreakaway
-        for ($i = 0; $i -lt 60 -and !(Test-Path "$out\in.pdf"); $i++) { Start-Sleep 1; if ($i -gt 12 -and !(Get-Process soffice.bin -ErrorAction SilentlyContinue)) { break } }
-        "$($case[0]): pdf=$(Test-Path "$out\in.pdf") after $i s; running=$([bool](Get-Process soffice.bin -ErrorAction SilentlyContinue))"
-        Get-Process soffice* -ErrorAction SilentlyContinue | Stop-Process -Force
+    $app = $pkg.InstallLocation; $python = (Get-ChildItem "$app\runtime\program\python-core-*\bin\python.exe").FullName; $coreHome = Split-Path (Split-Path $python)
+    "Installed at $app"
+    $probe = "import sys,os,traceback; o=open(r'C:\t\OUT','w')`ntry:`n  sys.stdout=sys.stderr=o`n  print(sys.version, sys.path)`n  import json,ctypes,ssl,zlib,hashlib,PIL.Image,pikepdf`n  print('imports ok', os.environ.get('TEMP'), os.getcwd())`nexcept BaseException: traceback.print_exc(file=o)`no.close()"
+    foreach ($case in @(@('outside',$false), @('inside',$true))) {
+        [IO.File]::WriteAllText("C:\t\$($case[0]).py", $probe.Replace('OUT', "$($case[0]).txt"))
+        [IO.File]::WriteAllText("C:\t\$($case[0]).cmd", "@set PYTHONHOME=$coreHome`r`n@set PATH=$app\runtime\program;%PATH%`r`n@set PYTHONPATH=$app\toolbox`r`n`"$python`" -B -s C:\t\$($case[0]).py > C:\t\$($case[0]).log 2>&1`r`n@echo exit %errorlevel% >> C:\t\$($case[0]).log`r`n")
+        if ($case[1]) { Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId MoDocs -Command cmd.exe -Args "/c C:\t\$($case[0]).cmd" -PreventBreakaway } else { cmd /c "C:\t\$($case[0]).cmd" }
+        Start-Sleep 12
+        "== $($case[0])"; Get-Content "C:\t\$($case[0]).log", "C:\t\$($case[0]).txt" -ErrorAction SilentlyContinue
     }
-    Start-Process explorer.exe "shell:AppsFolder\$($pkg.PackageFamilyName)!MoDocs"; Start-Sleep 25
-    Get-Process MoDocs, python, soffice.bin -ErrorAction SilentlyContinue | Format-Table Name, Id, Responding, MainWindowTitle, Path | Out-String -Width 220
-    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-    $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size); $bmp.Save("$env:RUNNER_TEMP\evidence\home.png")
-    Get-Process MoDocs -ErrorAction SilentlyContinue | Stop-Process -Force
+    # The application as a person starts it, asked to open a file.
+    [IO.File]::WriteAllText('C:\t\app.cs', @"
+using System; using System.IO; using System.Reflection; using System.Threading.Tasks;
+class P { static void Main() { var log = new StreamWriter(@"C:\t\bridge.txt") { AutoFlush = true };
+ try { var a = Assembly.LoadFrom(@"$app\MoDocs.exe"); var t = a.GetType("EditorBridge"); var c = t.GetConstructors(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic)[0];
+  var args = new object[c.GetParameters().Length]; args[0] = "tool_service.py"; if (args.Length > 2) args[2] = "toolbox"; var b = c.Invoke(args); var verify = t.GetMethod("Verify", BindingFlags.Static|BindingFlags.NonPublic);
+  log.WriteLine("made"); var call = (Task)t.GetMethod("Call").Invoke(b, new object[] { new { cmd = "manifest" } }); call.Wait(40000); log.WriteLine("status " + call.Status); }
+ catch (Exception e) { log.WriteLine(e); } } }
+"@)
+    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /out:C:\t\app.exe C:\t\app.cs
+    Get-ChildItem "$app\*.sha256" | ForEach-Object { $list = $_; $bad = 0; $base = $app; switch ($_.BaseName) { 'controller' { $base = "$app\controller" } 'toolbox' { $base = "$app\toolbox" } }
+        foreach ($line in Get-Content $list) { $path = Join-Path $base $line.Substring(66); if (!(Test-Path -LiteralPath $path)) { if ($bad++ -lt 8) { "MISSING $($list.Name): $($line.Substring(66))" } } elseif ((Get-FileHash -LiteralPath $path).Hash -ne $line.Substring(0,64)) { if ($bad++ -lt 8) { "CHANGED $($list.Name): $($line.Substring(66))" } } }
+        "$($list.Name): $bad bad" }
 }
 $env:MODOCS_DIAG = '1'
 try { & "$root\tools\build_msix.ps1" -AppDir "$work\app\MoDocs" -Version 0.8.0.0 -Out "$work\out" -Test -TestLaunch $trial *>&1 | Tee-Object "$evidence\trial.log" } catch { "BUILD: $_" | Tee-Object -Append "$evidence\trial.log" }
