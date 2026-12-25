@@ -1,0 +1,34 @@
+name: Android touch diagnosis
+on:
+  push:
+    branches: ['diag/android-touch']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  touch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: android-app-x86_64
+          run-id: 51810965706
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/app
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: bash tools/android/emulator-test.sh "$(ls "$RUNNER_TEMP"/app/*-debug.apk)" "$RUNNER_TEMP/emulator"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: android-emulator
+          path: ${{ runner.temp }}/emulator
+          retention-days: 14
