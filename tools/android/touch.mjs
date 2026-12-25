@@ -17,7 +17,13 @@ for (let n = 0; n < 40 && !page; n++) {
   if (!page) await wait(1500);
 }
 if (!page) { writeFileSync(`${evidence}/${kind}-nothing.png`, execFileSync(adb, ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })); say(false, 'the editor page is reachable'); process.exit(1); }
-const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise(done => ws.onopen = done);
+// The first connection can break while the page is still starting.
+let ws;
+for (let n = 0; n < 20; n++) {
+  ws = new WebSocket(page.webSocketDebuggerUrl);
+  if (await new Promise(done => { ws.onopen = () => done(true); ws.onerror = ws.onclose = () => done(false); setTimeout(() => done(false), 8000); })) break;
+  await wait(1500); try { page = (await (await fetch('http://127.0.0.1:9333/json', { signal: AbortSignal.timeout(5000) })).json()).find(p => p.url.includes('cool.html')) ?? page; } catch { }
+}
 let next = 0; const open = new Map(), errors = [];
 ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { open.get(d.id)?.(d); open.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description?.slice(0, 200)); };
 const call = (method, params = {}) => new Promise(done => { const id = ++next; open.set(id, done); ws.send(JSON.stringify({ id, method, params })); });
