@@ -6,7 +6,7 @@ import struct
 import zipfile
 import zlib
 
-from toolkit import ToolError, op, safe_name
+from toolkit import ToolError, op, safe_name, open_picture
 
 LIMIT = 512 * 1024**2
 
@@ -84,7 +84,7 @@ def rescue_picture(data, folder, stem):
     ImageFile.LOAD_TRUNCATED_IMAGES = True
     try:
         start = max(data.find(b"\xff\xd8\xff"), 0) if b"\x89PNG" not in data[:16] else 0
-        image = Image.open(io.BytesIO(data[start:]))
+        image = open_picture(io.BytesIO(data[start:]))
         if image.width * image.height > 120_000_000:
             raise ToolError("The picture is too large.", "الصورة كبيرة جدًا.")
         image.load()

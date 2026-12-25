@@ -329,8 +329,14 @@ def describe(error):
         return "The disk is full.", "القرص ممتلئ."
     if isinstance(error, MemoryError):
         return "There is not enough free memory.", "الذاكرة المتاحة لا تكفي."
-    return f"The tool could not read or process this file ({type(error).__name__}).", \
-           f"تعذر على الأداة قراءة هذا الملف أو معالجته ({type(error).__name__})."
+    return "This file could not be read. It may be damaged, or not the type its name says.", \
+           "تعذرت قراءة هذا الملف. قد يكون تالفًا أو نوعه مختلفًا عن اسمه."
+
+
+def open_picture(source):
+    """Only the picture types MoDocs offers, whatever the file calls itself."""
+    from PIL import Image
+    return Image.open(source, formats=("PNG", "JPEG", "WEBP", "TIFF", "BMP", "DIB", "GIF"))
 
 
 def bounded_zip(source, members=20000, total=1024**3):
