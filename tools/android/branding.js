@@ -4,7 +4,7 @@ var brandProductURL = 'https://iegy.net/modocs/';
 var brandProductFAQURL = 'https://iegy.net/modocs/';
 var brandCloudProviders = [];
 
-/* On a phone: the page fills the screen when it opens, and a selection brings the few buttons people need next to it. */
+/* On a phone: the words fill the screen when a document opens, and a selection brings the few buttons people need next to it. */
 (function () {
 	var bar, timer;
 	var arabic = /[?&]lang=ar/.test(location.search);
@@ -54,6 +54,17 @@ var brandCloudProviders = [];
 		}, 250);
 	}
 
+	// A whole page across a phone makes letters too small to read, so the words fill the width and the margins stay outside.
+	function fit(map) {
+		var layout = window.app.activeDocument.activeLayout, wide = window.app.activeDocument.fileSize.pX, frame = layout.frameSize.pX;
+		if (!wide || !frame) { setTimeout(function () { fit(map); }, 200); return; }
+		map.setZoom(Math.floor(map.getZoom() + Math.log(frame / (wide * 0.8)) / Math.log(1.2)));
+		setTimeout(function () {
+			var now = window.app.activeDocument.activeLayout, extra = window.app.activeDocument.fileSize.pX - now.frameSize.pX;
+			if (extra > 0) now.scroll(extra / 2 - now.scrollProperties.viewX, 0);
+		}, 400);
+	}
+
 	function ready() {
 		var map = window.app && window.app.map;
 		if (!map || !map._docLoaded || !map._docLayer) { setTimeout(ready, 200); return; }
@@ -61,7 +72,7 @@ var brandCloudProviders = [];
 		// The bar steps aside while a handle is pulled, and returns where the selection ends up.
 		document.addEventListener('touchmove', function () { if (bar) bar.classList.add('away'); }, { passive: true, capture: true });
 		document.addEventListener('touchend', function () { if (bar) setTimeout(function () { place(); bar.classList.remove('away'); }, 300); }, { passive: true, capture: true });
-		if (window.mode.isSmallScreenDevice() && map._docLayer.isWriter()) map._docLayer._fitWidthZoom(null, null, true);
+		if (window.mode.isSmallScreenDevice() && map._docLayer.isWriter()) fit(map);
 	}
 	ready();
 })();
