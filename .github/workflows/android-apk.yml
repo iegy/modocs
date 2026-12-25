@@ -34,7 +34,14 @@ jobs:
         with:
           python-version: '3.14'
       - run: pip install cryptography==51.0.1 && bash tools/android/room-test.sh
-      - run: bash tools/android/python-wasm.sh wheel
+      # Only a change of the script or of the pinned TMO commit builds these again.
+      - id: engines
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: wheel
+          key: phone-engines-${{ hashFiles('tools/android/python-wasm.sh', 'third_party/tmo/README.md') }}
+      - if: steps.engines.outputs.cache-hit != 'true'
+        run: bash tools/android/python-wasm.sh wheel
       - run: bash tools/android/phone-tools.sh wheel phone
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
