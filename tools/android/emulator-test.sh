@@ -55,7 +55,7 @@ step borrowed; sh_ am force-stop "$package"; sleep 1
 sh_ am start -W -n "$package/org.libreoffice.androidlib.LOActivity" -a android.intent.action.VIEW -d "content://media/external/file/$word" -t "${types[docx]}" --grant-read-uri-permission | grep -E "Status|Error"
 at=""
 for _ in $(seq 25); do
-  sh_ uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; at=$(sh_ cat /sdcard/ui.xml | grep -oE 'text="Edit a copy"[^>]*bounds="[^"]*"' | grep -oE '\[[0-9]+,[0-9]+\]' | tr -d '[]' | tr '\n' ' ')
+  sh_ uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; at=$(sh_ cat /sdcard/ui.xml | grep -ioE 'text="Edit a copy"[^>]*bounds="[^"]*"' | grep -oE '\[[0-9]+,[0-9]+\]' | tr -d '[]' | tr '\n' ' ')
   [ -n "$at" ] && break; sleep 2
 done
 shot borrowed
