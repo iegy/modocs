@@ -8,11 +8,15 @@ const wait = ms => new Promise(done => setTimeout(done, ms));
 let failed = false;
 const say = (good, what) => { const line = `${good ? 'ok' : 'FAIL'}  ${kind}: ${what}`; console.log(line); appendFileSync(`${evidence}/result.txt`, line + '\n'); failed ||= !good; };
 
-const socket = run('shell', 'cat', '/proc/net/unix').match(/@(webview_devtools_remote_\d+)/)?.[1];
-if (!socket) { say(false, 'the editor page is reachable'); process.exit(1); }
-run('forward', 'tcp:9333', `localabstract:${socket}`);
-const pages = await (await fetch('http://127.0.0.1:9333/json')).json();
-const page = pages.find(p => p.url.includes('cool.html')) ?? pages[0];
+let page;
+for (let n = 0; n < 40 && !page; n++) {
+  try {
+    const socket = run('shell', 'cat', '/proc/net/unix').match(/@(webview_devtools_remote_\d+)/)?.[1];
+    if (socket) { run('forward', 'tcp:9333', `localabstract:${socket}`); page = (await (await fetch('http://127.0.0.1:9333/json')).json()).find(p => p.url.includes('cool.html')); }
+  } catch { }
+  if (!page) await wait(1500);
+}
+if (!page) { say(false, 'the editor page is reachable'); process.exit(1); }
 const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise(done => ws.onopen = done);
 let next = 0; const open = new Map(), errors = [];
 ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { open.get(d.id)?.(d); open.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description?.slice(0, 200)); };
@@ -26,6 +30,10 @@ await call('Runtime.enable');
 const state = () => js(`JSON.stringify({ permission: app.map._permission, mobile: window.mode.isMobile(), tablet: window.mode.isTablet(), desktop: window.mode.isDesktop(), touch: window.touch.currentlyUsingTouchscreen(), size: [innerWidth, innerHeight],
   cursor: app.file.textCursor.visible, selection: typeof TextSelections === 'undefined' ? null : TextSelections.isActive(), canvas: (r => [r.x, r.y, r.width, r.height])(document.getElementById('document-canvas').getBoundingClientRect()) })`);
 const clear = async () => { await js(`app.map._docLayer._postKeyboardEvent('input', 0, 1027); app.map._docLayer._postKeyboardEvent('up', 0, 1027)`); await wait(700); };
+let loaded = false;
+for (let n = 0; n < 60 && !loaded; n++) { loaded = await js(`!!(window.app && app.map && app.map._docLoaded && app.activeDocument)`) === true; if (!loaded) await wait(1000); }
+await wait(3000); shot('open'); say(loaded, 'the document appears');
+if (!loaded) { console.log('page', await js(`JSON.stringify({ ua: navigator.userAgent, body: document.body?.innerText?.slice(0, 200) })`), errors.slice(0, 5)); process.exit(1); }
 console.log('state', await state());
 const edit = await js(`(e => { if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? [r.x + r.width / 2, r.y + r.height / 2] : null; })(document.getElementById('mobile-edit-button'))`);
 if (Array.isArray(edit)) { console.log('pencil at', edit); await tap(...edit); await wait(3000); shot('editing'); }
