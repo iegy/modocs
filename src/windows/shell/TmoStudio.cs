@@ -141,12 +141,14 @@ window.__TAURI__={core:{invoke},event:{listen:async(name,f)=>{(heard[name]=heard
             case "save_file":
                 string name = Uri.UnescapeDataString(headers.Text("x-file-name")), kind = Path.GetExtension(name);
                 if (kind == "") kind = ".tmo";
-                using (var dialog = new SaveFileDialog { FileName = String.Join("_", name.Split(Path.GetInvalidFileNameChars())), DefaultExt = kind.TrimStart('.'), Filter = "*" + kind + "|*" + kind, OverwritePrompt = true }) {
-                    if (dialog.ShowDialog(FindForm()) != DialogResult.OK) { reply["value"] = null; return; }
-                    Write(dialog.FileName, Convert.FromBase64String(request.Text("bytes")));
-                    saved.Add(dialog.FileName);
-                    reply["value"] = saved.Count - 1;
-                }
+                string chosen;
+                if (!Answered(out chosen))
+                    using (var dialog = new SaveFileDialog { FileName = String.Join("_", name.Split(Path.GetInvalidFileNameChars())), DefaultExt = kind.TrimStart('.'), Filter = "*" + kind + "|*" + kind, OverwritePrompt = true })
+                        chosen = dialog.ShowDialog(FindForm()) == DialogResult.OK ? dialog.FileName : null;
+                if (chosen == null) { reply["value"] = null; return; }
+                Write(chosen, Convert.FromBase64String(request.Text("bytes")));
+                saved.Add(chosen);
+                reply["value"] = saved.Count - 1;
                 break;
             case "save_again":
                 int number;

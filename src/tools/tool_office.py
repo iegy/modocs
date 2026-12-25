@@ -1,11 +1,15 @@
 """Conversions through the bundled office engine, in a private profile."""
+import contextlib
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
+import tempfile
+import threading
 import time
 
-from toolkit import ToolError, op, param, scratch
+from toolkit import OPS, ToolError, op, param, scratch
 
 WRITER = (".docx", ".odt", ".rtf", ".doc", ".txt", ".html", ".htm")
 CALC = (".xlsx", ".ods", ".xls", ".csv")
@@ -33,19 +37,41 @@ def check(source):
         validate_editable(source)
 
 
-def convert(job, source, target, kind, folder, extra=None, timeout=240):
-    """Convert with macros off and no link updates. Returns the result path."""
-    check(source)
-    profile = Path(folder) / "profile"
-    settings = profile / "user"
-    settings.mkdir(parents=True, exist_ok=True)
+warm, using = None, threading.Lock()
+
+
+def new_home():
+    home = tempfile.TemporaryDirectory(prefix="modocs-office-", ignore_cleanup_errors=True)
+    settings = Path(home.name) / "user"
+    settings.mkdir()
     (settings / "registrymodifications.xcu").write_text(SETTINGS, encoding="utf-8")
-    staged = Path(folder) / ("input" + source.suffix.lower())
-    staged.write_bytes(source.read_bytes())
-    output = Path(folder) / "output"
-    output.mkdir(exist_ok=True)
+    return home
+
+
+@contextlib.contextmanager
+def profile_home(fresh=False):
+    """Starting the engine with a new profile takes as long as the conversion itself, so one is kept warm.
+    A second conversion at the same time, or one after a failure, gets a new profile."""
+    global warm
+    if fresh or not using.acquire(blocking=False):
+        with new_home() as name:
+            yield Path(name)
+        return
+    try:
+        warm = warm or new_home()
+        yield Path(warm.name)
+    except BaseException:
+        warm.cleanup()
+        warm = None
+        raise
+    finally:
+        using.release()
+
+
+def launch(job, profile, staged, output, kind, extra, timeout):
+    """One start of the engine for one or more files, with macros off and no link updates."""
     command = [str(engine()), "-env:UserInstallation=" + profile.resolve().as_uri(), "--headless", "--norestore", "--nolockcheck",
-               "--nofirststartwizard", *(extra or []), "--convert-to", kind, "--outdir", str(output), str(staged)]
+               "--nofirststartwizard", *(extra or []), "--convert-to", kind, "--outdir", str(output), *map(str, staged)]
     process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                cwd=program or None, **({"creationflags": 0x08000000} if os.name == "nt" else {}))
     started = time.monotonic()
@@ -55,15 +81,82 @@ def convert(job, source, target, kind, folder, extra=None, timeout=240):
             job.step(min(0.95, waited / (waited + 12)))
             if waited > timeout:
                 raise ToolError("The conversion took too long and was stopped.", "استغرق التحويل وقتًا طويلًا وتم إيقافه.")
-            time.sleep(0.1)
+            time.sleep(0.05)
     finally:
         if process.poll() is None:
             process.kill()
             process.wait()
-    results = [f for f in output.iterdir() if f.is_file()]
-    if len(results) != 1 or not results[0].stat().st_size:
-        raise ToolError(f"{source.name} could not be converted to this type.", f"تعذر تحويل {source.name} إلى هذا النوع.")
-    os.replace(results[0], target)
+
+
+def convert(job, source, target, kind, folder, extra=None, timeout=240):
+    """Convert one file, or take it from the group that was converted ahead."""
+    done = ready.pop(mark(source, kind), None)
+    if done:
+        shutil.move(done, target)
+        return
+    check(source)
+    staged = Path(folder) / ("input" + source.suffix.lower())
+    staged.write_bytes(source.read_bytes())
+    output = Path(folder) / "output"
+    output.mkdir(exist_ok=True)
+    for attempt in range(2):  # The second time with a new profile, in case the warm one was the reason.
+        with profile_home(fresh=attempt > 0) as profile:
+            launch(job, profile, [staged], output, kind, extra, timeout)
+        results = [f for f in output.iterdir() if f.is_file()]
+        if len(results) == 1 and results[0].stat().st_size:
+            shutil.move(results[0], target)  # the document may be on another drive
+            return
+    raise ToolError(f"{source.name} could not be converted to this type.", f"تعذر تحويل {source.name} إلى هذا النوع.")
+
+
+GROUP = 12
+ready = {}  # Results waiting for convert(), by the exact file they were made from.
+
+
+def mark(source, kind):
+    info = source.stat()
+    return str(source), info.st_size, info.st_mtime_ns, kind
+
+
+@contextlib.contextmanager
+def ahead(job, sources, plan):
+    """Convert files of one kind together: starting the engine costs far more than a document.
+    A file that does not come out is simply converted alone later, with its own message."""
+    groups = {}
+    for source in sources:
+        try:
+            check(source)
+            groups.setdefault(plan(source), []).append(source)
+        except Exception:  # Whatever is wrong with it is reported when its own turn comes.
+            continue
+    marks = []
+    with scratch() as folder:
+        try:
+            for number, ((kind, extra), files) in enumerate(groups.items()):
+                if len(files) < 2:
+                    continue
+                inputs, output = Path(folder) / f"in{number}", Path(folder) / f"out{number}"
+                inputs.mkdir()
+                output.mkdir()
+                staged = []
+                for index, source in enumerate(files):
+                    staged.append(inputs / f"{index}{source.suffix.lower()}")
+                    shutil.copyfile(source, staged[-1])
+                before = [mark(source, kind) for source in files]
+                try:
+                    with profile_home() as profile:
+                        launch(job, profile, staged, output, kind, list(extra), 120 + 30 * len(files))
+                except ToolError:
+                    pass
+                for index in range(len(files)):
+                    made = next((f for f in output.glob(f"{index}.*") if f.stat().st_size), None)
+                    if made:
+                        ready[before[index]] = made
+                        marks.append(before[index])
+            yield
+        finally:
+            for item in marks:
+                ready.pop(item, None)
 
 
 SETTINGS = """<?xml version="1.0" encoding="UTF-8"?>
@@ -79,13 +172,19 @@ SETTINGS = """<?xml version="1.0" encoding="UTF-8"?>
 @op("convert.office_pdf", "Word, Excel or PowerPoint to PDF", "وورد أو إكسل أو باوربوينت إلى PDF", "Also for OpenDocument, RTF and text", "وأيضًا OpenDocument وRTF والنصوص",
     OFFICE, ".pdf", [param("archive", "bool", "Long-term archive copy (PDF/A-2b)", "نسخة للحفظ الطويل (PDF/A-2b)", False)], suffix="PDF")
 def office_pdf(job, source, target, p):
-    ext = source.suffix.lower()
-    family = "writer" if ext in WRITER else "calc" if ext in CALC else "impress"
-    kind = f"pdf:{family}_pdf_Export"
-    if p["archive"]:
-        kind += ':{"SelectPdfVersion":{"type":"long","value":"2"}}'
     with scratch() as folder:
-        convert(job, source, target, kind, folder)
+        convert(job, source, target, pdf_plan(p)(source)[0], folder)
+
+
+def pdf_plan(p):
+    def plan(source):
+        ext = source.suffix.lower()
+        family = "writer" if ext in WRITER else "calc" if ext in CALC else "impress"
+        return f"pdf:{family}_pdf_Export" + (':{"SelectPdfVersion":{"type":"long","value":"2"}}' if p["archive"] else ""), ()
+    return plan
+
+
+OPS["convert.office_pdf"]["ahead"] = lambda job, sources, p: ahead(job, sources, pdf_plan(p))
 
 
 CHOICES = [["docx", "Word (.docx)", "وورد (‎.docx)"], ["odt", "OpenDocument text (.odt)", "نص OpenDocument (‎.odt)"], ["rtf", "Rich text (.rtf)", "نص منسق (‎.rtf)"],
@@ -104,8 +203,15 @@ def office(job, source, target, p):
                 raise ToolError(f"{source.name} cannot become .{kind}. Choose a type of the same kind.", f"لا يمكن تحويل {source.name} إلى ‎.{kind}‎. اختر نوعًا من نفس الفئة.")
             break
     with scratch() as folder:
-        extra = ["--infilter=Text (encoded):UTF8"] if ext == ".txt" else []
-        convert(job, source, target, FILTERS[kind], folder, extra)
+        plan = office_plan(p)(source)
+        convert(job, source, target, plan[0], folder, list(plan[1]))
+
+
+def office_plan(p):
+    return lambda source: (FILTERS[p["format"]], ("--infilter=Text (encoded):UTF8",) if source.suffix.lower() == ".txt" else ())
+
+
+OPS["convert.office"]["ahead"] = lambda job, sources, p: ahead(job, sources, office_plan(p))
 
 
 @op("convert.pdf_word", "PDF to Word", "PDF إلى وورد", "Keeps the text and simple structure. Complex layouts change", "يحافظ على النص والبنية البسيطة. التصميم المعقد يتغير",

@@ -409,9 +409,7 @@ internal sealed partial class Shell
             original=picker.FileName;
         }
         string folder=null;
-        tab.Busy=true;
-        tab.Surface.Enabled=false;
-        RefreshUI();
+        await HoldInput(tab);
         try {
             folder=EditorBridge.PrivateFolder("modocs-picture-");
             string normalized=Path.Combine(folder,"picture.png");

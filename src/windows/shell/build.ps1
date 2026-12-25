@@ -62,3 +62,6 @@ if (!(Test-Path "$app\runtime\LICENSE.html")) { throw 'Missing upstream notices'
 
 & "$PSScriptRoot/stage_controllers.ps1" -App $app -Repo $repo
 & "$PSScriptRoot/stage_tools.ps1" -App $app -Repo $repo -Work $Work
+# An installed Store package adds 90 characters before each of these, and Windows stops at 260.
+$long = @(Get-ChildItem $app -Recurse -File | Where-Object { $_.FullName.Length - $app.Length - 1 -gt 150 })
+if ($long) { throw "Paths too long to install: $($long[0].FullName.Substring($app.Length + 1))" }

@@ -1,7 +1,7 @@
 # Project status — 25 December 2026
 
-Development branch: `develop`. Work under review: `feature/r11-r16-tools`.
-Preview: `0.8.0-beta.1`, for testing only.
+Development branch: `develop`. Work under review: `feature/r17-r22-acceptance`.
+Preview: `0.8.0-beta.1`, for testing only. `0.8.0-beta.2` is being prepared.
 
 | Area | State | Evidence |
 | --- | --- | --- |
@@ -13,6 +13,8 @@ Preview: `0.8.0-beta.1`, for testing only.
 | Mo Drop — Powered by Jisr | Room opens natively. Transfer, resume, pairing and refusal tested with a TLS client. No real phone yet. | same run, `Drop` tests |
 | TMO documents and TMO Studio | View, convert, lock and Studio start driven natively. Saving from Studio has not been driven. | same run |
 | Manual | Bilingual, searchable, generated from the tools' declarations, opens with F1 | `website/help.html` |
+| Ten signature features | All pass through the packaged interface in Arabic and English and four palettes | [run](https://github.com/iegy/modocs/actions/runs/51832593864) |
+| Large batches | One hundred Word files to compressed, watermarked PDF in 62 to 75 seconds on a CI machine | same run |
 | Setup and Portable | Built in CI, not code-signed | `preview-release.yml` |
 
 ## Not done
@@ -20,6 +22,6 @@ Preview: `0.8.0-beta.1`, for testing only.
 - Acceptance on real Windows 10 and 11 workstations (R23), and with a physical printer and phone.
 - Scanning from a device is written but has not been tried with a real scanner. Pictures and PDFs of scans work.
 - Editing text in rotated PDF pages, and moving text to a new line.
-- Long-run performance and memory comparison for the tool pages (R17).
+- Performance on reference Windows hardware (R17).
 - Code signing. No certificate exists.
 - Android and Microsoft Store. The owner deferred both until the Windows version is accepted. The recorded Android engine failure came from build-tool paths pointing at the target folder instead of the host folder.

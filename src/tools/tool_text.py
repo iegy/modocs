@@ -8,7 +8,7 @@ import re
 from urllib.parse import unquote, urlsplit
 import uuid
 
-from toolkit import ToolError, api, bounded_zip, move_new, op, param, regular_file, unused
+from toolkit import ToolError, api, bounded_zip, move_new, op, param, regular_file, unused, open_picture
 
 TEXT = (".txt", ".md", ".markdown", ".html", ".htm", ".json", ".xml", ".csv", ".tsv", ".log", ".ini", ".yaml", ".yml", ".css", ".js", ".py", ".svg", ".srt", ".toml", ".sql", ".tex")
 LIMIT = 64 * 1024**2
@@ -419,7 +419,7 @@ class Book:
             return None
         name = self.resolve(str(PurePosixPath(chapter).parent), link)
         try:
-            with Image.open(io.BytesIO(self.archive.read(name))) as image:
+            with open_picture(io.BytesIO(self.archive.read(name))) as image:
                 image.thumbnail((620, 760))
                 data = io.BytesIO()
                 image.convert("RGB").save(data, "JPEG", quality=82)

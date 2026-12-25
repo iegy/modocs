@@ -4,6 +4,7 @@ A recipe is a list of steps. A step names a registered tool and its options,
 or an if/else over simple facts about the file. There is no scripting. The
 assistant is a fixed bilingual phrase list, not an AI.
 """
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -145,8 +146,14 @@ class Run:
         self.job, self.state = job, "running"
         self.output.mkdir(parents=True, exist_ok=True)
         groups = [self.rows] if self.together else [[row] for row in self.rows]
+        first, group_ready = self.recipe["steps"][0], None
         try:
             for index, group in enumerate(groups):
+                if index % 12 == 0:
+                    if group_ready:
+                        group_ready.__exit__(None, None, None)
+                    group_ready = self.ahead(job, first, groups[index:index + 12])
+                    group_ready.__enter__()
                 while self.paused.is_set():
                     self.state = "paused"
                     job.check()
@@ -165,9 +172,20 @@ class Run:
             self.state = "cancelled"
             raise
         finally:
+            if group_ready:
+                group_ready.__exit__(None, None, None)
             self.finished = time.time()
             self.save()
         return self.report()
+
+    def ahead(self, job, step, groups):
+        """Let the first step prepare the next files together when it can."""
+        files = [Path(row["file"]) for group in groups for row in group if row["state"] != "done"]
+        tool = OPS.get(step.get("op", ""), {})
+        files = [f for f in files if f.is_file() and f.suffix.lower() in tool.get("inputs", ())]
+        if self.together or not tool.get("ahead") or not files:
+            return contextlib.nullcontext()
+        return toolkit.together(step["op"], Inner(job), files, toolkit.options(tool, dict(step.get("params") or {})))
 
     def one(self, job, group):
         for attempt in range(self.retries + 1):
@@ -439,7 +457,7 @@ PHRASES = [  # (pattern, tool, options from the match)
     (r"\btmo\b.{0,12}(to|إلى|الى|ل)\s*pdf", "convert.tmo_pdf", None),
     (r"(to|into|إلى|الى|ل)\s*tmo", "convert.to_tmo", None),
     (r"(convert|turn|save|حو[ّ]?ل|تحويل|word|وورد).{0,24}(to|into|as|إلى|الى|ل)\s*(pdf|بي دي اف)", "convert.office_pdf", None),
-    (r"(merge|join|combine|ادمج|دمج|اجمع|ضم).{0,20}(pdf|ملف|files?|them|بعض)|^(merge|ادمج|دمج)$", "pdf.merge", None),
+    (r"(merge|join|combine|ادمج|دمج|اجمع|ضم).{0,20}(pdf|ملف|files?|them|بعض)|^(merge|(ادمج|دمج|ضم|اجمع)(ها|هم)?)( في ملف واحد| together)?$", "pdf.merge", None),
     (r"(remove|delete|strip|احذف|حذف|امسح|شيل).{0,24}(metadata|hidden|author|بيانات|مخفي|المؤلف|الخصوصية)", "protect.clean", None),
     (r"(watermark|علامة مائية|علامه مائيه)(?:\s*[:\"“«]\s*(?P<text>[^\"”»]+))?", "watermark", None),
     (r"(number|ترقيم|رق[ّ]?م).{0,14}(pages?|الصفحات|صفحات)", "pdf.number", None),

@@ -335,6 +335,8 @@ internal static class GuiSmoke
                 if(args.Length>2 && args[2]!="integrated") await Isolated(shell,args[1],args[2]);
                 else await Run(shell,args[0],args[1]);
                 result = 0; shell.Close();
+                for (int i = 0; i < 300 && !shell.IsDisposed; i++) await Task.Delay(100);
+                if (!shell.IsDisposed) throw new Exception("The window stayed open after its last document was closed. " + shell.DiagnosticReport);
             }
             catch (Exception error) {
                 Console.Error.WriteLine(error);

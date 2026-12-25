@@ -296,7 +296,6 @@ internal sealed partial class Shell : Form
     async Task<bool> OpenDocumentCore(string path, string template)
     {
         if (closing) return false;
-        if (tabs.Pages.Count >= 5) { message.Text = L("Close a tab to open another."); return false; }
         string ext = path == null ? NewDocumentExtension(template) : Path.GetExtension(path).ToLowerInvariant();
         if (ext == ".dotx") ext = ".docx";
         else if (ext == ".ott") ext = ".odt";
@@ -308,6 +307,7 @@ internal sealed partial class Shell : Form
             !new[] { ".txt", ".pdf", ".tmo", ".png", ".jpg", ".jpeg" }.Contains(ext))
         { if (path != null && File.Exists(path) && OfferTools(path)) return true;
           message.Text = L("Unsupported file type."); return false; }
+        if (Full(ext)) { message.Text = L("Close a tab to open another."); return false; }
         if (lowMemory) {
             var memory = OperationJournal.ReadMemory();
             if (memory != null && memory.Available < (192UL << 20)) {
@@ -409,6 +409,16 @@ internal sealed partial class Shell : Form
         catch (Exception ex) { Error(ex); }
     }
 
+    // Letters typed a moment ago may still be on their way to a busy engine. Disabling its window first would drop them.
+    async Task HoldInput(DocumentTab tab)
+    {
+        tab.Busy = true;
+        try { await tab.Editor.Call(new { cmd = "settle", tab = tab.Id }); }
+        catch (Exception ex) { RecordError(ex); } // the command that follows reports a lost engine
+        tab.Surface.Enabled = false;
+        RefreshUI();
+    }
+
     internal Task<bool> SaveDocument(DocumentTab tab, string destination, string mode = "save") {
         return journal.Track("save", () => SaveDocumentCore(tab, destination, mode));
     }
@@ -416,9 +426,7 @@ internal sealed partial class Shell : Form
     async Task<bool> SaveDocumentCore(DocumentTab tab, string destination, string mode)
     {
         if (tab == null || tab.Busy || tab.ReadOnly) return false;
-        tab.Busy = true;
-        tab.Surface.Enabled = false;
-        RefreshUI();
+        await HoldInput(tab);
         try
         {
             await tab.Editor.Call(new { cmd = mode, tab = tab.Id, path = destination });
@@ -492,9 +500,7 @@ internal sealed partial class Shell : Form
             RemoveTab(tab);
             return true;
         }
-        tab.Busy = true;
-        tab.Surface.Enabled = false;
-        RefreshUI();
+        await HoldInput(tab);
         try
         {
             bool dirty = false;
@@ -581,9 +587,7 @@ internal sealed partial class Shell : Form
     async Task<bool> ExportDocumentCore(DocumentTab tab, string path,bool delimited)
     {
         if (tab == null || tab.ReadOnly || tab.Busy) return false;
-        tab.Busy = true;
-        tab.Surface.Enabled = false;
-        RefreshUI();
+        await HoldInput(tab);
         try {
             await tab.Editor.Call(new { cmd = delimited ? "export_delimited" : "export_pdf", tab = tab.Id, path });
             return true;
@@ -770,6 +774,14 @@ internal sealed partial class Shell : Form
         return base.ProcessCmdKey(ref msg, keyData);
     }
 
+    async Task StopExport()
+    {
+        if (exportResult == null) return;
+        Task<string> end = exportResult.Task;
+        await exports.Call(new { cmd = "cancel" });
+        await end;
+    }
+
     async void OnClosing(object sender, FormClosingEventArgs e)
     {
         if (finished) return;
@@ -786,15 +798,10 @@ internal sealed partial class Shell : Form
                 await tab.WhenIdle;
                 if (!tab.IsDisposed && !await CloseDocument(tab)) return;
             }
-            if (exportResult != null) {
-                Task<string> end = exportResult.Task;
-                await exports.Call(new { cmd = "cancel" });
-                await end;
-            }
+            // Every document is closed by now. A background service that will not stop must not keep the window open.
             trimTimer.Dispose();
-            await TrimIdle(true);
-            await Task.Run((Action)exports.Dispose);
-            await Task.Run((Action)toolClient.Dispose);
+            foreach (var stop in new Func<Task>[] { () => Task.WhenAny(keeping, Task.Delay(15000)), StopExport, () => TrimIdle(true), () => Task.Run((Action)exports.Dispose), () => Task.Run((Action)toolClient.Dispose) })
+                try { await stop(); } catch (Exception ex) { RecordError(ex); }
             recoveryTimer.Dispose();
             if(workspace!=null) SaveWorkspace(workspace);
             journal.Dispose();
@@ -808,6 +815,12 @@ internal sealed partial class Shell : Form
 
 internal static class Program
 {
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern int GetCurrentPackageFullName(ref int length, System.Text.StringBuilder name);
+    // 15700: this process has no package identity.
+    internal static readonly bool FromStore = Packaged();
+    static bool Packaged() { int length = 0; return GetCurrentPackageFullName(ref length, null) != 15700; }
+
     [STAThread] static void Main(string[] args)
     {
         Application.EnableVisualStyles();

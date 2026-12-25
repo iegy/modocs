@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFont, ImageOps
 
-from toolkit import ToolError, api, op, param, regular_file, resource
+from toolkit import ToolError, api, op, param, regular_file, resource, open_picture
 from tool_pdf import PICTURES
 from tool_overlay import color
 
@@ -14,7 +14,7 @@ KEEP = [["same", "Same as the original", "نفس نوع الأصل"], *TYPES]
 
 def load(source):
     try:
-        image = Image.open(source)
+        image = open_picture(source)
         if image.width * image.height > 120_000_000:
             raise ToolError("The picture is too large.", "الصورة كبيرة جدًا.")
         icc = image.info.get("icc_profile")
