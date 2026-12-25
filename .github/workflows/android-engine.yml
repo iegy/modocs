@@ -1,9 +1,9 @@
-name: Android application
-# Builds the document engine and the MoDocs application for Android from one pinned upstream release.
+name: Android engine
+# Builds the document engine for Android from one pinned upstream release. This takes hours, so it runs only from its own branches.
+# android-apk.yml builds the application from the engine kept here. Put the run number in packaging/android/engine.json.
 on:
   push:
-    branches: ['feature/r06-android-**']
-    paths: ['.github/workflows/android-app.yml', 'tools/android/**', 'packaging/android/**']
+    branches: ['android-engine/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -85,15 +85,12 @@ jobs:
         with:
           path: ccache
           key: android-${{ matrix.abi }}-${{ env.REV }}-${{ github.run_id }}
-      - name: Build the application
-        working-directory: collabora
-        run: bash "$GITHUB_WORKSPACE/tools/android/build-app.sh" "${{ matrix.abi }}" "$EVIDENCE"
       - name: Keep the engine for application-only builds
         if: ${{ !cancelled() }}
         working-directory: collabora/engine
         run: |
           du -sh instdir android/jniLibs workdir/* 2>/dev/null | sort -h | tail -20
-          tar --zstd -cf "$RUNNER_TEMP/engine.tar.zst" --exclude='*.o' --exclude='*.a.tmp' instdir android/jniLibs config_*.mk config_*.h config_host include workdir/UnpackedTarball/poco workdir/UnpackedTarball/zstd workdir/CustomTarget 2>/dev/null || true
+          tar --zstd -cf "$RUNNER_TEMP/engine.tar.zst" --exclude='*.o' --exclude='*.a.tmp' instdir android/jniLibs config_*.mk config_*.h config_host include workdir/LinkTarget/StaticLibrary workdir/UnpackedTarball/{poco,zstd,libpng,expat} workdir/CustomTarget
           ls -la "$RUNNER_TEMP/engine.tar.zst"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: ${{ !cancelled() }}
@@ -105,6 +102,6 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:
-          name: android-app-${{ matrix.abi }}
+          name: android-engine-evidence-${{ matrix.abi }}
           path: evidence
           retention-days: 30

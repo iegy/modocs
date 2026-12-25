@@ -1,0 +1,16 @@
+/* MoDocs colours over the editor's own palette. */
+:root {
+	--color-primary: #233c9c;
+	--color-primary-text: #fff;
+	--color-primary-dark: #1c3180;
+	--color-primary-darker: #121e50;
+	--color-primary-lighter: #9fb0ee;
+	--color-btn-primary-hover-bg: #e8ecfb;
+}
+[data-theme='dark'] {
+	--color-primary: #77dccb;
+	--color-primary-text: #121e50;
+	--color-primary-dark: #9fe8db;
+	--color-primary-darker: #c6f3eb;
+	--color-primary-lighter: #2d6f66;
+}
