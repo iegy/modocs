@@ -43,7 +43,7 @@ if (kind !== 'docx') { ws.close(); process.exit(failed ? 1 : 0); }
 
 // The brand script of the next build, tried in this one.
 import { readFileSync } from 'node:fs';
-const here = new URL('.', import.meta.url).pathname; await js(readFileSync(here + 'branding.js', 'utf8') + ';0'); await js(`document.head.append(Object.assign(document.createElement('style'), { textContent: ${JSON.stringify(readFileSync(here + 'branding.css', 'utf8'))} })); 0`); await wait(6000); shot('fit'); console.log('zoom', await js('app.map.getZoom()'));
+const here = new URL('.', import.meta.url).pathname; await js(readFileSync(here + 'branding.js', 'utf8') + ';0'); await js(`document.head.append(Object.assign(document.createElement('style'), { textContent: ${JSON.stringify(readFileSync(here + 'branding.css', 'utf8'))} })); 0`); await wait(6000); shot('fit'); console.log('zoom', await js('app.map.getZoom()'), await js('JSON.stringify([app.activeDocument.fileSize.pX, app.activeDocument.activeLayout.frameSize.pX, app.activeDocument.activeLayout.scrollProperties.viewX, typeof app.activeDocument.activeLayout.scroll])'), errors.slice(0, 3));
 // A word near the start of the text: put the cursor there with a tap, then read where the editor drew it.
 const box = JSON.parse(await state()).canvas;
 await tap(box[0] + box[2] / 2, box[1] + 90); await wait(1500);

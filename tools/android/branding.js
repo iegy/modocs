@@ -58,7 +58,7 @@ var brandCloudProviders = [];
 	function fit(map) {
 		var layout = window.app.activeDocument.activeLayout, wide = window.app.activeDocument.fileSize.pX, frame = layout.frameSize.pX;
 		if (!wide || !frame) { setTimeout(function () { fit(map); }, 200); return; }
-		map.setZoom(Math.floor(map.getZoom() + Math.log(frame / (wide * 0.8)) / Math.log(1.2)));
+		layout.applyZoom(Math.floor(map.getZoom() + Math.log(frame / (wide * 0.8)) / Math.log(1.2)));
 		setTimeout(function () {
 			var now = window.app.activeDocument.activeLayout, extra = window.app.activeDocument.fileSize.pX - now.frameSize.pX;
 			if (extra > 0) now.scroll(extra / 2 - now.scrollProperties.viewX, 0);
