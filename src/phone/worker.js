@@ -27,7 +27,7 @@ ready.catch(() => { });
 
 // The larger engines are loaded the first time a tool needs one.
 const lasting = name => /^(vault|versions)\./.test(name);
-const prepare = (name, params, files = 1) => lasting(name) ? keep.load(py.FS, params?.id) : /^scan\.(searchable|text)/.test(name) ? engines.prepareScan(params?.language || 'ara+eng') : /^archive\./.test(name) ? engines.prepareArchive(4 * files + 2) : null;
+const prepare = (name, params, files = 1) => lasting(name) ? keep.load(py.FS, params?.id) : /^scan\.(searchable|text)/.test(name) ? engines.prepareScan(params?.language || 'ara+eng') : /^(archive\.|file\.backup)/.test(name) ? engines.prepareArchive(4 * files + 2) : null;
 
 const actions = {
   ready: () => ready,

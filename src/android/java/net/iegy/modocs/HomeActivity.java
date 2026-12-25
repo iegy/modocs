@@ -83,7 +83,7 @@ import java.util.concurrent.TimeUnit;
  */
 public class HomeActivity extends AppCompatActivity {
     private static final String TAG = "MoDocs", HOST = "appassets.androidplatform.net", START = "https://" + HOST + "/assets/phone/index.html";
-    private static final int PICK = 1, STORAGE = 2, CAMERA = 3, STUDIO = 4;
+    private static final int PICK = 1, STORAGE = 2, CAMERA = 3, STUDIO = 4, FOLDER = 5, MOST = 2000;
     private static final List<String> OFFICE = Arrays.asList("docx", "doc", "odt", "rtf", "xlsx", "xls", "ods", "csv", "pptx", "ppt", "odp", "dotx", "xltx", "potx", "ppsx", "ott", "ots", "otp", "xlsm", "docm", "pptm");
 
     private final ExecutorService work = Executors.newSingleThreadExecutor();
@@ -244,6 +244,7 @@ public class HomeActivity extends AppCompatActivity {
         private Object answer(int id, String action, JSONObject args) throws Exception {
             switch (action) {
                 case "pick": pick(id, args); return this;
+                case "folder": folder(id); return this;
                 case "camera": camera(id); return this;
                 case "saveStart": return saveStart(args.getString("name"), args.optString("folder"));
                 case "saveAgain": return saveAgain(Uri.parse(args.getString("uri")));
@@ -326,11 +327,33 @@ public class HomeActivity extends AppCompatActivity {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, args.optBoolean("many"));
         if (sure) intent.putExtra(Intent.EXTRA_MIME_TYPES, types.toArray(new String[0]));
         runOnUiThread(() -> {
-            if (picking >= 0) reply(picking, new JSONArray(), null);
+            if (picking >= 0) reply(picking, null, "replaced");
             picking = id;
             remember = args.optBoolean("any");
             try { startActivityForResult(intent, PICK); } catch (ActivityNotFoundException e) { picking = -1; reply(id, null, "pick: no file chooser"); }
         });
+    }
+
+    /** A whole folder, chosen by the person in the system's own screen. */
+    private void folder(int id) {
+        runOnUiThread(() -> {
+            if (picking >= 0) reply(picking, null, "replaced");
+            picking = id;
+            try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER); } catch (ActivityNotFoundException e) { picking = -1; reply(id, null, "folder: no chooser"); }
+        });
+    }
+
+    private void walk(Uri tree, String document, String path, JSONArray files) throws JSONException {
+        List<String[]> inside = new ArrayList<>();
+        String[] wanted = {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE};
+        try (Cursor row = getContentResolver().query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, document), wanted, null, null, null)) {
+            while (row != null && row.moveToNext()) inside.add(new String[]{row.getString(0), row.getString(1), row.getString(2)});
+        }
+        for (String[] item : inside) {
+            if (files.length() >= MOST) return;
+            if (DocumentsContract.Document.MIME_TYPE_DIR.equals(item[2])) walk(tree, item[0], path + item[1] + "/", files);
+            else files.put(describe(DocumentsContract.buildDocumentUriUsingTree(tree, item[0])).put("path", path + item[1]));
+        }
     }
 
     /** The phone's own camera application takes the picture, so this application needs no camera permission. */
@@ -341,7 +364,7 @@ public class HomeActivity extends AppCompatActivity {
         Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, uri).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
         intent.setClipData(ClipData.newRawUri("", uri));
         runOnUiThread(() -> {
-            if (picking >= 0) reply(picking, new JSONArray(), null);
+            if (picking >= 0) reply(picking, null, "replaced");
             picking = id;
             photo = uri;
             try { startActivityForResult(intent, CAMERA); } catch (ActivityNotFoundException e) { picking = -1; reply(id, null, "camera: none"); }
@@ -371,9 +394,22 @@ public class HomeActivity extends AppCompatActivity {
             chooser = null;
             return;
         }
-        if (request != PICK || picking < 0) return;
+        if (request != PICK && request != FOLDER || picking < 0) return;
         final int id = picking;
         picking = -1;
+        if (request == FOLDER) {
+            work.execute(() -> {
+                try {
+                    if (uris.isEmpty()) { reply(id, new JSONObject().put("files", new JSONArray()), null); return; }
+                    Uri tree = uris.get(0);
+                    String top = DocumentsContract.getTreeDocumentId(tree);
+                    JSONArray files = new JSONArray();
+                    walk(tree, top, "", files);
+                    reply(id, new JSONObject().put("name", describe(DocumentsContract.buildDocumentUriUsingTree(tree, top)).getString("name")).put("files", files).put("cut", files.length() >= MOST), null);
+                } catch (Exception e) { Log.w(TAG, "A folder cannot be read", e); reply(id, null, "folder: " + e.getClass().getSimpleName()); }
+            });
+            return;
+        }
         final int rights = data == null ? 0 : data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         final boolean keeps = remember;
         work.execute(() -> {

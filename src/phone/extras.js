@@ -2,7 +2,7 @@
 import { sortable } from './drag.js';
 import * as engine from './engine.js';
 import { host } from './host.js';
-import { choose, field, finish, fits, look } from './tools.js';
+import { choose, chooseFolder, field, finish, fits, look } from './tools.js';
 import { ask, badge, busy, el, extension, fileBadge, go, head, icon, keep, kept, num, own, round, sheet, show, size, t, toast, told, write } from './ui.js';
 
 const guard = f => async (...a) => { try { return await f(...a); } catch (e) { if (e.message !== 'stopped') { if (!e.told) console.error(e); toast(told(e)); } } };
@@ -49,7 +49,7 @@ export function compare() {
 
 // Several tools in a row over many files. The steps are ordered by dragging and can be kept for next time.
 export function chain({ tools }) {
-  const by = Object.fromEntries(tools.map(x => [x.key, x])), able = tools.filter(x => x.mode !== 'report' && x.key !== 'convert.office'), files = [], steps = []; let saved = [];
+  const by = Object.fromEntries(tools.map(x => [x.key, x])), able = tools.filter(x => x.mode !== 'report' && x.inputs.length && x.key !== 'convert.office'), files = [], steps = []; let saved = [];
   try { saved = JSON.parse(kept('recipes') ?? '[]'); } catch { }
   const list = el('div'), picked = el('p.hint', { style: 'margin:0 4px 12px' }), run = el('button.main', { 'data-action': 'run', onclick: guard(go_) }, icon('check'), t('شغّل الخطوات', 'Run the steps'));
   const add = (key, params = {}) => { if (!by[key]) return toast(t('خطوة غير متاحة على الموبايل.', 'A step is not available on the phone.')); steps.push({ tool: by[key], params }); draw(); };
@@ -62,7 +62,7 @@ export function chain({ tools }) {
   const sentence = el('input', { placeholder: t('ادمج الملفات ثم اضغطها ثم أضف علامة مائية', 'merge then compress then add a watermark'), 'aria-label': t('اكتب المطلوب', 'Say what you want'), 'data-field': 'sentence' });
   const read = guard(async () => { const got = await engine.api('auto.understand', { text: sentence.value, kinds: files.map(f => '.' + extension(f.name)) }); steps.length = 0; for (const s of got.steps) add(s.op, s.params ?? {}); draw(); if (got.unknown.length) toast(t(`ما فهمتش: ${got.unknown.join('، ')}`, `Not understood: ${got.unknown.join(', ')}`)); });
   const save = el('button.main.plain', { style: 'width:100%;margin-top:6px', onclick: guard(async () => { const name = await write(t('اسم الخطوات', 'Name these steps')); if (name?.trim()) { saved = [{ name: name.trim(), steps: steps.map(s => ({ op: s.tool.key, params: Object.fromEntries(Object.entries(s.params).filter(([k, v]) => typeof v !== 'object' && !s.tool.params.some(q => q.name === k && q.type === 'password'))) })) }, ...saved.filter(r => r.name !== name.trim())].slice(0, 20); keep('recipes', JSON.stringify(saved)); chain({ tools }); } }) }, icon('save'), t('احفظ الخطوات دي', 'Keep these steps'));
-  show([head(t('خطوات متتالية', 'Steps in a row')), el('button.main.plain', { 'data-action': 'pick', style: 'width:100%;margin-bottom:8px', onclick: guard(async () => { files.push(...await choose({ accept: ['*'], many: true })); draw(); }) }, icon('folder'), t('اختار الملفات', 'Choose files')), picked,
+  show([head(t('خطوات متتالية', 'Steps in a row')), el('button.main.plain', { 'data-action': 'pick', style: 'width:100%;margin-bottom:8px', onclick: guard(async () => { files.push(...await choose({ accept: ['*'], many: true })); draw(); }) }, icon('folder'), t('اختار الملفات', 'Choose files')), el('button.main.plain', { 'data-action': 'folder', style: 'width:100%;margin-bottom:8px', onclick: guard(async () => { const folder = await chooseFolder(); if (folder) { files.push(...folder.files); draw(); } }) }, icon('folder'), t('أو مجلد كامل', 'Or a whole folder')), picked,
     el('div.field', {}, el('span.label', {}, t('اكتب المطلوب بالكلام', 'Say what you want')), sentence, el('button.main.plain', { 'data-action': 'read', style: 'width:100%;margin-top:8px', onclick: read }, t('اعمل الخطوات', 'Make the steps'))),
     saved.length > 0 && el('div.field', {}, el('span.label', {}, t('خطوات محفوظة', 'Kept steps')), el('div.chips', {}, saved.map(r => el('button', { onclick: () => { steps.length = 0; r.steps.forEach(s => add(s.op, { ...s.params })); } }, r.name)))),
     el('h2', {}, t('الخطوات', 'Steps')), list, el('button.main.plain', { 'data-action': 'add', style: 'width:100%', onclick: guard(async () => { const tool = await sheet(t('زود خطوة', 'Add a step'), done => el('div.tools', {}, able.map(x => el('button.card', { onclick: () => done(x) }, look(x), el('span', {}, own(x)))))); if (tool) { add(tool.key); if (tool.params.length) await edit(steps.at(-1)); } }) }, icon('plus'), t('زود خطوة', 'Add a step')), save, el('div.go', {}, run)]); draw();

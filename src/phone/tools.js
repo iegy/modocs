@@ -21,6 +21,14 @@ export async function choose(options) {
   return files.filter(f => f.size <= heavy);
 }
 
+// Everything in one folder. Its files share the phone's memory, so the limit is for all of them together.
+export async function chooseFolder() {
+  const folder = await host.folder(), all = folder.files.reduce((n, f) => n + f.size, 0);
+  if (!folder.files.length) return null;
+  if (folder.cut || all > heavy) { toast(t('المجلد كبير على ذاكرة الموبايل. الحد ٢٠٠ ميجا أو ٢٠٠٠ ملف.', 'The folder is too large for a phone. The limit is 200 MB or 2,000 files.')); return null; }
+  return folder;
+}
+
 // Pages chosen by looking at them.
 export async function choosePages(file, chosen = []) {
   const path = await engine.put(file); let total = 1;
@@ -65,6 +73,9 @@ export function field(param, values, files) {
   else if (param.type === 'file') {
     const button = el('button.row', { style: 'box-shadow:none;background:var(--paper);margin:0', onclick: async () => { const [file] = await choose({ accept: param.filter ?? ['*'] }); if (file) { values[param.name] = file; button.replaceChildren(fileBadge(file.name), el('b.grow', {}, file.name)); } } }, badge('folder'), el('span.grow', {}, t('اختار ملف', 'Choose a file')));
     box.append(button);
+  } else if (param.type === 'folder') {
+    const button = el('button.row', { 'data-action': 'folder', style: 'box-shadow:none;background:var(--paper);margin:0', onclick: async () => { const folder = await chooseFolder().catch(e => toast(told(e))); if (folder) { values[param.name] = folder; button.replaceChildren(badge('folder'), el('span.grow', {}, el('b', {}, folder.name), el('small', {}, t(`${num(folder.files.length)} ملف`, `${num(folder.files.length)} files`)))); } } }, badge('folder'), el('span.grow', {}, t('اختار مجلد', 'Choose a folder')));
+    box.append(button);
   } else if (param.type === 'pages') {
     const input = el('input', { dir: 'ltr', placeholder: param.required ? '1-3, 7' : t('كل الصفحات', 'All pages'), 'aria-label': name, oninput: () => set(input.value) });
     box.append(input, el('div.chips', { style: 'margin-top:8px' }, el('button', { onclick: async () => {
@@ -87,7 +98,7 @@ export function toolScreen(tool, given = []) {
     pick.replaceChildren(...(files.length ? [icon('plus'), single ? t('ملف تاني', 'Another file') : t('زود ملفات', 'Add files')] : [icon('folder'), many ? t('اختار الملفات', 'Choose files') : t('اختار الملف', 'Choose a file'), el('small', { dir: 'ltr' }, tool.inputs.slice(0, 7).join('  '))]));
     list.replaceChildren(...files.map((file, i) => el('div.row', { 'data-drag': true, tabindex: '0' }, fileBadge(file.name), el('span.grow', {}, el('b', {}, file.name), el('small', {}, size(file.size))),
       el('button.round', { 'aria-label': t('شيل', 'Remove'), onclick: () => { files.splice(files.indexOf(file), 1); draw(); } }, icon('close')), tool.mode === 'join' && files.length > 1 && el('span.grip', { 'aria-hidden': 'true' }, icon('grip')))));
-    hint.hidden = !(tool.mode === 'join' && files.length > 1); body.hidden = go.hidden = !files.length;
+    hint.hidden = !(tool.mode === 'join' && files.length > 1); body.hidden = go.hidden = !(files.length || !tool.inputs.length); pick.hidden = !tool.inputs.length;
   }
   const hint = el('p.hint', { style: 'margin:2px 4px 10px' }, t('اسحب الملفات بصباعك لترتيبها.', 'Drag the files with your finger to order them.'));
   sortable(list, (from, to) => { files.splice(to, 0, ...files.splice(from, 1)); });
@@ -116,6 +127,10 @@ async function work(tool, files, values) {
     const records = await busy(own(tool), async () => {
       for (const file of files) paths.push(await engine.put(file));
       for (const p of tool.params) if (p.type === 'file') { const file = params[p.name]; params[p.name] = file ? await engine.put(file) : ''; if (file) extra.push(params[p.name]); }
+      for (const p of tool.params) if (p.type === 'folder' && params[p.name]) {
+        const folder = params[p.name], clean = s => s.split('/').filter(x => x && x !== '..' && x !== '.').join('/'), top = `/work/folder/${Date.now()}`; params[p.name] = `${top}/${clean(folder.name) || 'folder'}`; extra.push(top);
+        for (const file of folder.files) await engine.putAt(`${params[p.name]}/${clean(file.path)}`, await file.bytes());
+      }
       return engine.run(tool.key, paths, params);
     }, engine);
     keep('used', [tool.key, ...(kept('used') ?? '').split(',').filter(k => k && k !== tool.key)].slice(0, 6).join(','));

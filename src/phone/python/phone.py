@@ -82,8 +82,6 @@ os.environ["LOCALAPPDATA"] = "/keep"  # where the vault and the earlier versions
 HOME = Path("/work")
 SESSION = HOME / "session"
 # The two Office conversions are described here and done by the application's document engine.
-# This one needs a whole folder, which a phone does not hand over.
-ABSENT = ("file.backup",)
 MODULES = ("tool_pdf", "tool_pdf_edit", "tool_redact", "tool_text", "tool_image", "tool_scan", "tool_protect", "tool_rescue", "tool_tmo", "tool_office", "tool_files",
            "tool_archive", "tool_vault", "automation")
 tell = None  # set by the page: tell(fraction, note)
@@ -140,7 +138,6 @@ def start(progress, helpers=None, storage=None):
         sys.modules["tool_scan"].recognise, sys.modules["tool_archive"].seven = recognise, seven
     register()
     found = toolkit.manifest()
-    found["tools"] = [tool for tool in found["tools"] if tool["key"] not in ABSENT]
     return json.dumps(found, ensure_ascii=False)
 
 

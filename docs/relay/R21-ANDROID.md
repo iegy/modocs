@@ -25,7 +25,7 @@ Branch `feature/r21-phone-tools`. Evidence: the runs of `android-apk.yml` on tha
 
 ## Not on the phone yet
 
-Watched folders and schedules, and folder backup.
+Watched folders and schedules. Android stops an application that is not on the screen, and the tools need its page, so a promise to work in the background would not hold. "Steps in a row" takes a whole folder at once instead.
 
 ## Open
 

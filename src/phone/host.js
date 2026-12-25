@@ -21,6 +21,11 @@ const browser = {
     input.oncancel = () => done([]);
     input.dataset.testid = 'file'; input.hidden = true; document.body.append(input); input.click(); setTimeout(() => input.remove(), 60000);
   }),
+  folder: () => new Promise(done => {
+    const input = Object.assign(document.createElement('input'), { type: 'file', webkitdirectory: true });
+    input.onchange = () => done({ name: input.files[0]?.webkitRelativePath.split('/')[0], files: [...input.files].map(f => ({ name: f.name, path: f.webkitRelativePath.split('/').slice(1).join('/'), size: f.size, uri: '', bytes: async () => new Uint8Array(await f.arrayBuffer()) })) });
+    input.oncancel = () => done({ files: [] }); input.hidden = true; document.body.append(input); input.click(); setTimeout(() => input.remove(), 60000);
+  }),
   save: async (name, bytes) => { const url = URL.createObjectURL(new Blob([bytes])); Object.assign(document.createElement('a'), { href: url, download: name }).click(); setTimeout(() => URL.revokeObjectURL(url), 30000); return { uri: '', name }; },
 };
 
@@ -28,6 +33,7 @@ export const host = {
   native: !!native,
   vibrate(ms) { try { native ? native.vibrate(ms) : navigator.vibrate?.(ms); } catch { } },
   pick: async options => native ? (await ask('pick', options)).map(incoming) : browser.pick(options),
+  folder: async () => { if (!native) return browser.folder(); const got = await ask('folder'); return { ...got, files: got.files.map(incoming) }; },
   camera: async () => native ? (await ask('camera')).map(incoming) : browser.pick({ accept: ['image/*'], many: true }),
   // A result goes to Downloads/MoDocs in pieces, because the bridge carries text only.
   async save(name, bytes, folder = '') {
