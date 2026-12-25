@@ -48,8 +48,23 @@ const tools = await js(`(async () => {
   for (const [tool, params] of [['pdf.split'], ['pdf.compress'], ['pdf.to_text'], ['pdf.watermark', { text: 'MoDocs نسخة' }], ['pdf.number'], ['protect.redact', { terms: 'السطر' }], ['protect.lock', { password: 'abc12345', repeat: 'abc12345' }], ['protect.clean'], ['convert.pdf_word'], ['convert.pdf_excel'], ['convert.to_tmo'], ['file.rescue'], ['archive.create', { format: '7z', password: 'سر 12' }]]) await run(tool, params);
   await go('scan.text', async () => { const r = await E.run('pdf.to_images', [await pdf()], { pages: '1' }), t = await E.run('scan.text', [r[0].files[0].path], {}); if (!t[0].ok) throw new Error(t[0].en); return new TextDecoder().decode(await E.read(t[0].files[0].path)); });
   await go('vault', async () => { const s = await E.api('vault.state', {}); if (!s.exists) await E.api('vault.create', { password: 'كلمة سرية 1' }); else await E.api('vault.unlock', { password: 'كلمة سرية 1' }); const r = await E.api('vault.add', { files: [await pdf()] }); await E.api('vault.lock', {}); return r.items.length; });
+  await go('compare', async () => { const r = await E.api('compare.run', { first: await pdf(), second: await pdf() }); if (!r.same) throw new Error('the same file differs from itself'); });
+  await go('sentence', async () => { const r = await E.api('auto.understand', { text: 'أضف علامة مائية ثم ادمجها', kinds: ['.pdf'] }); if (r.steps.length !== 2) throw new Error(JSON.stringify(r)); });
+  await go('versions', async () => { const path = '/docs/test/ملف.pdf'; await E.putAt(path, new TextEncoder().encode('%PDF-1.4 نسخة')); await E.api('versions.add', { path }); const r = await E.api('versions.list', { path }); if (!r.items.length) throw new Error('none'); });
   return JSON.stringify(out); })()`);
 try { for (const [good, name, time, note] of JSON.parse(tools)) say(good, `${name} in ${time} ms ${good ? '' : note}`); } catch { say(false, 'the tools run: ' + tools); }
+// Mo Drop: the phone opens a room; a guest, here the emulator's own curl, joins it over the network address, takes a file and leaves one.
+if (/curl/.test(run('shell', 'which curl || true'))) {
+  await js(`location.hash = '#home'`); await wait(800); await tap('[data-go=drop]'); await tap('[data-action=start]'); const code = await middle('[data-code]'); await wait(800); shot('drop'); say(code, 'a Mo Drop room opens');
+  const [url, pin] = JSON.parse(await js(`JSON.stringify([document.querySelector('[data-url]').dataset.url, document.querySelector('[data-pin]').dataset.pin])`));
+  const curl = text => run('shell', `cd /data/local/tmp && curl -sk -m 20 -b jar -c jar -w ' %{http_code}' ${text}`).trim();
+  say(/ 401$/.test(curl(`${url}state`)), 'a stranger sees nothing'); say(/ 200$/.test(curl(`-X POST --data '{"proof":"${pin}"}' ${url}pair`)), 'the number lets a guest ask');
+  say(/ 403$/.test(curl(`${url}state`)), 'the guest waits for the person'); await tap('[data-action=allow]'); await wait(1500); say(/ 200$/.test(curl(`${url}state`)), 'the guest is let in');
+  const sent = 'Mo Drop on Android', sum = (await import('node:crypto')).createHash('sha256').update(sent).digest('hex'), begun = curl(`-X POST --data '{"name":"from-guest.txt","size":${sent.length}}' ${url}begin`);
+  const id = begun.match(/"id":\s*"([0-9a-f]+)"/)?.[1]; const kept = curl(`-X PUT -H 'X-SHA256: ${sum}' --data '${sent}' '${url}up/${id}?offset=0'`);
+  say(kept.includes(sum), 'a file arrives and matches'); await middle('[data-received]'); shot('drop-live'); say(run('shell', "cat '/sdcard/Download/MoDocs/Mo Drop/from-guest.txt'") === sent, 'it is in Downloads');
+  await tap('[data-action=stop]'); await js(`document.querySelector('.sheet .main:last-child').click()`); await wait(1500); let shut = false; try { curl(`${url}`); } catch { shut = true; } say(shut, 'the room is closed'); run('shell', 'rm -f /data/local/tmp/jar');
+}
 // Word to PDF: the application leaves this page for its document engine and comes back with the file.
 const converted = await js(`(async () => { const { host } = await import('./host.js'); const r = await (await fetch('./index.html')).ok; const made = await host.convert(${JSON.stringify(process.env.WORD_URI ?? '')}, 'pdf', 'محضر.pdf'); const b = await made.bytes(); return made.name + ' ' + b.length + ' ' + String.fromCharCode(...b.slice(0, 5)); })()`);
 say(/%PDF-/.test(converted), `a Word file becomes a PDF (${converted})`); shot('converted');

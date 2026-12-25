@@ -138,9 +138,24 @@ def start(progress, helpers=None, storage=None):
     sys.modules["tool_office"].convert = convert
     if engines:
         sys.modules["tool_scan"].recognise, sys.modules["tool_archive"].seven = recognise, seven
+    register()
     found = toolkit.manifest()
     found["tools"] = [tool for tool in found["tools"] if tool["key"] not in ABSENT]
     return json.dumps(found, ensure_ascii=False)
+
+
+def register():
+    """Mo Drop's listener is the application's own. Its certificate and its code picture are made here, as on the computer."""
+    @toolkit.api("phone.certificate")
+    def certificate(job, host, **_):
+        import tool_drop
+        pem, fingerprint = tool_drop.certificate(host)
+        return dict(pem=pem.decode(), fingerprint=fingerprint)
+
+    @toolkit.api("phone.code")
+    def code(job, text, **_):
+        import segno
+        return ["".join("1" if cell else "0" for cell in row) for row in segno.make(text, error="m", micro=False).matrix]
 
 
 def work(action):

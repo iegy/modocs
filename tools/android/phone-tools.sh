@@ -5,6 +5,9 @@ set -euo pipefail
 wheels=$(cd "$1" && pwd); rm -rf "$2"; mkdir -p "$2/python"; out=$(cd "$2" && pwd)
 repo=$(cd "$(dirname "$0")/../.." && pwd); work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 cp "$repo"/src/phone/*.{js,css,html} "$out/"; cp "$repo/brand/generated/web/icon-192.png" "$out/icon.png"; cp "$repo/src/tools/fonts/Amiri-Regular.ttf" "$out/amiri.ttf"
+# The page a Mo Drop guest sees is the computer's page with the word for the host changed.
+cp -r "$repo/src/tools/drop" "$out/drop"
+sed -i 's/بالكمبيوتر/بالموبايل/g; s/الكمبيوتر/الموبايل/g; s/\b[Yy]our PC/the phone/g; s/\bthe PC\b/the phone/g; s/\bThe PC\b/The phone/g' "$out"/drop/drop.js "$out/drop/index.html"
 take() { [ -f "$out/python/$1" ] || curl -fsSL --retry 4 -o "$out/python/$1" "$2"; echo "$3  $out/python/$1" | sha256sum -c --quiet -; }
 curl -fsSL --retry 4 -o "$work/pyodide.tgz" https://registry.npmjs.org/pyodide/-/pyodide-314.0.8.tgz
 echo "9a52704e0ae5b07aaacb8e4fed9f1658e8024694a078695ea45ac79dee4cefcb  $work/pyodide.tgz" | sha256sum -c --quiet -

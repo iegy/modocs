@@ -2,6 +2,7 @@ import * as engine from './engine.js';
 import { host } from './host.js';
 import { chain, compare, remember, returned, scan, vault, versions } from './extras.js';
 import { openPdf } from './pages.js';
+import { room } from './room.js';
 import { card, choose, offer, toolScreen } from './tools.js';
 import { badge, busy, el, extension, fileBadge, go, icon, keep, kept, kind, lang, own, round, sheet, show, shut, t, toast, told, write } from './ui.js';
 
@@ -43,6 +44,7 @@ async function home() {
     el('button.open', { 'data-action': 'open', onclick: guard(async () => { const [file] = await choose({ accept: ['*'], any: true }); if (file) await open(file); }) }, icon('folder'), el('span', { style: 'opacity:1' }, el('b', {}, t('افتح ملف', 'Open a file')), el('span', {}, t('وورد، إكسل، باوربوينت، PDF، TMO، صور', 'Word, Excel, PowerPoint, PDF, TMO, pictures')))),
     el('div.trio', {}, fresh('docx', 'doc', t('مستند جديد', 'New document'), 'word'), fresh('xlsx', 'sheet', t('جدول جديد', 'New sheet'), 'sheet'), fresh('pptx', 'slide', t('عرض جديد', 'New slides'), 'slide')),
     el('div.trio', {}, el('button.card', { 'data-go': 'scan', onclick: () => go('#scan') }, badge('scan', 'sheet'), t('صوّر مستند', 'Scan')), el('button.card', { 'data-go': 'vault', onclick: () => go('#vault') }, badge('lock', 'brand'), t('الخزنة', 'Vault')), el('button.card', { 'data-go': 'compare', onclick: () => go('#compare') }, badge('copy', 'picture'), t('قارن ملفين', 'Compare'))),
+    host.native && el('button.row', { 'data-go': 'drop', style: 'margin:10px 0 0', onclick: () => go('#drop') }, badge('wifi', 'word'), el('span.grow', {}, el('b', {}, t('انقل ملفات بالواي فاي', 'Send files over Wi-Fi')), el('small', {}, t('للكمبيوتر أو لموبايل تاني، من غير إنترنت', 'To a computer or another phone, without the internet')))),
     el('h2', {}, t('أدوات سريعة', 'Quick tools'), el('button', { onclick: () => go('#tools') }, t('كل الأدوات', 'All tools'))), quick,
     host.native && el('h2', {}, t('آخر الملفات', 'Recent files')), host.native && recent]);
   const options = f => sheet(f.name, done => [['undo', t('النسخ السابقة', 'Earlier versions'), () => versions(f)], ['share', t('مشاركة', 'Share'), () => host.share([f.uri])], ['close', t('شيله من القائمة', 'Remove from the list'), async () => { await host.forget(f.uri); home(); }]].map(([i, l, f]) => el('button.row', { onclick: () => { done(); guard(f)(); } }, icon(i), el('b', {}, l))));
@@ -62,7 +64,7 @@ function settings() {
     el('div.field', {}, el('span.label', {}, 'اللغة · Language'), pick('lang', lang(), [['ar', 'العربية'], ['en', 'English']])),
     el('div.field', {}, el('span.label', {}, t('الإضاءة', 'Brightness')), pick('dark', kept('dark') ?? 'auto', [['auto', t('حسب الموبايل', 'Like the phone')], ['off', t('فاتح', 'Light')], ['on', t('داكن', 'Dark')]])),
     el('div.field', {}, el('span.label', {}, t('اللون', 'Colour')), pick('palette', kept('palette') ?? 'ocean', [['ocean', t('محيط', 'Ocean')], ['violet', t('بنفسجي', 'Violet')], ['amber', t('كهرمان', 'Amber')], ['graphite', t('رمادي', 'Graphite')]])),
-    el('div.report', {}, t('كل شيء يعمل على موبايلك بدون إنترنت. ملفاتك لا تُرسل إلى أي مكان.', 'Everything runs on your phone without the internet. Your files are not sent anywhere.')),
+    el('div.report', {}, t('كل شيء يعمل على موبايلك بدون إنترنت. ملفاتك لا تُرسل إلى أي مكان، إلا للجهاز اللي تسمح له بنفسك في Mo Drop.', 'Everything runs on your phone without the internet. Your files are not sent anywhere, except to a device you allow yourself in Mo Drop.')),
     el('p.hint', { style: 'text-align:center' }, 'MoDocs · ', el('a', { href: 'https://iegy.net', target: '_blank', rel: 'noopener', style: 'color:inherit' }, 'Mohammed Hussein | iegy.net'))]);
 }
 
@@ -78,6 +80,7 @@ const route = guard(async () => {
   if (page === 'compare') return compare();
   if (page === 'steps') return chain(await tools());
   if (page === 'vault') return vault();
+  if (page === 'drop' && host.native) return room();
   if (page === 'tool') { const tool = (await tools()).tools.find(x => x.key === key); if (tool) return toolScreen(tool); }
   return home();
 });

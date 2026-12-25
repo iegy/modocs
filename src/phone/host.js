@@ -43,5 +43,7 @@ export const host = {
   recent: async () => native ? (await ask('recent')).map(incoming) : [],
   forget: uri => native ? ask('forget', { uri }) : Promise.resolve(),
   given: async () => native ? (await ask('given')).map(incoming) : [],
+  addresses: () => ask('addresses'),
+  room: (action = '', args = {}) => ask('room' + action, args),
   look: (dark, lang, back) => native && ask('look', { dark, lang, back }),
 };

@@ -76,7 +76,7 @@ h2 button { color: var(--brand); font-size: 15px; font-weight: 600; padding: 8px
 .switch i { width: 54px; height: 32px; border-radius: 16px; background: var(--line); position: relative; transition: background .15s; } .switch i::after { content: ""; position: absolute; inset-block-start: 4px; inset-inline-start: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: inset-inline-start .15s; }
 .switch[aria-checked=true] i { background: var(--brand); } .switch[aria-checked=true] i::after { inset-inline-start: 26px; }
 
-.go { position: sticky; bottom: 0; margin: 14px -16px -24px; padding: 14px 16px calc(14px); background: linear-gradient(transparent, var(--paper) 26%); display: flex; gap: 10px; }
+.go { position: sticky; bottom: -24px; margin: 14px -16px -24px; padding: 14px 16px calc(14px); background: linear-gradient(transparent, var(--paper) 26%); display: flex; gap: 10px; }
 .main { flex: 1; min-height: 58px; border-radius: 20px; background: var(--brand); color: var(--on-brand); font-weight: 700; font-size: 18px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 8px 18px; }
 button.main[data-action=pick] { width: 100%; }
 .main:active { filter: brightness(1.15); } .main:disabled { opacity: .45; } .plain { background: var(--card); color: var(--ink); border: 1.5px solid var(--line); } .danger { background: var(--danger-soft); color: var(--danger); }

@@ -16,12 +16,14 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.LocaleList;
+import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.util.Log;
 import android.view.HapticFeedbackConstants;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.MimeTypeMap;
 import android.webkit.RenderProcessGoneDetail;
@@ -50,12 +52,18 @@ import org.libreoffice.androidlib.LOActivity;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -68,7 +76,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * The home of MoDocs on the phone. The screens are the pages in assets/phone; this class gives them
- * the phone's files. Pages are served from inside the application and nothing is sent to a network.
+ * the phone's files. Pages are served from inside the application. Nothing leaves the phone, except to the one
+ * device on the same Wi-Fi that the person lets into a Mo Drop room.
  */
 public class HomeActivity extends AppCompatActivity {
     private static final String TAG = "MoDocs", HOST = "appassets.androidplatform.net", START = "https://" + HOST + "/assets/phone/index.html";
@@ -88,6 +97,7 @@ public class HomeActivity extends AppCompatActivity {
     private File converted;
     private Uri photo;
     private CountDownLatch storage;
+    private volatile DropRoom room;
 
     private static class Saving { Uri uri; File file; OutputStream stream; String name; }
 
@@ -171,6 +181,7 @@ public class HomeActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        leaveRoom();
         work.shutdown();
         web.destroy();
         super.onDestroy();
@@ -226,6 +237,13 @@ public class HomeActivity extends AppCompatActivity {
                 case "recent": return recent();
                 case "forget": keep(args.getString("uri"), null); return true;
                 case "given": { JSONArray files = new JSONArray(); for (Uri uri : new ArrayList<>(given)) files.put(describe(uri)); given.clear(); return files; }
+                case "addresses": return addresses();
+                case "roomStart": return startRoom(args.getString("host"), args.getString("pem"));
+                case "room": return room == null || room.closed() ? new JSONObject().put("closed", true) : room.status();
+                case "roomOffer": offer(Uri.parse(args.getString("uri"))); return true;
+                case "roomAllow": room.allow(args.getString("id"), args.getBoolean("yes")); return true;
+                case "roomWithdraw": room.withdraw(args.getString("id")); return true;
+                case "roomStop": leaveRoom(); return true;
                 case "look": look(args.getBoolean("dark"), args.getString("lang"), args.getString("back")); return true;
                 default: throw new IllegalArgumentException(action);
             }
@@ -472,6 +490,82 @@ public class HomeActivity extends AppCompatActivity {
         JSONObject file = finish(saving);
         open(saving.uri);
         return file;
+    }
+
+    // Mo Drop: a private room on this phone for one browser on the same Wi-Fi --------------
+
+    /** Private addresses of Wi-Fi, this phone's own hotspot and cables. The mobile network's address is never offered. */
+    private JSONArray addresses() throws IOException {
+        List<String> found = new ArrayList<>();
+        for (NetworkInterface way : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+            if (!way.isUp() || way.isLoopback() || way.getName().matches("(rmnet|ccmni|pdp|ppp|tun|dummy|v4-|clat).*")) continue;
+            for (InetAddress address : Collections.list(way.getInetAddresses())) if (address instanceof Inet4Address && address.isSiteLocalAddress()) found.add(way.getName().startsWith("wlan") ? 0 : found.size(), address.getHostAddress());
+        }
+        return new JSONArray(found);
+    }
+
+    private JSONObject startRoom(String host, String pem) throws Exception {
+        leaveRoom();
+        boolean own = false;
+        JSONArray known = addresses();
+        for (int i = 0; i < known.length(); i++) own |= known.getString(i).equals(host);
+        if (!own) throw new IOException("Not an address of this phone");
+        room = new DropRoom(host, pem, new File(getCacheDir(), "room-" + System.nanoTime()), new DropRoom.Phone() {
+            @Override
+            public InputStream page(String name) throws IOException { return getAssets().open("phone/drop/" + name); }
+
+            @Override
+            public JSONObject keep(File file, String name, String sha256) throws Exception {
+                Saving saving = place(Environment.DIRECTORY_DOWNLOADS, "Mo Drop", name);
+                MessageDigest hash = MessageDigest.getInstance("SHA-256");
+                try (InputStream in = new FileInputStream(file)) {
+                    byte[] part = new byte[262144];
+                    for (int n; (n = in.read(part)) > 0; ) { saving.stream.write(part, 0, n); hash.update(part, 0, n); }
+                }
+                StringBuilder found = new StringBuilder();
+                for (byte b : hash.digest()) found.append(String.format(Locale.ROOT, "%02x", b));
+                if (!found.toString().equals(sha256)) {
+                    saving.stream.close();
+                    if (saving.file != null) saving.file.delete(); else getContentResolver().delete(saving.uri, null, null);
+                    throw new IOException("The file changed while it was being kept");
+                }
+                return finish(saving).put("size", file.length());
+            }
+        });
+        // A phone that sleeps also drops its connections.
+        runOnUiThread(() -> getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+        return room.status();
+    }
+
+    private void offer(Uri uri) throws Exception {
+        final ContentResolver files = getContentResolver();
+        room.offer(describe(uri).getString("name"), new DropRoom.Source() {
+            @Override
+            public InputStream open() throws IOException {
+                InputStream stream = files.openInputStream(uri);
+                if (stream == null) throw new IOException("The file is gone");
+                return stream;
+            }
+
+            @Override
+            public String stamp() throws IOException {
+                try (Cursor row = files.query(uri, null, null, null, null)) {
+                    if (row == null || !row.moveToFirst()) throw new IOException("The file is gone");
+                    StringBuilder stamp = new StringBuilder();
+                    for (String name : new String[]{OpenableColumns.SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED, MediaStore.MediaColumns.DATE_MODIFIED}) { int column = row.getColumnIndex(name); if (column >= 0) stamp.append(row.getString(column)).append('/'); }
+                    return stamp.toString();
+                }
+            }
+        });
+    }
+
+    private void leaveRoom() {
+        final DropRoom old = room;
+        room = null;
+        if (old == null) return;
+        // Saying goodbye to a guest uses the network, which Android does not allow on the screen's thread.
+        new Thread(old::close).start();
+        runOnUiThread(() -> getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
     }
 
     // Recent files --------------------------------------------------------------
