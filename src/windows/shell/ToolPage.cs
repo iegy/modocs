@@ -68,7 +68,6 @@ internal abstract class ToolPage : Panel
         RightToLeft = host.Arabic ? RightToLeft.Yes : RightToLeft.No;
         BackColor = body.BackColor = host.Canvas; ForeColor = host.Ink;
         footer.BackColor = host.Card;
-        status.TextAlign = host.Arabic ? ContentAlignment.MiddleRight : ContentAlignment.MiddleLeft;
         bar.RightToLeftLayout = host.Arabic;
         footer.Controls.Clear();
         if (stop != null) stop.Dispose();
@@ -139,7 +138,7 @@ internal abstract class ToolPage : Panel
 
     protected Label Text(string text, float size = 0, bool bold = false, Color? color = null) {
         var label = new WrapLabel { Text = text, Dock = DockStyle.Top, Margin = new Padding(3, 3, 3, 3), UseMnemonic = false,
-            ForeColor = color ?? host.Ink, TextAlign = host.Arabic ? ContentAlignment.MiddleRight : ContentAlignment.MiddleLeft };
+            ForeColor = color ?? host.Ink, TextAlign = ContentAlignment.MiddleLeft }; // Windows mirrors this for Arabic.
         if (size > 0 || bold) label.Font = new Font("Segoe UI", size > 0 ? size : 10, bold ? FontStyle.Bold : FontStyle.Regular);
         return label;
     }

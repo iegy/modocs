@@ -54,7 +54,7 @@ def picture(path, dpi):
 def poppler(path, *more):
     if not installed("pdftotext"):  # Windows runners: PDFium instead of an independent reader.
         with pypdfium2.PdfDocument(str(path)) as document:
-            return "\f".join(page.get_textpage().get_text_range() for page in document)
+            return "".join(page.get_textpage().get_text_range() + "\f" for page in document)
     return subprocess.run(["pdftotext", *more, str(path), "-"], capture_output=True, check=True).stdout.decode()
 
 
@@ -265,7 +265,8 @@ class PdfEditing(ToolCase):
         self.assertEqual([(f["name"], f["kind"]) for f in fields], [("name", "text"), ("agree", "check")])
         path = self.edit(path, "fill", values={"0": "محمد حسين", "1": "Yes"})["path"]
         self.assertEqual([f["value"] for f in self.api("pdf.fields", path=path)["items"]], ["محمد حسين", "Yes"])
-        self.assertIn("محمد حسين", plain(poppler(path)))
+        if installed("pdftotext"):  # PDFium's page text leaves form fields out.
+            self.assertIn("محمد حسين", plain(poppler(path)))
 
 
 class Protection(ToolCase):

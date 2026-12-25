@@ -152,7 +152,7 @@ internal sealed class ToolboxPage : ToolPage
 
     // ----- step two: files, options, one button -----
     void BuildTool(TableLayoutPanel page) {
-        page.Controls.Add(Row(Button(T("‹ All tools", "› كل الأدوات"), delegate { tool = null; results = null; Say("", false); body.AutoScrollPosition = Point.Empty; Rebuild(); }, "back")));
+        page.Controls.Add(Row(Button(T("All tools", "كل الأدوات"), delegate { tool = null; results = null; Say("", false); body.AutoScrollPosition = Point.Empty; Rebuild(); }, "back")));
         page.Controls.Add(Text(tool.Label(host.Arabic), 19, true));
         page.Controls.Add(Text(tool.Label(host.Arabic, "hint_")));
         if (results != null) { BuildResults(page); return; }

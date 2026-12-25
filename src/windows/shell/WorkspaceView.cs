@@ -124,7 +124,7 @@ internal sealed partial class Shell
     void RefreshRibbonGroups(DocumentTab tab)
     {
         editingGroup.Available=(WriterDocument(tab) || CalcDocument(tab)) && !homeSelected;
-        outputGroup.Available=utilityGroup.Available=tab!=null && !homeSelected;
+        outputGroup.Available=utilityGroup.Available=tab!=null && tab.Page==null && !homeSelected;
     }
 
     void ToggleFullScreen()

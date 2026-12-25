@@ -372,7 +372,7 @@ internal sealed partial class Shell
         section.Text=showHome ? L("Workspace") : tab == null ? "" : tab.Page!=null ? L("Mo Tools") : tab.Extension.Substring(1).ToUpperInvariant();
         section.ForeColor=AccentInk(Card);
         tools.AccessibleName=L("Contextual ribbon");
-        foreach (string id in new[]{"save","saveAs","copy","print","preview","export"}) buttons[id].Visible=!showHome;
+        foreach (string id in new[]{"save","saveAs","copy","print","preview","export"}) buttons[id].Visible=!showHome && (tab==null || tab.Page==null);
         RefreshWriterTools(tab,showHome);
         RefreshRibbonGroups(tab);
         RefreshTools(tab,showHome);
@@ -449,6 +449,14 @@ internal sealed partial class Shell
             back.Click+=async delegate { homeSelected=false; RefreshUI(); await FocusTab(Current); };
             quick.Controls.Add(back);
         }
+
+        // An automatic height is measured before the final width is known and leaves empty rows.
+        quick.AutoSize=false;
+        quick.Height=(int)Math.Round(48*DeviceDpi/96f);
+        quick.SizeChanged+=delegate {
+            int height=quick.GetPreferredSize(new Size(quick.Width,0)).Height;
+            if(height>0 && height!=quick.Height) quick.Height=height;
+        };
 
         AddHeading(stack,L("Editors"),13);
         var editors=AddCardRow(stack);
@@ -749,8 +757,7 @@ internal sealed partial class Shell
             var layout=new TableLayoutPanel { Dock=DockStyle.Fill,Padding=new Padding(16),ColumnCount=1,RowCount=2 };
             layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            var text=new Label { Text=L(question),Dock=DockStyle.Fill,TextAlign=arabic ?
-                ContentAlignment.MiddleRight : ContentAlignment.MiddleLeft };
+            var text=new Label { Text=L(question),Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft };
             layout.Controls.Add(text,0,0);
             var actions=new FlowLayoutPanel { AutoSize=true,Dock=DockStyle.Fill,WrapContents=false };
             if(primary!=null) actions.Controls.Add(PromptButton("confirm",L(primary),DialogResult.Yes));

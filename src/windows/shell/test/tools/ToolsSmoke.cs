@@ -71,13 +71,13 @@ static class ToolsSmoke
     }
     static string Status(ToolPage page) { return String.Join(" | ", page.Controls.Cast<Control>().SelectMany(c => c.Controls.Cast<Control>()).OfType<Label>().Select(l => l.Text)); }
 
-    static async Task CheckPrintedPages(string first, string second) {
+    static async Task CheckPrintedPages(string first, string second, string third) {
         Func<string, string> parse = text => { var pages = PageChoice.Parse(text, 9); return pages == null ? "refused" : String.Join(" ", pages); };
         Require(parse("3-7") == "2 3 4 5 6" && parse("2,5-7") == "1 4 5 6" && parse("٢، ٥-٧") == "1 4 5 6" && parse("4") == "3", "page ranges");
         Require(new[] { "", "0", "10", "7-3", "2-", "x", "1,,2" }.All(t => parse(t) == "refused"), "wrong page ranges are refused");
         const string printer = "Microsoft Print to PDF";
         if (!System.Drawing.Printing.PrinterSettings.InstalledPrinters.Cast<string>().Contains(printer)) { Console.WriteLine("note  no PDF printer on this machine"); return; }
-        string source = await Tool("pdf.merge", null, first, second, first), target = Path.Combine(work, "printed.pdf");
+        string source = await Tool("pdf.merge", null, first, second, third), target = Path.Combine(work, "printed.pdf");
         await Task.Run(delegate {
             using (var document = new PdfPrintDocument(source, "MoDocs pages")) {
                 Require(document.PageCount >= 3, "merged document has pages to choose from");
@@ -122,7 +122,7 @@ static class ToolsSmoke
         string picture = Directory.GetFiles(pictures)[0];
         Require(File.Exists(await Tool("scan.searchable", null, picture)), "OCR made a searchable PDF");
 
-        await CheckPrintedPages(made, pdf);
+        await CheckPrintedPages(made, pdf, Path.Combine(fixtures, "pdf", "bilingual.pdf"));
         var edit = await Page("pdfedit", pdf);
         await Task.Delay(500); await Settle(edit); Shot("pdfedit-ar");
         await Press(edit, "pdf.rectangle");
