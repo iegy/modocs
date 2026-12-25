@@ -1,0 +1,61 @@
+name: Calc template diagnosis
+on:
+  push:
+    branches: ['diag/calc-template']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  open:
+    name: ${{ matrix.settings }}
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        settings: [all, none, infobar, locale]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: application
+          run-id: 51802902151
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}
+      - run: 7z x -bso0 "-o$env:RUNNER_TEMP" "$env:RUNNER_TEMP/app.zip"
+      - name: Open the template again and again
+        run: |
+          $app = "$env:RUNNER_TEMP/MoDocs"
+          $source = Get-Content src/windows/shell/office_profile.py -Raw
+          switch ('${{ matrix.settings }}') {
+            'none' { $source = $source.Replace("def write_settings(", "SETTINGS = ()`n`n`ndef write_settings(") }
+            'infobar' { $source = $source.Replace("def write_settings(", "SETTINGS = SETTINGS[:4]`n`n`ndef write_settings(") }
+            'locale' { $source = $source.Replace("def write_settings(", "SETTINGS = SETTINGS[4:]`n`n`ndef write_settings(") }
+          }
+          Set-Content "$env:RUNNER_TEMP/office_profile.py" $source -NoNewline
+          $python = (Get-ChildItem "$app/runtime/program" -Directory -Filter 'python-core-*')[0].FullName
+          $env:PYTHONHOME = $python
+          $target = Join-Path $app 'controller/office_profile.pyc'
+          Test-Path $target
+          & "$python/bin/python.exe" -B -s -c 'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[2], dfile="office_profile.py", doraise=True)' "$env:RUNNER_TEMP/office_profile.py" $target
+          Remove-Item Env:PYTHONHOME
+          $list = Join-Path $app 'controller.sha256'
+          $hash = (Get-FileHash $target).Hash.ToLowerInvariant()
+          (Get-Content $list) | ForEach-Object { if ($_.EndsWith('office_profile.pyc')) { $hash + $_.Substring(64) } else { $_ } } | Set-Content $list
+          Select-String 'office_profile' $list
+          foreach ($n in 1..6) {
+            $folder = "$env:RUNNER_TEMP/evidence/$n"; $clock = [Diagnostics.Stopwatch]::StartNew(); $result = 'PASS'
+            try { ./src/windows/shell/test/workspace/run.ps1 -App $app -Evidence $folder -SheetsOnly *> "$env:RUNNER_TEMP/out.txt" } catch { $result = "FAIL $_" }
+            $why = Select-String -Path "$folder/sheets-error.log" -Pattern 'Exception:' -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Line
+            $native = Get-Content "$folder/native-error.log" -ErrorAction SilentlyContinue
+            Write-Output "RESULT ${{ matrix.settings }} $n $result $([int]$clock.Elapsed.TotalSeconds)s $why $native"
+          }
+          exit 0
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: calc-${{ matrix.settings }}
+          path: ${{ runner.temp }}/evidence
+          retention-days: 7
