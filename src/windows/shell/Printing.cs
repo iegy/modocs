@@ -35,11 +35,14 @@ internal sealed partial class Shell
 
     static int PrintSnapshot(PdfPrintDocument document,IWin32Window owner) {
         if(!document.PrinterSettings.IsValid) return 3;
-        using(var dialog=new PrintDialog {Document=document,UseEXDialog=true}) {
-            if(dialog.ShowDialog(owner)!=DialogResult.OK) return 2;
-            document.Print();
-            return 0;
-        }
+        bool rtl=WorkspaceSettings.Read("Language","en")=="ar";
+        bool dim=WorkspaceTheme.IsDark(WorkspaceTheme.NormalizeMode(WorkspaceSettings.Read("Theme","auto")));
+        var palette=WorkspaceTheme.Find(WorkspaceSettings.Read("ThemePalette","ocean"));
+        bool plain=SystemInformation.HighContrast;
+        if(!PrintSetup.Ask(document,owner,key=>WorkspaceText.Get(key,rtl),rtl,plain ? SystemColors.Window : palette.Canvas(dim),
+            plain ? SystemColors.Window : palette.Card(dim),plain ? SystemColors.WindowText : palette.Ink(dim))) return 2;
+        document.Print();
+        return 0;
     }
 
     static void ShowPrintPreview(PdfPrintDocument document) {

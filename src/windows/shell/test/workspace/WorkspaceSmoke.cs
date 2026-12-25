@@ -1769,12 +1769,12 @@ internal static class WorkspaceSmoke
                 var printing = shell.PrintTab(tab,false);
                 IntPtr dialog = IntPtr.Zero;
                 await Wait(() => {
-                    dialog = VisibleHelperWindow(tab.PrintProcess,"#32770");
+                    dialog = VisibleHelperWindow(tab.PrintProcess,null);
                     return dialog != IntPtr.Zero || printing.IsCompleted;
                 }, "Native print dialog opened for XLSX", 45000);
                 Require(dialog != IntPtr.Zero, "Print helper exited before displaying its dialog: " + shell.LastError);
                 Require(!tab.Busy, "The dialog released the editing tab");
-                Require(PostMessage(dialog, 0x0111, new IntPtr(2), IntPtr.Zero), "Cancel native print dialog");
+                Require(PostMessage(dialog, 0x0010, IntPtr.Zero, IntPtr.Zero), "Close the print window");
                 await Wait(() => printing.IsCompleted, "Print dialog responded to Cancel", 10000);
                 await printing;
                 Require(shell.DiagnosticReport.Contains("print cancelled"), "Print cancellation recorded");

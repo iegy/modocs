@@ -71,6 +71,28 @@ static class ToolsSmoke
     }
     static string Status(ToolPage page) { return String.Join(" | ", page.Controls.Cast<Control>().SelectMany(c => c.Controls.Cast<Control>()).OfType<Label>().Select(l => l.Text)); }
 
+    static async Task CheckPrintedPages(string first, string second) {
+        Func<string, string> parse = text => { var pages = PageChoice.Parse(text, 9); return pages == null ? "refused" : String.Join(" ", pages); };
+        Require(parse("3-7") == "2 3 4 5 6" && parse("2,5-7") == "1 4 5 6" && parse("٢، ٥-٧") == "1 4 5 6" && parse("4") == "3", "page ranges");
+        Require(new[] { "", "0", "10", "7-3", "2-", "x", "1,,2" }.All(t => parse(t) == "refused"), "wrong page ranges are refused");
+        const string printer = "Microsoft Print to PDF";
+        if (!System.Drawing.Printing.PrinterSettings.InstalledPrinters.Cast<string>().Contains(printer)) { Console.WriteLine("note  no PDF printer on this machine"); return; }
+        string source = await Tool("pdf.merge", null, first, second, first), target = Path.Combine(work, "printed.pdf");
+        await Task.Run(delegate {
+            using (var document = new PdfPrintDocument(source, "MoDocs pages")) {
+                Require(document.PageCount >= 3, "merged document has pages to choose from");
+                document.PrinterSettings.PrinterName = printer; document.PrinterSettings.PrintToFile = true; document.PrinterSettings.PrintFileName = target;
+                document.PrintController = new System.Drawing.Printing.StandardPrintController();
+                document.Selection = PageChoice.Parse("1,3", document.PageCount);
+                document.Print();
+            }
+        });
+        for (int i = 0; i < 100 && !(File.Exists(target) && new FileInfo(target).Length > 500); i++) await Task.Delay(100);
+        await Task.Delay(1000);
+        var client = ((IToolHost)shell).Tools;
+        Require((await client.Api("pdf.look", new { path = target, page = 0, scale = 0.2 })).Number("pages") == 2, "exactly the two chosen pages were printed");
+    }
+
     static async Task Run(string fixtures) {
         string pdf = Path.Combine(work, "report one.pdf"), word = Path.Combine(work, "عقد.docx"), tmo = Path.Combine(work, "تقرير.tmo");
         File.Copy(Directory.GetFiles(Path.Combine(fixtures, "windows-engine"), "*.docx")[0], word);
@@ -100,6 +122,7 @@ static class ToolsSmoke
         string picture = Directory.GetFiles(pictures)[0];
         Require(File.Exists(await Tool("scan.searchable", null, picture)), "OCR made a searchable PDF");
 
+        await CheckPrintedPages(made, pdf);
         var edit = await Page("pdfedit", pdf);
         await Task.Delay(500); await Settle(edit); Shot("pdfedit-ar");
         await Press(edit, "pdf.rectangle");

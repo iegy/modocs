@@ -56,7 +56,7 @@ if (!$Python) {
     $env:PATH = "$program;$env:PATH"; $env:PYTHONHOME = $core[0].FullName
 }
 try {
-    & $Python -s -m compileall -q --invalidation-mode unchecked-hash $box
+    & $Python -s -m compileall -q -x olefile2 --invalidation-mode unchecked-hash $box
     foreach ($file in Get-ChildItem $box -File -Filter '*.py' | Where-Object { Test-Path "$Repo/src/tools/$($_.Name)" }) {
         & $Python -B -s -c 'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[1]+"c", dfile=sys.argv[2], doraise=True, invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH)' $file.FullName $file.Name
         Remove-Item -LiteralPath $file.FullName
