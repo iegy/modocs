@@ -53,13 +53,14 @@ async function all() {
 }
 
 function settings() {
+  const made = el('bdi'); host.version().then(v => { made.textContent = v; }).catch(() => { });
   const pick = (key, now, options) => el('div.chips', {}, options.map(([v, l]) => el('button', { 'aria-pressed': String(v === now), onclick: () => { keep(key, v); dress(); bar(); settings(); } }, l)));
   show([el('header.head', {}, el('h1', {}, t('الإعدادات', 'Settings'))),
     el('div.field', {}, el('span.label', {}, 'اللغة · Language'), pick('lang', lang(), [['ar', 'العربية'], ['en', 'English']])),
     el('div.field', {}, el('span.label', {}, t('الإضاءة', 'Brightness')), pick('dark', kept('dark') ?? 'auto', [['auto', t('حسب الموبايل', 'Like the phone')], ['off', t('فاتح', 'Light')], ['on', t('داكن', 'Dark')]])),
     el('div.field', {}, el('span.label', {}, t('اللون', 'Colour')), pick('palette', kept('palette') ?? 'ocean', [['ocean', t('محيط', 'Ocean')], ['violet', t('بنفسجي', 'Violet')], ['amber', t('كهرمان', 'Amber')], ['graphite', t('رمادي', 'Graphite')]])),
     el('div.report', {}, t('كل شيء يعمل على موبايلك بدون إنترنت. ملفاتك لا تُرسل إلى أي مكان، إلا للجهاز اللي تسمح له بنفسك في Mo Drop.', 'Everything runs on your phone without the internet. Your files are not sent anywhere, except to a device you allow yourself in Mo Drop.')),
-    el('p.hint', { style: 'text-align:center' }, 'MoDocs · ', el('a', { href: 'https://iegy.net', target: '_blank', rel: 'noopener', style: 'color:inherit' }, 'Mohammed Hussein | iegy.net'))]);
+    el('p.hint', { style: 'text-align:center' }, 'MoDocs ', made, ' · ', el('a', { href: 'https://iegy.net', target: '_blank', rel: 'noopener', style: 'color:inherit' }, 'Mohammed Hussein | iegy.net'))]);
 }
 
 function bar() {

@@ -254,6 +254,7 @@ public class HomeActivity extends AppCompatActivity {
                 case "convert": convert(id, Uri.parse(args.getString("uri")), args.getString("format"), args.getString("name")); return this;
                 case "share": share(args.getJSONArray("uris")); return true;
                 case "create": return create(args.getString("kind"), args.getString("name"));
+                case "version": return JSONObject.quote(BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")");
                 case "recent": return recent();
                 case "forget": keep(args.getString("uri"), null); return true;
                 case "given": { JSONArray files = new JSONArray(); for (Uri uri : new ArrayList<>(given)) files.put(describe(uri)); given.clear(); return files; }

@@ -53,6 +53,7 @@ export const host = {
   convert: async (uri, format, name) => incoming(await ask('convert', { uri, format, name })),
   share: uris => native ? ask('share', { uris }) : Promise.reject(new Error('browser')),
   create: (kind, name) => native ? ask('create', { kind, name }) : Promise.reject(new Error('browser')),
+  version: async () => native ? ask('version') : '',
   recent: async () => native ? (await ask('recent')).map(incoming) : [],
   forget: uri => native ? ask('forget', { uri }) : Promise.resolve(),
   given: async () => native ? (await ask('given')).map(incoming) : [],
