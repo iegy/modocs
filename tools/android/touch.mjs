@@ -27,16 +27,16 @@ const tap = async (x, y, hold = 40) => { await touch('touchStart', x, y); await 
 const shot = name => writeFileSync(`${evidence}/${kind}-${name}.png`, execFileSync(adb, ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }));
 await call('Runtime.enable');
 
-const state = () => js(`JSON.stringify({ permission: app.map._permission, mobile: window.mode.isMobile(), tablet: window.mode.isTablet(), desktop: window.mode.isDesktop(), touch: window.touch.currentlyUsingTouchscreen(), size: [innerWidth, innerHeight],
+const state = () => js(`JSON.stringify({ permission: app.map._permission, small: window.mode.isSmallScreenDevice(), tablet: window.mode.isTablet(), desktop: window.mode.isDesktop(), touch: window.touch.currentlyUsingTouchscreen(), size: [innerWidth, innerHeight],
   cursor: app.file.textCursor.visible, selection: typeof TextSelections === 'undefined' ? null : TextSelections.isActive(), canvas: (r => [r.x, r.y, r.width, r.height])(document.getElementById('document-canvas').getBoundingClientRect()) })`);
 const clear = async () => { await js(`app.map._docLayer._postKeyboardEvent('input', 0, 1027); app.map._docLayer._postKeyboardEvent('up', 0, 1027)`); await wait(700); };
 let loaded = false;
 for (let n = 0; n < 60 && !loaded; n++) { loaded = await js(`!!(window.app && app.map && app.map._docLoaded && app.activeDocument)`) === true; if (!loaded) await wait(1000); }
-await wait(3000); shot('open'); say(loaded, 'the document appears');
+await wait(12000); shot('open'); say(loaded, 'the document appears');
 if (!loaded) { console.log('page', await js(`JSON.stringify({ ua: navigator.userAgent, body: document.body?.innerText?.slice(0, 200) })`), errors.slice(0, 5)); process.exit(1); }
 console.log('state', await state());
 const edit = await js(`(e => { if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? [r.x + r.width / 2, r.y + r.height / 2] : null; })(document.getElementById('mobile-edit-button'))`);
-if (Array.isArray(edit)) { console.log('pencil at', edit); await tap(...edit); await wait(3000); shot('editing'); }
+if (Array.isArray(edit)) { console.log('pencil at', edit); await tap(...edit); for (let n = 0; n < 30 && await js(`app.map._permission`) !== 'edit'; n++) await wait(1000); await wait(4000); shot('editing'); }
 console.log('state', await state());
 if (kind !== 'docx') { ws.close(); process.exit(failed ? 1 : 0); }
 
