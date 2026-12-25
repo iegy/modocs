@@ -1,4 +1,29 @@
-# Current handoff — Windows First (2026-12-05)
+# Current handoff — tools and preview (2026-12-25)
+
+The owner asked on 25 December to review all work, fix what needs fixing, merge his [TMO project](https://github.com/iegy/tmo), keep the program easy to use and continue to the end. R10 is merged. R11 to R16 are on `feature/r11-r16-tools` in one pull request to develop.
+
+## What is on the branch
+
+- `src/tools/`: a tool service with 42 declared tools and the calls behind the editor, vault, versions, automation and Mo Drop pages. One declaration gives the card, options, batch and automation behaviour, and manual entry. It runs on the bundled Python in its own `toolbox/` folder with its own digest list, so Office start-up does not pay for it.
+- `ToolPage.cs` and the `*Page.cs` files: tool pages as workspace tabs. `ToolboxPage` shows only the tools that accept the chosen files.
+- `TmoStudio.cs`: TMO Studio in WebView2. It gives the pages the same host functions as the TMO desktop app and refuses every network address. WebView2 is optional; reading and converting TMO files does not use it.
+- PRINT-01: `PrintSetup.cs` replaces the native dialog that offered only All pages. It accepts one page, ranges and disjoint ranges in Arabic or English digits. The native printer options stay one click away. Physical printing is still open.
+- After a slide show the shell restores its own window and editor focus.
+
+## How to check it
+
+`windows-tools.yml` runs the tool tests on Windows and drives every tool page of the packaged application with real files. [The first complete pass](https://github.com/iegy/modocs/actions/runs/51726942270) covers the state before the preview packaging changes; use the newest run for current results. `windows-shell.yml` is the full Office regression suite.
+
+Windows findings that were fixed on the way: Git for Windows carries an xpdf `pdftotext` that drops Arabic, `csc` needs backslashes, and WinForms mirrors label alignment in Arabic where Mono does not.
+
+## Next
+
+1. Pass the full `windows-shell.yml` suite on the pull request.
+2. Owner: try the preview on Windows 10 or 11, print chosen pages on a real printer, and pair a phone with Mo Drop.
+3. Remaining work: scanner device input, a text editor page, an EPUB reader page, an archive browser page, saving from TMO Studio in the native test, and R17 performance.
+4. The website is in `website/` and mirrored to `gh-pages`. GitHub Pages still serves the old README from main until the owner selects `gh-pages` under Settings, Pages.
+
+# Earlier handoff — Windows First (2026-12-05)
 
 ## Active R10 · Mo Slides
 

@@ -161,7 +161,9 @@ static class ToolsSmoke
         string older = Path.Combine(work, "a.txt"), newer = Path.Combine(work, "b.txt");
         File.WriteAllText(older, "السعر ألف جنيه\nالتسليم يوم الأحد\n"); File.WriteAllText(newer, "السعر ألفا جنيه\nالتسليم يوم الأحد القادم\n");
         var compare = await Page("compare", older, newer);
-        await Press(compare, "compareRun"); Require(Find(compare, "compareText") != null, "differences shown"); Shot("compare"); await Close();
+        await Press(compare, "compareRun"); var shown = Get<RichTextBox>(compare, "compareText");
+        shown.Select(shown.Text.IndexOf("ألفا"), 4);
+        Require(shown.SelectionColor != shown.ForeColor && shown.SelectionFont.Underline, "added words are marked"); shown.Select(0, 0); Shot("compare"); await Close();
 
         var auto = await Page("automation", word);
         await Press(auto, "ready.contract"); await Press(auto, "autoRun"); Shot("automation");

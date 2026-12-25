@@ -1,4 +1,5 @@
-param([Parameter(Mandatory)][string]$Work)
+# -Release spends more time on smaller downloads.
+param([Parameter(Mandatory)][string]$Work, [switch]$Release)
 $ErrorActionPreference = 'Stop'
 $Work = [IO.Path]::GetFullPath($Work)
 $PSNativeCommandUseErrorActionPreference = $true
@@ -6,9 +7,10 @@ $app = Join-Path $Work 'MoDocs'
 $out = Join-Path $Work 'packages'
 $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
 if (!(Test-Path $compiler)) { $compiler = (Get-Command ISCC.exe -ErrorAction Stop).Source }
-& $compiler /Qp "/DAppDir=$app" "/O$out" "$PSScriptRoot\installer.iss"
+$options = @(if ($Release) { "/DRelease" })
+& $compiler /Qp @options "/DAppDir=$app" "/O$out" "$PSScriptRoot\installer.iss"
 Push-Location $Work
-try { 7z a -tzip -mx=1 "$out\MoDocs-portable-x64.zip" MoDocs -bso0 -bsp0 }
+try { 7z a -tzip "-mx=$($Release ? 7 : 1)" "$out\MoDocs-portable-x64.zip" MoDocs -bso0 -bsp0 }
 finally { Pop-Location }
 Get-ChildItem $out -File | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLower())  $($_.Name)" } |
     Set-Content -Encoding ascii "$Work\SHA256SUMS"

@@ -1,22 +1,25 @@
-# Project status (updated 2026-12-01)
+# Project status — 25 December 2026
 
-Legend: ✅ verified · 🟡 written, unverified · ❌ not started
+Development branch: `develop`. Work under review: `feature/r11-r16-tools`.
+Preview: `0.8.0-beta.1`, for testing only.
 
-| Area | State | Evidence / note |
+| Area | State | Evidence |
 | --- | --- | --- |
-| Repository, MPL-2.0 license, README, SECURITY | ✅ | committed |
-| Brand assets (owner-supplied SVG/ICO) + derived Android/Store/web assets | ✅ | `brand/`, `tools/gen_brand_assets.sh` |
-| Store identity config + validator | ✅ | `packaging/store-identity.json`; validator derives PFN `g4tsa1896qc42` = expected (see tests) |
-| Engine ADR | 🟡 | research only, PoC pending (docs/adr/0001) |
-| CI tests workflow | ✅ | run 46542298394 on commit 1c19499: 6 tests OK, brand assets regenerate OK (branch `ci-results`) |
-| Android engine **configure** (arm64, NDK 29, pinned online@d99c9eb) on free runner | ✅ | run 46542730031: configure succeeded, 92 GB disk free after. **Full `make` not yet run** |
-| Android engine full build | ❌ | 3 attempts failed identically at ~12 min (missing host tools `concat-deps`/`unoidl-write`); see docs/TEST-RESULTS.md |
-| Windows MSIX packaging pipeline (probe app, registered identity) | ✅ | run 46559994857: pack, identity check, test-sign, install, PFN check, launch, per-user data, uninstall. Probe only; WACK not yet run |
-| Pages workflow | 🟡 | written; not yet run, Pages must be enabled by owner |
-| Website | 🟡 | static bilingual page in `website/`; Pages must be enabled by owner |
-| Android feasibility build (Collabora engine) | ❌ | needs NDK 27+, Linux; cannot run in the 2-core authoring sandbox |
-| Windows feasibility build / MSIX | ❌ | |
-| DOCX/XLSX/PPTX/PDF round-trip PoCs | ❌ | |
-| Everything else in the brief (PDF tools, OCR, vault, transfer, installer, MSIX, release) | ❌ | |
+| Word, spreadsheet and presentation editing | Works on Windows Server 2025 in CI, native Windows 10/11 check open | R08–R10 in [TASKS.json](relay/TASKS.json) and [evidence](relay/evidence/) |
+| Printing chosen pages | Works in CI with Microsoft Print to PDF. A physical printer has not been tried. | `ToolsSmoke.cs`, `PageChoice` |
+| 42 tools: PDF, conversion, pictures, OCR, archives, protection, rescue | 58 end-to-end tests on Linux and Windows. Nine tools are also driven through the packaged interface. | `tests/test_tools.py`, [Windows run](https://github.com/iegy/modocs/actions/runs/51726942270) |
+| PDF editor | Drawing, undo, redo, save in place and backup driven natively. The other editing tools are tested below the interface only. | same run |
+| Mo Vault, Time Machine, Smart Compare, Automation | Driven natively with real files | same run |
+| Mo Drop — Powered by Jisr | Room opens natively. Transfer, resume, pairing and refusal tested with a TLS client. No real phone yet. | same run, `Drop` tests |
+| TMO documents and TMO Studio | View, convert, lock and Studio start driven natively. Saving from Studio has not been driven. | same run |
+| Manual | Bilingual, searchable, generated from the tools' declarations, opens with F1 | `website/help.html` |
+| Setup and Portable | Built in CI, not code-signed | `preview-release.yml` |
 
-No installable package exists. No Store availability or certification is claimed.
+## Not done
+
+- Acceptance on real Windows 10 and 11 workstations (R23), and with a physical printer and phone.
+- Reading from a scanner device. Pictures and PDFs of scans work.
+- Editing text in rotated PDF pages, and moving text to a new line.
+- Long-run performance and memory comparison for the tool pages (R17).
+- Code signing. No certificate exists.
+- Android and Microsoft Store. The owner deferred both until the Windows version is accepted. The recorded Android engine failure came from build-tool paths pointing at the target folder instead of the host folder.

@@ -109,6 +109,27 @@ def regular_file(value, extensions=None, limit=MAX_INPUT):
     return path
 
 
+def web_mark(path):
+    """The Windows note that a file came from another computer, or None."""
+    if os.name != "nt":
+        return None
+    try:
+        with open(f"{path}:Zone.Identifier", "rb") as stream:
+            return stream.read(65536)
+    except OSError:
+        return None
+
+
+def mark_web(path, note=b"[ZoneTransfer]\r\nZoneId=3\r\n"):
+    """Keep Windows' own warnings for programs that came from elsewhere."""
+    if os.name == "nt" and note:
+        try:
+            with open(f"{path}:Zone.Identifier", "wb") as stream:
+                stream.write(note)
+        except OSError:
+            pass  # FAT and network folders have no such note.
+
+
 RESERVED = re.compile(r"^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$", re.I)
 
 

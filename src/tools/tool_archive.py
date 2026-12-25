@@ -11,7 +11,7 @@ import subprocess
 import time
 import uuid
 
-from toolkit import RESERVED, Staged, ToolError, api, move_new, op, param, regular_file, safe_name, unused
+from toolkit import mark_web, web_mark, RESERVED, Staged, ToolError, api, move_new, op, param, regular_file, safe_name, unused
 
 folder = None  # set by the service to the bundled 7-Zip directory
 ARCHIVES = (".zip", ".7z", ".tar", ".gz", ".tgz", ".rar", ".xz", ".bz2", ".cab", ".iso")
@@ -110,12 +110,14 @@ def unpack(job, source, target, password=None, names=None):
         inner = [f"-i@{listing}"]
     seven(job, ["x", "-snl-", f"-o{target}", *inner, "--", str(source)], password)
     (Path(target) / ".names").unlink(missing_ok=True)
-    root, written = Path(target).resolve(), 0
+    root, written, note = Path(target).resolve(), 0, web_mark(source)
     for item in Path(target).rglob("*"):
         info = item.lstat()
         if item.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400 or root not in item.resolve().parents:
             raise ToolError("Refused: the archive tried to write outside its folder.", "تم الرفض: حاول الأرشيف الكتابة خارج مجلده.")
-        written += info.st_size if item.is_file() else 0
+        if item.is_file():
+            written += info.st_size
+            mark_web(item, note)
     if written > total + 1024**2:
         raise ToolError("Refused: the archive lied about its size.", "تم الرفض: حجم الأرشيف الحقيقي مختلف عن المعلن.")
     if kind in ("gzip", "bzip2", "xz") and len(chosen) == 1:

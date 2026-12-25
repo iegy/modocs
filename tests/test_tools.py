@@ -435,6 +435,13 @@ class Archives(ToolCase):
         self.refused("archive.create", *self.files, format="zip", password="عربي")
         self.refused("archive.create", *self.files, format="tar", password="x")
 
+    @unittest.skipUnless(os.name == "nt", "Windows file notes")
+    def test_downloaded_archive_keeps_its_warning(self):
+        made = self.run_tool("archive.create", *self.files, format="zip")
+        self.kit.mark_web(made)
+        opened = self.run_tool("archive.extract", made)
+        self.assertTrue(all(b"ZoneId=3" in (self.kit.web_mark(f) or b"") for f in opened.rglob("*") if f.is_file()))
+
     def test_unsafe_archives_are_refused(self):
         for name in ("../escape.txt", "/abs.txt", "C:/x.txt", "a/../../b.txt", "con.txt"):
             path = self.dir / "evil.zip"

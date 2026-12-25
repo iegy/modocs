@@ -45,6 +45,10 @@ internal sealed class ComparePage : ToolPage
             Action<string, Color, FontStyle> append = delegate(string words, Color ink, FontStyle style) {
                 text.SelectionStart = text.TextLength; text.SelectionLength = 0; text.SelectionColor = ink; text.SelectionFont = fonts[style]; text.AppendText(words);
             };
+            // Windows rebuilds the box when it joins an Arabic page and drops earlier formatting, so fill it once it is in place.
+            Action fill = delegate {
+            if (text.IsDisposed) return;
+            text.Clear();
             foreach (var change in changes) {
                 append(T("Line ", "سطر ") + change.Number("line") + "\n", host.Ink, FontStyle.Bold);
                 string last = "";
@@ -57,7 +61,9 @@ internal sealed class ComparePage : ToolPage
                 append("\n\n", host.Ink, FontStyle.Regular);
             }
             text.SelectionStart = 0;
+            };
             page.Controls.Add(text);
+            if (IsHandleCreated) BeginInvoke(fill); else fill();
             page.Controls.Add(Text(T("Underlined green was added. Struck-out red was removed.", "الأخضر الذي تحته خط مضاف، والأحمر المشطوب محذوف.")));
         }
         var pages = Reply.Rows(result.Get("pages"));

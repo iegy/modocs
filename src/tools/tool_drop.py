@@ -23,7 +23,7 @@ import threading
 import time
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
-from toolkit import ToolError, api, move_new, regular_file, resource, safe_name, unused
+from toolkit import mark_web, ToolError, api, move_new, regular_file, resource, safe_name, unused
 
 PIECE = 4 * 1024**2
 MAX_FILE = 20 * 1024**3
@@ -359,6 +359,7 @@ class Guest(BaseHTTPRequestHandler):
             with open(stage, "rb") as check:
                 if hashlib.file_digest(check, "sha256").hexdigest() != upload["hash"].hexdigest():
                     raise OSError("digest")
+            mark_web(stage)
             move_new(stage, target)
         finally:
             stage.unlink(missing_ok=True)
