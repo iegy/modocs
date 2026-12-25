@@ -4,6 +4,7 @@ A tool declares its bilingual name, the files it accepts and its options once.
 The Windows workspace, Mo Batch and Mo Automation are all built from that
 declaration, so a tool never appears in one place with different rules.
 """
+import contextlib
 import os
 from pathlib import Path
 import re
@@ -87,7 +88,7 @@ def api(name):
 
 
 def manifest():
-    tools = [{k: v for k, v in item.items() if k != "run"} for item in OPS.values()]
+    tools = [{k: v for k, v in item.items() if k not in ("run", "ahead")} for item in OPS.values()]
     tools.sort(key=lambda t: ORDER.index(t["category"]))
     return dict(categories=[dict(key=k, en=CATEGORIES[k][0], ar=CATEGORIES[k][1]) for k in ORDER], tools=tools)
 
@@ -298,24 +299,33 @@ def run(key, inputs, folder, given, job=None, on_error="stop"):
         with Staged(todo["results"][0]) as stage:
             note = tool["run"](job, sources, stage, values)
         return [dict(source=str(sources[0]) if sources else "", output=str(todo["results"][0]), ok=True, note=note)]
-    records = []
-    for index, (source, result) in enumerate(zip(sources, todo["results"])):
-        job.part(index, len(sources))
-        job.step(0, source.name)
-        try:
-            with Staged(result, tool["mode"] == "folder") as stage:
-                note = tool["run"](job, source, stage, values)
-            records.append(dict(source=str(source), output=str(result), ok=True, note=note))
-        except Cancelled:
-            raise
-        except Exception as error:
-            if on_error == "stop" and len(sources) == 1:
-                raise
-            en, ar = describe(error)
-            records.append(dict(source=str(source), output="", ok=False, en=en, ar=ar))
-            if on_error == "stop":
-                break
+    records, pairs = [], list(zip(sources, todo["results"]))
+    for first in range(0, len(pairs), 12):
+        group = pairs[first:first + 12]
+        with together(key, job, [source for source, _ in group], values):
+            for index, (source, result) in enumerate(group, first):
+                job.part(index, len(sources))
+                job.step(0, source.name)
+                try:
+                    with Staged(result, tool["mode"] == "folder") as stage:
+                        note = tool["run"](job, source, stage, values)
+                    records.append(dict(source=str(source), output=str(result), ok=True, note=note))
+                except Cancelled:
+                    raise
+                except Exception as error:
+                    if on_error == "stop" and len(sources) == 1:
+                        raise
+                    en, ar = describe(error)
+                    records.append(dict(source=str(source), output="", ok=False, en=en, ar=ar))
+                    if on_error == "stop":
+                        return records
     return records
+
+
+def together(key, job, sources, values):
+    """Some tools do a group of files much faster than one by one."""
+    prepare = OPS[key].get("ahead")
+    return prepare(job, sources, values) if prepare and len(sources) > 1 else contextlib.nullcontext()
 
 
 def describe(error):
@@ -329,8 +339,14 @@ def describe(error):
         return "The disk is full.", "القرص ممتلئ."
     if isinstance(error, MemoryError):
         return "There is not enough free memory.", "الذاكرة المتاحة لا تكفي."
-    return f"The tool could not read or process this file ({type(error).__name__}).", \
-           f"تعذر على الأداة قراءة هذا الملف أو معالجته ({type(error).__name__})."
+    return "This file could not be read. It may be damaged, or not the type its name says.", \
+           "تعذرت قراءة هذا الملف. قد يكون تالفًا أو نوعه مختلفًا عن اسمه."
+
+
+def open_picture(source):
+    """Only the picture types MoDocs offers, whatever the file calls itself."""
+    from PIL import Image
+    return Image.open(source, formats=("PNG", "JPEG", "WEBP", "TIFF", "BMP", "DIB", "GIF"))
 
 
 def bounded_zip(source, members=20000, total=1024**3):

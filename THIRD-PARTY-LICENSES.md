@@ -23,6 +23,20 @@ pinned in `src/windows/shell/build.ps1`, `stage_tools.ps1`, `stage_tmo.ps1` and
 | aiohttp and its helpers, attrs, certifi, cffi, idna, packaging, pycparser, tzdata, tzlocal, uritools | see lock file | Required by the packages above. MoDocs makes no internet requests with them. | Apache-2.0, MIT, MPL-2.0, BSD |
 | Amiri font | 1.000 | Arabic text added to PDFs | OFL-1.1 |
 
+## Android application
+
+Downloads and SHA-256 digests are pinned in `tools/android/`.
+
+| Component | Version | Used for | Licence |
+| --- | --- | --- | --- |
+| Collabora Online for Android with its LibreOffice engine | `co-26.04-2026-10-13` | Documents, sheets and slides | MPL-2.0 and the licences shown in the application |
+| Pyodide with CPython | 314.0.8 | Running the tools | MPL-2.0, PSF-2.0 |
+| Tesseract, built by tesseract.js-core, and `tessdata_fast` | 6.1.2 | Text recognition | Apache-2.0 |
+| 7-Zip, built by 7z-wasm | 1.2.0, from 7-Zip 24.09 | Archives | LGPL-2.1-or-later, unRAR restriction |
+| pikepdf with qpdf, built by `python-wasm.sh` | 10.19.0, 12.4.4 | PDF editing | MPL-2.0, Apache-2.0 |
+| The Python packages in `phone-packages.json` | see that file | As on Windows | As above |
+| AndroidX | see the build files | System interfaces | Apache-2.0 |
+
 **Replacing fpdf2 or another library.** Its plain source files are in
 `toolbox/`. MoDocs checks that folder against `toolbox.sha256`, a text file. After
 changing a library, put the new SHA-256 of each changed file there.

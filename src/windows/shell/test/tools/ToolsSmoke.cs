@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 // Drives the packaged application's own tool pages with real files and saves what a person would see.
-static class ToolsSmoke
+static partial class ToolsSmoke
 {
     static string evidence, work;
     static Shell shell;
@@ -131,6 +131,10 @@ static class ToolsSmoke
         File.Copy(Directory.GetFiles(Path.Combine(fixtures, "windows-engine"), "*.docx")[0], word);
         File.Copy(Path.Combine(fixtures, "report-ar.tmo"), tmo);
 
+        // Closing the window releases every helper. One that already ended, or was released before, must not stop that.
+        var helper = new EditorBridge("tool_service.py", null, "toolbox"); await helper.Call(new { cmd = "manifest" });
+        helper.CancelLoading(); helper.Dispose(); helper.Dispose(); Console.WriteLine("ok  a helper that ended early is released twice without an error");
+
         await shell.Command("home"); await Task.Delay(800); Shot("home-ar");
         var start = Stopwatch.StartNew();
         var box = await Page("toolbox");
@@ -228,15 +232,18 @@ static class ToolsSmoke
     [STAThread] static int Main(string[] args) {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        evidence = args[1]; work = Path.Combine(Path.GetTempPath(), "modocs-smoke-" + Process.GetCurrentProcess().Id);
+        evidence = Path.GetFullPath(args[1]); work = Path.Combine(Path.GetTempPath(), "modocs-smoke-" + Process.GetCurrentProcess().Id);
         Directory.CreateDirectory(evidence); Directory.CreateDirectory(work);
-        WorkspaceSettings.Write("Language", "ar"); WorkspaceSettings.Write("Theme", "light"); WorkspaceSettings.Write("ThemePalette", args.Length > 2 ? args[2] : "ocean");
+        string scenario = args.Length > 2 ? args[2] : "pages";
+        WorkspaceSettings.Write("Language", args.Length > 3 ? args[3] : "ar"); WorkspaceSettings.Write("Theme", args.Length > 5 ? args[5] : "light"); WorkspaceSettings.Write("ThemePalette", args.Length > 4 ? args[4] : "ocean");
         int result = 1;
+        // Inside a Store package nobody reads the console, so the caller names a log file.
+        if (args.Length > 6) Console.SetOut(new StreamWriter(args[6], false, new System.Text.UTF8Encoding(false)) { AutoFlush = true });
         shell = new Shell();
         shell.Shown += async delegate {
-            try { await Run(args[0]); result = 0; Console.WriteLine("ALL PASSED"); }
-            catch (Exception ex) { Console.WriteLine(ex); Shot("failure"); Environment.Exit(1); }
-            shell.Close();
+            try { if (scenario == "signature") await Signature(args[0]); else if (scenario == "performance") await Performance(args[0]); else await Run(args[0]); result = 0; Console.WriteLine("ALL PASSED"); }
+            catch (Exception ex) { Console.WriteLine(ex); Shot("failure"); Console.WriteLine("FINISHED"); Environment.Exit(1); }
+            Console.WriteLine("FINISHED"); shell.Close();
         };
         Application.Run(shell);
         return result;

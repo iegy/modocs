@@ -124,7 +124,8 @@ internal sealed class ToolboxPage : ToolPage
         var words = Fold(query).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
         Func<string, bool> matches = text => { string folded = Fold(text); return words.All(w => folded.Contains(w)); };
         var size = new Size(Px(236), Px(82));
-        var pages = Row();
+        shelf.SuspendLayout();
+        var pages = Row(); pages.SuspendLayout();
         for (int i = 0; i < Pages.GetLength(0); i++) {
             string name = Pages[i, 0], kind = Pages[i, 5];
             if (!matches(Pages[i, 1] + " " + Pages[i, 2] + " " + Pages[i, 3] + " " + Pages[i, 4])) continue;
@@ -133,10 +134,11 @@ internal sealed class ToolboxPage : ToolPage
             card.Click += delegate { host.ShowPage(name, files.ToArray()); };
             pages.Controls.Add(card);
         }
+        pages.ResumeLayout(false);
         bool any = pages.Controls.Count > 0;
         if (any) { shelf.Controls.Add(Heading(T("Workspaces", "مساحات العمل"))); shelf.Controls.Add(pages); }
         foreach (var category in categories) {
-            var row = Row();
+            var row = Row(); row.SuspendLayout();
             foreach (var item in tools.Where(t => t.Text("category") == category.Text("key"))) {
                 if (!matches(item.Text("en") + " " + item.Text("ar") + " " + item.Text("hint_en") + " " + item.Text("hint_ar"))) continue;
                 if (files.Count > 0 && !files.All(f => Accepts(item, f))) continue;
@@ -145,12 +147,14 @@ internal sealed class ToolboxPage : ToolPage
                 card.Click += delegate { Open(chosen); };
                 row.Controls.Add(card);
             }
-            if (row.Controls.Count == 0) continue;
+            row.ResumeLayout(false);
+            if (row.Controls.Count == 0) { row.Dispose(); continue; }
             any = true;
             shelf.Controls.Add(Heading(category.Label(host.Arabic)));
             shelf.Controls.Add(row);
         }
         if (!any) shelf.Controls.Add(Text(T("No tool matches. Try a shorter word.", "لا توجد أداة مطابقة. جرّب كلمة أقصر.")));
+        shelf.ResumeLayout(false);
     }
 
     // ----- step two: files, options, one button -----

@@ -6,7 +6,7 @@ import struct
 import zipfile
 import zlib
 
-from toolkit import ToolError, op, safe_name
+from toolkit import ToolError, op, safe_name, open_picture
 
 LIMIT = 512 * 1024**2
 
@@ -29,7 +29,60 @@ def rescue(job, source, folder, p):
     return dict(en=report[0][0], ar=report[0][1])
 
 
-def rescue_pdf(job, data, folder, stem):
+def rebuild_pdf(data):
+    """Write surviving objects out plainly with a new index. Modern PDFs keep the index and the page list in
+    compressed objects near the end, so a file that was cut short otherwise looks empty."""
+    if b"/Encrypt" in data:
+        return None
+    objects, room = {}, LIMIT
+    for match in re.finditer(rb"(?<![0-9])(\d{1,7})\s+(\d{1,5})\s+obj\b", data):
+        end = data.find(b"endobj", match.end())
+        body = data[match.end():end if end > 0 else len(data)].strip()
+        group = re.search(rb"/Type\s*/ObjStm\b", body[:2000])
+        if b"stream" in body and b"endstream" not in body and not group:
+            continue
+        if re.search(rb"/Type\s*/XRef\b", body[:2000]):
+            continue
+        if not group:
+            objects[int(match[1])] = body
+            continue
+        head, stream = body.split(b"stream", 1)
+        count, first = re.search(rb"/N\s+(\d+)", head), re.search(rb"/First\s+(\d+)", head)
+        try:
+            engine = zlib.decompressobj()
+            packed = engine.decompress(stream.lstrip(b"\r\n"), room)
+        except zlib.error:
+            continue
+        room -= len(packed)
+        if room <= 0 or engine.unconsumed_tail:
+            raise ToolError("The file expands to an unsafe size.", "حجم الملف بعد فك الضغط غير آمن.")
+        if not count or not first or int(first[1]) > len(packed):
+            continue
+        numbers = [int(n) for n in packed[:int(first[1])].split() if n.isdigit()][:2 * int(count[1])]
+        places = sorted(zip(numbers[1::2], numbers[::2]))
+        for (at, number), following in zip(places, [p[0] for p in places[1:]] + [len(packed)]):
+            if engine.eof or int(first[1]) + following < len(packed):  # the last one may be cut in half
+                objects[number] = packed[int(first[1]) + at:int(first[1]) + following].strip()
+    root = next((n for n, b in objects.items() if re.search(rb"/Type\s*/Catalog\b", b)), None)
+    listed = root is not None and any(re.search(rb"/Type\s*/Pages\b", b) for b in objects.values())
+    if not listed:
+        kids = [n for n, b in sorted(objects.items()) if re.search(rb"/Type\s*/Page\b", b)]
+        if not kids:
+            return None
+        parent, root = max(objects) + 1, max(objects) + 2
+        objects[parent] = b"<</Type/Pages/Count %d/Kids[%s]>>" % (len(kids), b" ".join(b"%d 0 R" % n for n in kids))
+        objects[root] = b"<</Type/Catalog/Pages %d 0 R>>" % parent
+    out, places = bytearray(b"%PDF-1.7\n"), {}
+    for number, body in sorted(objects.items()):
+        places[number] = len(out)
+        out += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    index = len(out)
+    out += b"xref\n0 1\n0000000000 65535 f \n" + b"".join(b"%d 1\n%010d 00000 n \n" % (n, at) for n, at in places.items())
+    out += b"trailer\n<</Size %d/Root %d 0 R>>\nstartxref\n%d\n%%%%EOF\n" % (max(objects) + 1, root, index)
+    return bytes(out)
+
+
+def rescue_pdf(job, data, folder, stem, rebuilt=False):
     import pikepdf
     from tool_pdf import pdfium_open, save
     from pdf_view import read_text
@@ -53,8 +106,10 @@ def rescue_pdf(job, data, folder, stem):
             if not len(result.pages):
                 raise pikepdf.PdfError("no pages")
             save(result, target)
-            report.append((f"Recovered {len(result.pages)} pages" + (f"; {lost} could not be read." if lost else "."),
-                           f"تم استرجاع {len(result.pages)} صفحة" + (f"، وتعذرت قراءة {lost}." if lost else ".")))
+            report.append((f"Pages recovered: {len(result.pages)}." + (f" Could not be read: {lost}." if lost else "")
+                           + (" The end of the file is missing, so check the pages for lost text or pictures." if rebuilt else ""),
+                           f"الصفحات المسترجعة: {len(result.pages)}." + (f" صفحات تعذرت قراءتها: {lost}." if lost else "")
+                           + (" نهاية الملف مفقودة، فراجع الصفحات للتأكد من عدم ضياع نص أو صور." if rebuilt else "")))
         with pdfium_open(target) as check:
             text = []
             for index in range(len(check)):
@@ -66,6 +121,9 @@ def rescue_pdf(job, data, folder, stem):
         return report
     except (pikepdf.PdfError, ToolError):
         target.unlink(missing_ok=True)
+    again = None if rebuilt else rebuild_pdf(data)
+    if again:
+        return rescue_pdf(job, again, folder, stem, True)
     pieces = []
     for match in re.finditer(rb"stream\r?\n", data):
         try:
@@ -84,7 +142,7 @@ def rescue_picture(data, folder, stem):
     ImageFile.LOAD_TRUNCATED_IMAGES = True
     try:
         start = max(data.find(b"\xff\xd8\xff"), 0) if b"\x89PNG" not in data[:16] else 0
-        image = Image.open(io.BytesIO(data[start:]))
+        image = open_picture(io.BytesIO(data[start:]))
         if image.width * image.height > 120_000_000:
             raise ToolError("The picture is too large.", "الصورة كبيرة جدًا.")
         image.load()

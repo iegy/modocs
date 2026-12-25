@@ -15,7 +15,7 @@ from pikepdf import Array, Dictionary, Name, String
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
-from toolkit import ToolError, api, move_new, page_list, regular_file, unused
+from toolkit import ToolError, api, move_new, page_list, regular_file, unused, open_picture
 import tool_overlay as overlay
 from tool_pdf import PICTURES, open_pdf, pdfium_open, save
 
@@ -287,7 +287,7 @@ def text(document, page, x, y, text, size=14, color="#000000", w=0):
 def picture(document, page, x, y, w, file, h=0, signature=False):
     """Place a picture, stamp or handwritten signature image."""
     source = regular_file(file, PICTURES)
-    with Image.open(source) as image:
+    with open_picture(source) as image:
         image.load()
         clean = image.convert("RGBA")
     if signature:

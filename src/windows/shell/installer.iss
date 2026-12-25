@@ -1,7 +1,7 @@
 ﻿[Setup]
 AppId=iegy.MoDocs.R05
 AppName=MoDocs
-AppVersion=0.8.0-beta.1
+AppVersion=0.8.0-beta.2
 AppPublisherURL=https://iegy.net
 ChangesAssociations=yes
 AppPublisher=Mohammed Hussein | iegy.net

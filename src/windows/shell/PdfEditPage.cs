@@ -145,8 +145,8 @@ internal sealed class PdfEditPage : ToolPage
             if (marked.Length >= pages) { Say(T("At least one page must stay.", "يجب أن تبقى صفحة واحدة على الأقل."), true); return; }
             await Edit("order", new { pages = Enumerable.Range(0, pages).Except(marked).ToArray() }); });
         act("Up", "لأعلى", "pageUp", marked => Shift(-1)); act("Down", "لأسفل", "pageDown", marked => Shift(1));
-        act("Insert…", "إدراج…", "pageInsert", async marked => { var f = PickFiles(new[] { ".pdf", ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp" }, false); if (f.Length > 0) await Edit("insert", new { after = page + 1, other = f[0] }); });
-        act("Blank", "فارغة", "pageBlank", marked => Edit("insert", new { after = page + 1 }));
+        act("Insert…", "إدراج…", "pageInsert", async marked => { var f = PickFiles(new[] { ".pdf", ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp" }, false); if (f.Length > 0) await Insert(new { after = page + 1, other = f[0] }); });
+        act("Blank", "فارغة", "pageBlank", marked => Insert(new { after = page + 1 }));
         side.Controls.Add(acts, 0, 1);
         split.Controls.Add(side, 0, 0);
         var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = host.Canvas, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(3) };
@@ -198,6 +198,9 @@ internal sealed class PdfEditPage : ToolPage
         await Show(true);
         if (mode == "edit") await Lines();
     }
+
+    // The new page becomes the chosen one, so moving, turning or deleting next acts on it and not on the page before it.
+    async Task Insert(object args) { page++; if (!await Edit("insert", args)) page--; }
 
     Task Shift(int by) {
         int to = page + by;

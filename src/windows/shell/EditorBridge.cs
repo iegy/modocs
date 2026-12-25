@@ -44,10 +44,7 @@ internal sealed class EditorBridge : IDisposable
     internal void CancelLoading() {
         lock (replies) {
             aborted = true;
-            if (process != null && !process.HasExited) {
-                try { process.Kill(); }
-                catch (InvalidOperationException) { if (!process.HasExited) throw; }
-            }
+            if (process != null) End(process);
         }
     }
     public event Action<string, int> Shortcut;
@@ -183,17 +180,24 @@ internal sealed class EditorBridge : IDisposable
 
     Task reader;
 
+    // A program can end by itself at any moment here, and Windows then refuses to end it again.
+    static void End(Process target) {
+        try { target.Kill(); }
+        catch (InvalidOperationException) { }
+        catch (System.ComponentModel.Win32Exception) { }
+    }
+
+    bool stopped;
+
     public void Dispose()
     {
+        lock (replies) { if (stopped) return; stopped = true; }
         if (process != null)
         {
-            if (!process.HasExited)
-            {
-                process.StandardInput.Close();
-                if (!process.WaitForExit(3000)) process.Kill();
-            }
-            process.WaitForExit();
-            if (reader != null) reader.GetAwaiter().GetResult();
+            try { process.StandardInput.Close(); } catch (IOException) { }
+            if (!process.WaitForExit(3000)) End(process);
+            process.WaitForExit(10000);
+            try { if (reader != null) reader.Wait(5000); } catch (AggregateException) { }
             process.Dispose();
         }
         if (session == null) return;

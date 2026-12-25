@@ -1,0 +1,127 @@
+diff --git a/browser/src/canvas/sections/MouseControl.ts b/browser/src/canvas/sections/MouseControl.ts
+index eb8d5d3..6e5a5b7 100644
+--- a/browser/src/canvas/sections/MouseControl.ts
++++ b/browser/src/canvas/sections/MouseControl.ts
+@@ -44,6 +44,10 @@ class MouseControl extends CanvasSectionObject {
+ 	amplitude: number[] = [0, 0];
+ 	touchstart: number = 0;
+ 
++	// MoDocs: a finger held still on the text selects the word under it.
++	holdTimer: ReturnType<typeof setTimeout> | null = null;
++	held: boolean = false;
++
+ 	// Section-local position of the previous touchmove during a one-finger drag.
+ 	lastTouchDragPoint: cool.SimplePoint | null = null;
+ 
+@@ -111,6 +115,13 @@ class MouseControl extends CanvasSectionObject {
+ 		// We need this to prevent native context menu.
+ 		e.preventDefault();
+ 
++		// The held finger has just selected a word. Hold again on the selection for this menu.
++		if (this.held) {
++			e.stopPropagation();
++			e.stopImmediatePropagation();
++			return;
++		}
++
+ 		// We will remove below ones after we remove map HTML element.
+ 		e.stopPropagation();
+ 		e.stopImmediatePropagation();
+@@ -340,6 +351,12 @@ class MouseControl extends CanvasSectionObject {
+ 		dragDistance: Array<number>,
+ 		e: MouseEvent,
+ 	): void {
++		if (this.containerObject.isDraggingSomething()) {
++			this.stopHold();
++			// A finger that moves after a tap scrolls. It is not the second tap.
++			if (e.type === 'touchmove' && this.clickTimer) this.flushPendingClick();
++		}
++
+ 		// Update the position first so the cursor type is computed for the
+ 		// current mouse location.
+ 		this.refreshPosition(point);
+@@ -474,10 +491,38 @@ class MouseControl extends CanvasSectionObject {
+ 			this.localPositionOnMouseDown = point.clone();
+ 			this.lastTouchDragPoint = point.clone();
+ 			this.touchstart = Date.now();
++			this.held = false;
++			this.stopHold();
++			const inText =
++				app.map._docLayer._docType === 'text' ||
++				app.file.textCursor.visible;
++			if (inText && !app.map._docLayer.isCalc() && !TextSelections.isActive())
++				this.holdTimer = setTimeout(() => this.selectHeldWord(), 400);
+ 		}
+ 	}
+ 
++	private stopHold(): void {
++		if (this.holdTimer) clearTimeout(this.holdTimer);
++		this.holdTimer = null;
++	}
++
++	private selectHeldWord(): void {
++		this.holdTimer = null;
++		if (!this.positionOnMouseDown || this.containerObject.isDraggingSomething())
++			return;
++		this.held = true;
++		const word = {
++			sendingPosition: this.positionOnMouseDown.clone(),
++			buttons: app.LOButtons.left,
++			modifier: 0,
++		};
++		// The first click moves the cursor there, as in a double click with a mouse.
++		this.sendClick(word, 1);
++		this.sendClick(word, 2);
++	}
++
+ 	onMouseUp(point: cool.SimplePoint, e: MouseEvent): void {
++		this.stopHold();
+ 		this.refreshPosition(point);
+ 
+ 		this.hideShapeDragPreview();
+@@ -564,10 +609,26 @@ class MouseControl extends CanvasSectionObject {
+ 	}
+ 
+ 	onClick(point: cool.SimplePoint, e: MouseEvent): void {
++		if (this.held) {
++			// Lifting the finger after a held word must not click the selection away.
++			this.held = false;
++			return;
++		}
+ 		app.map.fire('closepopups');
+ 		app.map.fire('editorgotfocus');
+ 
+ 		this.refreshPosition(point);
++		const byFinger = window.touch.currentlyUsingTouchscreen();
++		if (byFinger && this.clickTimer && this.pendingClickInfo) {
++			// A second tap in another place is a new tap, however soon it comes.
++			const first = this.pendingClickInfo.sendingPosition,
++				reach = 40 * app.dpiScale;
++			if (
++				Math.abs(first.pX - this.currentPosition.pX) > reach ||
++				Math.abs(first.pY - this.currentPosition.pY) > reach
++			)
++				this.flushPendingClick();
++		}
+ 		this.clickCount++;
+ 
+ 		if (!(<any>window).mode.isDesktop()) app.map.fire('closemobilewizard');
+@@ -612,7 +673,9 @@ class MouseControl extends CanvasSectionObject {
+ 			() => {
+ 				this.flushPendingClick();
+ 			},
+-			250,
++			// Two taps of a finger are further apart than two clicks of a mouse. The first
++			// one has already been sent, so waiting longer for the second delays nothing.
++			!byFinger ? 250 : this.clickCount === 1 ? 700 : 300,
+ 		);
+ 	}
+ 
+@@ -681,6 +744,7 @@ class MouseControl extends CanvasSectionObject {
+ 	// Pinch zoom is handled by ZoomControl (a window section that receives the
+ 	// same multi-touch events). Here we only interrupt an ongoing swipe.
+ 	onMultiTouchStart(e: TouchEvent): void {
++		this.stopHold();
+ 		if (this.inSwipeAction) this.containerObject.stopAnimating();
+ 	}
+ 

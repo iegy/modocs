@@ -8,7 +8,7 @@ import zipfile
 
 import pikepdf
 
-from toolkit import ToolError, api, bounded_zip, op, param, regular_file
+from toolkit import ToolError, api, bounded_zip, op, param, regular_file, open_picture
 from tool_pdf import PDF, open_pdf, pdfium_open, raster, save
 
 OOXML = (".docx", ".xlsx", ".pptx")
@@ -259,7 +259,7 @@ def inspect_file(source):
                             if re.fullmatch(r"(word/document|xl/sharedStrings|ppt/slides/slide\d+)\.xml", n))
     else:
         from PIL import Image
-        with Image.open(source) as image:
+        with open_picture(source) as image:
             exif = image.getexif()
             if exif.get_ifd(0x8825):
                 add("location", "The place where the photo was taken", "مكان التقاط الصورة")
@@ -320,7 +320,7 @@ def clean(job, source, target, p):
         clean_ooxml(source, target, p["comments"])
     else:
         from PIL import Image, ImageOps
-        with Image.open(source) as image:
+        with open_picture(source) as image:
             kind, icc = image.format, image.info.get("icc_profile")
             plain = ImageOps.exif_transpose(image)
             plain.info = {}

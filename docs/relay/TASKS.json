@@ -67,13 +67,14 @@
       ],
       "work": "Prove embedded offline DOCX, XLSX, PPTX open-edit-save-reopen on ARM64. Investigate missing host tools via targeted tests or a legal alternative. Avoid identical full-build retries.",
       "acceptance": "Real build and round-trip tests on Android device/emulator, artifact, logs, license evidence.",
-      "status": "blocked",
+      "status": "done",
       "evidence": [
         "Draft PR #10: https://github.com/iegy/modocs/pull/10",
         "Preserved Android handoff: https://github.com/iegy/modocs/tree/0b5e92a9797e89d969015722d492cde197667a73",
-        "Native gate passed: https://github.com/iegy/modocs/actions/runs/47047908172 ; full engine run pending at transition: https://github.com/iegy/modocs/actions/runs/47045504188"
+        "Native gate passed: https://github.com/iegy/modocs/actions/runs/47047908172 ; full engine run pending at transition: https://github.com/iegy/modocs/actions/runs/47045504188",
+        "Reactivated by the owner on 24 December. Engine built from source for arm64-v8a (run 51784275167) and x86_64 (run 51787856810); documents open and edit on an Android 16 emulator: https://github.com/iegy/modocs/actions/runs/51835576811"
       ],
-      "blocker": "Owner-approved Android deferral until Windows release acceptance; do not resume without owner approval. Existing run 47045504188 remains untouched. No Android round-trip acceptance."
+      "blocker": null
     },
     {
       "id": "R04",
@@ -129,9 +130,11 @@
       ],
       "work": "Build Android shell with SAF, file intents, tabs, permission handling, lifecycle, tablet/DeX and safe save.",
       "acceptance": "Test APK, installation and actual opening/editing evidence.",
-      "status": "blocked",
-      "evidence": [],
-      "blocker": "Android shell deferred by owner until Windows release, Android engine proof and explicit reactivation."
+      "status": "in_progress",
+      "evidence": [
+        "Installable application with its own home, file access through the system chooser, recent files, sharing and Downloads/MoDocs. The owner opened, edited and saved a Word file on his phone with the first build. See docs/relay/R21-ANDROID.md."
+      ],
+      "blocker": null
     },
     {
       "id": "R07",
@@ -621,8 +624,10 @@
       ],
       "work": "Security review, sandboxing untrusted files, disable macros/external resources, safe paths, limits, memory, large files, RTL, accessibility and regression. Meet the measured responsiveness, memory, stability and large-document gates in WINDOWS-QUALITY.md; profile and fix regressions before release.",
       "acceptance": "Real Windows security report, benchmarks and client device tests; blockers triaged. All WINDOWS-QUALITY.md release performance gates measured on reference Windows hardware and passed; raw samples retained.",
-      "status": "pending",
-      "evidence": [],
+      "status": "in_progress",
+      "evidence": [
+        "Tool page speed, memory and long run pass in https://github.com/iegy/modocs/actions/runs/51832593864. One hundred Word files to compressed, watermarked PDF take 62 to 75 seconds there; the previous round needed 9 to 16 minutes. The full Office suite passes: https://github.com/iegy/modocs/actions/runs/51832593944. Reference hardware measurements remain open."
+      ],
       "blocker": null
     },
     {
@@ -663,12 +668,13 @@
       ],
       "work": "Preserve original identity and MSIX diagnostics; compare normal soffice.exe launcher with direct soffice.bin in same writable layout, capture crash evidence; secure package startup, WACK, signing, Partner Center acceptance and owner submission.",
       "acceptance": "Real offline editing within package, identity validated, install/update/uninstall and WACK evidence, actual Store acceptance before publication claims.",
-      "status": "blocked",
+      "status": "in_progress",
       "evidence": [
         "PR #9: https://github.com/iegy/modocs/pull/9",
-        "https://github.com/iegy/modocs/actions/runs/47042957266/job/144035647705"
+        "https://github.com/iegy/modocs/actions/runs/47042957266/job/144035647705",
+        "Reactivated by the owner's brief of 24 December. The packaged application passes all feature scenarios inside its MSIX and upgrades from 0.7.9 to 0.8.1: https://github.com/iegy/modocs/actions/runs/51819326844. The certification kit report was still open when this was written."
       ],
-      "blocker": "Deferred by owner; native startup 0xC0000409 and no UNO. Requires explicit reactivation."
+      "blocker": "Store submission and signing are the owner's."
     },
     {
       "id": "R21",
@@ -679,9 +685,11 @@
       ],
       "work": "Port and test the full agreed feature scope on Android, including SAF, tablet/DeX, Arabic/English, offline engine, all formats and tools; APK/AAB, signing, SBOM/source/notices, real device install/update/uninstall, F-Droid/Google Play preparation and owner approval. Port the ten signature features with separate Android acceptance and platform-specific performance budgets.",
       "acceptance": "Actual Android device evidence for every advertised feature, verified artifacts, release approval and truthful capability matrix.",
-      "status": "blocked",
-      "evidence": [],
-      "blocker": "Deferred by owner; requires Android engine and shell acceptance and explicit reactivation."
+      "status": "in_progress",
+      "evidence": [
+        "Thirteen representative tools, text recognition, the vault, compare, earlier versions, TMO Studio, PDF pages and touch editing pass on the emulator: https://github.com/iegy/modocs/actions/runs/51852191360. A Mo Drop room hosted by the phone and a copy of a borrowed document pass there too: https://github.com/iegy/modocs/actions/runs/51857855642. Real devices, release signing and the missing tools listed in docs/relay/R21-ANDROID.md remain."
+      ],
+      "blocker": null
     },
     {
       "id": "R22",
@@ -700,9 +708,10 @@
       ],
       "work": "Integrate and execute all ten end-to-end scenarios in WINDOWS-QUALITY.md on actual Windows client. Fix defects, retain synthetic fixtures and output evidence, verify no cloud dependencies, no fake UI, no silent data loss. Not a documentation-only task. Verify the complete Mo Automation Smart Workflow Engine and integrated Mo Batch using actual verified adapters and fixtures, including scheduled/watched lifecycles and cross-tool recipes spanning Office, PDF, images, OCR, archives, Vault and Rescue. Use the expanded WINDOWS-QUALITY.md cases.",
       "acceptance": "All ten named feature scenarios pass; independently validate outputs and negative/failure cases, real GUI evidence in Arabic and English, original file hashes unchanged where appropriate. Unsupported subformats explicitly labeled; no signature feature omitted or silently weakened. The Mo Toolbox scenario includes the independently verified R15 archive workflow and its supported-format boundaries. Independently check output and original hashes as appropriate, bounded thousands-file batches, typed commands/rules, plan preview, scheduling consent, keyboard alternatives and responsive Arabic/English with all four palettes. Preserve the 100-document recipe and every other existing gate.",
-      "status": "pending",
+      "status": "in_progress",
       "evidence": [
-        "Owner approved expanded Mo Automation / Mo Batch and the searchable manual. Scope recorded while R07.3 remains active. https://github.com/iegy/modocs/pull/18#issuecomment-7411401069"
+        "Owner approved expanded Mo Automation / Mo Batch and the searchable manual. Scope recorded while R07.3 remains active. https://github.com/iegy/modocs/pull/18#issuecomment-7411401069",
+        "All ten feature scenarios plus the PDF editor and TMO Studio pass through the packaged interface in Arabic and English and all four palettes on Windows Server 2025: https://github.com/iegy/modocs/actions/runs/51832593864. Windows 10/11 remains R23."
       ],
       "blocker": null
     },

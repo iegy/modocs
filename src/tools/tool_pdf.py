@@ -7,7 +7,7 @@ from PIL import Image
 import pikepdf
 import pypdfium2 as pdfium
 
-from toolkit import ToolError, api, op, page_list, param, regular_file, safe_name
+from toolkit import ToolError, api, op, page_list, param, regular_file, safe_name, open_picture
 import tool_overlay as overlay
 
 PDF = (".pdf",)
@@ -115,7 +115,7 @@ def images_to_pdf(job, sources, target, p):
 
 def frames(source):
     from PIL import ImageOps, ImageSequence
-    with Image.open(source) as image:
+    with open_picture(source) as image:
         if source.suffix.lower() in (".tif", ".tiff"):
             for frame in ImageSequence.Iterator(image):
                 yield frame.convert("RGB")
@@ -289,7 +289,7 @@ def watermark(job, source, target, p):
             page = document.pages[index]
             w, h = overlay.visible_box(page)[2]
             if picture:
-                with Image.open(picture) as image:
+                with open_picture(picture) as image:
                     fit = min(w * 0.6 / image.width, h * 0.6 / image.height)
                     size = image.width * fit, image.height * fit
                 layer = overlay.image_layer(w, h, picture, (w - size[0]) / 2, (h - size[1]) / 2, *size, p["opacity"] / 100)

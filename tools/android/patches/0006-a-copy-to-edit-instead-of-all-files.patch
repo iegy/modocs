@@ -1,0 +1,157 @@
+diff --git a/android/app/src/main/AndroidManifest.xml b/android/app/src/main/AndroidManifest.xml
+index 06b9fa6..1e69b29 100644
+--- a/android/app/src/main/AndroidManifest.xml
++++ b/android/app/src/main/AndroidManifest.xml
+@@ -13,7 +13,6 @@
+         android:required="false" />
+ 
+     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+     <uses-permission android:name="android.permission.INTERNET" />
+ 
+     <application
+diff --git a/android/lib/src/main/java/org/libreoffice/androidlib/LOActivity.java b/android/lib/src/main/java/org/libreoffice/androidlib/LOActivity.java
+index f7194c6..dce0c3f 100644
+--- a/android/lib/src/main/java/org/libreoffice/androidlib/LOActivity.java
++++ b/android/lib/src/main/java/org/libreoffice/androidlib/LOActivity.java
+@@ -15,6 +15,7 @@ import android.content.ClipDescription;
+ import android.content.ClipboardManager;
+ import android.content.ActivityNotFoundException;
+ import android.content.ContentResolver;
++import android.content.ContentValues;
+ import android.content.Context;
+ import android.content.DialogInterface;
+ import android.content.Intent;
+@@ -40,6 +41,7 @@ import android.print.PrintAttributes;
+ import android.print.PrintDocumentAdapter;
+ import android.print.PrintManager;
+ import android.provider.DocumentsContract;
++import android.provider.MediaStore;
+ import android.provider.OpenableColumns;
+ import android.provider.Settings;
+ import android.util.Log;
+@@ -600,14 +602,11 @@ public class LOActivity extends AppCompatActivity {
+         }
+     }
+ 
+-    /** True when "All files access" permission can help edit the document. */
++    /** MoDocs: true when another application lent this document for reading only, so a copy of it can be edited. */
+     private boolean canAllFilesAccessHelp() {
+         if (mAllFilesAccessAsked || Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
+             return false;
+ 
+-        if (sPrefs.getBoolean(KEY_ALL_FILES_ACCESS_DECLINED, false))
+-            return false;
+-
+         if (isDocEditable || !canDocumentBeExported())
+             return false;
+ 
+@@ -618,46 +617,47 @@ public class LOActivity extends AppCompatActivity {
+         if ((getIntent().getFlags() & Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0)
+             return false;
+ 
+-        return !Environment.isExternalStorageManager() && resolveSaveTarget(uri) != null;
++        return true;
+     }
+ 
+-    /** Offer the user access to all files, so the document can be saved where it is stored. */
++    /** MoDocs: offer a copy of the person's own instead of asking for every file on the phone. */
+     private void askForAllFilesAccess() {
+         mAllFilesAccessAsked = true;
+-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+-        builder.setTitle(getString(R.string.all_files_access_title));
+-        builder.setMessage(getString(R.string.all_files_access_message));
+-        builder.setPositiveButton(getString(R.string.all_files_access_grant),
+-                new DialogInterface.OnClickListener() {
+-                    @Override
+-                    public void onClick(DialogInterface dialogInterface, int i) {
+-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+-                            showAllFilesAccessSettings();
+-                    }
+-                });
+-        builder.setNegativeButton(getString(R.string.view_only),
+-                new DialogInterface.OnClickListener() {
+-                    @Override
+-                    public void onClick(DialogInterface dialogInterface, int i) {
+-                        showReadOnlyToast();
+-                    }
+-                });
+-        builder.setNeutralButton(getString(R.string.do_not_ask_again),
+-                new DialogInterface.OnClickListener() {
+-                    @Override
+-                    public void onClick(DialogInterface dialogInterface, int i) {
+-                        sPrefs.edit().putBoolean(KEY_ALL_FILES_ACCESS_DECLINED, true).apply();
+-                        showReadOnlyToast();
+-                    }
+-                });
+-        builder.setCancelable(true);
+-        builder.setOnCancelListener(new DialogInterface.OnCancelListener() {
+-            @Override
+-            public void onCancel(DialogInterface dialogInterface) {
+-                showReadOnlyToast();
++        new AlertDialog.Builder(this)
++                .setTitle(R.string.modocs_copy_title)
++                .setMessage(R.string.modocs_copy_message)
++                .setPositiveButton(R.string.modocs_copy_yes, (dialog, button) -> new Thread(this::editCopy).start())
++                .setNegativeButton(getString(R.string.view_only), (dialog, button) -> showReadOnlyToast())
++                .setOnCancelListener(dialog -> showReadOnlyToast())
++                .show();
++    }
++
++    @RequiresApi(api = Build.VERSION_CODES.R)
++    private void editCopy() {
++        Uri source = getIntent().getData(), copy = null;
++        ContentResolver files = getContentResolver();
++        try {
++            String name = null;
++            try (Cursor row = files.query(source, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
++                if (row != null && row.moveToFirst()) name = row.getString(0);
+             }
+-        });
+-        builder.show();
++            ContentValues values = new ContentValues();
++            values.put(MediaStore.MediaColumns.DISPLAY_NAME, name == null ? "MoDocs" : name);
++            values.put(MediaStore.MediaColumns.MIME_TYPE, files.getType(source));
++            values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOCUMENTS + "/MoDocs");
++            copy = files.insert(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
++            try (InputStream in = files.openInputStream(source); OutputStream out = files.openOutputStream(copy)) {
++                byte[] part = new byte[65536];
++                for (int n; (n = in.read(part)) > 0; ) out.write(part, 0, n);
++            }
++            final Uri ready = copy;
++            runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_EDIT, ready).setClass(this, LOActivity.class)
++                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION)));
++        } catch (Exception e) {
++            Log.w(TAG, "no copy to edit", e);
++            if (copy != null) files.delete(copy, null, null);
++            runOnUiThread(() -> Toast.makeText(this, R.string.modocs_copy_failed, Toast.LENGTH_LONG).show());
++        }
+     }
+ 
+     /** Tell the user that the document stays as it is, whatever they do to it here. */
+diff --git a/android/lib/src/main/res/values-ar/modocs.xml b/android/lib/src/main/res/values-ar/modocs.xml
+new file mode 100644
+index 0000000..74978dc
+--- /dev/null
++++ b/android/lib/src/main/res/values-ar/modocs.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="modocs_copy_title">الملف ده للقراءة بس</string>
++    <string name="modocs_copy_message">التطبيق اللي بعت المستند ما بيسمحش بتعديله. MoDocs يقدر يعمل لك نسخة خاصة بيك في المستندات، جوه مجلد MoDocs، ويفتحها للتعديل.</string>
++    <string name="modocs_copy_yes">عدّل نسخة</string>
++    <string name="modocs_copy_failed">ما قدرناش نعمل نسخة. المستند لسه مفتوح للقراءة.</string>
++</resources>
+diff --git a/android/lib/src/main/res/values/modocs.xml b/android/lib/src/main/res/values/modocs.xml
+new file mode 100644
+index 0000000..958638e
+--- /dev/null
++++ b/android/lib/src/main/res/values/modocs.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="modocs_copy_title">This file is for reading only</string>
++    <string name="modocs_copy_message">The application that shared this document does not let anyone change it. MoDocs can put a copy of your own in Documents, in the MoDocs folder, and open it for editing.</string>
++    <string name="modocs_copy_yes">Edit a copy</string>
++    <string name="modocs_copy_failed">A copy could not be made. The document stays open for reading.</string>
++</resources>

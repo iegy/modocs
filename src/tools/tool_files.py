@@ -11,7 +11,7 @@ import stat
 import time
 import uuid
 
-from toolkit import RESERVED, ToolError, api, move_new, op, param, regular_file, safe_name, unused
+from toolkit import RESERVED, ToolError, api, move_new, op, param, regular_file, safe_name, unused, open_picture
 
 
 def journals():
@@ -26,7 +26,7 @@ def taken_at(path):
     if path.suffix.lower() in (".jpg", ".jpeg", ".tif", ".tiff", ".png", ".webp"):
         try:
             from PIL import Image
-            with Image.open(path) as image:
+            with open_picture(path) as image:
                 exif = image.getexif()
                 value = exif.get_ifd(0x8769).get(0x9003) or exif.get(0x0132)
             if value:

@@ -1,0 +1,18 @@
+diff --git a/android/app/build.gradle b/android/app/build.gradle
+index 7a9dc5f..b44b6b6 100644
+--- a/android/app/build.gradle
++++ b/android/app/build.gradle
+@@ -19,6 +19,13 @@ android {
+         buildConfig true
+     }
+ 
++    // MoDocs: the engine is 200 MB. Compress it in the package, so the download is less than half as large.
++    packaging {
++        jniLibs {
++            useLegacyPackaging = true
++        }
++    }
++
+     defaultConfig {
+         // applicationId, versionCode and versionName are defined in appSettings.gradle
+         minSdk 26

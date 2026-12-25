@@ -65,7 +65,7 @@ internal sealed class OperationJournal : IDisposable {
     internal static string Summary() {
         var m = ReadMemory();
         using (var proc = Process.GetCurrentProcess())
-            return "version=0.8.0-beta.1 os-build=" + Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", "unknown")
+            return "version=0.8.0-beta.2 os-build=" + Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", "unknown")
                 + " cpu=" + Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString", "unknown")
                 + " logical-cpus=" + Environment.ProcessorCount + " total-MiB=" + (m == null ? 0 : m.Total >> 20)
                 + " available-MiB=" + (m == null ? 0 : m.Available >> 20) + " shell-private-MiB=" + (proc.PrivateMemorySize64 >> 20);

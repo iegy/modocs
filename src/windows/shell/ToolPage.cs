@@ -76,7 +76,10 @@ internal abstract class ToolPage : Panel
         footer.Controls.Add(status, 0, 0); footer.Controls.Add(bar, 1, 0); footer.Controls.Add(stop, 2, 0);
         var page = Stack();
         page.Dock = DockStyle.Top;
+        // One layout at the end instead of one for every control that is added.
+        page.SuspendLayout();
         Build(page);
+        page.ResumeLayout(false);
         body.Controls.Add(page);
         body.AutoScrollPosition = new Point(-scroll.X, -scroll.Y);
         body.ResumeLayout(true); ResumeLayout(true);
@@ -206,6 +209,17 @@ internal abstract class ToolPage : Panel
         var list = new ListView { View = View.Details, FullRowSelect = true, HideSelection = false, Dock = DockStyle.Top, Height = Px(height), BackColor = host.Card,
             ForeColor = host.Ink, BorderStyle = BorderStyle.FixedSingle, RightToLeftLayout = host.Arabic, ShowItemToolTips = true, Margin = new Padding(3), HeaderStyle = ColumnHeaderStyle.Nonclickable };
         for (int i = 0; i < columns.Length; i += 2) list.Columns.Add((string)columns[i], 100);
+        if (host.Card.GetBrightness() < 0.5 && !host.HighContrast) {
+            // Windows always draws a white header.
+            list.OwnerDraw = true;
+            list.DrawItem += delegate(object sender, DrawListViewItemEventArgs e) { e.DrawDefault = true; };
+            list.DrawSubItem += delegate(object sender, DrawListViewSubItemEventArgs e) { e.DrawDefault = true; };
+            list.DrawColumnHeader += delegate(object sender, DrawListViewColumnHeaderEventArgs e) {
+                using (var fill = new SolidBrush(host.Canvas)) e.Graphics.FillRectangle(fill, e.Bounds);
+                using (var pen = new Pen(host.Outline)) e.Graphics.DrawLine(pen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+                TextRenderer.DrawText(e.Graphics, e.Header.Text, list.Font, Rectangle.Inflate(e.Bounds, -6, 0), host.Ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            };
+        }
         Action fit = delegate {
             int room = list.ClientSize.Width - 4;
             for (int i = 0; i < list.Columns.Count; i++) list.Columns[i].Width = Math.Max(40, room * (int)columns[i * 2 + 1] / 100);
@@ -297,7 +311,12 @@ internal abstract class ToolPage : Panel
         }
     }
 
+    // The acceptance test answers a file dialog here. Windows' own dialogs do not take text from another program reliably.
+    internal static string Prepared;
+    protected static bool Answered(out string path) { path = Prepared; Prepared = null; return path != null; }
+
     protected string[] PickFiles(IEnumerable<string> extensions, bool many = true, string title = null) {
+        string ready; if (Answered(out ready)) return new[] { ready };
         var masks = extensions == null ? new string[0] : extensions.Where(e => e != "*").Select(e => "*" + e).ToArray();
         using (var dialog = new OpenFileDialog { Multiselect = many, Title = title ?? T("Choose files", "اختر الملفات"),
             Filter = masks.Length == 0 ? T("All files", "كل الملفات") + "|*.*" : T("Suitable files", "الملفات المناسبة") + "|" + String.Join(";", masks) })
@@ -305,11 +324,13 @@ internal abstract class ToolPage : Panel
     }
 
     protected string PickFolder(string title) {
+        string ready; if (Answered(out ready)) return ready;
         using (var dialog = new FolderBrowserDialog { Description = title })
             return dialog.ShowDialog(FindForm()) == DialogResult.OK ? dialog.SelectedPath : null;
     }
 
     protected string PickTarget(string name, string extension) {
+        string ready; if (Answered(out ready)) return ready;
         using (var dialog = new SaveFileDialog { FileName = name, DefaultExt = extension.TrimStart('.'), Filter = "*" + extension + "|*" + extension, OverwritePrompt = false }) {
             dialog.FileOk += delegate(object sender, System.ComponentModel.CancelEventArgs e) {
                 if (!File.Exists(dialog.FileName)) return;

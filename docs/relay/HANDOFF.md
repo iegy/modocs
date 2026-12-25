@@ -1,4 +1,16 @@
-# Current handoff — tools and preview (2026-12-25)
+# Current handoff — acceptance round for 0.8.0-beta.2 (2026-12-25)
+
+Pull request [#22](https://github.com/iegy/modocs/pull/22) to develop, branch `feature/r17-r22-acceptance`. The owner decides on the merge and presses Publish for the tag `v0.8.0-beta.2`.
+
+- Evidence: [tool pages, features, performance and Store package](https://github.com/iegy/modocs/actions/runs/51832593864), [full Office suite](https://github.com/iegy/modocs/actions/runs/51832593944).
+- Office conversion starts the engine once for up to twelve files and keeps one warm profile (`tool_office.py`, `ahead` and `profile_home`). A file that does not come out of a group is converted alone, with its own message.
+- Text under a redacted page is measured at its own width. `set_stretching` also changes what `get_string_width` returns, so each word must reset it first.
+- Letters typed just before Save arrive first: the `settle` command in `editor.py` waits until the text stops changing.
+- Inside an MSIX, DLLs are not found through PATH. The manifest needs `uap6:LoaderSearchPathOverride`.
+- `store.ps1` runs its test block inside `build_msix.ps1`, which has variables of the same names. The block is a closure for that reason.
+- Android work is on `feature/r21-phone-tools`.
+
+# Earlier handoff — tools and preview (2026-12-25)
 
 The owner asked on 25 December to review all work, fix what needs fixing, merge his [TMO project](https://github.com/iegy/tmo), keep the program easy to use and continue to the end. R10 is merged. R11 to R16 are on `feature/r11-r16-tools` in one pull request to develop.
 

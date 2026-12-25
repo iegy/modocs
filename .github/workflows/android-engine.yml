@@ -1,0 +1,107 @@
+name: Android engine
+# Builds the document engine for Android from one pinned upstream release. This takes hours, so it runs only from its own branches.
+# android-apk.yml builds the application from the engine kept here. Put the run number in packaging/android/engine.json.
+on:
+  push:
+    branches: ['android-engine/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-app-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  build:
+    name: ${{ matrix.abi }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {abi: arm64-v8a, distro: CPAndroidAarch64}
+          - {abi: x86_64, distro: CPAndroidX86_64}
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: co-26.04-2026-10-13
+      REV: 8a967e9a09d7312ff56384f3e8ea24902dfab160
+      NDK_VERSION: 29.0.14206865
+      EVIDENCE: ${{ github.workspace }}/evidence
+      CCACHE_DIR: ${{ github.workspace }}/ccache
+      CCACHE_COMPRESS: '1'
+      CCACHE_MAXSIZE: 4G
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Reuse compiled objects
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ccache
+          key: android-${{ matrix.abi }}-${{ env.REV }}-${{ github.run_id }}
+          restore-keys: android-${{ matrix.abi }}-${{ env.REV }}-
+      - name: Set up the build host
+        run: |
+          mkdir -p "$EVIDENCE"
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq autoconf automake libtool pkg-config gperf flex bison nasm ccache zip unzip python3-dev python3-lxml python3-polib libxml2-utils xsltproc libcups2-dev libfontconfig1-dev libx11-dev libxrandr-dev libxtst-dev libxt-dev libxext-dev libxinerama-dev libkrb5-dev libgl1-mesa-dev libpng-dev libcap-dev libpam0g-dev libzstd-dev
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" "platforms;android-37.0" "build-tools;37.0.0" "cmake;3.22.1" < /dev/null || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" < /dev/null
+          node --version; java -version
+      - name: Fetch the pinned source
+        run: |
+          git init -q collabora
+          git -C collabora fetch -q --no-tags --depth 1 https://gerrit.collaboraoffice.com/online "refs/tags/$TAG"
+          git -C collabora checkout -q --detach FETCH_HEAD
+          test "$(git -C collabora rev-parse HEAD)" = "$REV"
+          cp collabora/COPYING "$EVIDENCE/upstream-COPYING"
+      - name: Build the engine
+        working-directory: collabora/engine
+        run: |
+          cat > autogen.input <<INPUT
+          --with-android-ndk=$ANDROID_HOME/ndk/$NDK_VERSION
+          --with-android-sdk=$ANDROID_HOME
+          --with-distro=${{ matrix.distro }}
+          --enable-ccache
+          INPUT
+          export CONFIG_SHELL=/bin/bash
+          ./autogen.sh > "$EVIDENCE/engine-configure.log" 2>&1 || { tail -60 "$EVIDENCE/engine-configure.log"; exit 1; }
+          python3 "$GITHUB_WORKSPACE/tools/check_android_host_tools.py" . --config-only
+          rc=0
+          timeout --kill-after=1m 285m make -j"$(nproc)" build > "$RUNNER_TEMP/engine.log" 2>&1 || rc=$?
+          tail -200 "$RUNNER_TEMP/engine.log" > "$EVIDENCE/engine-tail.log"
+          grep -iE 'error:|fatal:|no rule to make|no space left|\*\*\*' "$RUNNER_TEMP/engine.log" | tail -60 || true
+          ccache -s
+          test "$rc" = 0
+          file android/jniLibs/${{ matrix.abi }}/liblo-native-code.so | tee "$EVIDENCE/engine-elf.txt"
+          sha256sum android/jniLibs/${{ matrix.abi }}/liblo-native-code.so | tee "$EVIDENCE/engine.sha256"
+          df -h /
+      - name: Keep compiled objects
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ccache
+          key: android-${{ matrix.abi }}-${{ env.REV }}-${{ github.run_id }}
+      - name: Keep the engine for application-only builds
+        if: ${{ !cancelled() }}
+        working-directory: collabora/engine
+        run: |
+          du -sh instdir android/jniLibs workdir/* 2>/dev/null | sort -h | tail -20
+          tar --zstd -cf "$RUNNER_TEMP/engine.tar.zst" --exclude='*.o' --exclude='*.a.tmp' instdir android/jniLibs config_*.mk config_*.h config_host include workdir/LinkTarget/StaticLibrary workdir/UnpackedTarball/{poco,zstd,libpng,expat} workdir/CustomTarget
+          ls -la "$RUNNER_TEMP/engine.tar.zst"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: ${{ !cancelled() }}
+        with:
+          name: android-engine-${{ matrix.abi }}
+          path: ${{ runner.temp }}/engine.tar.zst
+          compression-level: 0
+          retention-days: 30
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: android-engine-evidence-${{ matrix.abi }}
+          path: evidence
+          retention-days: 30
