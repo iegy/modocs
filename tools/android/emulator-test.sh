@@ -30,7 +30,10 @@ timeout 60 "$adb" push "$repo/tests/fixtures/phone.pdf" /sdcard/Download/phone.p
 sh_ content call --uri content://media/external/file --method scan_file --arg /storage/emulated/0/Download/phone.pdf > /dev/null; sleep 2
 id=$(sh_ content query --uri content://media/external/file --projection _id --where "\"_display_name='phone.pdf'\"" | grep -oE '_id=[0-9]+' | tail -1 | cut -d= -f2)
 sh_ am start -W -n "$package/net.iegy.modocs.HomeActivity" -a android.intent.action.VIEW -d "content://media/external/file/$id" -t application/pdf --grant-read-uri-permission | grep -E "Status|Error"
-timeout 400 node "$repo/tools/android/home.mjs" "$adb" "$package" "$evidence" || failed=1
+timeout 60 "$adb" push "$repo/tests/fixtures/windows-engine/writer.docx" /sdcard/Download/word.docx > /dev/null
+sh_ content call --uri content://media/external/file --method scan_file --arg /storage/emulated/0/Download/word.docx > /dev/null; sleep 2
+word=$(sh_ content query --uri content://media/external/file --projection _id --where "\"_display_name='word.docx'\"" | grep -oE '_id=[0-9]+' | tail -1 | cut -d= -f2)
+WORD_URI="content://media/external/file/$word" timeout 600 node "$repo/tools/android/home.mjs" "$adb" "$package" "$evidence" || failed=1
 mkdir -p "$evidence/results"; timeout 60 "$adb" pull /sdcard/Download/MoDocs "$evidence/results/" > /dev/null 2>&1
 declare -A types=([docx]=application/vnd.openxmlformats-officedocument.wordprocessingml.document [xlsx]=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet [pptx]=application/vnd.openxmlformats-officedocument.presentationml.presentation)
 declare -A files=([docx]=windows-engine/writer.docx [xlsx]=windows-engine/calc.xlsx [pptx]=windows-engine/impress.pptx)

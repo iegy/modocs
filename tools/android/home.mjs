@@ -49,5 +49,8 @@ const tools = await js(`(async () => {
   await go('vault', async () => { const s = await E.api('vault.state', {}); if (!s.exists) await E.api('vault.create', { password: 'كلمة سرية 1' }); else await E.api('vault.unlock', { password: 'كلمة سرية 1' }); const r = await E.api('vault.add', { files: [await pdf()] }); await E.api('vault.lock', {}); return r.items.length; });
   return JSON.stringify(out); })()`);
 try { for (const [good, name, time, note] of JSON.parse(tools)) say(good, `${name} in ${time} ms ${good ? '' : note}`); } catch { say(false, 'the tools run: ' + tools); }
+// Word to PDF: the application leaves this page for its document engine and comes back with the file.
+const converted = await js(`(async () => { const { host } = await import('./host.js'); const r = await (await fetch('./index.html')).ok; const made = await host.convert(${JSON.stringify(process.env.WORD_URI ?? '')}, 'pdf', 'محضر.pdf'); const b = await made.bytes(); return made.name + ' ' + b.length + ' ' + String.fromCharCode(...b.slice(0, 5)); })()`);
+say(/%PDF-/.test(converted), `a Word file becomes a PDF (${converted})`); shot('converted');
 if (problems.length) console.log('problems', problems.slice(0, 8));
 ws.close(); process.exit(failed ? 1 : 0);
