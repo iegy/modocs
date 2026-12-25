@@ -317,7 +317,7 @@ class Protection(ToolCase):
     def test_text_left_after_redaction_keeps_its_spaces(self):
         """Another reader finds whole phrases on a page that lost one of its lines."""
         from tool_overlay import FONT, sheet
-        page, y, lines = sheet(400, 300), 20, ["Changed by MoDocs", "Go to Mona", "Rescue line 1", "سطر رقم من التقرير", "secret"]
+        page, y, lines = sheet(400, 700), 20, ["Changed by MoDocs", "Go to Mona", "Rescue line 1", "سطر رقم من التقرير", *["السطر من الملف رقم اثنين"] * 7, *[f"Line {n} of the file {n}" for n in range(12, 18)], "secret"]
         for line in lines:
             page.set_font(FONT, size=14)
             page.set_xy(20, y)

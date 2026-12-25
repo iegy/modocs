@@ -141,6 +141,7 @@ def add_hidden(sheet, words, w, h):
             continue
         # Letters taller than the ones on the page make the gaps between words look too small to be spaces.
         pdf.set_font(overlay.FONT, size=max(2, (box[3] - box[1]) / 1.76))
+        pdf.set_stretching(100)  # The measured width includes the stretch of the word before.
         width = pdf.get_string_width(text)
         if width <= 0:
             continue
