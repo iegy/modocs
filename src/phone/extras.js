@@ -2,8 +2,8 @@
 import { sortable } from './drag.js';
 import * as engine from './engine.js';
 import { host } from './host.js';
-import { choose, finish } from './tools.js';
-import { ask, badge, busy, el, extension, fileBadge, go, head, icon, num, round, sheet, show, size, t, toast, told, write } from './ui.js';
+import { choose, field, finish, fits, look } from './tools.js';
+import { ask, badge, busy, el, extension, fileBadge, go, head, icon, keep, kept, num, own, round, sheet, show, size, t, toast, told, write } from './ui.js';
 
 const guard = f => async (...a) => { try { return await f(...a); } catch (e) { if (e.message !== 'stopped') { if (!e.told) console.error(e); toast(told(e)); } } };
 const pictures = ['.png', '.jpg', '.jpeg', '.webp'];
@@ -45,6 +45,47 @@ export function compare() {
       ...got.pages.map(p => el('div.report', {}, el('b', {}, p.only ? t(`صفحة ${num(p.page)} موجودة في ملف واحد فقط`, `Page ${num(p.page)} is in one file only`) : t(`صفحة ${num(p.page)} شكلها مختلف`, `Page ${num(p.page)} looks different`)), p.url && el('img', { src: p.url, alt: '', style: 'width:100%;border-radius:8px;margin-top:8px' }))), el('div.go', {}, el('button.main', { onclick: () => go('#home') }, t('الرئيسية', 'Home')))]);
   }) }, icon('check'), t('قارن', 'Compare'));
   show([head(t('قارن ملفين', 'Compare two files')), el('p.hint', { style: 'margin:-6px 4px 14px' }, t('وورد، إكسل، باوربوينت، PDF أو نص.', 'Word, Excel, PowerPoint, PDF or text.')), slots, el('div.go', {}, run)]);
+}
+
+// Several tools in a row over many files. The steps are ordered by dragging and can be kept for next time.
+export function chain({ tools }) {
+  const by = Object.fromEntries(tools.map(x => [x.key, x])), able = tools.filter(x => x.mode !== 'report' && x.key !== 'convert.office'), files = [], steps = []; let saved = [];
+  try { saved = JSON.parse(kept('recipes') ?? '[]'); } catch { }
+  const list = el('div'), picked = el('p.hint', { style: 'margin:0 4px 12px' }), run = el('button.main', { 'data-action': 'run', onclick: guard(go_) }, icon('check'), t('شغّل الخطوات', 'Run the steps'));
+  const add = (key, params = {}) => { if (!by[key]) return toast(t('خطوة غير متاحة على الموبايل.', 'A step is not available on the phone.')); steps.push({ tool: by[key], params }); draw(); };
+  const edit = step => sheet(own(step.tool), done => [...step.tool.params.map(q => field(q, step.params, files)), el('div.go', {}, el('button.main', { onclick: () => done(true) }, t('تمام', 'OK')))]);
+  const draw = () => {
+    list.replaceChildren(...steps.map(step => el('div.row', { 'data-drag': true, tabindex: '0', 'data-step': step.tool.key }, look(step.tool), el('button.grow', { onclick: () => step.tool.params.length && edit(step) }, el('b', {}, own(step.tool)), step.tool.params.length > 0 && el('small', {}, t('المس لتغيير الاختيارات', 'Tap to change its options'))), el('button.round', { 'aria-label': t('شيل', 'Remove'), onclick: () => { steps.splice(steps.indexOf(step), 1); draw(); } }, icon('close')), steps.length > 1 && el('span.grip', { 'aria-hidden': 'true' }, icon('grip')))));
+    picked.textContent = files.length ? t(`${num(files.length)} ملف: ${files.slice(0, 3).map(f => f.name).join('، ')}`, `${num(files.length)} files: ${files.slice(0, 3).map(f => f.name).join(', ')}`) : ''; run.disabled = !(files.length && steps.length); save.hidden = !steps.length;
+  };
+  sortable(list, (from, to) => { steps.splice(to, 0, ...steps.splice(from, 1)); });
+  const sentence = el('input', { placeholder: t('ادمج الملفات ثم اضغطها ثم أضف علامة مائية', 'merge then compress then add a watermark'), 'aria-label': t('اكتب المطلوب', 'Say what you want'), 'data-field': 'sentence' });
+  const read = guard(async () => { const got = await engine.api('auto.understand', { text: sentence.value, kinds: files.map(f => '.' + extension(f.name)) }); steps.length = 0; for (const s of got.steps) add(s.op, s.params ?? {}); draw(); if (got.unknown.length) toast(t(`ما فهمتش: ${got.unknown.join('، ')}`, `Not understood: ${got.unknown.join(', ')}`)); });
+  const save = el('button.main.plain', { style: 'width:100%;margin-top:6px', onclick: guard(async () => { const name = await write(t('اسم الخطوات', 'Name these steps')); if (name?.trim()) { saved = [{ name: name.trim(), steps: steps.map(s => ({ op: s.tool.key, params: Object.fromEntries(Object.entries(s.params).filter(([k, v]) => typeof v !== 'object' && !s.tool.params.some(q => q.name === k && q.type === 'password'))) })) }, ...saved.filter(r => r.name !== name.trim())].slice(0, 20); keep('recipes', JSON.stringify(saved)); chain({ tools }); } }) }, icon('save'), t('احفظ الخطوات دي', 'Keep these steps'));
+  show([head(t('خطوات متتالية', 'Steps in a row')), el('button.main.plain', { 'data-action': 'pick', style: 'width:100%;margin-bottom:8px', onclick: guard(async () => { files.push(...await choose({ accept: ['*'], many: true })); draw(); }) }, icon('folder'), t('اختار الملفات', 'Choose files')), picked,
+    el('div.field', {}, el('span.label', {}, t('اكتب المطلوب بالكلام', 'Say what you want')), sentence, el('button.main.plain', { 'data-action': 'read', style: 'width:100%;margin-top:8px', onclick: read }, t('اعمل الخطوات', 'Make the steps'))),
+    saved.length > 0 && el('div.field', {}, el('span.label', {}, t('خطوات محفوظة', 'Kept steps')), el('div.chips', {}, saved.map(r => el('button', { onclick: () => { steps.length = 0; r.steps.forEach(s => add(s.op, { ...s.params })); } }, r.name)))),
+    el('h2', {}, t('الخطوات', 'Steps')), list, el('button.main.plain', { 'data-action': 'add', style: 'width:100%', onclick: guard(async () => { const tool = await sheet(t('زود خطوة', 'Add a step'), done => el('div.tools', {}, able.map(x => el('button.card', { onclick: () => done(x) }, look(x), el('span', {}, own(x)))))); if (tool) { add(tool.key); if (tool.params.length) await edit(steps.at(-1)); } }) }, icon('plus'), t('زود خطوة', 'Add a step')), save, el('div.go', {}, run)]); draw();
+
+  async function go_() {
+    const made = await busy(t('تشغيل الخطوات', 'Running the steps'), async () => {
+      let now = [];
+      for (const file of files) {
+        if (steps[0].tool.key === 'convert.office_pdf') { const pdf = await host.convert(file.uri, 'pdf', file.name.replace(/\.[^.]+$/, '') + '.pdf'); now.push({ name: pdf.name, path: await engine.put(pdf) }); } else now.push({ name: file.name, path: await engine.put(file) });
+      }
+      for (const [n, step] of steps.entries()) {
+        if (step.tool.key === 'convert.office_pdf') { if (n) throw Object.assign(new Error(t('خلي تحويل أوفيس أول خطوة.', 'Put the Office conversion first.')), { told: true }); continue; }
+        const fit = now.filter(f => fits(step.tool, f.name)), rest = now.filter(f => !fits(step.tool, f.name)), params = { ...step.params };
+        if (!fit.length) throw Object.assign(new Error(t(`خطوة «${own(step.tool)}» لا تقبل الملفات اللي وصلت لها.`, `The step “${own(step.tool)}” does not take the files that reach it.`)), { told: true });
+        for (const q of step.tool.params) { if (q.type === 'file' && params[q.name]) params[q.name] = await engine.put(params[q.name]); if (q.name === 'repeat') params.repeat = params.password; }
+        const records = await engine.run(step.tool.key, fit.map(f => f.path), params), bad = records.find(r => !r.ok); if (bad) throw Object.assign(new Error(own(bad)), { told: true });
+        now = [...records.flatMap(r => r.files), ...rest];
+      }
+      const out = []; for (const f of now) { const bytes = await engine.read(f.path), name = steps.slice(0, -1).reduce((s, x) => s.replace(` - ${x.tool.suffix}`, ''), f.name); out.push({ name, ...await host.save(name, bytes), size: bytes.length }); }
+      return out;
+    }, engine);
+    finish({ title: t('تم', 'Done'), saved: made });
+  }
 }
 
 // The vault. Its key lives only in the running tools and is forgotten when the screen is left.

@@ -1,6 +1,6 @@
 import * as engine from './engine.js';
 import { host } from './host.js';
-import { compare, remember, returned, scan, vault, versions } from './extras.js';
+import { chain, compare, remember, returned, scan, vault, versions } from './extras.js';
 import { openPdf } from './pages.js';
 import { card, choose, offer, toolScreen } from './tools.js';
 import { badge, busy, el, extension, fileBadge, go, icon, keep, kept, kind, lang, own, round, sheet, show, shut, t, toast, told, write } from './ui.js';
@@ -53,7 +53,7 @@ async function home() {
 async function all() {
   const { categories, tools: list } = await tools(), box = el('div');
   const draw = (find = '') => { const near = s => s.toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي'); box.replaceChildren(...categories.flatMap(c => { const some = list.filter(x => x.category === c.key && near([x.ar, x.en, x.hint_ar, x.hint_en].join(' ')).includes(near(find))); return some.length ? [el('h2', {}, own(c)), el('div.tools', {}, some.map(card))] : []; })); };
-  show([el('header.head', {}, el('h1', {}, t('الأدوات', 'Tools'))), el('input.search', { type: 'search', placeholder: t('ابحث: دمج، ضغط، علامة مائية', 'Search: merge, compress, watermark'), 'aria-label': t('بحث', 'Search'), oninput: e => draw(e.target.value) }), box]); draw();
+  show([el('header.head', {}, el('h1', {}, t('الأدوات', 'Tools'))), el('input.search', { type: 'search', placeholder: t('ابحث: دمج، ضغط، علامة مائية', 'Search: merge, compress, watermark'), 'aria-label': t('بحث', 'Search'), oninput: e => draw(e.target.value) }), el('button.row', { 'data-go': 'steps', onclick: () => go('#steps') }, badge('convert', 'brand'), el('span.grow', {}, el('b', {}, t('خطوات متتالية', 'Steps in a row')), el('small', {}, t('كذا أداة ورا بعض على كل ملفاتك', 'Several tools, one after the other, on all your files')))), box]); draw();
 }
 
 function settings() {
@@ -76,6 +76,7 @@ const route = guard(async () => {
   if (page === 'settings') return settings();
   if (page === 'scan') return scan();
   if (page === 'compare') return compare();
+  if (page === 'steps') return chain(await tools());
   if (page === 'vault') return vault();
   if (page === 'tool') { const tool = (await tools()).tools.find(x => x.key === key); if (tool) return toolScreen(tool); }
   return home();

@@ -44,8 +44,9 @@ export async function choosePages(file, chosen = []) {
   } finally { engine.forget(path).catch(() => { }); }
 }
 
-function field(param, values, files) {
+export function field(param, values, files) {
   const name = own(param), set = v => { values[param.name] = v; };
+  if (values[param.name] !== undefined) param = { ...param, default: values[param.name] };
   if (param.default !== undefined && param.type !== 'file') set(param.default);
   if (param.type === 'bool') {
     const button = el('button.switch', { role: 'switch', 'aria-checked': String(!!param.default), onclick: () => { const on = button.getAttribute('aria-checked') !== 'true'; button.setAttribute('aria-checked', on); set(on); } }, el('span', {}, name), el('i'));

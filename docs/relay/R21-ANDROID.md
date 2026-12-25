@@ -23,7 +23,7 @@ Branch `feature/r21-phone-tools`. Evidence: the runs of `android-apk.yml` on tha
 
 ## Not on the phone yet
 
-Automation recipes, creating TMO documents in TMO Studio, folder backup, and hosting a Mo Drop room. A PC's Mo Drop room already works from the phone's browser.
+Watched folders and schedules, creating TMO documents in TMO Studio, folder backup, and hosting a Mo Drop room. A PC's Mo Drop room already works from the phone's browser.
 
 ## Open
 
