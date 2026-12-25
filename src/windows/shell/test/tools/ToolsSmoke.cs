@@ -235,7 +235,7 @@ static partial class ToolsSmoke
         int result = 1;
         shell = new Shell();
         shell.Shown += async delegate {
-            try { if (scenario == "signature") await Signature(args[0]); else await Run(args[0]); result = 0; Console.WriteLine("ALL PASSED"); }
+            try { if (scenario == "signature") await Signature(args[0]); else if (scenario == "performance") await Performance(args[0]); else await Run(args[0]); result = 0; Console.WriteLine("ALL PASSED"); }
             catch (Exception ex) { Console.WriteLine(ex); Shot("failure"); Environment.Exit(1); }
             shell.Close();
         };

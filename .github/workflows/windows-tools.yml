@@ -140,3 +140,28 @@ jobs:
           name: signature-${{ matrix.language }}-${{ matrix.palette }}
           path: ${{ runner.temp }}/evidence
           retention-days: 30
+  performance:
+    needs: app
+    if: ${{ !cancelled() }}
+    name: Tool page speed, memory and long run
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: application
+          path: ${{ runner.temp }}
+      - run: 7z x -bso0 "-o$env:RUNNER_TEMP" "$env:RUNNER_TEMP/app.zip"
+      - name: Measure
+        env:
+          MODOCS_SOAK_MINUTES: '15'
+        run: ./src/windows/shell/test/tools/run.ps1 -App "$env:RUNNER_TEMP/MoDocs" -Evidence "$env:RUNNER_TEMP/evidence" -Scenario performance -Minutes 45
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: tool-performance
+          path: ${{ runner.temp }}/evidence
+          retention-days: 30
